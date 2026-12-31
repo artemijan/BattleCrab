@@ -285,6 +285,9 @@ fn weapon_bonus(bonus: Vec<(data::item_data::kinds::WeaponType, f64)>) -> SkillE
 #[test]
 fn the_weapon_bonus_follows_the_attack_type() {
     use data::item_data::kinds::WeaponType;
+
+    const SWORD_ID: i32 = 99_410;
+
     let mut world = world_with_target();
     assert_eq!(
         crate::game_loop::combat::ranged::equipped_weapon_type(&world, CASTER),
@@ -315,7 +318,6 @@ fn the_weapon_bonus_follows_the_attack_type() {
     assert_eq!(fist, none);
     assert_eq!(sword, none);
 
-    const SWORD_ID: i32 = 99_410;
     world.id_pool = 0x4000_0000..0x4000_0010;
     shot_weapon(
         &mut world,

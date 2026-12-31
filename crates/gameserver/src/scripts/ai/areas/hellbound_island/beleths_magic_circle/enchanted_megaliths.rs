@@ -153,7 +153,7 @@ impl QuestScript for EnchantedMegaliths {
         }
         ctx.world.megalith_kills = 0;
         let next = stage(ctx.world) % 3 + 1;
-        global_vars::set(ctx.world, STAGE, next);
+        global_vars::set(ctx.world, STAGE, &next);
         tracing::info!("[Hellbound] - Enchanted Megaliths stage: {next}");
         for player in players_in_zone(ctx.world, HELLBOUND) {
             show_lights(ctx.world, player);

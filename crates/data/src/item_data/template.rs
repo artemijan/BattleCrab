@@ -108,6 +108,10 @@ pub struct ItemStats {
 /// (15195) declare all three of `is_tradable`/`is_dropable`/`is_sellable` as
 /// `false`: they may only be used, warehoused or destroyed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per `is_*` flag of the item XML"
+)]
 pub struct TradeFlags {
     /// `<set name="is_dropable">` — may be dropped on the ground
     /// (`RequestDropItem`) and scattered by `Player.onDieDropItem`.
@@ -138,6 +142,10 @@ impl Default for TradeFlags {
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per flag of the item XML"
+)]
 pub struct ItemTemplate {
     pub item_id: i32,
     pub name: String,

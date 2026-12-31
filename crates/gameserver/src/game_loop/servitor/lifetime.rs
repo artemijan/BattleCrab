@@ -204,7 +204,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
                 .map_or_default(|inv| {
                     inv.remove_item(link.consume_item_id, link.consume_item_count)
                 });
-            inventory::send_inventory_update(world, owner, changes);
+            inventory::send_inventory_update(world, owner, &changes);
             notify_owner(
                 world,
                 owner,

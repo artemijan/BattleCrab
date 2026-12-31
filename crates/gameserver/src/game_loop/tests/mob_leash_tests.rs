@@ -214,11 +214,11 @@ fn a_leashed_mob_stays_selected_while_it_walks_home() {
 #[test]
 fn the_escort_returns_home_with_its_leader() {
     use data::npc_data::MinionHolder;
+    const MINION_ID: i32 = 45001;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
 
-    const MINION_ID: i32 = 45001;
     let mut m = data::npc_data::default_template(MINION_ID);
     m.type_name = "Monster".into();
     m.base_hp_max = 200.0;
@@ -266,6 +266,7 @@ fn the_escort_returns_home_with_its_leader() {
 /// out on the next think.
 #[test]
 fn an_attack_timeout_teleport_home_forgets_the_attacker() {
+    const PREY: i32 = MOB + 50;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     // The mob hunts an NPC, and the one player walks off: the region stays
     // awake for its turn-off delay with no player in view
@@ -275,7 +276,6 @@ fn an_attack_timeout_teleport_home_forgets_the_attacker() {
     let _rx = ingame_caster(&mut world, 1, PLAYER, 1200, 0);
     world.cfg.general.grid_neighbor_turn_on_secs = 0;
     world.cfg.general.grid_neighbor_turn_off_secs = 90;
-    const PREY: i32 = MOB + 50;
     add_test_npc(&mut world, PREY, MOB_ID, "Monster", 20, 1100, 0, 0);
     place_dragged_mob(&mut world, "Monster", (1000, 0), (0, 0, 0), 0);
     if let Some(aggro) = world

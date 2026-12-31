@@ -15,6 +15,10 @@ pub const MESSAGE_FEE: i64 = 100;
 pub const MESSAGE_FEE_PER_SLOT: i64 = 1000;
 
 /// One row of an inbox/outbox listing.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a field of the packet"
+)]
 pub struct MailListView {
     pub message_id: i32,
     pub subject: String,

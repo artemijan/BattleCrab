@@ -16,6 +16,11 @@ pub struct ScratchCwd {
 }
 
 impl ScratchCwd {
+    /// Makes an empty temporary folder and enters it.
+    ///
+    /// # Panics
+    ///
+    /// When the folder cannot be made or entered.
     #[must_use]
     pub fn enter(name: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("l2r-{name}-{}", std::process::id()));
@@ -57,6 +62,10 @@ pub fn wait_for_contents(path: &Path, needle: &str) -> String {
 /// Symlinks are skipped so the "latest" link cannot stand in for the real
 /// file: [`read_latest`] checks it separately, and picking it up by `read_dir`
 /// order would make a test pass with a dangling link.
+///
+/// # Panics
+///
+/// When `dir` cannot be read or has no such file.
 pub fn find_file(dir: &Path, stem: &str, extension: &str) -> PathBuf {
     let listing: Vec<String> = std::fs::read_dir(dir)
         .unwrap_or_else(|e| panic!("log dir {} unreadable: {e}", dir.display()))
@@ -83,6 +92,10 @@ pub fn find_file(dir: &Path, stem: &str, extension: &str) -> PathBuf {
 /// *inside* that same directory, so the target only resolves when the directory
 /// handed to the appender is absolute. Hand it a relative one and every link
 /// dangles, which is exactly what this fails on.
+///
+/// # Panics
+///
+/// When there is no link or it leads nowhere.
 #[cfg(unix)]
 #[must_use]
 pub fn read_latest(link: &Path) -> String {

@@ -32,7 +32,7 @@ const DESPAWN_MS: u64 = 50_000;
 pub struct WarriorFishingBlock;
 
 fn random_line(ctx: &QuestCtx, lines: &[i32; 3]) -> i32 {
-    lines[ctx.roll(lines.len() as i32) as usize]
+    *ctx.pick(lines)
 }
 
 impl QuestScript for WarriorFishingBlock {

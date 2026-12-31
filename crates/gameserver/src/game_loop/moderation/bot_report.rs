@@ -219,6 +219,9 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
 /// Every refusal in `reportBot`, in Java's order. Split out so the mutation
 /// above is unconditional once this returns `Ok`.
 fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(), Refusal> {
+    use crate::game_loop::space::zones::in_zone;
+    use data::zone_data::ZoneKind;
+
     // Java: the target must be a player (or a talkable fake player) and not
     // the reporter themselves.
     let talkable_fake =
@@ -232,8 +235,6 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
     // `isInsideZone(PEACE) || isInsideZone(PVP)`: an active siege zone counts
     // as PvP (`SiegeZone.onEnter` sets `ZoneId.PVP` while the siege runs), and
     // a PvP instance as PvP rather than peace, as Java's zone ids have them.
-    use crate::game_loop::space::zones::in_zone;
-    use data::zone_data::ZoneKind;
     let protected = in_zone(world, target_oid, ZoneKind::Peace)
         || in_zone(world, target_oid, ZoneKind::Pvp)
         || crate::game_loop::combat::pvp::active_siege_residence(world, target_oid).is_some();

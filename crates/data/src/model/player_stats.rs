@@ -180,6 +180,10 @@ impl EquippedBonuses {
             .into_iter()
             .filter(|i| i.enchant_level > 0)
         {
+            use crate::model::enchant_bonus::{
+                enchant_bonus_applies, enchant_def_bonus, enchant_m_atk_bonus, enchant_p_atk_bonus,
+            };
+
             let Some(tpl) = data.item_data.get(item.item_id) else {
                 continue;
             };
@@ -189,9 +193,6 @@ impl EquippedBonuses {
                     .is_some_and(|st| st.bonuses.iter().any(|&(s, v)| s == stat && v > 0.0))
             };
             let body_part = tpl.body_part;
-            use crate::model::enchant_bonus::{
-                enchant_bonus_applies, enchant_def_bonus, enchant_m_atk_bonus, enchant_p_atk_bonus,
-            };
             // `stat == PHYSICAL_ATTACK && equippedItem.isWeapon()` — the extra
             // weapon test Java applies only on this arm.
             if tpl.kind == crate::item_data::kinds::ItemKind::Weapon

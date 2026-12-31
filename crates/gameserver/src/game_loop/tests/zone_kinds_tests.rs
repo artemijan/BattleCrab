@@ -119,6 +119,8 @@ fn a_no_summon_friend_zone_blocks_summon_friend() {
 #[test]
 fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     use data::model::skill::condition::SkillCondition;
+    const MOUNT_WYVERN: u8 = 2;
+
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     let ok = |w: &World| {
@@ -126,7 +128,6 @@ fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     };
     assert!(ok(&world), "on foot, anywhere");
 
-    const MOUNT_WYVERN: u8 = 2;
     world.player_mut(PLAYER).mount_type = MOUNT_WYVERN;
     assert!(ok(&world), "a wyvern is a mount, not a flying form");
     {

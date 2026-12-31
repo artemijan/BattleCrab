@@ -1,6 +1,7 @@
 //! The NPC shop window: buying, selling and the refund container.
 
 use super::*;
+use commons::unsigned::ToUnsigned;
 
 /// The player's adena, and how many they hold of each of two items.
 fn money_and_goods(world: &World, items: [i32; 2]) -> (i64, [i64; 2]) {
@@ -88,7 +89,7 @@ fn parse_sell_window(p: &[u8]) -> (Vec<(i32, i64)>, Vec<(i32, i64, i32, i64)>) {
     assert_eq!(i32at(3), 1, "type SELL");
     let mut o = 11usize; // type + inventory slots
     let mut sell = Vec::new();
-    let n = i16at(o) as usize;
+    let n = i16at(o).to_usize();
     o += 2;
     for _ in 0..n {
         // write_item_entry is 43 bytes: item id at +5, the price follows.
@@ -96,7 +97,7 @@ fn parse_sell_window(p: &[u8]) -> (Vec<(i32, i64)>, Vec<(i32, i64, i32, i64)>) {
         o += 51;
     }
     let mut refund = Vec::new();
-    let rn = i16at(o) as usize;
+    let rn = i16at(o).to_usize();
     o += 2;
     for _ in 0..rn {
         refund.push((i32at(o + 5), i64at(o + 10), i32at(o + 43), i64at(o + 47)));

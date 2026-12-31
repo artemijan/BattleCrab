@@ -25,6 +25,10 @@ pub struct AccountRow {
 ///
 /// Never matches a dashboard master account: those carry a NULL login, and
 /// `login = ?` does not match NULL.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn find<C: ConnectionTrait>(db: &C, login: &str) -> Result<Option<Model>, DbErr> {
     Entity::find().filter(Column::Login.eq(login)).one(db).await
 }
@@ -35,6 +39,10 @@ pub async fn find<C: ConnectionTrait>(db: &C, login: &str) -> Result<Option<Mode
 /// Java does this as one LEFT JOIN with a CASE; two statements express the same
 /// rule without hiding it inside SQL, and the second only runs for accounts that
 /// exist.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn find_with_ban<C: ConnectionTrait>(
     db: &C,
     login: &str,
@@ -61,6 +69,10 @@ pub async fn find_with_ban<C: ConnectionTrait>(
 
 /// `AUTOCREATE_ACCOUNTS` — the row the login server writes when an unknown
 /// login authenticates successfully.
+///
+/// # Errors
+///
+/// When the database query fails, as it does for a login that is taken.
 pub async fn create<C: ConnectionTrait>(
     db: &C,
     login: &str,
@@ -82,6 +94,10 @@ pub async fn create<C: ConnectionTrait>(
 }
 
 /// `ACCOUNT_INFO_UPDATE` — last-seen bookkeeping after a successful login.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn touch<C: ConnectionTrait>(
     db: &C,
     login: &str,
@@ -96,6 +112,10 @@ pub async fn touch<C: ConnectionTrait>(
 }
 
 /// Writes `columns` of the account's row.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn set<C: ConnectionTrait>(
     db: &C,
     login: &str,
@@ -112,6 +132,10 @@ pub async fn set<C: ConnectionTrait>(
 /// Stores a new password hash in place of `old_hash`, the one the caller checked
 /// the password against. Returns whether it did: hashing takes a while, and a
 /// password set in the meantime must not be undone.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn replace_password<C: ConnectionTrait>(
     db: &C,
     login: &str,
@@ -128,6 +152,10 @@ pub async fn replace_password<C: ConnectionTrait>(
 }
 
 /// `PlayerTracert` — the client's own IP plus the four hops behind it.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn set_tracert<C: ConnectionTrait>(
     db: &C,
     login: &str,
@@ -146,6 +174,10 @@ pub async fn set_tracert<C: ConnectionTrait>(
 
 /// `accounts_ipauth` split into (whitelist, blacklist). Rows whose `ip` does
 /// not parse are dropped, matching Java's `InetAddress.getByName` guard.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn ip_auth<C: ConnectionTrait>(
     db: &C,
     login: &str,

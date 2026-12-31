@@ -12,6 +12,7 @@ use crate::game_loop::helpers::{disconnect_player, send_sm_bare_to_client};
 use crate::game_loop::helpers::{player_ip, player_name_or_empty};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use network::server_packets::{self, sm_ids};
 use std::fmt::Write as _;
@@ -1020,13 +1021,14 @@ pub(super) fn admin_find_dualbox(world: &mut World, client_id: u32, full: &str, 
         }
         threshold = n;
     }
-    let hits = dualbox_ips(world, threshold as usize, strict);
-    let results: String = hits
-        .iter()
-        .map(|(ip, count)| {
-            format!("<a action=\"bypass -h admin_find_ip {ip}\">{ip} ({count})</a><br1>")
-        })
-        .collect();
+    let hits = dualbox_ips(world, threshold.to_usize(), strict);
+    let mut results = String::new();
+    for (ip, count) in &hits {
+        let _ = write!(
+            results,
+            "<a action=\"bypass -h admin_find_ip {ip}\">{ip} ({count})</a><br1>"
+        );
+    }
     super::menu::show_admin_html_replace(
         world,
         client_id,

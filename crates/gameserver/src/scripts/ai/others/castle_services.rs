@@ -892,7 +892,7 @@ impl QuestScript for CastleCourtMagician {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        page_by(is_owning_clan(ctx), COURT_MAGICIAN_PAGES)
+        Some(page_by(is_owning_clan(ctx), COURT_MAGICIAN_PAGES))
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

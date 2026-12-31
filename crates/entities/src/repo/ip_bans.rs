@@ -35,6 +35,10 @@ pub fn covering(ip: &str) -> Vec<String> {
 
 /// The ban in force on `ip` at `now_millis`, if any. Expired rows are left in
 /// place: the dashboard lists them as expired until someone removes them.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn active_for<C: ConnectionTrait>(
     db: &C,
     ip: &str,
@@ -54,6 +58,10 @@ pub async fn active_for<C: ConnectionTrait>(
 /// Bans `ip`, replacing any ban already on it: banning an address again (say,
 /// after its ban expired) is a new ban, by whoever placed it. `expires_at` is
 /// epoch ms, `0` for permanent.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn ban<C: ConnectionTrait>(
     db: &C,
     ip: &str,
@@ -87,6 +95,10 @@ pub async fn ban<C: ConnectionTrait>(
 /// An automatic ban: like [`ban`], but never shortens a ban already in force
 /// on `ip` — a 15-minute failed-password ban must not cut an admin's
 /// permanent one down to 15 minutes. Returns whether it wrote anything.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn ban_at_least<C: ConnectionTrait + TransactionTrait>(
     db: &C,
     ip: &str,

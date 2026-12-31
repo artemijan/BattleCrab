@@ -149,6 +149,6 @@ pub(crate) fn sync_collar_flag(world: &mut World, owner: i32, collar: i32, named
         .get_component_mut::<data::model::inventory::Inventory>(&owner)
         .and_then(|inv| inv.set_custom_type2(collar, flag));
     if let Some(change) = change {
-        crate::game_loop::character::inventory::send_inventory_update(world, owner, vec![change]);
+        crate::game_loop::character::inventory::send_inventory_update(world, owner, &[change]);
     }
 }

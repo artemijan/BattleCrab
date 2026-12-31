@@ -236,9 +236,10 @@ fn a_servitor_casts_only_the_skills_it_has() {
 /// "invalid target" when they had clicked nothing.
 #[test]
 fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
+    const SKILL: i32 = 4025;
+
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    const SKILL: i32 = 4025;
     give_panther_skill(&mut world, SKILL);
     world.data.skill_data.insert_for_test(Skill {
         id: SKILL,
@@ -487,11 +488,12 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
 #[test]
 fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     use data::model::stats::Stat;
+    const SHARE: i32 = 99_201;
+    const FRACTION: f64 = 0.3;
+
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    const SHARE: i32 = 99_201;
-    const FRACTION: f64 = 0.3;
     let share = Skill {
         id: SHARE,
         level: 1,

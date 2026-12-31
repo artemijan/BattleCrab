@@ -12,6 +12,7 @@ use crate::game_loop::character::training_camp::{
 };
 use crate::game_loop::helpers;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use network::server_packets::sm_ids;
 
 const RECRUITER: i32 = 4378;
@@ -96,7 +97,7 @@ fn enter(ctx: &mut QuestCtx) -> Option<String> {
     }
     let remaining = max - spent;
     camp::start(ctx.world, oid, remaining);
-    ctx.start_quest_timer("finish", (remaining * 1000) as u64);
+    ctx.start_quest_timer("finish", (remaining * 1000).to_u64());
     None
 }
 
@@ -263,7 +264,7 @@ impl QuestScript for TrainingCamp {
             let left = remaining - elapsed;
             let pkt = admission(ctx.world, holder.level, elapsed / 60, left);
             helpers::send_to_player(ctx.world, oid, pkt);
-            ctx.start_quest_timer_on("finish", (left * 1000) as u64, 0);
+            ctx.start_quest_timer_on("finish", (left * 1000).to_u64(), 0);
         } else {
             holder.end_time = holder.start_time + remaining * 1000;
             camp::set_holder(ctx.world, oid, &holder);

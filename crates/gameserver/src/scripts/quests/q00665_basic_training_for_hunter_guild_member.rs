@@ -155,7 +155,7 @@ impl QuestScript for Q00665BasicTraining {
         if candidates.is_empty() {
             return;
         }
-        let pick = candidates[ctx.roll(candidates.len() as i32) as usize];
+        let pick = *ctx.pick(&candidates);
         ctx.retarget(pick);
         let kills = ctx.get_int(KILLS) + 1;
         ctx.set_var(KILLS, kills.to_string());

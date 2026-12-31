@@ -12,6 +12,7 @@ use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::Movement;
 use data::model::components::space::Position;
 use data::model::components::stats::Speeds;
@@ -129,7 +130,7 @@ pub(crate) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64
     let Some((dest_x, dest_y, dest_z, _heading)) =
         combat::pawn_destination(&mover, &target, f64::from(offset))
     else {
-        chase_arrived_in_place(world, npc_oid, pawn);
+        chase_arrived_in_place(world, npc_oid, &pawn);
         return;
     };
     npc_geo_move(world, npc_oid, (dest_x, dest_y, dest_z), Some(pawn));
@@ -141,7 +142,7 @@ pub(crate) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64
 /// in-place arrival); then `moveToPawn`'s tail announces the "move" anyway —
 /// `broadcastMoveToLocation()` (offset zeroed) for an NPC still on a geodata
 /// route, `MoveToPawn` otherwise.
-fn chase_arrived_in_place(world: &mut World, npc_oid: i32, pawn: PawnRef) {
+fn chase_arrived_in_place(world: &mut World, npc_oid: i32, pawn: &PawnRef) {
     if abnormal::is_movement_disabled(world, npc_oid) {
         return;
     }
@@ -174,7 +175,7 @@ fn chase_arrived_in_place(world: &mut World, npc_oid: i32, pawn: PawnRef) {
     ) else {
         return;
     };
-    broadcast_move_to_pawn(world, npc_oid, region, (pos.x, pos.y, pos.z), &pawn);
+    broadcast_move_to_pawn(world, npc_oid, region, (pos.x, pos.y, pos.z), pawn);
 }
 
 /// The pawn a chase move is aimed at — carried down to the broadcast so a
@@ -495,10 +496,10 @@ fn begin_npc_move(
     } else {
         distance
     };
-    let total_ticks = ((10.0 * travel / speed).round() as u64).max(1);
+    let total_ticks = ((10.0 * travel / speed).round() as i64).to_u64().max(1);
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`, which only
     // the `ARRIVED_REVALIDATE` check reads.
-    let revalidate_ticks = (10.0 * travel / speed) as u64;
+    let revalidate_ticks = ((10.0 * travel / speed) as i64).to_u64();
     let heading = data::model::movement::calculate_heading(dx, dy);
     let start_tick = world.tick;
     if let Some(pos) = world.objects.get_component_mut::<Position>(&npc_oid) {

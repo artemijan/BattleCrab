@@ -343,6 +343,8 @@ async fn delete_item_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Resul
 /// Write one character's rows inside the caller's transaction, its old `items`
 /// rows already gone ([`delete_item_rows`]).
 async fn store_player_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
+    use character_recipebook::Column as Recipe;
+
     let char_id = s.base.object_id;
 
     store_char_base(tx, s).await?;
@@ -363,7 +365,6 @@ async fn store_player_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Resu
     // that registered it (`type = 1`). So the flush replaces the common rows
     // and the active index's dwarven rows, and leaves the other indexes'
     // dwarven books alone.
-    use character_recipebook::Column as Recipe;
     let common = [Recipe::CharId.eq(char_id), Recipe::Type.ne(1)];
     delete::<character_recipebook::Entity>(tx, common).await?;
     let dwarven = [

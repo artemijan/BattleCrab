@@ -123,7 +123,7 @@ fn blows(ctx: &mut QuestCtx, world: i32, group: &[(i32, i32)], others: &[(i32, i
                 .objects
                 .has_component::<data::model::components::combat::Casting>(&caster)
         {
-            let target = targets[ctx.roll(targets.len() as i32) as usize];
+            let target = *ctx.pick(&targets);
             ctx.npc_do_cast(caster, target, (skill, 1));
         }
     }
@@ -160,13 +160,13 @@ fn fight(ctx: &mut QuestCtx, world: i32) {
                 THE_VICTORY_OVER_THIS_WAR_BELONGS_TO_SHILEN,
             );
         } else if ctx.roll(100) < 10 {
-            let line = LILITH_SHOUT[ctx.roll(3) as usize];
+            let line = *ctx.pick(&LILITH_SHOUT);
             ctx.npc_say_typed(lilith, NPC_SHOUT, line);
         }
     }
     if let Some(anakim) = ctx.instance_npc(world, ANAKIM) {
         let lines = if begun {
-            (ctx.roll(100) < 10).then(|| ANAKIM_SHOUT[ctx.roll(3) as usize])
+            (ctx.roll(100) < 10).then(|| *ctx.pick(&ANAKIM_SHOUT))
         } else {
             Some((FOR_THE_ETERNITY_OF_EINHASAD, MY_POWERS_WEAKENING))
         };

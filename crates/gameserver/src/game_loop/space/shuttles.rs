@@ -181,7 +181,7 @@ fn depart(world: &mut World, shuttle: i32, to: Point) {
             from,
             to,
             start,
-            ticks: ms_to_ticks((distance / f64::from(MOVE_SPEED) * 1000.0) as u64).max(1),
+            ticks: ms_to_ticks((distance / f64::from(MOVE_SPEED) * 1000.0) as i64).max(1),
         });
     }
     broadcast_near(world, shuttle, &moving(shuttle, to));

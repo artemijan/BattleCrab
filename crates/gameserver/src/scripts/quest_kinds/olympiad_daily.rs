@@ -59,26 +59,26 @@ pub(in crate::scripts) fn talk(
     all: &[i32],
     letter: char,
     done: fn(&QuestCtx) -> bool,
-) -> Option<String> {
+) -> String {
     ctx.ensure_qs();
     if !qualifies(ctx) {
-        return Some("31688-00.htm".to_string());
+        return "31688-00.htm".to_string();
     }
     if ctx.is_completed() {
         if !ctx.is_now_available() {
-            return Some("31688-05.html".to_string());
+            return "31688-05.html".to_string();
         }
         ctx.set_state(state::CREATED);
     }
     if ctx.is_created() {
-        return Some("31688-01.htm".to_string());
+        return "31688-01.htm".to_string();
     }
     let count = certificates(ctx, all);
     if count == 3 && done(ctx) {
         ctx.give_items(OLY_CHEST, 4);
         ctx.give_items(MEDAL_OF_GLORY, 5);
         ctx.exit_quest_type(QuestType::Daily, true);
-        return Some("31688-04.html".to_string());
+        return "31688-04.html".to_string();
     }
-    Some(format!("31688-{letter}{count}.html"))
+    format!("31688-{letter}{count}.html")
 }

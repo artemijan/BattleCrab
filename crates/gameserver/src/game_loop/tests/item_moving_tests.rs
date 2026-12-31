@@ -36,6 +36,11 @@ fn held(world: &World, oid: i32) -> i64 {
         .map_or(0, |it| it.count)
 }
 
+fn assert_drop_refused(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, oid: i32) {
+    on_packet(world, 1, &drop_packet(oid, 1));
+    assert!(has_sm(&drain(rx), sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED));
+}
+
 #[test]
 fn an_invulnerable_player_cannot_drop() {
     let (mut world, mut rx, adena) = world();
@@ -46,17 +51,13 @@ fn an_invulnerable_player_cannot_drop() {
             ..Default::default()
         },
     );
-    on_packet(&mut world, 1, drop_packet(adena, 10));
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED
-    ));
+    assert_drop_refused(&mut world, &mut rx, adena);
     assert_eq!(held(&world, adena), 2_000_000);
 
     // `PlayerSpawnProtection = 0` turns the refusal off.
     world.cfg.character.player_spawn_protection = 0;
     world.tick += 20; // past the drop flood protector
-    on_packet(&mut world, 1, drop_packet(adena, 10));
+    on_packet(&mut world, 1, &drop_packet(adena, 10));
     assert_eq!(held(&world, adena), 2_000_000 - 10);
 }
 
@@ -72,7 +73,7 @@ fn an_access_level_without_transactions_cannot_drop() {
             ..Default::default()
         },
     );
-    on_packet(&mut world, 1, drop_packet(adena, 10));
+    on_packet(&mut world, 1, &drop_packet(adena, 10));
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::NOTHING_HAPPENED));
     assert!(
@@ -92,7 +93,7 @@ fn a_pending_trade_blocks_the_drop() {
         P,
         model::components::social::TransactionKind::Trade,
     );
-    on_packet(&mut world, 1, drop_packet(adena, 10));
+    on_packet(&mut world, 1, &drop_packet(adena, 10));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM
@@ -116,17 +117,13 @@ fn the_item_a_cast_consumes_cannot_be_dropped() {
     };
     cast(&mut world, 12012);
     drain(&mut rx);
-    on_packet(&mut world, 1, drop_packet(checked, 1));
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED
-    ));
+    assert_drop_refused(&mut world, &mut rx, checked);
     assert_eq!(held(&world, checked), 1);
 
     // Another skill's cast (one the player does not know) lets it go.
     cast(&mut world, 3);
     world.tick += 20; // past the drop flood protector
-    on_packet(&mut world, 1, drop_packet(checked, 1));
+    on_packet(&mut world, 1, &drop_packet(checked, 1));
     assert_eq!(held(&world, checked), 0);
 }
 
@@ -144,14 +141,14 @@ fn a_million_adena_drop_warns_the_gms() {
         },
     );
     drain(&mut gm_rx);
-    on_packet(&mut world, 1, drop_packet(adena, 999_999));
+    on_packet(&mut world, 1, &drop_packet(adena, 999_999));
     assert!(
         !drain(&mut gm_rx)
             .iter()
             .any(|p| contains_utf16(p, "adena at"))
     );
     world.tick += 20; // past the drop flood protector
-    on_packet(&mut world, 1, drop_packet(adena, 1_000_000));
+    on_packet(&mut world, 1, &drop_packet(adena, 1_000_000));
     assert!(
         drain(&mut gm_rx)
             .iter()
@@ -177,7 +174,7 @@ fn deposit(world: &mut World, lines: &[(i32, i64)]) {
         network::client_packets::opcodes::SEND_WARE_HOUSE_DEPOSIT_LIST,
         lines,
     );
-    on_packet(world, 1, p);
+    on_packet(world, 1, &p);
 }
 
 fn warehoused(world: &World, item_id: i32) -> i64 {
@@ -256,7 +253,7 @@ fn a_deposit_flood_says_so() {
         network::client_packets::opcodes::SEND_WARE_HOUSE_DEPOSIT_LIST,
         &[(adena, 100)],
     );
-    on_packet(&mut world, 1, p);
+    on_packet(&mut world, 1, &p);
     assert!(
         drain(&mut rx)
             .iter()
@@ -284,7 +281,7 @@ fn a_withdrawal_past_the_weight_limit_is_refused() {
         network::client_packets::opcodes::SEND_WARE_HOUSE_WITH_DRAW_LIST,
         &[(potions, 1_000_000)],
     );
-    on_packet(&mut world, 1, p);
+    on_packet(&mut world, 1, &p);
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_HAVE_EXCEEDED_THE_WEIGHT_LIMIT
@@ -422,7 +419,7 @@ fn store_buy(world: &mut World, oid: i32, count: i64, price: i64) {
     p.extend_from_slice(&count.to_le_bytes());
     p.extend_from_slice(&price.to_le_bytes());
     world.tick += 20;
-    on_packet(world, 2, p);
+    on_packet(world, 2, &p);
 }
 
 fn crystals_of(world: &World, oid: i32) -> i64 {

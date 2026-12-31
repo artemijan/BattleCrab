@@ -118,7 +118,7 @@ fn make_matches(world: &mut World) {
 /// pair; one that cannot is out for this sweep.
 fn draw_classed(world: &mut World, ready: &mut Vec<i32>) -> Option<(i32, i32)> {
     while !ready.is_empty() {
-        let index = world.roll(ready.len() as i32) as usize;
+        let index = world.roll_index(ready.len());
         if let Some(pair) = draw_pair(world, Some(ready[index])) {
             return Some(pair);
         }
@@ -167,7 +167,7 @@ fn waiting(world: &mut World, class_group: Option<i32>) -> usize {
 
 fn take_random(world: &mut World, class_group: Option<i32>) -> Option<i32> {
     let len = waiting(world, class_group);
-    let index = world.roll(len as i32) as usize;
+    let index = world.roll_index(len);
     let set = waiting_list(world, class_group)?;
     let id = *set.iter().nth(index)?;
     set.remove(&id);

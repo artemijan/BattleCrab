@@ -189,7 +189,7 @@ pub(super) fn admin_give_item_to_all(world: &mut World, client_id: u32, args: &[
     let mut counter = 0;
     for (cid, oid) in recipients {
         if let Some(changes) = inventory::add_inventory_item_changes(world, oid, id, num) {
-            inventory::send_inventory_update(world, oid, changes);
+            inventory::send_inventory_update(world, oid, &changes);
         }
         send_message(
             world,
@@ -285,7 +285,7 @@ pub(super) fn admin_destroy_items(
     if changes.is_empty() {
         return;
     }
-    inventory::send_inventory_update(world, object_id, changes);
+    inventory::send_inventory_update(world, object_id, &changes);
     // Equipment/appearance may have changed (equipped gear destroyed). The
     // GM's own paperdoll comes from `ExUserInfoEquipSlot`, which neither the
     // `InventoryUpdate` above nor `broadcastUserInfo` carries.
@@ -405,7 +405,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
     };
     // The owner's own client needs the InventoryUpdate; the GM gets the same
     // refreshed item list Java answers with.
-    inventory::send_inventory_update(world, owner, vec![change]);
+    inventory::send_inventory_update(world, owner, &[change]);
     show_items_of(world, client_id, owner);
     crate::game_loop::character::player_info::broadcast_user_info(world, owner);
     send_message(world, client_id, "Item deleted.");
@@ -487,7 +487,7 @@ pub(super) fn admin_delete_quest_item(
         send_message(world, client_id, "Item could not be destroyed.");
         return;
     }
-    inventory::send_inventory_update(world, target, changes);
+    inventory::send_inventory_update(world, target, &changes);
     show_items_of(world, client_id, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     send_message(

@@ -83,9 +83,9 @@ impl QuestScript for Q00631DeliciousTopChoiceMeat {
                 if !ctx.is_cond(2) || ctx.quest_items_count(PRIME_MEAT) < PRIME_MEAT_COUNT {
                     return None;
                 }
-                let piece = |ctx: &mut QuestCtx| PIECE[ctx.roll(PIECE.len() as i32) as usize];
+                let piece = |ctx: &mut QuestCtx| *ctx.pick(&PIECE);
                 let (item, count) = match ctx.roll(10) {
-                    0 => (RECIPE[ctx.roll(RECIPE.len() as i32) as usize], 1),
+                    0 => (*ctx.pick(&RECIPE), 1),
                     1 => (piece(ctx), 1),
                     2 => (piece(ctx), 2),
                     3 => (piece(ctx), 3),

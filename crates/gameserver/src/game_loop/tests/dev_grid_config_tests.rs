@@ -184,6 +184,7 @@ fn no_spawns_places_nothing() {
 /// clan members with two popups stacked on login.
 #[test]
 fn the_server_news_is_the_alternative_to_a_clan_notice() {
+    const CLAN: i32 = 900;
     let (mut world, ..) = test_world();
     world.data.root = data::DIST_GAME.to_string();
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
@@ -205,7 +206,6 @@ fn the_server_news_is_the_alternative_to_a_clan_notice() {
     assert_eq!(popups(&mut world), [news.as_str()], "no clan, key on");
 
     // Now give the player a clan whose notice is enabled: the news must lose.
-    const CLAN: i32 = 900;
     world.player_mut(100).clan_id = CLAN;
     world
         .clan_notices

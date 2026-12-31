@@ -121,7 +121,7 @@ impl QuestScript for Q10783TracesOfAnAmbush {
             && let Some(mob) = ctx.add_spawn(EMBRYO_PREDATOR, at, false, 120_000, 0)
         {
             ctx.npc_attack_player_desire(mob, ctx.player);
-            let say = MESSAGES[ctx.roll(MESSAGES.len() as i32) as usize];
+            let say = *ctx.pick(&MESSAGES);
             ctx.npc_say_of(mob, say);
         }
     }

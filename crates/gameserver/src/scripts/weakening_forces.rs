@@ -109,7 +109,7 @@ impl QuestScript for WeakeningForces {
         // still goes through them.
         let [done, first, ongoing, ready] =
             ["06.html", "01.htm", "05.html", "08.html"].map(|page| self.page(page));
-        talk::daily_by_cond(ctx, &done, [&first, &ongoing, &ready])
+        Some(talk::daily_by_cond(ctx, &done, [&first, &ongoing, &ready]))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

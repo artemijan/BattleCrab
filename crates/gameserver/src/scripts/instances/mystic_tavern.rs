@@ -150,7 +150,7 @@ fn choose_story(ctx: &mut QuestCtx) -> Result<i32, &'static str> {
             return Err("34200-not-available.html");
         }
     }
-    Ok(stories[ctx.roll(stories.len() as i32) as usize])
+    Ok(*ctx.pick(&stories))
 }
 
 /// `start_story` of either story: the asker, then those of the party still in

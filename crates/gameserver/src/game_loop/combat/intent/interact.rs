@@ -129,6 +129,8 @@ fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) 
 /// re-runs the same click handler now that `canInteract` (250 units) passes
 /// comfortably inside this 36-unit arrival range.
 pub(super) fn player_interact_think(world: &mut World, object_id: i32) {
+    const INTERACT_APPROACH_RANGE: i32 = 36;
+
     let Some(components::combat::Intent(PlayerIntent::Interact { target_object_id })) = world
         .objects
         .get_component::<components::combat::Intent>(&object_id)
@@ -151,7 +153,6 @@ pub(super) fn player_interact_think(world: &mut World, object_id: i32) {
         set_player_idle_intention(world, object_id);
         return;
     };
-    const INTERACT_APPROACH_RANGE: i32 = 36;
     if maybe_move_to_pawn(
         world,
         object_id,

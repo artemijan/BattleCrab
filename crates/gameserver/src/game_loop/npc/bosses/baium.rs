@@ -230,6 +230,10 @@ fn arm_combat_watch(world: &mut World, baium_oid: i32) {
 
 /// One beat of the awakening. Java arms `WAKEUP_ACTION` at +50 ms and the rest
 /// chain off `MANAGE_EARTHQUAKE`; the port keeps them as one relative chain.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one thing the beat may do, on its own"
+)]
 struct CinematicBeat {
     /// Delay from the previous beat (ms).
     delay_ms: u64,
@@ -794,8 +798,7 @@ pub(crate) fn teleport_in_loc() -> (i32, i32, i32) {
 /// A random surface exit for the teleport cube — one of three points, jittered
 /// by up to 100 on x/y (Java `dest + getRandom(100)`).
 pub(crate) fn random_exit(world: &mut World) -> (i32, i32, i32) {
-    let idx = world.roll(TELEPORT_OUT_LOC.len() as i32) as usize;
-    let (x, y, z) = TELEPORT_OUT_LOC[idx];
+    let (x, y, z) = *world.pick(&TELEPORT_OUT_LOC);
     (x + world.roll(100), y + world.roll(100), z)
 }
 

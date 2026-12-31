@@ -7,6 +7,10 @@ use super::effects::StatModifierEffect;
 /// needs: which stats it's modifying and when it wears off — the "when" is
 /// tracked by the `Scheduler`, not stored here).
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the independent boolean fields of Java's `BuffInfo`"
+)]
 pub struct ActiveBuff {
     pub skill_id: i32,
     pub skill_level: i32,

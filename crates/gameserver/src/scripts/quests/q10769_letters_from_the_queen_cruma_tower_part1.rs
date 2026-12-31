@@ -126,6 +126,6 @@ impl QuestScript for Q10769LettersFromTheQueenCrumaTowerPart1 {
         LETTER.on_login(ctx);
     }
     fn on_quest_aborted(&self, ctx: &mut QuestCtx) {
-        LETTER.on_quest_aborted(ctx);
+        Letter::on_quest_aborted(ctx);
     }
 }

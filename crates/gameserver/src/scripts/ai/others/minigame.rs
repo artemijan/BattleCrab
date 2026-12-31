@@ -29,6 +29,7 @@
 //!   The port puts it on the player who lit the furnace.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 const SUMIEL: i32 = 32758;
 const BURNER: i32 = 18913;
@@ -226,6 +227,10 @@ impl QuestScript for Minigame {
                 ctx.teleport_to(TELEPORT2.0, TELEPORT2.1, TELEPORT2.2);
                 None
             }
+            #[expect(
+                clippy::case_sensitive_file_extension_comparisons,
+                reason = "our own page names are lower case"
+            )]
             _ if event.ends_with(".html") => Some(event.to_string()),
             _ => None,
         }
@@ -252,7 +257,7 @@ impl QuestScript for Minigame {
                 let pot = var(ctx, npc, "pot");
                 if pot < POTS as i32 {
                     let index = var(ctx, npc, &format!("order{pot}"));
-                    if let Some(&burner) = burners(ctx, npc).get(index as usize) {
+                    if let Some(&burner) = burners(ctx, npc).get(index.to_usize()) {
                         ctx.npc_set_display_effect(burner, 1);
                         ctx.add_timer("off", 2000, burner, 0);
                     }

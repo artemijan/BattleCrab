@@ -26,6 +26,7 @@ use crate::game_loop::character::requests;
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::enums::ChatType;
 use data::fake_player_data::{ChatSearch, FakePlayerInfo};
 use data::model::components::space::{Collision, Position};
@@ -698,6 +699,10 @@ pub(crate) fn manage_chat(world: &mut World, player: i32, fpc_name: &str, messag
 }
 
 /// `Rnd.nextBoolean() ? a : Rnd.nextBoolean() ? b : c`.
+#[expect(
+    clippy::same_functions_in_if_condition,
+    reason = "every test is a fresh roll"
+)]
 fn pick3<'a>(world: &World, a: &'a str, b: &'a str, c: &'a str) -> &'a str {
     if world.draw(2) == 0 {
         a
@@ -768,7 +773,7 @@ pub(crate) fn manage_response(world: &mut World, player: i32, fpc_name: &str, me
         .map(|row| row.answers.clone())
         .collect();
     for answers in rows {
-        let pick = world.draw(answers.len() as i32) as usize;
+        let pick = world.draw(answers.len() as i32).to_usize();
         if let Some(answer) = answers.get(pick) {
             send_chat(world, player, fpc_name, answer);
         }

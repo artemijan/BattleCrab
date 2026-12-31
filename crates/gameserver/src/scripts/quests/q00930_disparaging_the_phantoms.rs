@@ -125,11 +125,12 @@ impl QuestScript for Q00930DisparagingThePhantoms {
             return;
         }
         if !VIPE.contains(&ctx.npc_id) {
-            let called = if ctx.roll(100) < 25 {
-                VIPER
-            } else if ctx.roll(100) < 25 {
-                VIPER_CHERKIA
-            } else {
+            // A chance for each in turn: the second rolls only when the first
+            // failed.
+            let Some(called) = [VIPER, VIPER_CHERKIA]
+                .into_iter()
+                .find(|_| ctx.roll(100) < 25)
+            else {
                 return;
             };
             kills::call_avenger(ctx, called);

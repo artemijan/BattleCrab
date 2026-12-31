@@ -107,6 +107,11 @@ impl Mailer {
     }
 
     /// Mails `link` to the owner of `login`.
+    ///
+    /// # Errors
+    ///
+    /// When the message cannot be built, as with a bad address, or the mail server
+    /// does not take it.
     pub async fn send(
         &self,
         mail: LinkMail,

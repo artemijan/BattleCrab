@@ -306,14 +306,14 @@ fn opening_the_board_creates_the_channels_room() {
     let mut rxs = channel_and_a_solo_player(&mut world);
 
     // A channelled non-CC-leader may not use the matching screen.
-    on_packet(&mut world, 3, party_match_config());
+    on_packet(&mut world, 3, &party_match_config());
     assert!(has_sm(
         &drain(&mut rxs[2]),
         sm_ids::THE_COMMAND_CHANNEL_AFFILIATED_PARTY_S_PARTY_MEMBER_CANNOT_USE_THE_MATCHING_SCREEN
     ));
 
     // The CC leader opening the board creates the MPCC room.
-    on_packet(&mut world, 1, party_match_config());
+    on_packet(&mut world, 1, &party_match_config());
     let leader_pkts = drain(&mut rxs[0]);
     assert!(has_sm(
         &leader_pkts,
@@ -351,7 +351,7 @@ fn opening_the_board_creates_the_channels_room() {
     on_packet(
         &mut world,
         5,
-        ex_packet(cp::ex_opcodes::REQUEST_EX_LIST_MPCC_WAITING, &{
+        &ex_packet(cp::ex_opcodes::REQUEST_EX_LIST_MPCC_WAITING, &{
             let mut w = PacketWriter::new();
             w.write_i32(1); // page
             w.write_i32(leader_location);
@@ -371,7 +371,7 @@ fn opening_the_board_creates_the_channels_room() {
 fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
     let (mut world, ..) = test_world();
     let mut rxs = channel_and_a_solo_player(&mut world);
-    on_packet(&mut world, 1, party_match_config());
+    on_packet(&mut world, 1, &party_match_config());
     drain(&mut rxs[0]);
     let room_id = world.matching_rooms.room_id_of(3001).expect("room exists");
 

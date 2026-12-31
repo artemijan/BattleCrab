@@ -102,6 +102,10 @@ impl App {
     /// Why this server must not run in production: the captcha or email does not
     /// work, and nobody said it should be off. `main` asks in release builds; a
     /// debug build runs without either.
+    ///
+    /// # Errors
+    ///
+    /// What is missing, and how to set it or turn it off.
     pub fn check_services(&self) -> Result<(), String> {
         let mut problems = Vec::new();
         if !self.turnstile.is_enabled() && !self.config.captcha_off {
@@ -130,6 +134,7 @@ impl App {
     }
 
     /// Replace log search — for tests pointing it at a scratch directory.
+    #[must_use]
     pub fn with_log_search(mut self, log_search: Option<Arc<crate::logsearch::LogSearch>>) -> Self {
         self.log_search = log_search;
         self
@@ -137,6 +142,7 @@ impl App {
 
     /// Attach a running monitor. Separate from [`App::new`] because opening
     /// `metrics.db` is async and optional.
+    #[must_use]
     pub fn with_monitor(mut self, monitor: Option<Arc<crate::monitor::Monitor>>) -> Self {
         self.monitor = monitor;
         self

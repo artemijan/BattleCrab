@@ -13,6 +13,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
+use commons::unsigned::ToUnsigned;
 use data::zone_data::ZoneKind;
 use std::fmt::Write as _;
 
@@ -179,7 +180,7 @@ pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32
         return;
     }
     let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
+        world.roll_index(64)
     } else {
         0
     };
@@ -667,7 +668,7 @@ fn send_shutdown_form(world: &World, client_id: u32) {
 /// it; one started in the same tick for the same length keeps the chain it
 /// already has rather than running two.
 pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
-    let secs = seconds.max(0) as u64;
+    let secs = seconds.to_u64();
     let deadline = world.tick + secs * 10;
     let same_chain = world.pending_shutdown.is_some_and(|(d, _)| d == deadline);
     world.pending_shutdown = Some((deadline, restart));

@@ -21,7 +21,8 @@ pub struct Account {
     /// The fingerprint of the servers' key.
     pub server_key: String,
     pub server_id: u8,
-    pub account: String,
+    /// The account's login.
+    pub name: String,
     pub password: String,
 }
 
@@ -77,7 +78,7 @@ impl Lobby {
         };
         let mut w = PacketWriter::new();
         w.write_u8(0x2B);
-        w.write_string(&a.account.to_lowercase());
+        w.write_string(&a.name.to_lowercase());
         w.write_i32(po2);
         w.write_i32(po1);
         w.write_i32(lo1);
@@ -178,16 +179,16 @@ impl Lobby {
 
 /// Returns the game server's address and (loginOk1, loginOk2, playOk1, playOk2).
 async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String> {
-    let stream = tls::connect(t.login, &t.server_key)
-        .await
-        .map_err(|e| format!("login connect: {e}"))?;
-    let (mut read, mut write) = tokio::io::split(stream);
     async fn recv(r: &mut Reader) -> Result<Vec<u8>, String> {
         let frame = read_frame(r, 8192).await.map_err(|e| e.to_string())?;
         frame.ok_or("login connection closed".to_string())
     }
 
-    send(&mut write, &auth_login(&t.account, &t.password)).await?;
+    let stream = tls::connect(t.login, &t.server_key)
+        .await
+        .map_err(|e| format!("login connect: {e}"))?;
+    let (mut read, mut write) = tokio::io::split(stream);
+    send(&mut write, &auth_login(&t.name, &t.password)).await?;
     let reply = recv(&mut read).await?;
     if reply[0] != 0x03 {
         return Err(format!("login refused: {reply:02x?}"));
@@ -235,7 +236,7 @@ fn server_address(list: &[u8], id: u8) -> Result<SocketAddr, String> {
     for row in rows.as_chunks::<21>().0.iter().take(count) {
         if row[0] == id {
             let ip: [u8; 4] = row[1..5].try_into().unwrap();
-            let port = i32::from_le_bytes(row[5..9].try_into().unwrap());
+            let port = u32::from_le_bytes(row[5..9].try_into().unwrap());
             return Ok((ip, port as u16).into());
         }
     }

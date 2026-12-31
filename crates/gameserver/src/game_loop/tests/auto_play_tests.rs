@@ -412,8 +412,8 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
 /// `HP_RECOVER` skill is on the page, so a shot cannot be chosen.
 #[test]
 fn the_potion_page_is_one_slot() {
-    let (mut world, _rx) = use_world();
     const POTION_2: i32 = 1539;
+    let (mut world, _rx) = use_world();
     let mut t = world.data.item_data.get(POTION).unwrap().clone();
     t.item_id = POTION_2;
     world.data.item_data.insert_for_test(t);

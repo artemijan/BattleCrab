@@ -14,6 +14,7 @@
 
 use crate::game_loop::npc::relocate_npc;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use data::model::game_time::is_night_at;
 use data::model::npc::{Npc, NpcAi, NpcIntention};
 
@@ -121,7 +122,7 @@ fn drill(ctx: &mut QuestCtx, npc: i32, which: i32, first: bool) {
     if !at_ease(ctx, npc) {
         return;
     }
-    let (right, wrong, times, pause) = DRILLS[which as usize];
+    let (right, wrong, times, pause) = DRILLS[which.to_usize()];
     let gesture = match ctx.npc_var_int_of(npc, CLUMSY) {
         0 => right,
         _ => wrong,
@@ -391,7 +392,7 @@ impl QuestScript for SelMahum {
             DRILL => {
                 let which = ctx.roll(6);
                 if at_ease(ctx, npc)
-                    && let Some(&gesture) = CHIEFS_GESTURES.get(which as usize)
+                    && let Some(&gesture) = CHIEFS_GESTURES.get(which.to_usize())
                 {
                     ctx.npc_social_action(npc, gesture);
                     for soldier in comrades(ctx, &SOLDIERS, DRILL_RANGE) {
@@ -405,7 +406,7 @@ impl QuestScript for SelMahum {
                 ctx.npc_enable_core_ai(npc);
             }
             "FIRE" => {
-                let next = 30_000 + ctx.roll(5000) as u64;
+                let next = 30_000 + ctx.roll(5000).to_u64();
                 ctx.add_timer("FIRE", next, npc, 0);
                 let night = is_night_at(ctx.world.now_millis());
                 if ctx.roll(if night { 2 } else { 4 }) == 0 {

@@ -142,7 +142,10 @@ impl QuestScript for Q10544SeekerSupplies {
                 Some(event.to_string())
             }
             "32166-02.html" if ctx.is_cond(4) => {
-                if let Some(&(_, cond, _)) = MASTERS.get(ctx.player_race() as usize) {
+                if let Some(&(_, cond, _)) = usize::try_from(ctx.player_race())
+                    .ok()
+                    .and_then(|race| MASTERS.get(race))
+                {
                     ctx.set_cond(cond, true);
                 }
                 ctx.give_items(ACCESSORY_SUPPLY_BOX, 1);
@@ -196,7 +199,7 @@ impl QuestScript for Q10544SeekerSupplies {
                 .iter()
                 .position(|&(npc, c, _)| npc == ctx.npc_id && c == cond)
             {
-                html = if ctx.player_race() as usize == race {
+                html = if usize::try_from(ctx.player_race()) == Ok(race) {
                     Self::named(ctx, "32153-01.html")
                 } else {
                     MASTERS[race].2.to_string()

@@ -8,6 +8,7 @@
 
 use commons::config::{IniSection, PropertiesParser};
 use commons::ini_settings;
+use commons::unsigned::ToUnsigned;
 
 pub const ONLINE_INFO_CONFIG_FILE: &str = "config/Custom/OnlineInfo.ini";
 pub const PRIVATE_STORE_RANGE_CONFIG_FILE: &str = "config/Custom/PrivateStoreRange.ini";
@@ -111,6 +112,10 @@ ini_settings!(BankingConfig, "config/Custom/Banking.ini", {
 /// Every flag ships `false` on this dist, so the whole feature is off; only
 /// the spawn arm is ported (the defeat arm waits until a flag needs it).
 #[derive(Debug, Clone, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of BossAnnouncements.ini"
+)]
 pub struct BossAnnouncementsConfig {
     pub raidboss_spawn: bool,
     pub raidboss_defeat: bool,
@@ -145,6 +150,10 @@ impl IniSection for BossAnnouncementsConfig {
 /// `Custom/OnlineInfo.ini` + `Custom/PrivateStoreRange.ini` +
 /// `Custom/WalkerBotProtection.ini` — one key each.
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of the small Custom/*.ini files"
+)]
 pub struct CustomMiscConfig {
     /// `EnableOnlineCommand` — the `.online` player count.
     pub online_command: bool,
@@ -337,7 +346,7 @@ impl CustomMiscConfig {
             walker_protection: walker.get_bool("L2WalkerProtection", d.walker_protection),
             buffer_max_schemes: buffer
                 .get_int("BufferMaxSchemesPerChar", d.buffer_max_schemes as i32)
-                .max(0) as usize,
+                .to_usize(),
             buffer_item_id: buffer.get_int("BufferItemId", d.buffer_item_id),
             buffer_static_cost_per_buff: buffer
                 .get_int("BufferStaticCostPerBuff", d.buffer_static_cost_per_buff),
@@ -420,12 +429,15 @@ impl CustomMiscConfig {
 
 /// `FactionSystemConfig`'s `"x,y,z[,heading]"` split. A missing or unparsable
 /// value keeps the default (Java would throw at load); a missing heading is 0.
-fn location(raw: &str, d: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
-    let parts: Vec<Option<i32>> = raw.split(',').map(|v| v.trim().parse().ok()).collect();
+fn location(raw: &str, default: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
+    let parts: Vec<Option<i32>> = raw
+        .split(',')
+        .map(|part| part.trim().parse().ok())
+        .collect();
     match parts.as_slice() {
         [Some(x), Some(y), Some(z)] => (*x, *y, *z, 0),
-        [Some(x), Some(y), Some(z), Some(h), ..] => (*x, *y, *z, *h),
-        _ => d,
+        [Some(x), Some(y), Some(z), Some(heading), ..] => (*x, *y, *z, *heading),
+        _ => default,
     }
 }
 

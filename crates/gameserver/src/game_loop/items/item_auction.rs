@@ -9,6 +9,7 @@ use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::time::MILLIS_PER_MINUTE;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::npc::Npc;
 use tracing::{error, info};
@@ -260,24 +261,29 @@ pub(crate) fn run_state_task(world: &mut World, auction_id: i32) {
 /// at the new end time, returning `true`. Inert until bidding (slice 3) sets a
 /// non-`Initial` extend state.
 fn reschedule_for_extend(world: &mut World, auction_id: i32) -> bool {
-    use data::model::item_auction::ExtendState::*;
+    use data::model::item_auction::ExtendState;
+
     let Some(a) = world.item_auctions.auctions.get_mut(&auction_id) else {
         return false;
     };
     let advance = match a.extend_state {
-        Initial => false,
-        ExtendBy5Min => a.scheduled_extend_state == Initial,
-        ExtendBy3Min => a.scheduled_extend_state != ExtendBy3Min,
-        ExtendByConfigPhaseA => a.scheduled_extend_state != ExtendByConfigPhaseB,
-        ExtendByConfigPhaseB => a.scheduled_extend_state != ExtendByConfigPhaseA,
+        ExtendState::Initial => false,
+        ExtendState::ExtendBy5Min => a.scheduled_extend_state == ExtendState::Initial,
+        ExtendState::ExtendBy3Min => a.scheduled_extend_state != ExtendState::ExtendBy3Min,
+        ExtendState::ExtendByConfigPhaseA => {
+            a.scheduled_extend_state != ExtendState::ExtendByConfigPhaseB
+        }
+        ExtendState::ExtendByConfigPhaseB => {
+            a.scheduled_extend_state != ExtendState::ExtendByConfigPhaseA
+        }
     };
     if !advance {
         return false;
     }
     // Mirror Java: the scheduled state chases the actual one, then re-arm.
     a.scheduled_extend_state = match a.extend_state {
-        ExtendByConfigPhaseA => ExtendByConfigPhaseB,
-        ExtendByConfigPhaseB => ExtendByConfigPhaseA,
+        ExtendState::ExtendByConfigPhaseA => ExtendState::ExtendByConfigPhaseB,
+        ExtendState::ExtendByConfigPhaseB => ExtendState::ExtendByConfigPhaseA,
         other => other,
     };
     let end = a.ending_time;
@@ -365,7 +371,7 @@ fn create_auction(world: &mut World, instance_id: i32, after: i64) -> i32 {
         return world.item_auctions.alloc_auction_id();
     };
     let sched = cfg.schedule;
-    let item = &cfg.items[world.draw(cfg.items.len() as i32) as usize];
+    let item = &cfg.items[world.draw(cfg.items.len() as i32).to_usize()];
     let (auction_item_id, length_min) = (item.auction_item_id, item.auction_length_min);
 
     let starting_time = data::model::item_auction::next_date(

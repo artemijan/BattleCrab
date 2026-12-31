@@ -98,6 +98,10 @@ impl QuestScript for Baium {
                 None
             }
             // The vortex's static lore page.
+            #[expect(
+                clippy::case_sensitive_file_extension_comparisons,
+                reason = "our own page names are lower case"
+            )]
             e if e.ends_with(".html") => Some(e.to_string()),
             _ => None,
         }

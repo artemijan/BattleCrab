@@ -2,6 +2,7 @@
 //! list them.
 
 use crate::xml;
+use commons::unsigned::ToUnsigned;
 use quick_xml::events::Event;
 
 /// Java's array of `Config.PLAYER_MAXIMUM_LEVEL` slots, each 1.0 until a row
@@ -19,7 +20,7 @@ impl LevelTable {
         element: &str,
         player_maximum_level: i32,
     ) -> Self {
-        let mut slots = vec![1.0; player_maximum_level.max(1) as usize];
+        let mut slots = vec![1.0; player_maximum_level.max(1).to_usize()];
         for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
@@ -32,7 +33,7 @@ impl LevelTable {
                 continue;
             };
             if (0..player_maximum_level).contains(&level) {
-                slots[level as usize] = val;
+                slots[level.to_usize()] = val;
             }
         }
         let table = Self(slots);
@@ -47,7 +48,7 @@ impl LevelTable {
 
     /// The value of `level`; at or past the bound, the last slot's.
     pub(crate) fn at(&self, level: i32) -> f64 {
-        self.0[(level.max(0) as usize).min(self.last())]
+        self.0[level.to_usize().min(self.last())]
     }
 
     /// The highest level with a slot.
@@ -57,7 +58,7 @@ impl LevelTable {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn set(&mut self, level: i32, val: f64) {
-        let level = level.max(0) as usize;
+        let level = level.to_usize();
         if self.0.len() <= level {
             self.0.resize(level + 1, 1.0);
         }

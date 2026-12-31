@@ -76,6 +76,7 @@ impl QuestScript for Q00040ASpecialOrder {
         if ctx.is_completed() && ctx.npc_id == HELVETIA {
             return Some(ctx.already_completed_html());
         }
+        #[expect(clippy::match_same_arms, reason = "one row per step and npc")]
         let page = match (ctx.npc_id, ctx.cond()) {
             (HELVETIA, _) if ctx.is_created() => "30081-01.htm",
             (HELVETIA, 1) if ctx.is_started() => "30081-03.html",

@@ -40,31 +40,31 @@ const MERCHANTS: [i32; 21] = [
 /// The last two hours before the rebels come take no more names.
 const REBELS_NEAR_SECS: i32 = 7200;
 
-fn siege_page(n: i32) -> Option<String> {
-    Some(format!("FortressSiegeManager-{n:02}.html"))
+fn siege_page(n: i32) -> String {
+    format!("FortressSiegeManager-{n:02}.html")
 }
 
 fn with_owner(ctx: &QuestCtx, n: i32) -> Option<String> {
     let owner = npc_fort(ctx)?.owner_id;
     let name = clans::clan_name_or_empty(ctx.world, owner);
-    Some(ctx.get_htm(&siege_page(n)?).replace("%clanName%", &name))
+    Some(ctx.get_htm(&siege_page(n)).replace("%clanName%", &name))
 }
 
 fn register(ctx: &mut QuestCtx) -> Option<String> {
     let player = ctx.player;
     let clan_id = clans::clan_of_or_zero(ctx.world, player);
     let Some(clan) = ctx.world.clans.get(&clan_id) else {
-        return siege_page(2);
+        return Some(siege_page(2));
     };
     if owns_fort_of_npc(ctx) {
         return with_owner(ctx, 12);
     }
     if !ctx.has_clan_privilege(CS_MANAGE_SIEGE) {
-        return siege_page(10);
+        return Some(siege_page(10));
     }
     let rules = &ctx.world.data.fort_siege;
     if clan.level < rules.siege_clan_min_level {
-        return siege_page(4);
+        return Some(siege_page(4));
     }
     let fort = npc_fort(ctx)?;
     let (fort_id, state) = (fort.id, fort.state);
@@ -73,17 +73,17 @@ fn register(ctx: &mut QuestCtx) -> Option<String> {
             .and_then(|p| ctx.world.data.zone_data.nearest_castle_at(p.x, p.y, p.z));
         if here == Some(clan.castle_id) {
             if state == STATE_CONTRACTED {
-                return siege_page(18);
+                return Some(siege_page(18));
             }
         } else if rules.just_to_territory {
-            return siege_page(17);
+            return Some(siege_page(17));
         }
     }
     let left = fort::seconds_till_rebels(ctx.world, fort_id);
     if left > 0 && left <= REBELS_NEAR_SECS {
-        return siege_page(19);
+        return Some(siege_page(19));
     }
-    siege_page(match fort::register(ctx.world, player, fort_id, true) {
+    let answer = match fort::register(ctx.world, player, fort_id, true) {
         Registration::NoClan => 2,
         Registration::NotEnoughAdena => 3,
         Registration::Full => 7,
@@ -97,19 +97,20 @@ fn register(ctx: &mut QuestCtx) -> Option<String> {
             );
             5
         }
-    })
+    };
+    Some(siege_page(answer))
 }
 
 fn cancel(ctx: &mut QuestCtx) -> Option<String> {
     let clan_id = clans::clan_of_or_zero(ctx.world, ctx.player);
     if clan_id == 0 {
-        return siege_page(2);
+        return Some(siege_page(2));
     }
     if owns_fort_of_npc(ctx) {
         return with_owner(ctx, 12);
     }
     if !ctx.has_clan_privilege(CS_MANAGE_SIEGE) {
-        return siege_page(10);
+        return Some(siege_page(10));
     }
     let fort_id = fort_id(ctx)?;
     let registered = ctx
@@ -118,10 +119,10 @@ fn cancel(ctx: &mut QuestCtx) -> Option<String> {
         .get(&fort_id)
         .is_some_and(|s| s.is_attacker(clan_id));
     if !registered {
-        return siege_page(9);
+        return Some(siege_page(9));
     }
     fort::remove_attacker(ctx.world, fort_id, clan_id);
-    siege_page(8)
+    Some(siege_page(8))
 }
 
 impl QuestScript for FortressSiegeManager {
@@ -170,7 +171,7 @@ impl QuestScript for FortressSiegeManager {
                     .sieges
                     .get(&fort_id(ctx)?)
                     .is_some_and(data::model::siege::Siege::has_attackers);
-                siege_page(if attacked { 21 } else { 20 })
+                Some(siege_page(if attacked { 21 } else { 20 }))
             }
             _ => None,
         }
@@ -217,7 +218,7 @@ impl QuestScript for FortressArcherCaptain {
         None
     }
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        page_by(owns_fort_of_npc(ctx), ARCHER_CAPTAIN_PAGES)
+        Some(page_by(owns_fort_of_npc(ctx), ARCHER_CAPTAIN_PAGES))
     }
 }
 
@@ -262,7 +263,7 @@ impl QuestScript for SupportUnitCaptain {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        page_by(owns_fort_of_npc(ctx), UNIT_CAPTAIN_PAGES)
+        Some(page_by(owns_fort_of_npc(ctx), UNIT_CAPTAIN_PAGES))
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

@@ -11,6 +11,7 @@
 //! them unchecked; a level past the table throws there, and answers 0 here.
 
 use crate::xml;
+use commons::unsigned::ToUnsigned;
 use quick_xml::events::Event;
 use tracing::info;
 
@@ -56,9 +57,10 @@ impl ClanLevelData {
                         continue;
                     }
                     d.max_level = d.max_level.max(level);
-                    d.exp[level as usize] = exp;
-                    d.common_members[level as usize] = common;
-                    d.elite_members[level as usize] = elite;
+                    let row = level.to_usize();
+                    d.exp[row] = exp;
+                    d.common_members[row] = common;
+                    d.elite_members[row] = elite;
                 }
                 _ => {}
             }
@@ -105,7 +107,7 @@ impl ClanLevelData {
         } else {
             self.elite_member_limit(level)
         };
-        limit.max(0) as usize
+        limit.to_usize()
     }
 
     /// Java `getMaxLevel()`.

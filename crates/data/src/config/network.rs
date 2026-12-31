@@ -7,6 +7,7 @@
 //! `AutoReading` (its read-scheduling switch).
 
 use commons::config::{IniSection, PropertiesParser};
+use commons::unsigned::ToUnsigned;
 
 #[derive(Debug, Clone)]
 pub struct NetworkConfig {
@@ -37,7 +38,7 @@ impl IniSection for NetworkConfig {
             drop_packets: p.get_bool("DropPackets", d.drop_packets),
             drop_packet_threshold: p
                 .get_int("DropPacketThreshold", d.drop_packet_threshold as i32)
-                .max(0) as usize,
+                .to_usize(),
         }
     }
 }

@@ -239,7 +239,14 @@ pub(super) fn by_the_soldier(size: i32) -> (World, i32, Vec<Outbox>) {
     let soldier = beside(&mut world, SOLDIER);
     let (x, y, z) = at(&world, PLAYER);
     for i in 1..size {
-        rxs.push(ingame_player(&mut world, 1 + i as u32, PLAYER + i, x, y, z));
+        rxs.push(ingame_player(
+            &mut world,
+            1 + i.cast_unsigned(),
+            PLAYER + i,
+            x,
+            y,
+            z,
+        ));
         set_level(&mut world, PLAYER + i, 84);
     }
     (world, soldier, rxs)

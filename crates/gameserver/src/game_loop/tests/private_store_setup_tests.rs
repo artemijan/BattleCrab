@@ -18,7 +18,7 @@ fn shopkeeper() -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn selling(count: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = shopkeeper();
     let crystal = item_oid(&world, OWNER, 1458);
-    on_packet(&mut world, 1, sell_list(&[(crystal, count, 100)]));
+    on_packet(&mut world, 1, &sell_list(&[(crystal, count, 100)]));
     (world, rx)
 }
 
@@ -51,7 +51,7 @@ fn sell_items(world: &World) -> usize {
 #[test]
 fn only_the_action_and_the_buy_packet_start_managing() {
     let (mut world, mut rx) = shopkeeper();
-    on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_SELL]);
+    on_packet(&mut world, 1, &[cop::REQUEST_PRIVATE_STORE_MANAGE_SELL]);
     assert_eq!(store_type(&world), 0);
     commons::assert_empty!(drain(&mut rx));
 
@@ -64,7 +64,7 @@ fn only_the_action_and_the_buy_packet_start_managing() {
     );
 
     let (mut world, _rx) = shopkeeper();
-    on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_BUY]);
+    on_packet(&mut world, 1, &[cop::REQUEST_PRIVATE_STORE_MANAGE_BUY]);
     assert_eq!(store_type(&world), 4, "BUY_MANAGE");
 }
 
@@ -85,7 +85,7 @@ fn a_malformed_sell_list_resets_the_store_type() {
     drain(&mut rx);
     let mut body = sell_list(&[(item_oid(&world, OWNER, 1458), 4, 100)]);
     body.push(0); // a byte past the lines
-    on_packet(&mut world, 1, body);
+    on_packet(&mut world, 1, &body);
     assert!(has_sm(&drain(&mut rx), sm_ids::INCORRECT_ITEM_COUNT));
     assert_eq!(store_type(&world), 0);
 }
@@ -102,7 +102,7 @@ fn an_over_priced_sell_line_is_an_out_of_pocket_message() {
     let (mut world, mut rx) = shopkeeper();
     let crystal = item_oid(&world, OWNER, 1458);
     let price = world.cfg.character.max_adena / 2 + 1;
-    on_packet(&mut world, 1, sell_list(&[(crystal, 2, price)]));
+    on_packet(&mut world, 1, &sell_list(&[(crystal, 2, price)]));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_HAVE_EXCEEDED_YOUR_OUT_OF_POCKET_ADENA_LIMIT
@@ -118,7 +118,7 @@ fn an_over_priced_sell_line_is_an_out_of_pocket_message() {
 fn quitting_keeps_the_list_until_the_action_clears_it() {
     let (mut world, _rx) = selling(4);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_QUIT_SELL]);
+    on_packet(&mut world, 1, &[cop::REQUEST_PRIVATE_STORE_QUIT_SELL]);
     assert_eq!(store_type(&world), 0);
     assert_eq!(sell_items(&world), 1, "the sell list outlives the store");
 
@@ -135,7 +135,7 @@ fn a_store_in_combat_is_refused_with_the_window_again() {
     let (mut world, mut rx) = shopkeeper();
     crate::game_loop::combat::refresh_attack_stance(&mut world, OWNER);
     let crystal = item_oid(&world, OWNER, 1458);
-    on_packet(&mut world, 1, sell_list(&[(crystal, 4, 100)]));
+    on_packet(&mut world, 1, &sell_list(&[(crystal, 4, 100)]));
     let out = drain(&mut rx);
     assert!(has_sm(
         &out,
@@ -165,7 +165,7 @@ fn a_slot_overflow_clears_the_wanted_list() {
         },
     );
     let lines: Vec<(i32, i64, i64)> = (0..20).map(|_| (1458, 1, 1)).collect();
-    on_packet(&mut world, 1, buy_store_packet(&lines));
+    on_packet(&mut world, 1, &buy_store_packet(&lines));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED
@@ -192,7 +192,7 @@ fn the_dead_and_those_playing_dead_open_no_store() {
         }
         private_store::handle_store_action(&mut world, 1, 1);
         assert_eq!(store_type(&world), 0, "sell window, feigning: {feigning}");
-        on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_BUY]);
+        on_packet(&mut world, 1, &[cop::REQUEST_PRIVATE_STORE_MANAGE_BUY]);
         assert_eq!(store_type(&world), 0, "buy window, feigning: {feigning}");
     }
 }

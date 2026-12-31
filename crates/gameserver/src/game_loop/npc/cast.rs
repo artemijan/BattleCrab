@@ -19,6 +19,7 @@
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 
 use crate::game_loop::net::broadcast;
@@ -424,7 +425,7 @@ fn pick(
     if bucket.is_empty() {
         return None;
     }
-    let (id, level) = bucket[world.draw(bucket.len() as i32) as usize];
+    let (id, level) = bucket[world.draw(bucket.len() as i32).to_usize()];
     let skill = world.data.skill_data.get(id, level)?;
     check_use_conditions(world, npc_oid, skill).then(|| skill.clone())
 }
@@ -861,7 +862,7 @@ fn skill_target_reconsider(
 fn pick_random(world: &World, candidates: &[i32]) -> Option<i32> {
     match candidates.len() {
         0 => None,
-        n => Some(candidates[world.draw(n as i32) as usize]),
+        n => Some(candidates[world.draw(n as i32).to_usize()]),
     }
 }
 

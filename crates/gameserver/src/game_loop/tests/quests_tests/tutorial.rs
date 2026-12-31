@@ -72,7 +72,7 @@ fn the_chat_window_button_finishes_the_intro() {
     on_packet(
         &mut world,
         1,
-        tutorial_packet(
+        &tutorial_packet(
             cp::opcodes::REQUEST_TUTORIAL_PASS_CMD_TO_SERVER,
             "chat_window",
         ),
@@ -117,7 +117,7 @@ fn a_tutorial_link_click_is_not_a_bypass_event() {
     on_packet(
         &mut world,
         1,
-        tutorial_packet(cp::opcodes::REQUEST_TUTORIAL_LINK_HTML, "chat_window"),
+        &tutorial_packet(cp::opcodes::REQUEST_TUTORIAL_LINK_HTML, "chat_window"),
     );
     advance_ticks(&mut world, STEP_TICKS);
     commons::assert_empty!(drain(&mut rx));
@@ -134,7 +134,7 @@ fn a_tutorial_link_click_is_not_a_bypass_event() {
     on_packet(
         &mut world,
         1,
-        tutorial_packet(cp::opcodes::REQUEST_TUTORIAL_LINK_HTML, "tutorial_close"),
+        &tutorial_packet(cp::opcodes::REQUEST_TUTORIAL_LINK_HTML, "tutorial_close"),
     );
     assert!(
         drain(&mut rx)

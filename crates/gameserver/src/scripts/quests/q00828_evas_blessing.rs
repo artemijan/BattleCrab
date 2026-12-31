@@ -122,7 +122,7 @@ impl QuestScript for Q00828EvasBlessing {
             kills::count_in_memo(ctx, 20);
         }
         ctx.retarget(rescuer);
-        let line = CAPTIVES_TEXT[ctx.roll(3) as usize];
+        let line = *ctx.pick(&CAPTIVES_TEXT);
         ctx.npc_say(line);
         ctx.delete_npc();
         Some(format!("captive-0{}.html", 1 + ctx.roll(3)))

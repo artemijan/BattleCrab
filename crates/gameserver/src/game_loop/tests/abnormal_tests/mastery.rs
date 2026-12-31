@@ -19,6 +19,7 @@ use super::*;
 fn skill_mastery_rolls_a_continuous_chance_off_the_stat_it_names() {
     use data::model::components::stats::{BaseStats, StatModifiers};
     use data::model::stats::BaseStat;
+    const RATE: f64 = 10.0;
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     // `calcSkillMastery` draws `roll_f64() * 100`, and `roll_f64` quantizes a
@@ -45,7 +46,6 @@ fn skill_mastery_rolls_a_continuous_chance_off_the_stat_it_names() {
     world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
     let base = world.comp_mut::<BaseStats>(CASTER);
     (base.int_, base.dex) = (99, 1);
-    const RATE: f64 = 10.0;
     let int_chance = world.data.stat_bonus.bonus(BaseStat::Int, 99) * RATE;
     let dex_chance = world.data.stat_bonus.bonus(BaseStat::Dex, 1) * RATE;
     assert!(

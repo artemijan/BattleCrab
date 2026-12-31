@@ -109,7 +109,10 @@ pub(crate) fn read_required(what: &str, root: &str, file: &str) -> String {
     let full_path = format!("{root}{file}");
     std::fs::read_to_string(&full_path).unwrap_or_else(|e| {
         let cwd = std::env::current_dir().unwrap();
-        panic!("{what}: cannot read {full_path}: {e}, CWD: {cwd:?}")
+        panic!(
+            "{what}: cannot read {full_path}: {e}, CWD: {}",
+            cwd.display()
+        )
     })
 }
 

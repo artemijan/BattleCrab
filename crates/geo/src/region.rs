@@ -59,6 +59,11 @@ pub struct Region {
 }
 
 impl Region {
+    /// The region of a `.l2j` file, mapped into memory.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be opened or mapped, or is not a whole `.l2j` image.
     pub fn load(path: &Path) -> io::Result<Self> {
         let file = File::open(path)?;
         // SAFETY: the geodata files are opened read-only and never truncated
@@ -68,6 +73,10 @@ impl Region {
     }
 
     /// Build a region from an in-memory `.l2j` image (tests, editor).
+    ///
+    /// # Errors
+    ///
+    /// When the bytes are not a whole `.l2j` image.
     pub fn from_owned(data: Vec<u8>) -> io::Result<Self> {
         Self::from_bytes(Bytes::Owned(data))
     }
@@ -116,7 +125,8 @@ impl Region {
     /// Java `Region.getBlock`'s index into `_blocks`.
     fn block_index(geo_x: i32, geo_y: i32) -> usize {
         ((((geo_x / BLOCK_CELLS_X) % REGION_BLOCKS_X) * REGION_BLOCKS_Y)
-            + ((geo_y / BLOCK_CELLS_Y) % REGION_BLOCKS_Y)) as usize
+            + ((geo_y / BLOCK_CELLS_Y) % REGION_BLOCKS_Y))
+            .cast_unsigned() as usize
     }
 
     /// Java `Region.getBlock` index → this region's byte offset of the block.
@@ -126,7 +136,7 @@ impl Region {
 
     /// Cell index inside a block (Java: `(geoX % 8) * 8 + geoY % 8`).
     fn cell_index(geo_x: i32, geo_y: i32) -> usize {
-        ((geo_x % BLOCK_CELLS_X) * BLOCK_CELLS_Y + (geo_y % BLOCK_CELLS_Y)) as usize
+        ((geo_x % BLOCK_CELLS_X) * BLOCK_CELLS_Y + (geo_y % BLOCK_CELLS_Y)).cast_unsigned() as usize
     }
 
     /// Byte offset of a multilayer cell's layer-count byte, walking the
@@ -324,6 +334,10 @@ impl Region {
     /// cells are open in every direction and cannot express a cleared bit).
     /// Untouched blocks are copied verbatim, so an unedited region round-trips
     /// byte for byte.
+    ///
+    /// # Errors
+    ///
+    /// When `out` refuses the bytes.
     pub fn write_to(
         &self,
         out: &mut impl Write,
@@ -451,7 +465,7 @@ fn with_nswe(cell: i16, nswe: u8) -> i16 {
 
 /// Low 4 bits of a complex/multilayer cell short: NSWE mask.
 fn cell_nswe(data: i16) -> u8 {
-    (data & 0x000F) as u8
+    (data & 0x000F).cast_unsigned() as u8
 }
 
 /// Bits 4..15, arithmetic-shifted: height in world units (Java

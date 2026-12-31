@@ -13,6 +13,7 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::social::PartyRef;
 use data::model::party::LootChangeRequest;
 use data::model::party::LootRule;
@@ -212,7 +213,7 @@ fn actual_looter(
         if eligible.is_empty() {
             return player;
         }
-        eligible[world.roll(eligible.len() as i32) as usize]
+        *world.pick(&eligible)
     } else {
         // `getCheckedNextLooter`: advance the cursor over the member list,
         // skipping members out of range or out of room.
@@ -263,9 +264,9 @@ pub(crate) fn distribute_item(
         }
         let n = in_range.len();
         let base_share = count / n as i64;
-        let remainder = (count % n as i64) as usize;
+        let remainder = (count % n as i64).to_usize();
         let first = if remainder > 0 {
-            world.roll(n as i32) as usize
+            world.roll_index(n)
         } else {
             0
         };

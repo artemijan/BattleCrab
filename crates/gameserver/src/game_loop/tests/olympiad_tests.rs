@@ -444,7 +444,7 @@ fn weekly_change_adds_points_and_resets_matches() {
 /// Queue `count` online players (object ids 1000..) into the non-class list.
 fn queue_online(world: &mut World, count: i32) {
     for oid in 1000..1000 + count {
-        let _ = ingame_player(world, oid as u32, oid, 0, 0, 0);
+        let _ = ingame_player(world, oid.cast_unsigned(), oid, 0, 0, 0);
         world.olympiad.non_class_registers.insert(oid);
     }
 }
@@ -502,8 +502,8 @@ fn stage_match(
     pts_b: i32,
 ) -> UnboundedReceiver<bytes::Bytes> {
     use data::model::olympiad::{MatchState, NobleStats};
-    let rx_a = ingame_player(world, a as u32, a, 500, 500, 0);
-    let _rb = ingame_player(world, b as u32, b, 600, 600, 0);
+    let rx_a = ingame_player(world, a.cast_unsigned(), a, 500, 500, 0);
+    let _rb = ingame_player(world, b.cast_unsigned(), b, 600, 600, 0);
     for (oid, pts, name) in [(a, pts_a, "A"), (b, pts_b, "B")] {
         let mut n = NobleStats::fresh(2, name.into(), DEFAULT_POINTS);
         n.points = pts;
@@ -674,7 +674,7 @@ fn heroes_persist_and_apply_on_login() {
     // Boot-load an existing hero crowned twice before.
     olympiad::apply_heroes_loaded(
         &mut world,
-        vec![HeroRow {
+        &[HeroRow {
             char_id: 100,
             class_id: 88,
             count: 2,
@@ -1416,9 +1416,9 @@ fn a_raid_kill_reaches_a_nobles_hero_diary() {
     t.raid_points = 100.0;
     world.data.npc_data.insert_for_test(t);
 
-    for (noble, oid) in [(true, 9950), (false, 9951)] {
+    for (noble, oid) in [(true, 9950_i32), (false, 9951)] {
         let boss = NPC_OID + 40 + (oid - 9950);
-        let _rx = ingame_caster(&mut world, oid as u32, oid, 0, 0);
+        let _rx = ingame_caster(&mut world, oid.cast_unsigned(), oid, 0, 0);
         if noble {
             world.player_mut(oid).is_noble = true;
         }
@@ -1466,7 +1466,7 @@ fn a_hero_who_skipped_a_round_counts_on() {
     let (mut world, _tx, mut db_rx, _l) = test_world();
     sixth_class(&mut world, 88);
     // No current crown; char 100 was hero once, two rounds ago.
-    olympiad::apply_heroes_loaded(&mut world, vec![], vec![(100, 1)], vec![], vec![]);
+    olympiad::apply_heroes_loaded(&mut world, &[], vec![(100, 1)], vec![], vec![]);
     drain_db(&mut db_rx);
 
     crown_in_a_round(&mut world);

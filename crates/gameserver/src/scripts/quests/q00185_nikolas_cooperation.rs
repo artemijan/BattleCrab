@@ -47,6 +47,6 @@ impl QuestScript for Q00185NikolasCooperation {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        CONTRACT.on_talk(ctx)
+        Some(CONTRACT.on_talk(ctx))
     }
 }

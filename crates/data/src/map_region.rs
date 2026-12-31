@@ -446,8 +446,6 @@ fn parse_str(
 /// as `zone_data`/`spawn_data` (`<node X= Y=/>` + `minZ`/`maxZ`, all `NPoly` in
 /// this dist), plus the per-race `<race name= point=/>` region map.
 fn parse_respawn_zones(content: &str) -> Vec<RespawnZone> {
-    let mut out = Vec::new();
-
     struct Pending {
         name: String,
         is_respawn: bool,
@@ -459,6 +457,9 @@ fn parse_respawn_zones(content: &str) -> Vec<RespawnZone> {
         ys: Vec<i32>,
         race_points: FxHashMap<Race, String>,
     }
+
+    let mut out = Vec::new();
+
     let mut cur: Option<Pending> = None;
 
     for event in xml::events(content) {

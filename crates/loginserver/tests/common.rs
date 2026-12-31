@@ -36,6 +36,10 @@ pub fn tls_key() -> &'static ServerKey {
 }
 
 /// A client's connection to the login server.
+///
+/// # Panics
+///
+/// When the handshake fails.
 pub async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
     let connected = tls::connect(addr, &tls_key().fingerprint()).await;
     connected.expect("the handshake succeeds")
@@ -86,6 +90,10 @@ pub struct TestServer {
 }
 
 /// The game server table with the stock row of server 1, named as in dist.
+///
+/// # Panics
+///
+/// When the database refuses the row.
 pub async fn stock_gs_table(db: &DatabaseConnection) -> GameServerTable {
     let registered = entities::repo::gameservers::register(db, 1, HEXID, "").await;
     registered.unwrap();
@@ -105,6 +113,9 @@ pub async fn start_server(config: LoginConfig) -> TestServer {
     start_server_with(config, Timeouts::default()).await
 }
 
+/// # Panics
+///
+/// When the database or a listener does not start.
 pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestServer {
     let test_db = migration::testing::migrated_db("login").await;
     let db = commons::db::connect(&test_db.url, 2).await.unwrap();
@@ -141,6 +152,10 @@ pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestS
 
 /// Waits for `done`, for work that another task does after a packet. Fails when
 /// it has not happened after five seconds.
+///
+/// # Panics
+///
+/// When five seconds pass without it.
 pub async fn wait_until(what: &str, done: impl AsyncFn() -> bool) {
     for _ in 0..200 {
         if done().await {
@@ -166,6 +181,10 @@ pub async fn report_in_game(server: &TestServer, gs: &mut SimGameServer, account
 }
 
 /// The game account `login`.
+///
+/// # Panics
+///
+/// When there is no such account.
 pub async fn account(db: &DatabaseConnection, login: &str) -> accounts::Model {
     accounts::Entity::find()
         .filter(accounts::Column::Login.eq(login))
@@ -177,6 +196,10 @@ pub async fn account(db: &DatabaseConnection, login: &str) -> accounts::Model {
 
 /// A game account with `password_hash` at `access_level`; every other column
 /// takes its schema default, as an auto-created one does.
+///
+/// # Panics
+///
+/// When the database refuses the row.
 pub async fn insert_account(
     db: &DatabaseConnection,
     login: &str,
@@ -194,6 +217,9 @@ pub async fn insert_account(
     .unwrap();
 }
 
+/// # Panics
+///
+/// When the database refuses the row.
 pub async fn insert_account_data(db: &DatabaseConnection, account: &str, var: &str, value: &str) {
     account_data::Entity::insert(account_data::ActiveModel {
         account_name: Set(account.to_string()),
@@ -205,6 +231,9 @@ pub async fn insert_account_data(db: &DatabaseConnection, account: &str, var: &s
     .unwrap();
 }
 
+/// # Panics
+///
+/// When the database fails.
 pub async fn account_data_value(
     db: &DatabaseConnection,
     account: &str,
@@ -218,6 +247,10 @@ pub async fn account_data_value(
 }
 
 /// The one row on the ban list.
+///
+/// # Panics
+///
+/// When no ban is stored.
 pub async fn only_ip_ban(db: &DatabaseConnection) -> ip_bans::Model {
     ip_bans::Entity::find()
         .one(db)
@@ -226,6 +259,9 @@ pub async fn only_ip_ban(db: &DatabaseConnection) -> ip_bans::Model {
         .expect("an IP ban is stored")
 }
 
+/// # Panics
+///
+/// When the database refuses the row.
 pub async fn insert_ip_ban(db: &DatabaseConnection, ip: &str, expires_at: i64) {
     ip_bans::Entity::insert(ip_bans::ActiveModel {
         ip: Set(ip.to_string()),
@@ -238,6 +274,10 @@ pub async fn insert_ip_ban(db: &DatabaseConnection, ip: &str, expires_at: i64) {
 }
 
 /// Moves every ban's expiry to `expires_at` (`0` = permanent).
+///
+/// # Panics
+///
+/// When the database fails.
 pub async fn set_ip_ban_expiry(db: &DatabaseConnection, expires_at: i64) {
     ip_bans::Entity::update_many()
         .col_expr(ip_bans::Column::ExpiresAt, Expr::value(expires_at))
@@ -254,11 +294,17 @@ pub struct SimGameServer {
 }
 
 impl SimGameServer {
+    /// # Panics
+    ///
+    /// When the socket fails.
     pub async fn send(&mut self, body: Vec<u8>) {
         let data = gs_encrypt(&self.crypt, body);
         write_frame(&mut self.write, &data).await.unwrap();
     }
 
+    /// # Panics
+    ///
+    /// When the socket fails or the checksum is wrong.
     pub async fn recv(&mut self) -> Option<Vec<u8>> {
         let mut data = read_frame(&mut self.read, 65533).await.unwrap()?;
         assert!(gs_decrypt(&self.crypt, &mut data), "GS-link checksum");
@@ -269,6 +315,10 @@ impl SimGameServer {
 /// Connects and reads `InitLS`: the link and the login server's RSA modulus. A
 /// connection hung up on at once is tried again, since the login server gives a
 /// closed link's slot back just after it closes the socket.
+///
+/// # Panics
+///
+/// When the login server refuses every connection.
 pub async fn open_link(gs_addr: std::net::SocketAddr) -> (SimGameServer, BigUint) {
     for _ in 0..200 {
         let (read, write) = TcpStream::connect(gs_addr).await.unwrap().into_split();
@@ -285,7 +335,7 @@ pub async fn open_link(gs_addr: std::net::SocketAddr) -> (SimGameServer, BigUint
         let mut r = PacketReader::new(&init);
         assert_eq!(r.read_u8().unwrap(), 0x00, "InitLS opcode");
         assert_eq!(r.read_i32().unwrap(), 0x0106, "protocol rev");
-        let key_len = r.read_i32().unwrap() as usize;
+        let key_len = usize::try_from(r.read_i32().unwrap()).unwrap();
         let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
         return (gs, modulus);
     }
@@ -337,6 +387,10 @@ pub fn game_server_auth(
 
 /// Connect + key exchange + `auth` finished with `hexid` and one host, exactly
 /// like `LoginServerThread`. Returns the link and the answer.
+///
+/// # Panics
+///
+/// When the link closes before the answer.
 pub async fn send_registration(
     gs_addr: std::net::SocketAddr,
     mut auth: PacketWriter,
@@ -371,11 +425,18 @@ impl Client {
         Self { read, write }
     }
 
+    /// # Panics
+    ///
+    /// When the socket fails.
     pub async fn send(&mut self, body: &[u8]) {
         write_frame(&mut self.write, body).await.unwrap();
     }
 
     /// The next server packet; None on connection close.
+    ///
+    /// # Panics
+    ///
+    /// When the socket fails.
     pub async fn recv(&mut self) -> Option<Vec<u8>> {
         read_frame(&mut self.read, 8192).await.unwrap()
     }
@@ -386,6 +447,9 @@ impl Client {
         self.recv_server_list().await
     }
 
+    /// # Panics
+    ///
+    /// When the next packet is not the server list.
     pub async fn recv_server_list(&mut self) -> Vec<u8> {
         let list = self.recv().await.expect("no ServerList");
         assert_eq!(list[0], 0x04, "ServerList opcode");
@@ -397,12 +461,20 @@ impl Client {
 pub type SessionInts = [i32; 2];
 
 /// The two ints after the opcode.
+///
+/// # Panics
+///
+/// When the packet is too short.
 #[must_use]
 pub fn session_ints(packet: &[u8]) -> SessionInts {
     [1, 5].map(|at| i32::from_le_bytes(packet[at..at + 4].try_into().unwrap()))
 }
 
 /// The session ints of `reply`, which has to be `LoginOk`.
+///
+/// # Panics
+///
+/// When it is another packet.
 #[track_caller]
 #[must_use]
 pub fn login_ok(reply: &[u8]) -> SessionInts {
@@ -411,6 +483,10 @@ pub fn login_ok(reply: &[u8]) -> SessionInts {
 }
 
 /// `reply` is `LoginFail` with `reason`, called `name`.
+///
+/// # Panics
+///
+/// When it is not.
 #[track_caller]
 pub fn assert_login_fail(reply: &[u8], reason: u8, name: &str) {
     assert_eq!(reply[0], 0x01, "LoginFail opcode");
@@ -434,6 +510,10 @@ pub fn request_server_list(login_key: SessionInts) -> Vec<u8> {
 }
 
 /// Connect + `RequestAuthLogin`; returns the first auth reply packet.
+///
+/// # Panics
+///
+/// When the server closes without an answer.
 pub async fn login(addr: std::net::SocketAddr, user: &str, password: &str) -> (Client, Vec<u8>) {
     let mut client = Client::connect(addr).await;
     client.send(&auth_login(user, password)).await;

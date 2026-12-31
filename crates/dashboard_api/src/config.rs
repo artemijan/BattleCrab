@@ -11,6 +11,7 @@
 use std::ops::RangeInclusive;
 
 use commons::config::PropertiesParser;
+use commons::unsigned::ToUnsigned;
 
 pub const DASHBOARD_CONFIG_FILE: &str = "dist/game/config/Dashboard.ini";
 
@@ -114,6 +115,10 @@ fn value_or_off(raw: &str) -> (String, bool) {
 /// post there. Unset means no alerts.
 pub const ALERT_WEBHOOK_ENV: &str = "DASHBOARD_ALERT_WEBHOOK";
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of the dashboard config"
+)]
 pub struct DashboardConfig {
     pub bind_address: String,
     pub port: u16,
@@ -298,7 +303,7 @@ impl DashboardConfig {
 
         Self {
             bind_address: p.get_string("BindAddress", "0.0.0.0"),
-            port: p.get_int("Port", 8080) as u16,
+            port: p.get_int("Port", 8080).cast_unsigned() as u16,
             public_base_url: p.get_string("PublicBaseUrl", "http://localhost:8080"),
             site_base_url: p.get_string("SiteBaseUrl", "https://battlecrab.com"),
             allowed_origins: p.get_string("AllowedOrigins", "battlecrab.com"),
@@ -321,13 +326,16 @@ impl DashboardConfig {
                 "game_server=127.0.0.1:7779,login_server=127.0.0.1:7780",
             ),
             metrics_database: p.get_string("MetricsDatabase", "metrics.db"),
-            metrics_poll_seconds: p.get_int("MetricsPollSeconds", 5).max(1) as u64,
-            metrics_retention_days: p.get_int("MetricsRetentionDays", 7).max(1) as u64,
+            metrics_poll_seconds: p.get_int("MetricsPollSeconds", 5).max(1).to_u64(),
+            metrics_retention_days: p.get_int("MetricsRetentionDays", 7).max(1).to_u64(),
             log_search_enabled: p.get_bool("LogSearchEnabled", true),
-            log_search_max_bytes: p.get_long("LogSearchMaxBytes", 256 * 1024 * 1024).max(1) as u64,
-            log_search_timeout_ms: p.get_long("LogSearchTimeoutMs", 3000).max(1) as u64,
-            log_search_concurrency: p.get_int("LogSearchConcurrency", 2).max(1) as usize,
-            database_max_connections: p.get_int("MaximumDatabaseConnections", 5).max(1) as u32,
+            log_search_max_bytes: p
+                .get_long("LogSearchMaxBytes", 256 * 1024 * 1024)
+                .max(1)
+                .to_u64(),
+            log_search_timeout_ms: p.get_long("LogSearchTimeoutMs", 3000).max(1).to_u64(),
+            log_search_concurrency: p.get_int("LogSearchConcurrency", 2).max(1).to_usize(),
+            database_max_connections: p.get_int("MaximumDatabaseConnections", 5).max(1).to_u32(),
 
             // Deliberately NOT p.get_string: the value must never be readable
             // from the committed config file. See `SESSION_SECRET_ENV`.
@@ -347,16 +355,17 @@ impl DashboardConfig {
             session_ttl_days: p.get_long("SessionTtlDays", 7),
 
             registration_enabled: p.get_bool("RegistrationEnabled", true),
-            min_password_length: p.get_int("MinPasswordLength", 8) as usize,
+            min_password_length: or_no_limit(p.get_int("MinPasswordLength", 8)),
             // The client's login box caps out well before the column does.
-            max_password_length: p.get_int("MaxPasswordLength", 45) as usize,
-            max_login_length: p.get_int("MaxLoginLength", 45) as usize,
+            max_password_length: or_no_limit(p.get_int("MaxPasswordLength", 45)),
+            max_login_length: or_no_limit(p.get_int("MaxLoginLength", 45)),
             // `.max(1)`: zero would make the feature unreachable while looking
             // like a configured value rather than a mistake.
-            max_game_accounts: p.get_int("MaxGameAccounts", 5).max(1) as usize,
+            max_game_accounts: p.get_int("MaxGameAccounts", 5).max(1).to_usize(),
 
-            login_rate_limit: p.get_int("LoginRateLimit", 10) as u32,
-            login_rate_window_secs: p.get_long("LoginRateWindowSecs", 300) as u64,
+            login_rate_limit: u32::try_from(p.get_int("LoginRateLimit", 10)).unwrap_or(u32::MAX),
+            login_rate_window_secs: u64::try_from(p.get_long("LoginRateWindowSecs", 300))
+                .unwrap_or(u64::MAX),
 
             // `.max(1)`: zero or negative would make every ordinary account an
             // admin, which is the one direction this knob must never fail in.
@@ -410,10 +419,20 @@ impl DashboardConfig {
     }
 }
 
+/// A length from the config. Below zero is no limit: as a maximum it lets every
+/// length in, and as a minimum none, so a typo cannot allow empty passwords.
+fn or_no_limit(length: i32) -> usize {
+    usize::try_from(length).unwrap_or(usize::MAX)
+}
+
 /// Why a session secret is unusable, if it is.
 ///
 /// Checked at startup and fatal: booting with a weak or absent signing key
 /// would mean forgeable session cookies and forgeable password-reset links.
+///
+/// # Errors
+///
+/// When the secret is empty or too short.
 pub fn validate_session_secret(secret: &str) -> Result<(), String> {
     if secret.is_empty() {
         return Err(format!(

@@ -13,6 +13,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items::item_lock;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::item_data::template::ItemTemplate;
 use data::model::commission::{self as model, CommissionItem};
@@ -447,7 +448,7 @@ pub(crate) fn handle_register(world: &mut World, client_id: u32, body: &[u8]) {
         object_id,
         count,
         price_per_unit,
-        duration_type as usize,
+        duration_type.to_usize(),
         discount,
     );
 }
@@ -650,7 +651,7 @@ fn take_back(world: &mut World, player: i32, item: ItemInstance) {
     } else {
         ItemChange::Added(after)
     };
-    inventory::send_inventory_update(world, player, vec![change]);
+    inventory::send_inventory_update(world, player, &[change]);
 }
 
 // ---------------------------------------------------------------------------

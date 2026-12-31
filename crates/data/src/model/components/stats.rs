@@ -78,6 +78,10 @@ impl BarCheck {
 
     /// `need*Update()`: true (moving the bracket) when `cur` left it, and
     /// always at 1 or below or for a bar under 352 points.
+    #[expect(
+        clippy::float_cmp,
+        reason = "`cur` is a copy of `max` at a full bar, and Java compares them so"
+    )]
     pub fn need(&mut self, cur: f64, max: f64) -> bool {
         if cur <= 1.0 || max < BAR_PX {
             return true;
@@ -298,10 +302,11 @@ impl CombatStats {
     /// the client uses this to set the **attack-animation playback rate**, the
     /// haste counterpart of [`Speeds::client_move_multiplier`]. Java's formula
     /// `dexBonus × (weaponBaseAtkSpd / 333) × mul + add / 333` reduces exactly to
-    /// `pAtkSpd / 333` (the finalized `p_atk_spd` is `weaponBase × dexBonus × mul
-    /// + add`) whenever `mul ≥ 0.7` and there is no move-type term — the case for
-    /// every player here. Sending a bare `1.0` (the old value) left the swing
-    ///   animation at base cadence while Super Haste quadrupled the actual p_atk_spd.
+    /// `pAtkSpd / 333` (the finalized `p_atk_spd` is
+    /// `weaponBase × dexBonus × mul + add`) whenever `mul ≥ 0.7` and there is no
+    /// move-type term — the case for every player here. Sending a bare `1.0` (the
+    /// old value) left the swing animation at base cadence while Super Haste
+    /// quadrupled the actual `p_atk_spd`.
     #[must_use]
     pub fn client_atk_speed_multiplier(&self) -> f64 {
         f64::from(self.p_atk_spd) / 333.0

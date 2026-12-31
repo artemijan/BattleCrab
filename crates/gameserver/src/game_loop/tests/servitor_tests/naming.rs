@@ -8,7 +8,7 @@ fn rename(world: &mut World, name: &str) {
     let mut w = PacketWriter::new();
     w.write_u8(network::client_packets::opcodes::REQUEST_CHANGE_PET_NAME);
     w.write_string(name);
-    on_packet(world, CID, w.into_bytes());
+    on_packet(world, CID, &w.into_bytes());
 }
 
 fn collar_flag(world: &World, collar: i32) -> i32 {

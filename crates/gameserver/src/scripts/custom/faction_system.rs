@@ -10,6 +10,7 @@
 
 use crate::game_loop::character::good_evil;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 pub struct FactionSystem;
 
@@ -44,7 +45,7 @@ fn page(ctx: &QuestCtx, file: &str, names: &[(&str, &str)]) -> String {
 
 impl FactionSystem {
     /// `selectGoodFaction` / `selectEvilFaction`.
-    fn select(&self, ctx: &mut QuestCtx, good: bool) -> Option<String> {
+    fn select(ctx: &mut QuestCtx, good: bool) -> Option<String> {
         if let Some((more, less)) = good_evil::balance_refuses(ctx.world, good) {
             return Some(page(
                 ctx,
@@ -100,9 +101,10 @@ impl QuestScript for FactionSystem {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         match event {
-            "selectGoodFaction" => self.select(ctx, true),
-            "selectEvilFaction" => self.select(ctx, false),
+            "selectGoodFaction" => Self::select(ctx, true),
+            "selectEvilFaction" => Self::select(ctx, false),
             "SPEAK" => {
+                use crate::game_loop::npc::say;
                 // `getRandomEntry(TEXTS)`.
                 let cfg = &ctx.world.cfg.custom_misc;
                 let texts = [
@@ -113,8 +115,7 @@ impl QuestScript for FactionSystem {
                     "Select your faction!".to_string(),
                     "The choice is yours!".to_string(),
                 ];
-                let text = &texts[ctx.world.draw(texts.len() as i32) as usize];
-                use crate::game_loop::npc::say;
+                let text = &texts[ctx.world.draw(texts.len() as i32).to_usize()];
                 if let Some(display_id) = say::display_id(ctx.world, ctx.npc) {
                     let pkt = network::server_packets::npc_say_text(ctx.npc, display_id, text);
                     say::send_within(ctx.world, ctx.npc, &pkt, SPEAK_RADIUS);

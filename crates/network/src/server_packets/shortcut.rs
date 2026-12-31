@@ -102,7 +102,7 @@ pub fn send_macro_list(
     } else {
         macro_.map_or(0, |m| m.id)
     });
-    w.write_u8(count as u8);
+    w.write_u8(count.cast_unsigned() as u8);
     w.write_u8(u8::from(macro_.is_some()));
     if let Some(m) = macro_
         && update != MacroUpdateType::Delete
@@ -115,9 +115,9 @@ pub fn send_macro_list(
         w.write_u8(m.commands.len() as u8);
         for (i, cmd) in m.commands.iter().enumerate() {
             w.write_u8((i + 1) as u8);
-            w.write_u8(cmd.kind.ordinal() as u8);
+            w.write_u8(cmd.kind.ordinal().cast_unsigned() as u8);
             w.write_i32(cmd.d1);
-            w.write_u8(cmd.d2 as u8);
+            w.write_u8(cmd.d2.cast_unsigned() as u8);
             w.write_string(&cmd.cmd);
         }
     }

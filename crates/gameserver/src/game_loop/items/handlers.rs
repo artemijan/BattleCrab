@@ -571,7 +571,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // No explicit audit call here: `remove_by_object_id` noted the loss, and
     // `drain_item_audit` turns it into a record on the next tick. Recording it
     // here as well would double-count exactly the destroys people look at most.
-    inventory::send_inventory_update(world, object_id, vec![change]);
+    inventory::send_inventory_update(world, object_id, &[change]);
     if count > 1 {
         send_sm_to_client(
             world,

@@ -361,6 +361,7 @@ impl Learn {
 
     /// `giveSkill(player, trainer, skill, store)`.
     fn give(&self, world: &mut World, store: bool) {
+        const AVANT_GARDE: i32 = 32323;
         let (oid, id, level) = (self.oid, self.id, self.level);
         send_sm_to_player(
             world,
@@ -407,7 +408,6 @@ impl Learn {
             crate::game_loop::character::player_info::send_storage_max_count(world, oid);
         }
         // AvantGarde's `onAcquireSkill`: the transform list again.
-        const AVANT_GARDE: i32 = 32323;
         if self.kind == AcquireSkillType::Transform
             && self
                 .trainer

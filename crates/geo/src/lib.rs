@@ -53,6 +53,11 @@ const GEO_REGIONS_X: i32 = 32;
 const GEO_REGIONS_Y: i32 = 32;
 const GEO_REGIONS: usize = (GEO_REGIONS_X * GEO_REGIONS_Y) as usize;
 
+/// A tile's place in [`GeoEngine::regions`]; past the end for one below 0.
+fn tile_slot(tile_x: i32, tile_y: i32) -> usize {
+    (tile_x * GEO_REGIONS_Y + tile_y).cast_unsigned() as usize
+}
+
 /// `GeoEngine`'s LOS tuning constants.
 const ELEVATED_SEE_OVER_DISTANCE: i32 = 2;
 const MAX_SEE_OVER_HEIGHT: i32 = 48;
@@ -114,6 +119,10 @@ impl GeoEngine {
 
     /// The effective NSWE bits of the cell nearest `world_z` (runtime override
     /// if edited, else the base region; `NSWE_ALL` on unloaded geodata).
+    ///
+    /// # Panics
+    ///
+    /// When a thread died while it changed the runtime edits.
     pub fn nearest_nswe(&self, geo_x: i32, geo_y: i32, world_z: i32) -> u8 {
         if self
             .has_overrides
@@ -150,6 +159,10 @@ impl GeoEngine {
     }
 
     /// Number of runtime NSWE edits currently applied (admin `//geosave`).
+    ///
+    /// # Panics
+    ///
+    /// When a thread died while it changed the runtime edits.
     pub fn override_count(&self) -> usize {
         self.nswe_overrides.read().unwrap().len()
     }
@@ -159,7 +172,7 @@ impl GeoEngine {
     pub fn loaded_tiles(&self) -> Vec<(i32, i32)> {
         (0..GEO_REGIONS_X)
             .flat_map(|x| (0..GEO_REGIONS_Y).map(move |y| (x, y)))
-            .filter(|&(x, y)| self.regions[(x * GEO_REGIONS_Y + y) as usize].is_some())
+            .filter(|&(x, y)| self.regions[tile_slot(x, y)].is_some())
             .collect()
     }
 
@@ -167,13 +180,17 @@ impl GeoEngine {
     /// with this tile's runtime NSWE edits folded into the cells they changed.
     /// `None` when the tile has no geodata (Java's `NullRegion` branch —
     /// "Could not find region"), else whether the write succeeded.
+    ///
+    /// # Panics
+    ///
+    /// When a thread died while it changed the runtime edits.
     pub fn save_region(&self, tile_x: i32, tile_y: i32, dir: &Path) -> Option<bool> {
         // Out-of-grid tiles read as "no region", like `region()` — a GM standing
         // at an absurd coordinate must not index past the tile array.
         if !(0..GEO_REGIONS_X).contains(&tile_x) || !(0..GEO_REGIONS_Y).contains(&tile_y) {
             return None;
         }
-        let region = self.regions[(tile_x * GEO_REGIONS_Y + tile_y) as usize].as_ref()?;
+        let region = self.regions[tile_slot(tile_x, tile_y)].as_ref()?;
         let (min_x, min_y) = (tile_x * REGION_CELLS_X, tile_y * REGION_CELLS_Y);
         let edits: rustc_hash::FxHashMap<(i32, i32, i32), u8> = self
             .nswe_overrides
@@ -220,8 +237,7 @@ impl GeoEngine {
                 }
                 match Region::load(&file) {
                     Ok(region) => {
-                        engine.regions[(region_x * GEO_REGIONS_Y + region_y) as usize] =
-                            Some(region);
+                        engine.regions[tile_slot(region_x, region_y)] = Some(region);
                         loaded += 1;
                     }
                     Err(e) => warn!("GeoEngine: failed to load {}: {e}", file.display()),
@@ -234,15 +250,16 @@ impl GeoEngine {
 
     /// Install a region directly (tests / geo editor).
     pub fn set_region(&mut self, region_x: i32, region_y: i32, region: Region) {
-        self.regions[(region_x * GEO_REGIONS_Y + region_y) as usize] = Some(region);
+        self.regions[tile_slot(region_x, region_y)] = Some(region);
     }
 
     fn region(&self, geo_x: i32, geo_y: i32) -> Option<&Region> {
         if geo_x < 0 || geo_y < 0 {
             return None;
         }
-        let idx = (geo_x / REGION_CELLS_X) * GEO_REGIONS_Y + (geo_y / REGION_CELLS_Y);
-        self.regions.get(idx as usize)?.as_ref()
+        self.regions
+            .get(tile_slot(geo_x / REGION_CELLS_X, geo_y / REGION_CELLS_Y))?
+            .as_ref()
     }
 
     // --- Coordinate transforms (`GeoData`) ---
@@ -269,6 +286,9 @@ impl GeoEngine {
         self.region(geo_x, geo_y).is_some()
     }
 
+    /// # Panics
+    ///
+    /// When a thread died while it changed the runtime edits.
     pub fn check_nearest_nswe(&self, geo_x: i32, geo_y: i32, world_z: i32, nswe: u8) -> bool {
         if self
             .has_overrides
@@ -729,6 +749,10 @@ fn compute_nswe(last_x: i32, last_y: i32, x: i32, y: i32) -> u8 {
 /// Build an all-complex synthetic region where each cell's (height, nswe)
 /// comes from `f(geo_x_in_region, geo_y_in_region)`. Test/tooling helper —
 /// production regions come from `Region::load`.
+///
+/// # Panics
+///
+/// Never in practice: the image built here is always a well-formed one.
 pub fn synthetic_region(f: impl Fn(i32, i32) -> (i16, u8)) -> Region {
     use region::encode_cell;
     let mut img =

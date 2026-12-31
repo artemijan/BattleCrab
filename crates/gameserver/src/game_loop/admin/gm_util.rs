@@ -70,10 +70,14 @@ pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
         send_message(world, client_id, "Fake player not found.");
         return;
     };
-    // Each word after the second, each followed by a space.
-    let message: String = words[2..].iter().map(|w| format!("{w} ")).collect();
+    let message = spaced(&words[2..]);
     crate::game_loop::npc::fake_player::send_chat(world, player, &fpc_name, &message);
     send_message(world, client_id, "Your message has been sent.");
+}
+
+/// The words, each followed by a space, the last one too, as Java appends them.
+fn spaced(words: &[&str]) -> String {
+    words.iter().flat_map(|word| [*word, " "]).collect()
 }
 
 /// `AdminAdmin`'s `//diet [on|off]` — weight-overload immunity
@@ -116,8 +120,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
     use crate::game_loop::social::chat;
     match args.first().copied().unwrap_or("") {
         "shout" => {
-            // Java appends a space after every token.
-            let text: String = args[1..].iter().map(|t| format!("{t} ")).collect();
+            let text = spaced(&args[1..]);
             let name = helpers::player_name_or_empty(world, object_id);
             let say = server_packets::creature_say(
                 object_id,
@@ -213,6 +216,9 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
 /// `AdminOnline`'s `//online` — Java's ten-line report over every player
 /// object, offline shops included.
 pub(super) fn admin_online(world: &mut World, client_id: u32) {
+    use crate::game_loop::space::zones::has_zone_flag;
+    use data::zone_data::ZoneKind;
+
     let mut ips = rustc_hash::FxHashSet::default();
     let (mut total, mut online, mut offline) = (0, 0, 0);
     let (mut peace, mut not_peace, mut instanced, mut combat) = (0, 0, 0, 0);
@@ -229,8 +235,6 @@ pub(super) fn admin_online(world: &mut World, client_id: u32) {
         } else {
             online += 1;
         }
-        use crate::game_loop::space::zones::has_zone_flag;
-        use data::zone_data::ZoneKind;
         if has_zone_flag(world, oid, ZoneKind::Peace) {
             peace += 1;
         } else {
@@ -287,6 +291,8 @@ pub(crate) fn sample_max_connected(world: &mut World) {
 /// anything else). A static object or non-creature is `INVALID_TARGET`; no
 /// target at all, or no text, is the usage line (Java's caught exceptions).
 pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    use data::model::components::space::RegionCell;
+
     let usage = "Usage: //targetsay <text>";
     let Some(target) = target::current(world, object_id) else {
         send_message(world, client_id, usage);
@@ -314,7 +320,6 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
     let say = server_packets::creature_say(target, chat_type, &name, text, None);
     broadcast::broadcast_including_self(world, target, &say);
     // `runImpl` on each receiver: the speaker and the onlookers.
-    use data::model::components::space::RegionCell;
     if let Some(&RegionCell(region)) = world.objects.get_component::<RegionCell>(&target) {
         let inst = helpers::instance_of(world, target);
         let receivers: Vec<i32> = world
@@ -878,9 +883,10 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
 fn java_hash_bucket(key: &str, capacity: usize) -> usize {
     let h = key
         .encode_utf16()
-        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)));
-    let spread = h ^ ((h as u32) >> 16) as i32;
-    (spread as u32 as usize) & (capacity - 1)
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)))
+        .cast_unsigned();
+    let spread = h ^ (h >> 16);
+    (spread as usize) & (capacity - 1)
 }
 
 const RELOAD_USAGE: &str = "Usage: //reload <config|access|npc|quest [quest_id|quest_name]|walker|htm[l] [file|directory]|multisell|buylist|teleport|skill|item|door|effect|handler|enchant|options|fishing|clanshop>";

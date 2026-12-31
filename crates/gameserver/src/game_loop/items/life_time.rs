@@ -142,7 +142,7 @@ fn end_of_life(world: &mut World, player_oid: i32, item_oid: i32, item_id: i32) 
     if let Some(change) =
         inventory::remove_inventory_item_change(world, player_oid, item_oid, count)
     {
-        inventory::send_inventory_update(world, player_oid, vec![change]);
+        inventory::send_inventory_update(world, player_oid, &[change]);
     }
     helpers::send_sm_to_player(
         world,

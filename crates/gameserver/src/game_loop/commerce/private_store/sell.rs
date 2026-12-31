@@ -12,6 +12,7 @@ use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::items::item_lock;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::components::commerce::{PrivateStore, StoreItem};
 use data::model::inventory::Inventory;
@@ -96,7 +97,7 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    let cap = world.cfg.character.max_item_in_packet().max(0) as usize;
+    let cap = world.cfg.character.max_item_in_packet().to_usize();
     let lines = lines.filter(|l| l.len() <= cap);
     let Some(lines) = lines else {
         send_sm_bare_to_client(world, client_id, sp::sm_ids::INCORRECT_ITEM_COUNT);

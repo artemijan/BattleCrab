@@ -4,6 +4,7 @@
 //! content.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 
 const RAGNA_ORC_COMMANDER: i32 = 22694;
@@ -124,7 +125,7 @@ impl QuestScript for FrightenedRagnaOrc {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let msg = SAY_DEATH[ctx.roll(2) as usize];
+        let msg = *ctx.pick(&SAY_DEATH);
         ctx.npc_say(msg);
         // `cancelQuestTimer("say", npc, null)`, `("reward", npc, killer)`.
         let (npc, killer) = (ctx.npc, ctx.player);
@@ -139,7 +140,7 @@ impl QuestScript for FrightenedRagnaOrc {
                 ctx.set_npc_script_value(1);
                 // `startQuestTimer("say", (getRandom(5) + 3) * 1000, npc,
                 // null, true)`: the period is drawn once.
-                let period = (ctx.roll(5) + 3) as u64 * 1000;
+                let period = (ctx.roll(5) + 3).to_u64() * 1000;
                 ctx.add_repeating_timer("say", period, npc, 0);
             }
             1 => {
@@ -170,26 +171,26 @@ impl QuestScript for FrightenedRagnaOrc {
                     ctx.cancel_timer("say", npc, 0);
                     return;
                 }
-                let msg = SAY_SCARED[ctx.roll(2) as usize];
+                let msg = *ctx.pick(&SAY_SCARED);
                 ctx.npc_say(msg);
             }
             "reward" => {
                 if !dead && ctx.npc_script_value() == 2 {
                     // Two separate draws, as Java makes them.
                     if ctx.roll(100_000) < CHANCE_BIG {
-                        let msg = SAY_THANKS[ctx.roll(2) as usize];
+                        let msg = *ctx.pick(&SAY_THANKS);
                         ctx.npc_say(msg);
                         ctx.set_npc_script_value(3);
                         cast_vanish(ctx);
                         drop_adena(ctx, ADENA_BIG);
                     } else if ctx.roll(100_000) < CHANCE_SMALL {
-                        let msg = SAY_SORRY[ctx.roll(2) as usize];
+                        let msg = *ctx.pick(&SAY_SORRY);
                         ctx.npc_say(msg);
                         ctx.set_npc_script_value(3);
                         cast_vanish(ctx);
                         drop_adena(ctx, ADENA_SMALL);
                     } else {
-                        let msg = SAY_LIE[ctx.roll(2) as usize];
+                        let msg = *ctx.pick(&SAY_LIE);
                         ctx.npc_say(msg);
                     }
                     ctx.add_timer("despawn", 1000, npc, 0);

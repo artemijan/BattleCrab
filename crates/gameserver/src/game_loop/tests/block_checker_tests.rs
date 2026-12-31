@@ -50,7 +50,7 @@ fn arena(world: &World) -> &data::model::event::BlockCheckerArena {
 }
 
 fn client_of(oid: i32) -> u32 {
-    (oid - 3000) as u32
+    (oid - 3000).cast_unsigned()
 }
 
 fn ready(world: &mut World, oid: i32) {

@@ -11,6 +11,7 @@
 
 use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_walk_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 pub const TEMPLATE_ID: i32 = 192;
 /// `anghel_waterfall_magmeld_teleport`.
@@ -71,7 +72,7 @@ fn rumble(ctx: &mut QuestCtx, world: i32) {
                 ctx.add_timer("WARD_BOOM_TIMER", 7000, ward, 0);
                 ctx.add_timer("WARD_MONSTER_TIMER", 20_000, ward, 0);
             }
-            n => ctx.add_timer("WARD_SKILL_TIMER", (n as u64 - 1) * 1000, ward, 0),
+            n => ctx.add_timer("WARD_SKILL_TIMER", (n - 1).to_u64() * 1000, ward, 0),
         }
     }
 }
@@ -84,7 +85,7 @@ fn raise_the_dead(ctx: &mut QuestCtx, world: i32) {
         for _ in 0..count {
             let at = (x + ctx.roll(401) - 200, y + ctx.roll(401) - 200, z, 0);
             if let Some(risen) = ctx.spawn_in_instance(world, id, at) {
-                let wait = 1000 * (1 + ctx.roll(4)) as u64;
+                let wait = 1000 * (1 + ctx.roll(4)).to_u64();
                 ctx.add_timer("MONSTER_SAY", wait, risen, 0);
             }
         }
@@ -174,7 +175,7 @@ impl QuestScript for TaintedDimension {
         // Between so many seconds and so many.
         for (id, (from, to)) in HUMANS.into_iter().zip([(10, 14), (6, 10), (6, 11), (5, 9)]) {
             for human in ctx.instance_alive_npcs(world, id) {
-                let wait = 1000 * (from + ctx.roll(to - from + 1)) as u64;
+                let wait = 1000 * (from + ctx.roll(to - from + 1)).to_u64();
                 ctx.add_timer("HUMAN_SAY", wait, human, 0);
             }
         }

@@ -35,7 +35,10 @@ fn an_expired_look_sends_the_appearance_user_info() {
     let init_size = i32::from_le_bytes([ui[5], ui[6], ui[7], ui[8]]);
     assert_eq!(init_size, 5 + block);
     // opcode, object id, size, mask-bit count, three mask bytes, the block.
-    assert_eq!(ui.len(), 1 + 4 + 4 + 2 + 3 + block as usize);
+    assert_eq!(
+        ui.len(),
+        1 + 4 + 4 + 2 + 3 + usize::try_from(block).unwrap()
+    );
     assert!(has_sm(
         &out,
         sm_ids::S1_HAS_BEEN_RESTORED_TO_ITS_PREVIOUS_APPEARANCE_AS_ITS_TEMPORARY_MODIFICATION_HAS_EXPIRED
@@ -113,7 +116,7 @@ fn a_freight_send_waits_for_the_preview() {
     w.write_i32(1);
     w.write_i32(feather);
     w.write_i64(4);
-    on_packet(&mut world, 1, w.into_bytes());
+    on_packet(&mut world, 1, &w.into_bytes());
     let held = |w: &World, id| w.bag(9241).count_of(id);
     assert_eq!(held(&world, 10649), 10, "nothing moved yet");
     assert_eq!(held(&world, 57), 5_000, "no fee yet");

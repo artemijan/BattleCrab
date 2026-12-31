@@ -21,6 +21,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::{distance_2d, within_3d};
 use crate::game_loop::space::zones;
 use crate::scripts::ai::bosses::tauti::tauti_warzone::{Attack, cast_something};
+use commons::unsigned::ToUnsigned;
 
 const COMMON: i32 = 180;
 const EXTREME: i32 = 181;
@@ -433,7 +434,7 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
             // The end is rolled anew each time, as in Java.
             while spawned < ctx.roll(10) {
                 spawned += 1;
-                let gate = ARENA_GATES[ctx.roll(6) as usize];
+                let gate = *ctx.pick(&ARENA_GATES);
                 let id = BEASTS_OF_THE_ARENA[mode];
                 let Some(beast) = ctx.add_spawn(id, gate, false, 0, world) else {
                     continue;
@@ -444,7 +445,7 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
                 let spot = (x - 500 + ctx.roll(1001), y - 500 + ctx.roll(1001), z);
                 ctx.npc_move_to(beast, spot);
             }
-            let wait = 30_000 + ctx.roll(10) as u64 * 1000;
+            let wait = 30_000 + ctx.roll(10).to_u64() * 1000;
             ctx.add_timer(ARENA_BEASTS_SPAWN, wait, npc, 0);
         }
         MINION_CALL => {
@@ -461,7 +462,7 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
                     }
                 }
             }
-            let wait = 5000 + ctx.roll(5) as u64 * 1000;
+            let wait = 5000 + ctx.roll(5).to_u64() * 1000;
             ctx.add_timer(MINION_CALL, wait, npc, 0);
         }
         ATTACK => {
@@ -473,7 +474,7 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
                 let skill = if ctx.roll(5) < 3 { SWORD_ENERGY } else { RAGE };
                 ctx.npc_do_cast(npc, target, skill);
             }
-            let wait = (7 + ctx.roll(3)) as u64 * 1000;
+            let wait = (7 + ctx.roll(3)).to_u64() * 1000;
             ctx.add_timer(ATTACK, wait, npc, 0);
         }
         MEDUSA => {

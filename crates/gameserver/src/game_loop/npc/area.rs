@@ -11,6 +11,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::Position;
 use data::model::npc::Npc;
 use data::model::ticks::ms_to_ticks;
@@ -109,7 +110,7 @@ pub(crate) fn respawn_mammons(world: &mut World) {
     for oid in std::mem::take(&mut world.mammon_spawns) {
         despawn_npc_by_oid(world, oid);
     }
-    let town = world.roll(3) as usize;
+    let town = world.roll_index(3);
     let mut blacksmith = None;
     for (npc_id, locs) in MAMMONS {
         let (x, y, z, heading) = locs[town];
@@ -123,7 +124,7 @@ pub(crate) fn respawn_mammons(world: &mut World) {
         }
     }
     if let Some((oid, x, y, z)) = blacksmith {
-        let line = MAMMON_SAY[world.roll(3) as usize];
+        let line = *world.pick(&MAMMON_SAY);
         crate::game_loop::npc::say::npc_say(world, oid, line);
         if world.cfg.npc.announce_mammon_spawn {
             let castle = nearest_castle_name(world, x, y, z);
@@ -202,17 +203,17 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
         .region_at(x, y)
         .map_or(0, |r| r.loc_id);
     for cs in world.clients.values() {
-        let ClientSession::InGame(s) = cs else {
+        let ClientSession::InGame(session) = cs else {
             continue;
         };
         let other_pos = world
             .objects
-            .get_component::<data::model::components::space::Position>(&s.player_object_id());
-        let Some(p) = other_pos else { continue };
+            .get_component::<data::model::components::space::Position>(&session.player_object_id());
+        let Some(pos) = other_pos else { continue };
         let other_region = world
             .data
             .map_region
-            .region_at(p.x, p.y)
+            .region_at(pos.x, pos.y)
             .map_or(0, |r| r.loc_id);
         if from_region == other_region {
             cs.send(say.clone());
@@ -334,7 +335,7 @@ const GUARD_WALK_MAX_TICKS: u64 = 450;
 /// this module's other beats.
 pub(crate) fn arm_guard_walk(world: &mut World, npc_oid: i32) {
     let span = (GUARD_WALK_MAX_TICKS - GUARD_WALK_MIN_TICKS) as i32;
-    let delay = GUARD_WALK_MIN_TICKS + world.roll(span + 1) as u64;
+    let delay = GUARD_WALK_MIN_TICKS + world.roll(span + 1).to_u64();
     world.scheduler.schedule(
         world.tick + delay,
         ScheduledTask::GuardRandomWalk { npc_oid },

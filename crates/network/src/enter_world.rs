@@ -11,6 +11,7 @@ use commons::network::{
     Field::{I16, I32, I64, U8},
     Opcode, PacketWriter,
 };
+use commons::unsigned::ToUnsigned;
 
 use crate::masks;
 use data::GameData;
@@ -154,15 +155,15 @@ pub(crate) fn write_item_row(
     w.write_u8(if equipped || template.is_quest_item {
         0xFF
     } else {
-        item.loc_data as u8
+        item.loc_data.cast_unsigned() as u8
     });
     w.write_i64(item.count);
-    w.write_u8(template.type2 as u8);
-    w.write_u8(item.custom_type1 as u8);
+    w.write_u8(template.type2.cast_unsigned() as u8);
+    w.write_u8(item.custom_type1.cast_unsigned() as u8);
     w.write_i16(i16::from(equipped));
     w.write_i64(template.body_part);
-    w.write_u8(item.enchant_level as u8);
-    w.write_u8(item.custom_type2 as u8);
+    w.write_u8(item.enchant_level.cast_unsigned() as u8);
+    w.write_u8(item.custom_type2.cast_unsigned() as u8);
     w.write_i32(item.mana_left);
     // `ItemInfo.getTime()`: `_time > 0 ? _time : _visualExpiration > 0 ?
     // _visualExpiration : -9999`, so a timed restyle shows its seconds left
@@ -672,8 +673,8 @@ pub fn acquire_skill_list(
         w.write_i32(s.skill_id);
         w.write_i32(s.skill_level);
         w.write_i64(s.level_up_sp);
-        w.write_u8(s.get_level as u8);
-        w.write_u8(s.get_dual_class_level as u8);
+        w.write_u8(s.get_level.cast_unsigned() as u8);
+        w.write_u8(s.get_dual_class_level.cast_unsigned() as u8);
         w.write_u8(u8::from(!skills.0.contains_key(&s.skill_id))); // new skill
         // `getRequiredItems()` — the books the client lists beside the skill.
         // Java writes them unconditionally here (unlike `AcquireSkillInfo`, which
@@ -713,12 +714,12 @@ pub fn etc_status_update(
     mask: u8,
 ) -> Vec<u8> {
     0xF9_u8.packet(&[
-        U8(charges as u8),
-        I32(weight_penalty),            // 0-4, drives the overweight icon
-        U8(weapon_grade_penalty as u8), // weapon grade penalty [1-4]
-        U8(armor_grade_penalty as u8),  // armor grade penalty [1-4]
-        U8(0),                          // death penalty
-        U8(souls as u8),
+        U8(charges.cast_unsigned() as u8),
+        I32(weight_penalty), // 0-4, drives the overweight icon
+        U8(weapon_grade_penalty.cast_unsigned() as u8), // weapon grade penalty [1-4]
+        U8(armor_grade_penalty.cast_unsigned() as u8), // armor grade penalty [1-4]
+        U8(0),               // death penalty
+        U8(souls.cast_unsigned() as u8),
         // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
         // / chat-ban, 0x02 = danger area, 0x04 = charm of courage.
         U8(mask),
@@ -754,7 +755,7 @@ pub fn quest_list(
         if qs.is_started() {
             active.push((quest_id, qs.cond_bit_set()));
         } else if qs.is_completed() && !((quest_id > 255 && quest_id < 10256) || quest_id > 11023) {
-            one_time_mask[(quest_id % 10000) as usize / 8] |= 1 << (quest_id % 8);
+            one_time_mask[(quest_id % 10000).to_usize() / 8] |= 1 << (quest_id % 8);
         }
     }
     let mut w = 0x86_u8.writer();
@@ -1064,6 +1065,10 @@ pub const SUBJOB_CLASS_CHANGED: u8 = 2;
 /// `ExSubjobInfo` (0xEA) with its `SubclassInfoType`.
 #[must_use]
 pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
+    // `SubclassType`: 0 = BASECLASS, 1 = DUALCLASS, 2 = SUBCLASS.
+    const TYPE_BASECLASS: u8 = 0;
+    const TYPE_DUALCLASS: u8 = 1;
+    const TYPE_SUBCLASS: u8 = 2;
     let mut w = 0xEA_i16.writer();
     w.write_u8(info_type);
     w.write_i32(p.class_id);
@@ -1073,11 +1078,6 @@ pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
     // then one row per subclass — so the count is never 0, even for a
     // character that has never subclassed. It was hard-coded to 0 here, which
     // predates G17 landing subclasses; the client's class list stayed empty.
-    //
-    // `SubclassType`: 0 = BASECLASS, 1 = DUALCLASS, 2 = SUBCLASS.
-    const TYPE_BASECLASS: u8 = 0;
-    const TYPE_DUALCLASS: u8 = 1;
-    const TYPE_SUBCLASS: u8 = 2;
     w.write_i32(1 + p.subclasses.len() as i32);
     w.write_i32(0); // index 0 — the base class
     w.write_i32(p.base_class_id);
@@ -1422,7 +1422,7 @@ mod tests {
                 "block {i} ({})",
                 JAVA_SLOTS[i].0
             );
-            offset += block_len as usize;
+            offset += usize::try_from(block_len).unwrap();
         }
         assert_eq!(offset, bytes.len(), "no trailing bytes");
     }
@@ -1432,6 +1432,8 @@ mod tests {
     /// Java's `ItemTemplate.TYPE2_*` and `ItemData.SLOTS`.
     #[test]
     fn an_item_row_carries_the_type2_and_body_part_of_its_kind() {
+        use std::fmt::Write as _;
+
         let cases = [
             ("Armor", "rear;lear", 2, 0x06),
             ("Armor", "rfinger;lfinger", 2, 0x30),
@@ -1442,15 +1444,13 @@ mod tests {
         let root = std::env::temp_dir().join(format!("l2r-item-row-{}", std::process::id()));
         let dir = root.join(item_data::ITEMS_DIR);
         std::fs::create_dir_all(&dir).unwrap();
-        let items: String = cases
-            .iter()
-            .zip(9000..)
-            .map(|((kind, part, ..), id)| {
-                format!(
-                    r#"<item id="{id}" name="{part}" type="{kind}"><set name="bodypart" val="{part}"/></item>"#
-                )
-            })
-            .collect();
+        let mut items = String::new();
+        for ((kind, part, ..), id) in cases.iter().zip(9000..) {
+            let _ = write!(
+                items,
+                r#"<item id="{id}" name="{part}" type="{kind}"><set name="bodypart" val="{part}"/></item>"#
+            );
+        }
         std::fs::write(dir.join("items.xml"), format!("<list>{items}</list>")).unwrap();
         let catalog = ItemData::load_from(&format!("{}/", root.display()));
         std::fs::remove_dir_all(&root).unwrap();

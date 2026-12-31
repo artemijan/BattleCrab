@@ -6,6 +6,7 @@
 
 use crate::xml;
 use crate::xml::attr_i32_trimmed as attr_i32;
+use commons::unsigned::ToUnsigned;
 use quick_xml::events::{BytesStart, Event};
 use tracing::info;
 
@@ -141,13 +142,18 @@ fn parse(content: &str) -> Vec<AuctionInstanceCfg> {
 
 fn parse_instance(e: &BytesStart) -> Option<AuctionInstanceCfg> {
     let instance_id = attr_i32(e, "id")?;
-    let hour = attr_i32(e, "hour_of_day").filter(|h| (0..=23).contains(h))? as u32;
-    let minute = attr_i32(e, "minute_of_hour").unwrap_or(0).clamp(0, 59) as u32;
+    let hour = attr_i32(e, "hour_of_day")
+        .filter(|h| (0..=23).contains(h))?
+        .to_u32();
+    let minute = attr_i32(e, "minute_of_hour")
+        .unwrap_or(0)
+        .clamp(0, 59)
+        .to_u32();
     // Either an interval (days) or a fixed weekday (XML `1=Mon..7=Sun`).
     let interval_days = attr_i32(e, "interval").filter(|&i| i >= 1);
     let weekday = attr_i32(e, "day_of_week")
         .filter(|&d| (1..=7).contains(&d))
-        .map(|d| (d - 1) as u32); // → Mon=0..Sun=6
+        .map(|d| (d - 1).to_u32()); // → Mon=0..Sun=6
     if interval_days.is_none() && weekday.is_none() {
         return None; // Java throws; we skip the malformed instance.
     }

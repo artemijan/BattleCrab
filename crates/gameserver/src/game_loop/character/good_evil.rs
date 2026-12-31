@@ -126,13 +126,14 @@ pub(crate) fn base_location(world: &World, oid: i32) -> Option<(i32, i32, i32)> 
 /// `Rnd.get(47, 64)` (inclusive bounds, so the odd neighbour character slips
 /// in, as in Java). Per UTF-16 unit, as Java's `toCharArray`.
 pub(crate) fn randomize(world: &World, text: &str) -> String {
+    let draw = |min, max| world.draw_range(min, max).cast_unsigned() as u16;
     let units: Vec<u16> = text
         .encode_utf16()
         .map(|c| match c {
-            97..=122 => world.draw_range(96, 123) as u16,
-            65..=90 => world.draw_range(64, 91) as u16,
+            97..=122 => draw(96, 123),
+            65..=90 => draw(64, 91),
             32 | 44 | 46 => c,
-            _ => world.draw_range(47, 64) as u16,
+            _ => draw(47, 64),
         })
         .collect();
     String::from_utf16_lossy(&units)

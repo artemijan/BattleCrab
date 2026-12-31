@@ -1,6 +1,8 @@
 //! The magic path: `calcMagicDam`, the magic-crit roll, and the
 //! `calcMagicSuccess` land check for an offensive magic skill.
 
+use commons::unsigned::ToUnsigned;
+
 /// The outcome of `calcMagicDam`'s `ALT_GAME_MAGICFAILURES` block — how a
 /// failed [`calc_magic_success`] roll reshapes the damage. Rolled by the
 /// caller (it needs the RNG and sends the system messages) and handed to
@@ -354,7 +356,7 @@ pub fn calc_magic_success_rate(i: &MagicSuccess) -> i32 {
             && (i.target_level - caster_level) >= 3
             && !i.skill_chance_penalty.is_empty()
         {
-            let level_diff = (i.target_level - caster_level - 2) as usize;
+            let level_diff = (i.target_level - caster_level - 2).to_usize();
             target_modifier =
                 i.skill_chance_penalty[level_diff.min(i.skill_chance_penalty.len() - 1)];
         }

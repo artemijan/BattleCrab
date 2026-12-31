@@ -27,7 +27,7 @@ pub struct OwnedItem {
 
 /// Explicit projection, like `characters`': the full row carries columns
 /// (variation ids, time-of-use) no response needs.
-fn to_owned_item(row: Model) -> OwnedItem {
+fn to_owned_item(row: &Model) -> OwnedItem {
     OwnedItem {
         object_id: row.object_id,
         item_id: row.item_id.unwrap_or(0),
@@ -39,11 +39,15 @@ fn to_owned_item(row: Model) -> OwnedItem {
 }
 
 /// Everything a character carries, wears, or has warehoused.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn for_character(db: &DatabaseConnection, char_id: i32) -> ApiResult<Vec<OwnedItem>> {
     let rows = Entity::find()
         .filter(Column::OwnerId.eq(char_id))
         .filter(Column::Loc.is_in([LOC_EQUIPPED, LOC_INVENTORY, LOC_WAREHOUSE]))
         .all(db)
         .await?;
-    Ok(rows.into_iter().map(to_owned_item).collect())
+    Ok(rows.iter().map(to_owned_item).collect())
 }

@@ -305,6 +305,6 @@ fn handle_voiced_banking(world: &mut World, client_id: u32, player_oid: i32, com
 fn bank_add(world: &mut World, player_oid: i32, item_id: i32, count: i64) {
     if let Some(changes) = inventory::add_inventory_item_changes(world, player_oid, item_id, count)
     {
-        inventory::send_inventory_update(world, player_oid, changes);
+        inventory::send_inventory_update(world, player_oid, &changes);
     }
 }

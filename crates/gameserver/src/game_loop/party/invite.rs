@@ -14,6 +14,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{self, client_for_player, player_name_or_empty, send_message};
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::social::PartyRef;
 use data::model::components::social::PendingPartnerRequest;
@@ -339,7 +340,7 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
     );
 
     let timeout_secs = world.cfg.character.party_invite_timeout_secs;
-    let timeout_ticks = timeout_secs as u64 * 10 + PARTY_INVITE_GRACE_TICKS;
+    let timeout_ticks = timeout_secs.to_u64() * 10 + PARTY_INVITE_GRACE_TICKS;
     match world.objects.get_component::<PartyRef>(&requestor).copied() {
         None => {
             // `createNewParty`: the Party exists from the invite on, but the

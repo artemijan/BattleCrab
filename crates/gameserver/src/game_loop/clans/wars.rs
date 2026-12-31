@@ -17,6 +17,7 @@ use crate::game_loop::helpers::send_text;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::{CL_PLEDGE_WAR, Clan, ClanWar, ClanWarState, WAR_TIMEOUT_MS};
@@ -559,7 +560,7 @@ pub(crate) fn rearm_clan_wars_at_boot(world: &mut World) {
             state,
             ClanWarState::BloodDeclaration | ClanWarState::Declaration
         ) {
-            let remaining_ticks = (((start + WAR_TIMEOUT_MS) - now).max(0) / MS_PER_TICK) as u64;
+            let remaining_ticks = (((start + WAR_TIMEOUT_MS) - now) / MS_PER_TICK).to_u64();
             world.scheduler.schedule(
                 world.tick + remaining_ticks,
                 crate::game_loop::scheduler::ScheduledTask::ClanWarTimeout { attacker, attacked },

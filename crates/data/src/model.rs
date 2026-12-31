@@ -284,6 +284,10 @@ pub struct TeleportBookmark {
 }
 
 #[derive(Debug, Clone, bevy_ecs::component::Component)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the independent boolean fields of Java's `Player`"
+)]
 pub struct Player {
     pub object_id: i32,
     pub name: String,

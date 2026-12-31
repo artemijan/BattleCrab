@@ -253,11 +253,10 @@ fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = cast_test_world();
     world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
     let (x, y, z) = SIEGE_POS;
-    let r = ingame_caster(&mut world, CID, REVIVER, x, y);
+    let rx = ingame_caster(&mut world, CID, REVIVER, x, y);
     let _c = ingame_caster(&mut world, TCID, CORPSE, x, y);
     for oid in [REVIVER, CORPSE] {
-        let p = world.position_mut(oid);
-        p.z = z;
+        world.position_mut(oid).z = z;
     }
     assert_eq!(
         world.data.zone_data.siege_castle_at(x, y, z),
@@ -271,7 +270,7 @@ fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
     siege.control_tower_count = 2;
     world.sieges.insert(SIEGE_CASTLE, siege);
     kill(&mut world, CORPSE, 10_000);
-    (world, r)
+    (world, rx)
 }
 
 fn proposed(world: &World) -> bool {

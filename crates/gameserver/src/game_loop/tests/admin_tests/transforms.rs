@@ -361,7 +361,7 @@ fn basic_action_lists(pkts: &[Vec<u8>]) -> Vec<Vec<i32>> {
             continue;
         }
         let rd = |o: usize| i32::from_le_bytes([p[o], p[o + 1], p[o + 2], p[o + 3]]);
-        let count = rd(3) as usize;
+        let count = usize::try_from(rd(3)).unwrap();
         if p.len() < 7 + count * 4 {
             continue;
         }

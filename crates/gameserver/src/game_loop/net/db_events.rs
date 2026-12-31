@@ -4,6 +4,7 @@
 use super::on_characters_loaded;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use db::CreateResult;
 use db::DbEvent;
 use network::loginlink::LoginLinkCommand;
 use network::server_packets;
@@ -75,7 +76,7 @@ fn on_query_result(world: &mut World, event: DbEvent) {
             chars,
             send_list,
         } => {
-            on_characters_loaded(world, client_id, account, chars, send_list);
+            on_characters_loaded(world, client_id, &account, chars, send_list);
         }
         DbEvent::SelectedCharacterLoaded {
             client_id,
@@ -90,17 +91,16 @@ fn on_query_result(world: &mut World, event: DbEvent) {
             );
         }
         DbEvent::CharacterCreated { client_id, result } => {
-            use db::CreateResult::*;
-            if matches!(result, Ok) {
+            if matches!(result, CreateResult::Ok) {
                 // `LOGGER_ACCOUNTING.info("Created new character, " + …)`.
                 super::record_accounting(world, client_id, "char_create", None);
             }
             let body = match result {
-                Ok => server_packets::char_create_ok(),
+                CreateResult::Ok => server_packets::char_create_ok(),
                 // NAME_ALREADY_EXISTS=2, TOO_MANY=1, CREATION_FAILED=0.
-                NameExists => server_packets::char_create_fail(2),
-                TooMany => server_packets::char_create_fail(1),
-                Fail => server_packets::char_create_fail(0),
+                CreateResult::NameExists => server_packets::char_create_fail(2),
+                CreateResult::TooMany => server_packets::char_create_fail(1),
+                CreateResult::Fail => server_packets::char_create_fail(0),
             };
             send_to_client(world, client_id, body);
         }
@@ -134,7 +134,9 @@ fn on_query_result(world: &mut World, event: DbEvent) {
             items,
             fee,
         } => {
-            crate::game_loop::commerce::warehouse::on_freight_refused(world, sender_id, items, fee);
+            crate::game_loop::commerce::warehouse::on_freight_refused(
+                world, sender_id, &items, fee,
+            );
         }
         DbEvent::OfflineCharacterMoved {
             client_id,
@@ -351,7 +353,7 @@ fn on_world_data_loaded(world: &mut World, event: DbEvent) {
         DbEvent::NpcRespawnsLoaded { rows } => {
             // Settle the `dbSave` spawns the static pass deferred (Java's
             // `DBSpawnManager.load` + the `spawnNpc` hand-off).
-            crate::game_loop::npc::bosses::boss_respawn::resolve_boot(world, rows);
+            crate::game_loop::npc::bosses::boss_respawn::resolve_boot(world, &rows);
         }
         DbEvent::GrandBossesLoaded { bosses } => {
             // Java skips rows whose NPC template is missing (`NpcData
@@ -733,7 +735,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
         }
         DbEvent::FortsLoaded { forts, clans } => {
             info!("GameLoop: loaded {} fortresses.", forts.len());
-            crate::game_loop::fort::load(world, forts, clans);
+            crate::game_loop::fort::load(world, forts, &clans);
             crate::game_loop::upkeep::daily_tasks::catch_up_at_boot(world);
         }
         _ => unreachable!("`handle_db_event` routed another event to `on_residence_data_loaded`"),
@@ -778,7 +780,7 @@ fn on_olympiad_data_loaded(world: &mut World, event: DbEvent) {
             diary,
             fights,
         } => {
-            crate::game_loop::olympiad::apply_heroes_loaded(world, heroes, counts, diary, fights);
+            crate::game_loop::olympiad::apply_heroes_loaded(world, &heroes, counts, diary, fights);
         }
         DbEvent::HeroFightsLoaded { fights } => {
             crate::game_loop::olympiad::apply_hero_fights(world, fights);

@@ -9,6 +9,7 @@ use super::summon_pet;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::ServitorOf;
 /// Java `CharSummonTable.restorePet` — bring back the pet that was out when the
@@ -186,7 +187,7 @@ fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &data::model::
     if let Some(s) = world.objects.get_component_mut::<ServitorOf>(&servitor_oid)
         && s.life_time_secs > 0
     {
-        s.expires_at_tick = world.tick + (row.remaining_secs.max(0) as u64) * TICKS_PER_SECOND;
+        s.expires_at_tick = world.tick + row.remaining_secs.to_u64() * TICKS_PER_SECOND;
     }
     send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Summoned);
     broadcast_summon_info(world, servitor_oid, true);

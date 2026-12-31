@@ -41,6 +41,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::player::BlockCheckerPlayer;
 use data::model::event::BlockCheckerArena;
@@ -120,10 +121,9 @@ pub(crate) fn on_manager_first_talk(world: &mut World, player: i32, npc_id: i32)
     if !world.cfg.general.enable_block_checker_event {
         return;
     }
-    let i = (npc_id - MANAGER_1) as usize;
-    if i >= 4 {
+    let Some(i) = arena_index(npc_id - MANAGER_1) else {
         return;
-    }
+    };
     if everyone(arena(world, i)).len() == 2 * TEAM_SIZE {
         helpers::send_sm_bare_to_player(
             world,
@@ -284,7 +284,7 @@ fn read_arena_request(world: &World, client_id: u32, body: &[u8]) -> Option<(i32
 }
 
 fn arena_index(n: i32) -> Option<usize> {
-    (0..4).contains(&n).then_some(n as usize)
+    (0..4).contains(&n).then_some(n.to_usize())
 }
 
 /// `changePlayerToTeam`.
@@ -499,8 +499,8 @@ fn broadcast_relation(world: &World, i: usize, plr: i32) {
 /// `SpawnRound`: the round's blocks, the Block-Carrying Girl in rounds 1 and
 /// 2, the next round (or the end) scheduled, and the new score.
 pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
-    let a = arena(world, i);
-    if a.game != game || !a.started {
+    let state = arena(world, i);
+    if state.game != game || !state.started {
         return;
     }
     let (next_at, next) = match round {
@@ -524,15 +524,18 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
     };
     world
         .scheduler
-        .schedule(world.tick + ms_to_ticks(next_at as u64), next);
+        .schedule(world.tick + ms_to_ticks(next_at), next);
     let count = match round {
         1 => 16,
         2 => 20,
         _ => 14,
     };
-    let c = COORDS[i];
+    let coords = COORDS[i];
     for n in 0..count {
-        let (x, y) = (c[4] + world.roll(801) - 400, c[5] + world.roll(801) - 400);
+        let (x, y) = (
+            coords[4] + world.roll(801) - 400,
+            coords[5] + world.roll(801) - 400,
+        );
         let Some(oid) =
             crate::game_loop::npc::spawn::spawn_minion_npc_at(world, BLOCK, x, y, Z, 1, None)
         else {
@@ -547,13 +550,16 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
         arena_mut(world, i).blocks.push(oid);
     }
     if round <= 2 {
-        let (x, y) = (c[4] + world.roll(801) - 400, c[5] + world.roll(801) - 400);
+        let (x, y) = (
+            coords[4] + world.roll(801) - 400,
+            coords[5] + world.roll(801) - 400,
+        );
         spawn_girl(world, x, y, world.tick + ms_to_ticks(GIRL_STAY_MS));
     }
-    let a = arena_mut(world, i);
-    a.red_points += count / 2;
-    a.blue_points += count / 2;
-    let (red, blue) = (a.red_points, a.blue_points);
+    let scores = arena_mut(world, i);
+    scores.red_points += count / 2;
+    scores.blue_points += count / 2;
+    let (red, blue) = (scores.red_points, scores.blue_points);
     let left = seconds_left(world, i);
     broadcast(
         world,

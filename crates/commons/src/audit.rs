@@ -50,6 +50,7 @@ use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
 use crate::config::{IniSection, PropertiesParser};
 use crate::logging::{LineFormat, escape_line};
+use crate::unsigned::ToUnsigned;
 
 /// The audit categories, one file each. Names match the Java logger names so
 /// an operator moving from the Java server finds the same filenames.
@@ -133,10 +134,11 @@ impl IniSection for AuditConfig {
         Self {
             enable: p.get_bool("AuditEnable", d.enable),
             directory: p.get_string("AuditDirectory", &d.directory),
-            retention: p.get_int("AuditRetention", d.retention as i32).max(0) as usize,
+            retention: p.get_int("AuditRetention", d.retention as i32).to_usize(),
             queue_capacity: p
                 .get_int("AuditQueueCapacity", d.queue_capacity as i32)
-                .max(1) as usize,
+                .max(1)
+                .to_usize(),
         }
     }
 }
@@ -283,15 +285,14 @@ pub fn record(category: Category, mut value: Value) {
     // reader takes for one.
     let line = escape_line(&value.to_string(), LineFormat::Json).into_owned();
     match sink.tx.try_send(Msg::Line(category, line)) {
-        Ok(()) => {}
+        // Sent, or the writer is gone and there is nothing useful left to do.
+        Ok(()) | Err(TrySendError::Disconnected(_)) => {}
         Err(TrySendError::Full(msg)) => {
             blocked().incr();
             // Deliberately blocking. Dropping here would silently lose exactly
             // the record someone will ask for later.
             let _ = sink.tx.send(msg);
         }
-        // The writer is gone; nothing useful left to do.
-        Err(TrySendError::Disconnected(_)) => {}
     }
 }
 
@@ -329,6 +330,11 @@ pub mod testing {
     }
 
     impl Recording {
+        /// Starts the sink in a temporary folder named after `tag`.
+        ///
+        /// # Panics
+        ///
+        /// When the temporary folder cannot be made.
         #[must_use]
         pub fn start(tag: &str) -> Self {
             let root = std::env::temp_dir().join(format!("l2r-audit-{tag}-{}", std::process::id()));
@@ -339,6 +345,10 @@ pub mod testing {
         }
 
         /// Stops the sink and returns the records of `category`, oldest first.
+        ///
+        /// # Panics
+        ///
+        /// When the audit files cannot be read or a line is not JSON.
         #[must_use]
         pub fn finish(self, category: Category) -> Vec<Value> {
             drop(self.guard); // joins the writer

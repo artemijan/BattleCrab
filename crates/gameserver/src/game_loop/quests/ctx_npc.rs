@@ -627,7 +627,7 @@ impl QuestCtx<'_> {
         if candidates.is_empty() {
             return false;
         }
-        let pick = candidates[self.world.roll(candidates.len() as i32) as usize];
+        let pick = *self.world.pick(&candidates);
         if !in_range(self.world, pick, self.npc) {
             return false;
         }
@@ -675,7 +675,7 @@ impl QuestCtx<'_> {
         if candidates.is_empty() {
             return false;
         }
-        let pick = candidates[self.world.roll(candidates.len() as i32) as usize];
+        let pick = *self.world.pick(&candidates);
         self.retarget(pick);
         true
     }

@@ -402,6 +402,10 @@ impl ControllerHandle {
             .await
     }
 
+    /// # Errors
+    ///
+    /// With a `login_server_fail` reason when the server is refused, and with
+    /// `NOT_AUTHED` when the controller is gone.
     #[allow(clippy::too_many_arguments)]
     pub async fn register_game_server(
         &self,
@@ -525,10 +529,11 @@ pub(crate) fn record_ban(mut record: serde_json::Value) {
 /// `InetAddress.getByName(host).getAddress()` — accepts an IP literal or a
 /// resolvable hostname.
 fn resolve_host(host: &str) -> Option<[u8; 4]> {
+    use std::net::ToSocketAddrs;
+
     if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
         return Some(ip.octets());
     }
-    use std::net::ToSocketAddrs;
     (host, 0)
         .to_socket_addrs()
         .ok()?
@@ -744,7 +749,7 @@ impl Controller {
                             .unwrap_or_else(|| format!("server{}", gsi.id)),
                         up: gsi.authed && gsi.link.is_some(),
                         players: gsi.accounts.len() as u16,
-                        max_players: gsi.max_players as u16,
+                        max_players: gsi.max_players.cast_unsigned() as u16,
                     })
                     .collect();
                 out.sort_by_key(|s| s.id);
@@ -964,13 +969,13 @@ impl Controller {
                     gsi.status
                 };
                 ServerListEntry {
-                    server_id: gsi.id as u8,
+                    server_id: gsi.id.cast_unsigned() as u8,
                     ip,
                     port: i32::from(gsi.port),
                     age_limit: 0,
                     pvp: true, // GameServerInfo.IS_PVP
                     current_players: gsi.accounts.len() as u16,
-                    max_players: gsi.max_players as u16,
+                    max_players: gsi.max_players.cast_unsigned() as u16,
                     up: status != gs_table::server_status::STATUS_DOWN,
                     server_type: gsi.server_type,
                     brackets: gsi.showing_brackets,

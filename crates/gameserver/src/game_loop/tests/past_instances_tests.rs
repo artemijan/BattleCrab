@@ -9,6 +9,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
     PLAYER, SPOT, give_quest, hardy, npc_here, open_chat, page_after, strike,
 };
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::TargetRef;
 use data::model::components::space::InMovie;
 
@@ -334,7 +335,10 @@ fn encroaching_shadows() {
 
 #[test]
 fn the_sanctum_of_dawn() {
+    use crate::scripts::instances::ssq_sanctum_of_the_lords_of_dawn::SAVE_POINT;
+
     const SCRIPT: &str = "SSQSanctumOftheLordsOfDawn";
+
     let (mut world, mut rx) = hardy(82);
     give_quest(&mut world, PLAYER, Q195, "2");
     give_item(&mut world, PLAYER, 990_001, 13822, 1);
@@ -349,7 +353,6 @@ fn the_sanctum_of_dawn() {
     assert_eq!(world.instances.get(id).unwrap().template_id, 111);
 
     // Nobody is sent back to where a guard stands.
-    use crate::scripts::instances::ssq_sanctum_of_the_lords_of_dawn::SAVE_POINT;
     let guards = [18834, 18835, 27351].map(|g| alive(&world, id, g)).concat();
     assert_eq!(guards.len(), 60);
     for guard in &guards {
@@ -594,7 +597,7 @@ fn the_nursery() {
     };
     clear(&mut world);
     world.vitals_mut(PLAYER).dead = false;
-    pass(&mut world, left as u64 + 1);
+    pass(&mut world, left.to_u64() + 1);
     commons::assert_empty!(monsters(&world));
     assert_eq!(npc_var(&world, tie, "GAME_STAGE"), 2);
     assert_eq!(item_count(&world, PLAYER, 17610), 0);

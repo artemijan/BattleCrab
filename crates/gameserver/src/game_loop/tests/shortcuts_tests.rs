@@ -95,11 +95,12 @@ fn item_shortcut_without_item_not_stored_but_echoed() {
 /// message and stores nothing.
 #[test]
 fn make_macro_validations() {
+    use server_packets::sm_ids;
+
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let macros_of = |world: &World| world.comp::<Macros>(3001).entries.len();
 
-    use server_packets::sm_ids;
     let long = "x".repeat(256);
     for (label, body, refusal) in [
         (

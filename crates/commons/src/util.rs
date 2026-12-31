@@ -1,15 +1,18 @@
 //! Port of `commons/util/Rnd.java` and small helpers.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use num_bigint_dig::BigInt;
 use rand::RngExt;
 
+use crate::unsigned::ToUnsigned;
+
 /// The value `table` pairs with `key`: the shape of the port's small constant
 /// maps, which are read too rarely to be worth a hash.
-pub fn lookup<K: PartialEq, V: Copy>(table: &[(K, V)], key: K) -> Option<V> {
+pub fn lookup<K: PartialEq + Copy, V: Copy>(table: &[(K, V)], key: K) -> Option<V> {
     table.iter().find(|(k, _)| *k == key).map(|&(_, v)| v)
 }
 
@@ -150,7 +153,10 @@ pub mod rnd {
 /// Hex-encode bytes (lowercase, no separator).
 #[must_use]
 pub fn hex_string(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes.iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 /// Port of `CommonUtil.generateHex(size)`: `size` random bytes, **none zero**
@@ -161,7 +167,7 @@ pub fn generate_hex(size: usize) -> Vec<u8> {
     rnd::fill_bytes(&mut array);
     for b in &mut array {
         while *b == 0 {
-            *b = rnd::get(i32::from(i8::MAX)) as u8;
+            *b = rnd::get(i32::from(i8::MAX)).to_u8();
         }
     }
     array
@@ -324,12 +330,13 @@ pub fn format_datetime(millis: i64) -> String {
 #[must_use]
 pub fn parse_datetime(text: &str) -> Option<i64> {
     let (date, time) = text.trim().split_once([' ', 'T'])?;
-    let mut d = date.split('-').map(|v| v.parse::<i64>().ok());
-    let (y, m, day) = (d.next()??, d.next()??, d.next()??);
+    let mut parts = date.split('-').map(|part| part.parse::<i64>().ok());
+    let (year, month, day) = (parts.next()??, parts.next()??, parts.next()??);
     let time = time.split('.').next()?;
-    let mut t = time.split(':').map(|v| v.parse::<i64>().ok());
-    let (h, mi, s) = (t.next()??, t.next()??, t.next()??);
-    Some(((days_from_civil(y, m, day) * 86_400) + h * 3600 + mi * 60 + s) * 1000)
+    let mut parts = time.split(':').map(|part| part.parse::<i64>().ok());
+    let (hour, minute, second) = (parts.next()??, parts.next()??, parts.next()??);
+    let days = days_from_civil(year, month, day);
+    Some((days * 86_400 + hour * 3600 + minute * 60 + second) * 1000)
 }
 
 /// Format epoch milliseconds as `dd/MM HH:mm:ss` — Java

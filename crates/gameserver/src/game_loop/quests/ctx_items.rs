@@ -383,6 +383,11 @@ impl QuestCtx<'_> {
         self.world.roll(bound)
     }
 
+    /// [`World::pick`](crate::game_loop::world::World::pick).
+    pub fn pick<'a, T>(&self, among: &'a [T]) -> &'a T {
+        self.world.pick(among)
+    }
+
     pub fn player_level(&self) -> i32 {
         self.world
             .comp_or(self.player, 0, |p: &data::model::Player| p.level)

@@ -127,8 +127,9 @@ fn an_item_leaving_the_bag_leaves_the_panel() {
 /// armed after the panel.
 #[test]
 fn deleting_a_shot_shortcut_disarms_its_auto_use() {
-    let (mut world, mut rx) = shortcut_world();
     const OTHER_SHOT: i32 = 3947; // Blessed Spiritshot (No Grade)
+
+    let (mut world, mut rx) = shortcut_world();
     give_item(&mut world, PLAYER, 0x4000_0001, SOULSHOT_D, 10);
     shortcuts::handle_request_short_cut_reg(
         &mut world,

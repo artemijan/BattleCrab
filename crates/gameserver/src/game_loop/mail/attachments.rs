@@ -21,6 +21,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 /// Shared guard chain for the three attachment flows. `peace_sm` differs per
 /// packet in Java, so the caller supplies its trio of messages.
 use data::item_data::ADENA_ID;
@@ -73,7 +74,7 @@ fn attachment_slots(world: &World, player: i32, message_id: i32) -> usize {
         .iter()
         .map(|it| {
             crate::game_loop::stats::weight::slots_needed(world, player, it.item_id, it.count)
-                as usize
+                .to_usize()
         })
         .sum()
 }

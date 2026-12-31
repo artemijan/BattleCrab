@@ -26,6 +26,7 @@ const KILL_NPCS: [i32; 16] = [
 ];
 
 /// `MOBS`: per-mob threshold /1000 for dropping 2 torches instead of 1.
+#[expect(clippy::match_same_arms, reason = "one row per monster")]
 fn torch2_threshold(npc_id: i32) -> Option<i32> {
     let v = match npc_id {
         22634 => 639,
@@ -163,7 +164,7 @@ impl QuestScript for Q00617GatherTheFlames {
                 if ctx.quest_items_count(TORCH) < 1000 || !ctx.is_started() {
                     return Some(ctx.no_quest_html());
                 }
-                let idx = ctx.roll(REWARD.len() as i32) as usize;
+                let idx = ctx.world.roll_index(REWARD.len());
                 ctx.give_items(REWARD[idx], 1);
                 ctx.take_items(TORCH, 1000);
                 Some(event.to_string())

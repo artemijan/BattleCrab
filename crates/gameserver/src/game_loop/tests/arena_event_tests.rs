@@ -24,23 +24,24 @@ fn setup() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// `n` players of `level` around a place, object ids from 8500.
+/// `count` players of `level` around a place, object ids from 8500.
 fn people(
     world: &mut World,
-    n: i32,
+    count: i32,
     level: i32,
     class_id: i32,
     (x, y, z): (i32, i32, i32),
 ) -> (Vec<i32>, Vec<Rx>) {
     let exp = world.data.experience.exp_for_level(level);
-    (0..n)
-        .map(|i| {
-            let oid = 8500 + i;
-            let rx = ingame_player(world, 1 + i as u32, oid, x + i * 10, y, z);
-            let p = world.player_mut(oid);
-            p.level = level;
-            p.exp = exp;
-            p.class_id = class_id;
+    (0..count)
+        .map(|nth| {
+            let oid = 8500 + nth;
+            let client = 1 + nth.cast_unsigned();
+            let rx = ingame_player(world, client, oid, x + nth * 10, y, z);
+            let player = world.player_mut(oid);
+            player.level = level;
+            player.exp = exp;
+            player.class_id = class_id;
             (oid, rx)
         })
         .unzip()
@@ -236,8 +237,8 @@ pub(super) fn coliseum() -> (World, db::CmdRx, Vec<i32>, Vec<Rx>, i32) {
     world.cfg.underground_coliseum.party_size = 2;
     let curator = spawn_npc_at(&mut world, 32513, CURATOR.0, CURATOR.1, CURATOR.2, 0).unwrap();
     let now = commons::util::now_millis();
-    global_vars::set(&mut world, "UC_START_TIME", now - 1000);
-    global_vars::set(&mut world, "UC_STOP_TIME", now + 7_200_000);
+    global_vars::set(&mut world, "UC_START_TIME", &(now - 1000));
+    global_vars::set(&mut world, "UC_STOP_TIME", &(now + 7_200_000));
     underground_coliseum::start(&mut world);
     assert!(world.events.underground_coliseum.open);
     let (who, rx) = people(&mut world, 4, 45, 2, CURATOR);
@@ -536,13 +537,13 @@ fn challengers_are_split_evenly() {
 
 #[test]
 fn the_winner_is_the_last_one_standing() {
+    use ceremony_of_chaos::winner_of;
     let c = |player, score, defeated| Challenger {
         player,
         score,
         defeated,
         from: (0, 0, 0),
     };
-    use ceremony_of_chaos::winner_of;
     assert_eq!(winner_of(&[c(1, 0, false), c(2, 5, true)]), Some(1));
     assert_eq!(winner_of(&[c(1, 1, false), c(2, 2, false)]), Some(2));
     assert_eq!(winner_of(&[c(1, 2, false), c(2, 2, false)]), None);
@@ -717,8 +718,8 @@ fn a_ceremony_ends_when_its_time_is_up() {
 #[test]
 fn the_month_crowns_its_ruler_once() {
     let (mut world, _, who, _rx) = ceremony(2);
-    global_vars::set(&mut world, "COC_TOP_MEMBER", who[0]);
-    global_vars::set(&mut world, "COC_TOP_MARKS", 15);
+    global_vars::set(&mut world, "COC_TOP_MEMBER", &who[0]);
+    global_vars::set(&mut world, "COC_TOP_MARKS", &15);
     ceremony_of_chaos::monthly_reset(&mut world);
     assert_eq!(global_vars::get_i64(&world, "COC_TOP_MARKS", -1), 0);
     let reputation = world.clans[&7000].reputation_score;

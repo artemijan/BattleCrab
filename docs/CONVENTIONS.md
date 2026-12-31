@@ -117,9 +117,9 @@ closures. A few lines pasted into functions that otherwise differ are counted by
 `crates/copied_code`; its limits only go down.
 
 **All of `clippy::pedantic` is on,** from `[workspace.lints.clippy]` in the root
-`Cargo.toml`, so the IDE, the pre-commit hook and CI all check it. The lints
-allowed there with a count still have findings left. That list only gets
-shorter: fix a lint's findings, then delete its line.
+`Cargo.toml`, so the IDE, the pre-commit hook and CI all check it. Four lints
+are allowed there under a TODO. Where code is right as it is, put an
+`#[expect(clippy::…, reason = "…")]` on that one place.
 
 **Functions stay under 300 lines.** Clippy enforces it. The limits in
 `clippy.toml` only go down.

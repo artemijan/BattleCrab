@@ -183,6 +183,10 @@ pub struct Webhook {
 impl Webhook {
     /// `None` when `url` is empty (alerts off) or not a usable address. The
     /// address is a secret: it is never logged.
+    ///
+    /// # Panics
+    ///
+    /// When the HTTP client cannot be built, or outside a tokio runtime.
     pub fn start(url: &str) -> Option<Self> {
         let url = url.trim();
         if url.is_empty() {

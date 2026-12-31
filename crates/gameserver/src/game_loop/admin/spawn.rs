@@ -19,6 +19,7 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::Position;
 use data::model::npc::{Npc, RuntimeSpawn};
 use data::npc_data::NpcTemplate;
@@ -773,14 +774,14 @@ pub(super) fn admin_spawn_debug_print(
     let Some(npc) = world.objects.get_component::<Npc>(&target) else {
         return;
     };
-    let (i, (x, y, z)) = (npc.npc_id, npc.spawn_loc);
+    let (id, (x, y, z)) = (npc.npc_id, npc.spawn_loc);
     let h = spawn_heading(world, target, npc);
     let line = match kind {
         1 => format!(
-            "<spawn npcId=\"{i}\" x=\"{x}\" y=\"{y}\" z=\"{z}\" heading=\"{h}\" respawn=\"0\" />"
+            "<spawn npcId=\"{id}\" x=\"{x}\" y=\"{y}\" z=\"{z}\" heading=\"{h}\" respawn=\"0\" />"
         ),
-        2 => format!("{{ {i}, {x}, {y}, {z}, {h} }},"),
-        _ => format!("('',1,{i},{x},{y},{z},0,0,{h},60,0,0),"),
+        2 => format!("{{ {id}, {x}, {y}, {z}, {h} }},"),
+        _ => format!("('',1,{id},{x},{y},{z},0,0,{h},60,0,0),"),
     };
     tracing::info!("{line}");
     if command.contains("_menu") {
@@ -808,6 +809,16 @@ const SCAN_PAGE_SIZE: usize = 15;
 /// Bypass params (Java `BypassParser`): `id=` exact npc id, `name=` name
 /// prefix (case-insensitive), `radius=`/`range=`, `page=`.
 pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+    struct Row {
+        oid: i32,
+        npc_id: i32,
+        name: String,
+        x: i32,
+        y: i32,
+        z: i32,
+        dist_2d: f64,
+    }
+
     let id = bypass_param(args, "id")
         .and_then(|v| v.parse::<i32>().ok())
         .unwrap_or(0);
@@ -826,15 +837,6 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
         return;
     };
 
-    struct Row {
-        oid: i32,
-        npc_id: i32,
-        name: String,
-        x: i32,
-        y: i32,
-        z: i32,
-        dist_2d: f64,
-    }
     let mut list: Vec<Row> = Vec::new();
     for oid in world.npcs_visible_from(region) {
         let Some(npc) = world.objects.get_component::<Npc>(&oid) else {
@@ -903,7 +905,7 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
         String::new()
     };
     let current = if page > pages { pages - 1 } else { page };
-    let start = (SCAN_PAGE_SIZE as i32 * current).max(0) as usize;
+    let start = (SCAN_PAGE_SIZE as i32 * current).to_usize();
 
     let mut rows = String::new();
     for row in list.iter().skip(start).take(SCAN_PAGE_SIZE) {
@@ -934,6 +936,9 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
     super::menu::show_paged_list(world, client_id, "scan.htm", ("data", rows), pages_html);
 }
 
+/// Between two entries of a pager strip.
+const SEP: &str = "<td align=center> | </td>";
+
 /// `DefaultPageHandler` (offset 2) + `ButtonsStyle` — `PageBuilder`'s *default*
 /// pager, the numbered strip `1 | 2 3 4 | 9 10`: the two pages either side of
 /// the current one, plus the first two and last two when they fall outside that
@@ -942,7 +947,6 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
 /// Java's `IBypassFormatter` here is `DefaultFormatter`, which appends
 /// `" " + page` to the bypass.
 pub(super) fn default_pager(bypass: &str, current: i32, pages: i32) -> String {
-    const SEP: &str = "<td align=center> | </td>";
     const OFFSET: i32 = 2;
     let entry = |i: i32| -> String {
         if i == current {
@@ -1008,7 +1012,6 @@ pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefi
             )
         }
     };
-    const SEP: &str = "<td align=center> | </td>";
     let mut s = String::new();
     s.push_str(&button(0, "First", current <= 0));
     s.push_str(SEP);
@@ -1289,7 +1292,7 @@ pub(super) fn admin_respawnall(world: &mut World) {
     // `pending_boss_spawns`, grand bosses to their own table — so without this
     // the command emptied the world of every boss until the next restart, which
     // is what made Orfen and Queen Ant vanish (GitHub #19).
-    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(world, Vec::new());
+    crate::game_loop::npc::bosses::boss_respawn::resolve_boot(world, &Vec::new());
     crate::game_loop::npc::bosses::grand_boss::resolve_at_boot(world);
     for oid in npc_object_ids(world) {
         npc::introduce_npc(world, oid);

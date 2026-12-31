@@ -2,7 +2,12 @@
 //! `DatabaseConfig` (`config/Database.ini`), reading the same keys.
 
 use commons::config::PropertiesParser;
+use commons::unsigned::ToUnsigned;
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a key of Server.ini or Database.ini"
+)]
 pub struct LoginConfig {
     pub login_bind_address: String,
     pub port_login: u16,
@@ -77,16 +82,16 @@ impl LoginConfig {
     pub fn from_parsers(p: &PropertiesParser, db: &PropertiesParser) -> Self {
         Self {
             internal_status_bind_address: p.get_string("InternalStatusBindAddress", "127.0.0.1"),
-            internal_status_port: p.get_int("InternalStatusPort", 7778) as u16,
+            internal_status_port: p.get_int("InternalStatusPort", 7778).cast_unsigned() as u16,
             login_bind_address: p.get_string("LoginserverHostname", "0.0.0.0"),
-            port_login: p.get_int("LoginserverPort", 2106) as u16,
+            port_login: p.get_int("LoginserverPort", 2106).cast_unsigned() as u16,
             tls_key_file: std::path::Path::new(LOGIN_ROOT)
                 .join(p.get_string("TlsKeyFile", "../tls.key")),
             game_server_login_host: p.get_string("LoginHostname", "127.0.0.1"),
-            game_server_login_port: p.get_int("LoginPort", 9014) as u16,
+            game_server_login_port: p.get_int("LoginPort", 9014).cast_unsigned() as u16,
 
             database_url: db.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
-            database_max_connections: db.get_int("MaximumDatabaseConnections", 5).max(1) as u32,
+            database_max_connections: db.get_int("MaximumDatabaseConnections", 5).max(1).to_u32(),
 
             login_try_before_ban: p.get_int("LoginTryBeforeBan", 5),
             login_block_after_ban: p.get_int("LoginBlockAfterBan", 900),

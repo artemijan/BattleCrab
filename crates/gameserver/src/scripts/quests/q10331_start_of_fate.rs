@@ -153,9 +153,9 @@ impl Q10331StartOfFate {
         Some(ctx.no_quest_html())
     }
 
-    fn talk_sebion(ctx: &mut QuestCtx) -> Option<String> {
+    fn talk_sebion(ctx: &mut QuestCtx) -> String {
         match ctx.cond() {
-            1 => Some("32978-03.htm".to_string()),
+            1 => "32978-03.htm".to_string(),
             2 => {
                 ctx.give_items(SARIL_NECKLACE, 1);
                 let (cond, html) = match ctx.player_race() {
@@ -165,13 +165,13 @@ impl Q10331StartOfFate {
                     ORC => (6, "32978-08.html"),
                     DWARF => (7, "32978-09.html"),
                     KAMAEL => (8, "32978-10.html"),
-                    _ => return Some(ctx.no_quest_html()),
+                    _ => return ctx.no_quest_html(),
                 };
                 ctx.set_cond(cond, true);
-                Some(html.to_string())
+                html.to_string()
             }
-            3 => Some("32978-05.html".to_string()),
-            _ => Some(ctx.no_quest_html()),
+            3 => "32978-05.html".to_string(),
+            _ => ctx.no_quest_html(),
         }
     }
 }
@@ -291,7 +291,7 @@ impl QuestScript for Q10331StartOfFate {
                 ],
                 "32146-04.html",
             ),
-            SEBION => Self::talk_sebion(ctx),
+            SEBION => Some(Self::talk_sebion(ctx)),
             _ => Some(ctx.no_quest_html()),
         }
     }

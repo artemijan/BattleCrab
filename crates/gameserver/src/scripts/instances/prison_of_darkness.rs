@@ -17,6 +17,7 @@ use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::instances;
+use commons::unsigned::ToUnsigned;
 
 const NAME: &str = "PrisonOfDarkness";
 const TEMPLATE: i32 = 159;
@@ -103,7 +104,7 @@ const THE_DOOR_IS_OPEN: i32 = 1_811_154;
 pub struct PrisonOfDarkness;
 
 fn any_of(ctx: &QuestCtx, spots: &[Spot]) -> Spot {
-    spots[ctx.roll(spots.len() as i32) as usize]
+    *ctx.pick(spots)
 }
 
 fn send(ctx: &mut QuestCtx, player: i32, (x, y, z): Spot) {
@@ -281,7 +282,7 @@ impl QuestScript for PrisonOfDarkness {
                 announce(ctx, world, ESCAPE_DEVICE_IS_MOVED);
                 let minutes = if ctx.npc_var_int(MINUTES) == 5 { 7 } else { 10 };
                 ctx.set_npc_var_int(MINUTES, minutes);
-                ctx.add_timer(CHANGE_POSITION, minutes as u64 * 60_000, npc, 0);
+                ctx.add_timer(CHANGE_POSITION, minutes.to_u64() * 60_000, npc, 0);
             }
             START_BOSS => {
                 if let Some(spezion) = ctx.add_spawn(SPEZION, SPEZION_SPOT, true, 0, world) {

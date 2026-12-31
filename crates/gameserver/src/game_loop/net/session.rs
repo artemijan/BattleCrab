@@ -77,7 +77,7 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
             );
             let _entered = span.enter();
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                on_packet(world, client_id, data);
+                on_packet(world, client_id, &data);
             }))
             .is_err()
             {
@@ -568,7 +568,7 @@ pub(crate) fn handle_player_auth_response(
 pub(crate) fn on_characters_loaded(
     world: &mut World,
     client_id: u32,
-    account: String,
+    account: &str,
     chars: Vec<data::model::char_data::CharData>,
     send_list: bool,
 ) {
@@ -601,7 +601,7 @@ pub(crate) fn on_characters_loaded(
     let active_id = std::mem::replace(&mut s.state.next_active_id, -1);
     if send_list {
         let body = server_packets::char_selection_info(
-            &account,
+            account,
             s.play_ok1(),
             &s.state.chars,
             active_id,
@@ -611,7 +611,7 @@ pub(crate) fn on_characters_loaded(
                 olympiad: &world.olympiad,
                 rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
                 balthus_knights: crate::game_loop::admin::premium::may_start_balthus_knight(
-                    world, &account,
+                    world, account,
                 ),
             },
         );

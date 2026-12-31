@@ -286,8 +286,9 @@ const ZARICHE: i32 = 8190;
 const MONSTER_OID: i32 = 0x0400_0100;
 
 fn cursed_world() -> (World, db::CmdRx) {
-    let (mut world, _db, db_rx, _l) = test_world();
     const ROOT: &str = data::DIST_GAME;
+
+    let (mut world, _db, db_rx, _l) = test_world();
     world.data.root = ROOT.to_string();
     world.data.cursed_weapons = data::CursedWeaponData::load_from(ROOT).into();
     world.cursed_weapons = cursed_weapon::from_config(&world.data);

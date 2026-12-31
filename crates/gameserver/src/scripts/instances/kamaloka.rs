@@ -19,6 +19,7 @@ use crate::game_loop::helpers::{instance_of, level_of, player_name_or_empty, sen
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 use crate::scripts::ai::others::page_by;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::{SmParam, sm_ids};
 
 const TEMPLATE_IDS: [i32; 19] = [
@@ -354,7 +355,7 @@ fn spawn_minion(ctx: &mut QuestCtx, instance: i32, lab: &Labyrinth, slot: usize)
 fn spawn_kama(ctx: &mut QuestCtx, instance: i32, index: usize) {
     if let Some(lab) = labyrinth_of(index) {
         // The shaman stands at a random one of the first room's points.
-        let shaman = ctx.roll(lab.first_spawns.len() as i32) as usize;
+        let shaman = ctx.world.roll_index(lab.first_spawns.len());
         for slot in 0..lab.first_spawns.len() {
             let Some(npc) = spawn_minion(ctx, instance, lab, slot) else {
                 continue;
@@ -500,7 +501,7 @@ impl QuestScript for Kamaloka {
     fn on_creature_death(&self, ctx: &mut QuestCtx, _killer: i32) {
         let instance = ctx.npc_instance();
         if instance == 0
-            || labyrinth_of(ctx.instance_param(instance, INDEX) as usize).is_none()
+            || labyrinth_of(ctx.instance_param(instance, INDEX).to_usize()).is_none()
             || ctx.instance_param(instance, FIRST_ROOM) == 0
             || ctx.instance_param(instance, SHAMAN) == i64::from(ctx.npc)
         {
@@ -532,7 +533,7 @@ impl QuestScript for Kamaloka {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        page_by(ctx.leads_party(), FIRST_PAGES)
+        Some(page_by(ctx.leads_party(), FIRST_PAGES))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -540,7 +541,7 @@ impl QuestScript for Kamaloka {
         if instance == 0 {
             return;
         }
-        let index = ctx.instance_param(instance, INDEX) as usize;
+        let index = ctx.instance_param(instance, INDEX).to_usize();
         let npc = i64::from(ctx.npc);
         let lab = labyrinth_of(index);
 
@@ -589,7 +590,7 @@ impl QuestScript for Kamaloka {
         if ctx.instance_template(instance) == 0 || ctx.instance_param(instance, FIRST_ROOM) == 0 {
             return;
         }
-        let index = ctx.instance_param(instance, INDEX) as usize;
+        let index = ctx.instance_param(instance, INDEX).to_usize();
         let Some(lab) = labyrinth_of(index) else {
             return;
         };

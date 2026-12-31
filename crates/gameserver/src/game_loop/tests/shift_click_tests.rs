@@ -109,8 +109,9 @@ fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
 /// place; the GM's target is left alone.
 #[test]
 fn gm_shift_click_on_a_ground_item_shows_its_ids_and_owner() {
-    let (mut world, mut rx) = gm_world();
     const ITEM_OID: i32 = 50001;
+
+    let (mut world, mut rx) = gm_world();
     world.objects.spawn(
         ITEM_OID,
         (
@@ -155,8 +156,9 @@ fn gm_shift_click_on_a_ground_item_shows_its_ids_and_owner() {
 /// and the mesh index.
 #[test]
 fn gm_shift_click_on_a_static_object_shows_its_mesh_index() {
-    let (mut world, mut rx) = gm_world();
     const STATIC_OID: i32 = 50002;
+
+    let (mut world, mut rx) = gm_world();
     place_static_object(&mut world, STATIC_OID, 1);
 
     let out = shift_click(&mut world, &mut rx, STATIC_OID);

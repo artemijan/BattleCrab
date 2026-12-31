@@ -8,6 +8,7 @@ use crate::game_loop::helpers::{
 use crate::game_loop::party;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::monster_book::Card;
 use network::server_packets::{self, SmParam, opcodes, sm_ids};
 
@@ -20,7 +21,7 @@ fn kills(world: &World, player: i32, card: i32) -> i32 {
 
 /// The rewards taken, of four.
 fn rewarded(world: &World, player: i32, card: i32) -> usize {
-    player_var_int(world, player, &format!("MONSTER_BOOK_LEVEL_{card}"), 0).max(0) as usize
+    player_var_int(world, player, &format!("MONSTER_BOOK_LEVEL_{card}"), 0).to_usize()
 }
 
 fn may_reward(world: &World, player: i32, card: &Card) -> bool {

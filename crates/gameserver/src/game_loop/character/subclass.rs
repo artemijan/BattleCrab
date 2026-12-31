@@ -693,6 +693,8 @@ const IDENTITY_CRISIS: i32 = 1570;
 /// the length of `setActiveClass` / `addSubClass` / `modifySubClass`, which run
 /// to completion inside one tick on the port.
 pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32) {
+    use network::server_packets::{self, SmParam, sm_ids};
+
     let Some(transformed) = world
         .objects
         .get_component::<Player>(&player_oid)
@@ -730,7 +732,6 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
         .objects
         .get_component::<Player>(&player_oid)
         .map_or(0, |p| p.class_id);
-    use network::server_packets::{self, SmParam, sm_ids};
     crate::game_loop::helpers::send_to_player(
         world,
         player_oid,

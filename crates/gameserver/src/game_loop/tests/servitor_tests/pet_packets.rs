@@ -142,6 +142,8 @@ fn assert_one_entry(pkt: &[u8], change: i16, object_id: i32, item_id: i32, count
 /// (Java `canEatFoodId`) is refused and kept.
 #[test]
 fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
+    const OTHER_FOOD: i32 = WOLF_FOOD + 90_000;
+
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = wolf_with_food(&mut world, 50);
@@ -161,7 +163,6 @@ fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 0, "the last one is gone");
 
     // No food at all, and another animal's.
-    const OTHER_FOOD: i32 = WOLF_FOOD + 90_000;
     insert_adena_template(&mut world);
     let mut other = world.data.item_data.get(WOLF_FOOD).unwrap().clone();
     other.item_id = OTHER_FOOD;

@@ -312,9 +312,14 @@ pub(super) fn instant_vitals(
                 vitals::modify_vital(world, target_oid, *mode, *hp, *mp, *cp);
             }
         }
+        // The heals another player's Faceoff refuses.
+        SkillEffect::ManaHeal { .. }
+        | SkillEffect::ManaHealByLevel { .. }
+        | SkillEffect::HpCpHeal { .. }
+        | SkillEffect::Heal { .. }
+            if faced_off(world, caster_oid, target_oid) => {}
         // The MP-restore family (`ManaHeal`, `ManaHealByLevel`,
         // `ManaHealPercent`, `Mp`) — see `control::mana_heal`/`restore_mp`.
-        SkillEffect::ManaHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
         SkillEffect::ManaHeal { power } => {
             mana_heal(
                 world,
@@ -325,7 +330,6 @@ pub(super) fn instant_vitals(
                 ManaHealKind::Flat,
             );
         }
-        SkillEffect::ManaHealByLevel { .. } if faced_off(world, caster_oid, target_oid) => {}
         SkillEffect::ManaHealByLevel { power } => {
             mana_heal(
                 world,
@@ -378,9 +382,7 @@ pub(super) fn instant_vitals(
         SkillEffect::CpHealPercent { power } => instant::heal::cp_heal_percent(world, ctx, *power),
         SkillEffect::CpHeal { power } => instant::heal::cp_heal(world, ctx, *power),
         SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
-        SkillEffect::HpCpHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
         SkillEffect::HpCpHeal { power } => instant::heal::hp_cp_heal(world, ctx, skill, *power),
-        SkillEffect::Heal { .. } if faced_off(world, caster_oid, target_oid) => {}
         SkillEffect::Heal { power } => instant::heal::heal(world, ctx, skill, *power),
         SkillEffect::HealPercent { power } => {
             instant::heal::heal_percent(world, ctx, skill, *power);
@@ -824,7 +826,7 @@ pub(super) fn instant_skill_call(
             triggers::call_skill::trigger_skill(world, caster_oid, target_oid, skill, effect);
         }
         SkillEffect::CallRandomSkill { skills } => {
-            let (id, level) = skills[world.roll(skills.len() as i32) as usize];
+            let (id, level) = *world.pick(skills);
             if let Some(called) = world.data.skill_data.get(id, level).cloned() {
                 crate::game_loop::skills::cast::trigger_cast(world, caster_oid, target_oid, called);
             }

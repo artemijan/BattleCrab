@@ -32,18 +32,18 @@ fn daily_talk(
     ctx: &mut QuestCtx,
     [offer, under_way, ready]: [&str; 3],
     done_today: Option<&str>,
-) -> Option<String> {
+) -> String {
     ctx.ensure_qs();
     if ctx.is_completed() {
         if !ctx.is_now_available() {
-            return Some(match done_today {
+            return match done_today {
                 Some(page) => page.to_string(),
                 None => ctx.already_completed_daily_html(),
-            });
+            };
         }
         ctx.set_state(state::CREATED);
         if let Some(refusal) = script.start_condition_html(ctx) {
-            return Some(refusal);
+            return refusal;
         }
     }
     let page = if ctx.is_created() {
@@ -53,7 +53,7 @@ fn daily_talk(
     } else {
         ready
     };
-    Some(page.to_string())
+    page.to_string()
 }
 
 /// 752 and 753: level 93, and the Mysterious Journey behind them.
@@ -134,7 +134,7 @@ impl QuestScript for Q00587MoreAggressiveOperation {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let pages = ["33780-01.htm", "33780-05.html", "33780-06.html"];
-        daily_talk(self, ctx, pages, None)
+        Some(daily_talk(self, ctx, pages, None))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -233,7 +233,7 @@ impl QuestScript for Q00588HeadOnCrash {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let pages = ["33796-01.htm", "33796-03.html", "33796-04.html"];
-        daily_talk(self, ctx, pages, Some("33796-00.htm"))
+        Some(daily_talk(self, ctx, pages, Some("33796-00.htm")))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -319,7 +319,7 @@ impl QuestScript for Q00752UncoverTheSecret {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let pages = ["33780-01.htm", "33780-04a.html", "33780-05a.html"];
-        daily_talk(self, ctx, pages, Some("33780-0.htm"))
+        Some(daily_talk(self, ctx, pages, Some("33780-0.htm")))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -427,7 +427,7 @@ impl QuestScript for Q00753ReactingToACrisis {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let pages = ["33796-01.htm", "33796-03.html", "33796-04.html"];
-        daily_talk(self, ctx, pages, Some("33796-00.htm"))
+        Some(daily_talk(self, ctx, pages, Some("33796-00.htm")))
     }
 
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {

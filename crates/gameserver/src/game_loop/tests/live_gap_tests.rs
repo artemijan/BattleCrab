@@ -330,14 +330,14 @@ fn op_companion_pet_requires_a_pet_target() {
 fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     use crate::game_loop;
     use data::model::components::space::Collision;
-
-    let (mut world, ..) = cast_test_world();
     // A template with both cylinders, shaped like Timak Orc Prefect (20588),
     // registered before `add_test_npc` so it is not overwritten by the default.
     const NPC: i32 = 20588;
     // NPC object ids live above `FIRST_NPC_OBJECT_ID`; a player-range id
     // makes `is_npc_oid` take the player branch and the buff never lands.
     const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 501;
+
+    let (mut world, ..) = cast_test_world();
     {
         let mut tpl = data::npc_data::default_template(NPC);
         tpl.type_name = "Monster".into();
@@ -384,8 +384,8 @@ fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
 /// *down* the x axis from it, not on top of it and not in front.
 #[test]
 fn teleport_to_target_puts_the_caster_behind_its_target() {
-    let (mut world, ..) = cast_test_world();
     const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 601;
+    let (mut world, ..) = cast_test_world();
     add_test_npc(&mut world, MOB, 21524, "Monster", 60, 3000, 0, 0);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
     // Heading 0 = facing +x, so "behind" is -x.

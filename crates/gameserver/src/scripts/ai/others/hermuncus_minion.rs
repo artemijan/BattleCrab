@@ -104,7 +104,7 @@ impl QuestScript for HermuncusMinion {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        page_by(awakened(ctx), FIRST_PAGES)
+        Some(page_by(awakened(ctx), FIRST_PAGES))
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

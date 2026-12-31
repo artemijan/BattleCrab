@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use commons::unsigned::ToUnsigned;
 use network::server_packets::quest_sounds;
 
 const SEPARATED_SOUL: [i32; 8] = [32864, 32865, 32866, 32867, 32868, 32869, 32870, 32891];
@@ -57,16 +58,13 @@ fn held(ctx: &QuestCtx) -> usize {
         .count()
 }
 fn reward(ctx: &mut QuestCtx) {
-    fn pick(ctx: &mut QuestCtx, items: &[i32]) -> i32 {
-        items[ctx.roll(items.len() as i32) as usize]
-    }
     let (item, count) = match ctx.roll(10_000) {
-        ..170 => (pick(ctx, &ARMOR), 1),
-        170..200 => (pick(ctx, &ACCESSORIES), 1),
-        200..270 => (pick(ctx, &WEAPONS), 1),
+        ..170 => (*ctx.pick(&ARMOR), 1),
+        170..200 => (*ctx.pick(&ACCESSORIES), 1),
+        200..270 => (*ctx.pick(&WEAPONS), 1),
         270..325 => (BLESSED_SCROLL_ENCHANT_WEAPON_S, 1),
         325..425 => (BLESSED_SCROLL_ENCHANT_ARMOR_S, 1),
-        425..925 => (pick(ctx, &ATTRIBUTE_CRYSTALS), 1),
+        425..925 => (*ctx.pick(&ATTRIBUTE_CRYSTALS), 1),
         925..1100 => (SCROLL_ENCHANT_WEAPON_S, 1),
         _ => (GEMSTONE_S, 3),
     };
@@ -193,7 +191,7 @@ impl QuestScript for Q00456DontKnowDontCare {
         if fought.is_empty() {
             return;
         }
-        let corpse = CORPSES[(ctx.npc_id - 25725) as usize];
+        let corpse = CORPSES[(ctx.npc_id - 25725).to_usize()];
         if let Some(corpse) = ctx.add_spawn(corpse, spot, true, CORPSE_MS, 0) {
             for player in fought {
                 ctx.set_npc_var_int_of(corpse, &format!("may_{player}"), 1);

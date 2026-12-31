@@ -200,7 +200,7 @@ pub(crate) fn resend_availability(world: &World, player: i32, before: &[i32]) {
     turned.extend(before.iter().filter(|&oid| !after.contains(oid)));
     let changes = crate::game_loop::character::inventory::modified_changes(world, player, &turned);
     if !changes.is_empty() {
-        crate::game_loop::character::inventory::send_inventory_update(world, player, changes);
+        crate::game_loop::character::inventory::send_inventory_update(world, player, &changes);
     }
 }
 
@@ -293,7 +293,7 @@ pub(crate) fn on_enter_world(world: &World, player: i32) {
         return;
     }
     let changes = crate::game_loop::character::inventory::modified_changes(world, player, &resend);
-    crate::game_loop::character::inventory::send_inventory_update(world, player, changes);
+    crate::game_loop::character::inventory::send_inventory_update(world, player, &changes);
 }
 
 /// The creature a condition is evaluated against, resolved once.

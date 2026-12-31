@@ -65,7 +65,7 @@ fn ap_list(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32, V
             return None;
         }
         let i32_at = |o: usize| i32::from_le_bytes(p[o..o + 4].try_into().unwrap());
-        let n = i32_at(23) as usize;
+        let n = usize::try_from(i32_at(23)).unwrap();
         let skills = (0..n)
             .map(|k| (i32_at(27 + k * 8), i32_at(31 + k * 8)))
             .collect();

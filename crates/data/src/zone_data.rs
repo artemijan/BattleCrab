@@ -153,6 +153,10 @@ pub enum ZoneKind {
 impl ZoneKind {
     /// Bit in a [`ZoneData::mask_at`] / `ZoneFlags` membership mask.
     #[must_use]
+    #[expect(
+        clippy::match_same_arms,
+        reason = "one row per zone kind, each with why it has no bit"
+    )]
     pub fn bit(self) -> u8 {
         match self {
             ZoneKind::Peace => 1,
@@ -347,6 +351,10 @@ pub struct SwampZoneParams {
 /// Java `EffectZone`'s `<stat>` block. Defaults are the Java field
 /// initialisers (`_chance = 100`, `_initialDelay = 0`, `_reuse = 30000`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per boolean `<stat>` of an `EffectZone`"
+)]
 pub struct EffectZoneParams {
     /// `skillIdLvl` — `id-lvl;id-lvl;` pairs, all cast together.
     pub skills: Vec<(i32, i32)>,
@@ -905,6 +913,10 @@ fn parse_str(
     out: &mut Vec<Zone>,
     spawns_out: &mut rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>,
 ) {
+    #[expect(
+        clippy::struct_excessive_bools,
+        reason = "the boolean `<stat>`s of every zone type, read before the type is known"
+    )]
     struct Pending {
         id: i32,
         name: String,
@@ -1227,6 +1239,7 @@ impl Zone {
 mod tests {
     use super::*;
     use crate::spawn_data::ZoneForm;
+    use std::fmt::Write as _;
 
     /// One file read as `load_from` does, with the kind of its name.
     fn load(kind: ZoneKind, xml: &str) -> ZoneData {
@@ -1244,10 +1257,10 @@ mod tests {
     /// A zone over x to x + 100, y 0 to 100, z -100 to 100, with these
     /// `<stat>`s.
     fn square(id: i32, ty: &str, x: i32, stats: &[(&str, &str)]) -> String {
-        let stats: String = stats
-            .iter()
-            .map(|(name, val)| format!(r#"<stat name="{name}" val="{val}" />"#))
-            .collect();
+        let stats = stats.iter().fold(String::new(), |mut out, (name, val)| {
+            let _ = write!(out, r#"<stat name="{name}" val="{val}" />"#);
+            out
+        });
         format!(
             r#"<zone id="{id}" type="{ty}" shape="Cuboid" minZ="-100" maxZ="100">{stats}
                 <node X="{x}" Y="0" /><node X="{}" Y="100" />

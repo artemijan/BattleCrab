@@ -352,7 +352,7 @@ pub(crate) fn player_receive_damage_ex(
             return;
         };
         let after = transfer_damage_to_player(world, player_oid, attacker_oid, left);
-        if after != left {
+        if after < left {
             full_value = after;
         }
         damage = after;

@@ -20,6 +20,7 @@
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use data::instance_data::TemplateParam;
 
 pub const NAME: &str = "KartiaHelpers";
@@ -131,8 +132,7 @@ fn random_prey(ctx: &QuestCtx, npc: i32, range: Option<i32>) -> Option<i32> {
         .into_iter()
         .filter(|&m| is_prey(ctx, npc, m))
         .collect();
-    let pick = (!prey.is_empty()).then(|| ctx.roll(prey.len() as i32))?;
-    prey.get(pick as usize).copied()
+    (!prey.is_empty()).then(|| *ctx.pick(&prey))
 }
 
 /// Back to the leader when more than 300 away, by teleport past 600.
@@ -282,7 +282,7 @@ fn use_skill(ctx: &mut QuestCtx, world: i32, role: Role) {
     if skills.is_empty() {
         return;
     }
-    let pick = (ctx.roll(skills.len() as i32 + 1) - 1).max(0) as usize;
+    let pick = (ctx.roll(skills.len() as i32 + 1) - 1).to_usize();
     let (key, line) = skills[pick];
     let Some(&TemplateParam::Skill(id, level)) = ctx.instance_template_param(world, key) else {
         return;

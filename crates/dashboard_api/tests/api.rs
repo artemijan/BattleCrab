@@ -6,6 +6,7 @@
 //! from sharing an address.
 
 use commons::config::IniSection;
+use std::fmt::Write as _;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -1281,6 +1282,13 @@ async fn pages_carry_the_policy_of_the_websites_build() {
 
 #[tokio::test]
 async fn production_needs_captcha_and_email_or_an_explicit_off() {
+    fn configure(c: &mut DashboardConfig) {
+        c.turnstile_secret = "secret".into();
+        c.smtp_host = "smtp.example.com".into();
+        c.smtp_username = "user".into();
+        c.smtp_password = "password".into();
+    }
+
     let pool = TestPool::migrated().await;
     let check = |change: fn(&mut DashboardConfig)| {
         let mut config = test_config();
@@ -1306,12 +1314,6 @@ async fn production_needs_captcha_and_email_or_an_explicit_off() {
         Ok(())
     );
 
-    fn configure(c: &mut DashboardConfig) {
-        c.turnstile_secret = "secret".into();
-        c.smtp_host = "smtp.example.com".into();
-        c.smtp_username = "user".into();
-        c.smtp_password = "password".into();
-    }
     assert_eq!(check(configure), Ok(()));
 
     // One lost secret is enough, and only that one is named.
@@ -2712,14 +2714,14 @@ async fn test_app_with_logs_at(
 }
 
 fn write_game_log(root: &ScratchRoot) {
-    let lines: String = (0..5)
-        .map(|i| {
-            format!(
-                "{{\"timestamp\":\"2026-08-14T0{i}:00:00Z\",\"level\":\"{}\",\"message\":\"event {i}\",\"target\":\"gameserver\"}}\n",
-                if i == 3 { "ERROR" } else { "INFO" }
-            )
-        })
-        .collect();
+    let mut lines = String::new();
+    for i in 0..5 {
+        let level = if i == 3 { "ERROR" } else { "INFO" };
+        let _ = writeln!(
+            lines,
+            "{{\"timestamp\":\"2026-08-14T0{i}:00:00Z\",\"level\":\"{level}\",\"message\":\"event {i}\",\"target\":\"gameserver\"}}"
+        );
+    }
     std::fs::write(root.0.join("log/game_server.2026-08-14.json"), lines).unwrap();
     std::fs::write(
         root.0.join("log/audit/chat.2026-08-14.ndjson"),

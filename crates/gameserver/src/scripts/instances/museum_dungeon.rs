@@ -117,7 +117,7 @@ impl QuestScript for MuseumDungeon {
         if first_enter {
             let desks = ctx.instance_alive_npcs(world, DESK);
             if !desks.is_empty() {
-                let desk = desks[ctx.roll(desks.len() as i32) as usize];
+                let desk = *ctx.pick(&desks);
                 ctx.set_npc_var_int_of(desk, BOOK_VAR, 1);
             }
             // `setCanReturnToSpawnPoint(false)`: the FriendlyNpc AI never
@@ -305,7 +305,7 @@ impl QuestScript for MuseumDungeon {
                 for thief in ctx.spawn_instance_group(world, "thiefs") {
                     ctx.npc_set_running(thief);
                     ctx.npc_attack_player_desire(thief, player);
-                    let shout = THIEF_SHOUT[ctx.roll(2) as usize];
+                    let shout = *ctx.pick(&THIEF_SHOUT);
                     ctx.npc_say_of(thief, shout);
                 }
                 ctx.npc_say_of(toyron, WHEN_DID_THEY_GET_IN_HERE);

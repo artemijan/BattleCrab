@@ -60,8 +60,8 @@ fn answer_path(world: &mut World, to: (i32, i32, i32), path: Option<Vec<(i32, i3
 }
 
 /// The way round the fence, ending at the requested point.
-fn route_to(to: (i32, i32, i32)) -> Option<Vec<(i32, i32, i32)>> {
-    Some(vec![(8, 16200, 0), (390, 16200, 0), to])
+fn route_to(to: (i32, i32, i32)) -> Vec<(i32, i32, i32)> {
+    vec![(8, 16200, 0), (390, 16200, 0), to]
 }
 
 /// [`MOB`], sent past the fence, goes straight through its line: no clamp and
@@ -156,7 +156,7 @@ fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_runner(&mut world, PLAYER, 8, 16008);
     let (_, sent, _paths) = pick_up_behind_the_fence(&mut world);
-    answer_path(&mut world, sent.to, route_to(sent.to));
+    answer_path(&mut world, sent.to, Some(route_to(sent.to)));
 
     let m = &world.comp::<Movement>(PLAYER).0;
     assert!(m.geo_path.is_some());
@@ -190,7 +190,7 @@ fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 8, 16_008, 0);
     let (item, sent, _paths) = pick_up_behind_the_fence(&mut world);
-    answer_path(&mut world, sent.to, route_to(sent.to));
+    answer_path(&mut world, sent.to, Some(route_to(sent.to)));
     assert!(world.objects.has_component::<Movement>(&PLAYER));
 
     // Mid-route, inside the 36 pick-up reach of the item.

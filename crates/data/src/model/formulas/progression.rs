@@ -1,6 +1,8 @@
 //! Formulas that scale a result by the level gap or the config multipliers
 //! rather than by combat stats, plus `calcAtkBreak`.
 
+use commons::unsigned::ToUnsigned;
+
 /// `Attackable.calculateExpAndSp`'s level-gap multiplier. `max_level_diff` is
 /// `MonsterExpMaxLevelDifference`.
 ///
@@ -140,7 +142,7 @@ pub fn npc_level_damage_penalty(
     if table.is_empty() {
         return 1.0;
     }
-    let idx = (target_level - attacker_level - 1) as usize;
+    let idx = (target_level - attacker_level - 1).to_usize();
     table[idx.min(table.len() - 1)]
 }
 

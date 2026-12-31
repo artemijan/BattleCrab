@@ -329,7 +329,7 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
     let body = send_post_body("P2002", false, "hi", "there", &[], 0);
     let mail = ex_packet(cp::ex_opcodes::REQUEST_SEND_POST, &body);
 
-    on_packet(&mut world, 1, mail.clone());
+    on_packet(&mut world, 1, &mail.clone());
     assert!(has_sm(
         &drain(&mut rx_a),
         sm_ids::C1_HAS_BLOCKED_YOU_YOU_CANNOT_SEND_MAIL_TO_C1
@@ -339,7 +339,7 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
 
     // A list naming somebody else lets the same mail through.
     world.block_lists.insert(2002, [2003].into_iter().collect());
-    on_packet(&mut world, 1, mail);
+    on_packet(&mut world, 1, &mail);
     assert_eq!(world.mail.inbox(2002).len(), 1);
 }
 

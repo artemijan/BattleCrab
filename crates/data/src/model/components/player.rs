@@ -234,6 +234,10 @@ pub const WORLD_CHAT_USED: &str = "WORLD_CHAT_USED";
 /// so the panel survives a relog; whether the *loop* restarts is
 /// `ResumeAutoPlay`'s call.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the switches of the client's auto play panel"
+)]
 pub struct AutoPlaySettings {
     /// The loop is running.
     pub active: bool,
@@ -326,6 +330,10 @@ pub struct InCrystallize;
 /// absent = every flag `false`, added on the first toggle or by the GM-startup
 /// block at enter-world.
 #[derive(Component, Debug, Clone, Copy, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent GM toggles, one per `//` command"
+)]
 pub struct AdminFlags {
     /// `isInvul` — incoming damage is ignored entirely.
     pub invul: bool,

@@ -302,6 +302,10 @@ pub struct SearchRequest {
 impl SearchRequest {
     /// Everything about a request that can be refused before a file is
     /// touched. The message is the client's to read.
+    ///
+    /// # Errors
+    ///
+    /// When a field is not valid; the message says which.
     pub fn validate(&self) -> Result<(Query, Bounds), String> {
         let stream = Stream::parse(&self.stream).ok_or_else(|| {
             format!(
@@ -347,6 +351,10 @@ impl SearchRequest {
 
 /// A literal `q` matches case-insensitively, as a search box is expected to;
 /// a regex is taken as written (`(?i)` opts back in).
+///
+/// # Errors
+///
+/// When `q` is too long or not a valid regex.
 pub fn compile(q: &str, regex: bool) -> Result<Option<regex::bytes::Regex>, String> {
     if q.is_empty() {
         return Ok(None);

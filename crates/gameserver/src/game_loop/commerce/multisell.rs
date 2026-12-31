@@ -308,7 +308,10 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
 
     // `entryId` is 1-based and indexes the **rows the window displayed**, which
     // for an inventory-only list are item-paired duplicates of the entries.
-    let Some(&row) = active.rows.get((pkt.entry_id - 1) as usize) else {
+    let row = usize::try_from(i64::from(pkt.entry_id) - 1)
+        .ok()
+        .and_then(|at| active.rows.get(at));
+    let Some(&row) = row else {
         warn!(
             "Multisell: player {player} chose out-of-range entry {} in list {}.",
             pkt.entry_id, pkt.list_id
@@ -522,7 +525,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
     }
 
     // One InventoryUpdate + adena/weight refresh for the whole exchange.
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
 
     // "Finally, give the tax to the castle": the tax slice of every adena
     // ingredient, times the amount exchanged. Only the *tax* part is paid —

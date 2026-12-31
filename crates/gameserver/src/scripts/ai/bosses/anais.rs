@@ -14,6 +14,7 @@
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 
 const ANAIS: i32 = 25701;
@@ -88,7 +89,7 @@ impl QuestScript for Anais {
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
-        let (anais, lit) = (ctx.npc, ctx.npc_var_int(FURNACES) as usize);
+        let (anais, lit) = (ctx.npc, ctx.npc_var_int(FURNACES).to_usize());
         let due = MARKS.get(lit).is_some_and(|&m| ctx.npc_hp_ratio() <= m);
         if !due || ctx.has_timer(CHECK, anais, 0) {
             return;

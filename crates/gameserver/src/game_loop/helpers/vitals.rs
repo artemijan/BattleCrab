@@ -144,7 +144,9 @@ pub(crate) fn spend_mp(world: &mut World, object_id: i32, amount: f64) {
         Some(v) => {
             let before = v.cur_mp as i32;
             v.cur_mp = (v.cur_mp - amount).max(0.0);
-            !v.dead && f64::from(before) != v.cur_mp
+            #[expect(clippy::float_cmp, reason = "Java compares the two exactly")]
+            let changed = f64::from(before) != v.cur_mp;
+            !v.dead && changed
         }
         None => false,
     };

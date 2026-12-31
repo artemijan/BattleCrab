@@ -183,6 +183,9 @@ fn party_bits_reach_only_the_players_own_party() {
     use data::model::components::social::PartyRef;
     use data::model::party::{LootRule, Party};
 
+    const HAS_PARTY: i32 = 0x20;
+    const PARTY_LEADER: i32 = 0x10;
+
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _leader_rx = ingame_player(&mut world, 1, 6501, 0, 0, 0);
     let _member_rx = ingame_player(&mut world, 2, 6502, 100, 0, 0);
@@ -201,9 +204,6 @@ fn party_bits_reach_only_the_players_own_party() {
         .parties
         .insert(43, Party::new(6504, LootRule::FindersKeepers, 0));
     world.objects.add_components(&6504, PartyRef(43));
-
-    const HAS_PARTY: i32 = 0x20;
-    const PARTY_LEADER: i32 = 0x10;
 
     // Leader as seen by their own party member: in a party, and slot 0.
     let seen_by_member = relation_to(&world, 6501, 6502);

@@ -206,7 +206,7 @@ impl QuestScript for PrimevalIsle {
         if id == SAILREN {
             let party = ctx.party_members();
             if !party.is_empty() {
-                let pick = party[ctx.roll(party.len() as i32) as usize];
+                let pick = *ctx.pick(&party);
                 ctx.retarget(pick);
             }
         }

@@ -64,6 +64,7 @@ pub mod status {
 }
 
 /// Static config for the link task, resolved from `Config` at boot.
+#[expect(clippy::struct_excessive_bools, reason = "each is a key of Server.ini")]
 pub struct LoginLinkConfig {
     pub host: String,
     pub port: u16,
@@ -188,7 +189,11 @@ pub struct EventTx(
 );
 
 impl EventTx {
-    /// An `Err` means the game thread is gone — callers treat it as shutdown.
+    /// Hands an event to the game thread.
+    ///
+    /// # Errors
+    ///
+    /// When the game thread is gone; callers treat it as shutdown.
     pub fn send(&self, event: LoginLinkEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
         self.0(event)
     }
@@ -248,9 +253,8 @@ async fn session(
     loop {
         tokio::select! {
             frame = frames.next(&mut read, MAX_PAYLOAD) => {
-                let mut payload = match frame? {
-                    Some(p) => p,
-                    None => return Ok(()), // clean EOF
+                let Some(mut payload) = frame? else {
+                    return Ok(()); // clean EOF
                 };
                 if !gs_decrypt(&crypt, &mut payload) {
                     warn!("LoginServerThread: Incorrect packet checksum, closing connection (LS)");

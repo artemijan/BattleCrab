@@ -7,6 +7,7 @@
 //! page said so even to those refused.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 const TEMPLATE: i32 = 43;
 const QUEST: &str = "Q00128_PailakaSongOfIceAndFire";
@@ -91,7 +92,7 @@ impl QuestScript for PailakaSongOfIceAndFire {
             }
             "DELETE" => ctx.delete_npc(),
             "BLOOM_TIMER" => {
-                let minutes = 2 + ctx.roll(3) as u64;
+                let minutes = 2 + ctx.roll(3).to_u64();
                 ctx.add_timer("BLOOM_TIMER2", minutes * 60_000, npc, 0);
             }
             "BLOOM_TIMER2" => {
@@ -124,7 +125,7 @@ impl QuestScript for PailakaSongOfIceAndFire {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let item = [SHIELD_POTION, HEAL_POTION][ctx.roll(2) as usize];
+        let item = *ctx.pick(&[SHIELD_POTION, HEAL_POTION]);
         let count = i64::from(1 + ctx.roll(7));
         ctx.drop_item_from_npc(item, count);
     }

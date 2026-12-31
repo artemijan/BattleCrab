@@ -30,6 +30,7 @@ use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::{Casting, Intent};
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::skill::effects::FlyTiming;
@@ -306,14 +307,14 @@ fn spawn_brood(ctx: &mut QuestCtx, count: i32, radius: i32, npc_ids: &[i32]) {
     let x = x + ctx.roll(radius * 2 + 1) - radius;
     let y = y + ctx.roll(radius * 2 + 1) - radius;
     for _ in 0..count {
-        let npc_id = npc_ids[ctx.roll(npc_ids.len() as i32) as usize];
+        let npc_id = *ctx.pick(npc_ids);
         ctx.add_spawn(npc_id, (x, y, z, heading), true, 0, 0);
     }
 }
 
 fn say_all(ctx: &mut QuestCtx, lines: &[i32]) {
     for guard in crate::game_loop::npc::bosses::common::living_npcs(ctx.world, GUARD) {
-        let line = lines[ctx.roll(lines.len() as i32) as usize];
+        let line = *ctx.pick(lines);
         ctx.npc_say_of(guard, line);
     }
 }
@@ -350,7 +351,7 @@ fn fail(world: &mut World) {
         light(world, emitter, false);
     }
     for player in raid(world) {
-        let pick = world.roll(i32::MAX) as usize;
+        let pick = world.roll(i32::MAX).to_usize();
         crate::game_loop::combat::death::teleport_to_town(world, player, pick);
     }
     grand_boss::set_status(world, LINDVIOR, grand_boss::ALIVE);
@@ -382,7 +383,7 @@ fn bring_generators(ctx: &mut QuestCtx) {
     }
     ctx.add_timer(RAIDERS, 30_000, 0, 0);
     ctx.add_timer(ACTIVATE_CALL, 10_000, 0, 0);
-    let seconds = 10 + ctx.roll(5) as u64;
+    let seconds = 10 + ctx.roll(5).to_u64();
     ctx.add_timer(SHOUT, seconds * 1000, 0, 0);
 }
 
@@ -443,7 +444,7 @@ fn charge_up(ctx: &mut QuestCtx) {
                 HOLD_ONTO_THE_GENERATOR,
                 THE_GENERATOR_IS_CONNECTED_TO_THE_CANNON,
             ];
-            let line = lines[ctx.roll(2) as usize];
+            let line = *ctx.pick(&lines);
             ctx.npc_say_of(guard, line);
         }
     }
@@ -493,7 +494,7 @@ fn take_form(
     place: (i32, i32, i32, i32),
     attacker: i32,
 ) -> Option<()> {
-    let (npc_id, share) = FORMS[(stage - FALLEN) as usize];
+    let (npc_id, share) = FORMS[(stage - FALLEN).to_usize()];
     let dragon = ctx.add_spawn(npc_id, place, false, 0, 0)?;
     ctx.npc_set_hp_share(dragon, share);
     let fight = ctx.world.lindvior.as_mut()?;
@@ -745,7 +746,7 @@ impl QuestScript for Lindvior {
             }
             pass_mark(ctx, marks);
         }
-        if stage < LANDED && health < FORMS[(stage + 1 - FALLEN) as usize].1 {
+        if stage < LANDED && health < FORMS[(stage + 1 - FALLEN).to_usize()].1 {
             change_form(ctx, stage + 1);
             return;
         }
@@ -839,7 +840,7 @@ impl QuestScript for Lindvior {
                     WE_WILL_HOLD_OFF_LINDVIOR_S_MINIONS,
                 ];
                 say_all(ctx, &lines);
-                let seconds = 10 + ctx.roll(5) as u64;
+                let seconds = 10 + ctx.roll(5).to_u64();
                 ctx.add_timer(SHOUT, seconds * 1000, 0, 0);
             }
             SHIELD_UP => {
@@ -1054,7 +1055,7 @@ impl QuestScript for LindviorHerald {
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let lionel = ctx.npc;
-        let seconds = 10 + ctx.roll(5) as u64;
+        let seconds = 10 + ctx.roll(5).to_u64();
         ctx.add_timer(SHOUT, seconds * 1000, lionel, 0);
         ctx.npc_start_route(lionel, "Rune_Lionel");
     }
@@ -1063,7 +1064,7 @@ impl QuestScript for LindviorHerald {
         if event == SHOUT {
             let lionel = ctx.npc;
             ctx.npc_say_of(lionel, WE_JUST_LOCATED_LINDVIOR);
-            let seconds = 10 + ctx.roll(5) as u64;
+            let seconds = 10 + ctx.roll(5).to_u64();
             ctx.add_timer(SHOUT, seconds * 1000, lionel, 0);
         }
     }

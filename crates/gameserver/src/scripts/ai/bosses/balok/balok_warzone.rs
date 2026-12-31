@@ -112,7 +112,7 @@ fn call_warden(ctx: &mut QuestCtx, world: i32) {
     if left.is_empty() || called(ctx, world).is_some() {
         return;
     }
-    let warden = left[ctx.roll(left.len() as i32) as usize];
+    let warden = *ctx.pick(&left);
     ctx.set_instance_param(world, CALLED, i64::from(warden));
     ctx.npc_disable_core_ai(warden);
     ctx.npc_set_running(warden);
@@ -284,7 +284,7 @@ impl QuestScript for BalokWarzone {
                 if instance_of(ctx.world, player) != world {
                     return;
                 }
-                let (x, y, z) = CELLS[ctx.roll(CELLS.len() as i32) as usize];
+                let (x, y, z) = *ctx.pick(&CELLS);
                 ctx.teleport_to(x, y, z);
                 let name = ctx.player_name();
                 ctx.instance_screen_message_npc_string(

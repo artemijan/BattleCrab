@@ -54,7 +54,10 @@ fn server_sources() -> Vec<(String, String)> {
                 if name != "tests" {
                     walk(&path, out);
                 }
-            } else if name.ends_with(".rs") && !name.ends_with("_tests.rs") && name != "tests.rs" {
+            } else if path.extension().is_some_and(|e| e == "rs")
+                && !name.ends_with("_tests.rs")
+                && name != "tests.rs"
+            {
                 out.push(path);
             }
         }

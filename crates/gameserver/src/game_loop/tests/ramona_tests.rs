@@ -144,7 +144,7 @@ fn the_queen_changes_twice_and_falls() {
     // A restart before her day, and one after it.
     ramona::start(&mut world);
     commons::assert_empty!(living(&world, CONTROLLER));
-    global_vars::set(&mut world, "RamonaRespawn", 1);
+    global_vars::set(&mut world, "RamonaRespawn", &1);
     ramona::start(&mut world);
     assert_eq!(living(&world, CONTROLLER).len(), 1);
 }

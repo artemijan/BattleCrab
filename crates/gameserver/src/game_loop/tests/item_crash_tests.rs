@@ -179,7 +179,7 @@ fn trade(world: &mut World) {
     w.write_i32(0);
     w.write_i32(crystal);
     w.write_i64(4);
-    on_packet(world, 1, w.into_bytes());
+    on_packet(world, 1, &w.into_bytes());
     send(world, 1, cop::TRADE_DONE, int_body(1));
     send(world, 2, cop::TRADE_DONE, int_body(1));
     assert_eq!(item_count(world, B, CRYSTAL), 4, "traded");
@@ -294,7 +294,7 @@ fn a_private_store_sale_is_saved_on_both_sides() {
     w.write_i32(crystal);
     w.write_i64(4);
     w.write_i64(100);
-    on_packet(&mut world, 2, w.into_bytes());
+    on_packet(&mut world, 2, &w.into_bytes());
     assert_eq!(item_count(&world, B, CRYSTAL), 4, "sold");
 
     // The buyer first shows the crystals, the seller first the adena.
@@ -415,7 +415,7 @@ fn mailed_items_and_their_payment_are_in_one_place() {
         let (mut world, mut db_rx, mut disk, _rxs) = three_players();
         let crystal = item_oid(&world, A, CRYSTAL);
         let body = letter(&format!("P{B}"), &[(crystal, 4)], 700);
-        on_packet(&mut world, 1, body);
+        on_packet(&mut world, 1, &body);
         disk.survive(&mut db_rx);
         let id = world.mail.inbox(B)[0].id;
         assert_eq!((disk.held_by(A, CRYSTAL), disk.count(CRYSTAL)), (6, 10));
@@ -446,7 +446,7 @@ fn mailed_items_and_their_payment_are_in_one_place() {
 fn send_four_crystals(world: &mut World) -> i32 {
     let crystal = item_oid(world, A, CRYSTAL);
     let body = letter(&format!("P{B}"), &[(crystal, 4)], 0);
-    on_packet(world, 1, body);
+    on_packet(world, 1, &body);
     world.mail.inbox(B)[0].id
 }
 
@@ -485,7 +485,7 @@ fn clan_warehouse_moves_are_saved_on_both_sides() {
     on_packet(
         &mut world,
         1,
-        request(cop::SEND_WARE_HOUSE_DEPOSIT_LIST, crystal, 6),
+        &request(cop::SEND_WARE_HOUSE_DEPOSIT_LIST, crystal, 6),
     );
     disk.survive(&mut db_rx);
     assert_eq!((disk.held_by(A, CRYSTAL), disk.count(CRYSTAL)), (4, 10));
@@ -495,7 +495,7 @@ fn clan_warehouse_moves_are_saved_on_both_sides() {
     on_packet(
         &mut world,
         1,
-        request(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST, stored, 6),
+        &request(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST, stored, 6),
     );
     disk.survive(&mut db_rx);
     assert_eq!((disk.held_by(A, CRYSTAL), disk.count(CRYSTAL)), (10, 10));
@@ -545,12 +545,12 @@ fn an_auctioned_item_and_its_price_are_in_one_place() {
     let id = list(&mut world);
     disk.survive(&mut db_rx);
     assert_eq!((disk.held_by(A, CRYSTAL), disk.count(CRYSTAL)), (6, 10));
-    on_packet(&mut world, 1, by_id(exop::REQUEST_COMMISSION_DELETE, id));
+    on_packet(&mut world, 1, &by_id(exop::REQUEST_COMMISSION_DELETE, id));
     disk.survive(&mut db_rx);
     assert_eq!(disk.held_by(A, CRYSTAL), 10, "taken down");
 
     let id = list(&mut world);
-    on_packet(&mut world, 2, by_id(exop::REQUEST_COMMISSION_BUY_ITEM, id));
+    on_packet(&mut world, 2, &by_id(exop::REQUEST_COMMISSION_BUY_ITEM, id));
     assert_eq!(item_count(&world, B, CRYSTAL), 4, "bought");
     disk.survive(&mut db_rx);
     assert_eq!(disk.held_by(B, CRYSTAL), 4);

@@ -2,6 +2,7 @@
 //! second pet, the pet-window orders, and when the collar may be sold.
 
 use super::*;
+use commons::unsigned::ToUnsigned;
 use network::enter_world::OwnerRows;
 
 // ---------------------------------------------------------------------------
@@ -474,7 +475,7 @@ fn pet_info_carries_the_exp_bar() {
         .expect("PetInfo");
     let mut want = Vec::new();
     want.extend_from_slice(&1234i64.to_le_bytes());
-    want.push(level as u8);
+    want.push(level.to_u8());
     want.extend_from_slice(&exp.to_le_bytes());
     want.extend_from_slice(&this_level.to_le_bytes());
     want.extend_from_slice(&next_level.to_le_bytes());

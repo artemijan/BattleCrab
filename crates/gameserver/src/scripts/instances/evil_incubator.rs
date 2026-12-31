@@ -345,7 +345,7 @@ impl EvilIncubator {
             if helpers.is_empty() {
                 continue;
             }
-            let pick = ctx.roll(helpers.len() as i32) as usize;
+            let pick = ctx.world.roll_index(helpers.len());
             let helper = helpers[pick];
             let helper_id = crate::game_loop::npc::npc_id_of(ctx.world, helper).unwrap_or(0);
             if HELPERS.contains(&helper_id) {

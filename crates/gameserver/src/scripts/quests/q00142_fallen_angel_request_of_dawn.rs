@@ -164,8 +164,7 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
                 "30289-07.html"
             }
             (RAYMOND, _) if ctx.is_started() => "30289-06.html",
-            (CASIAN, 1) if ctx.is_started() => "30612-01.html",
-            (CASIAN, 2) if ctx.is_started() => "30612-01.html",
+            (CASIAN, 1 | 2) if ctx.is_started() => "30612-01.html",
             (CASIAN, 3) if ctx.is_started() => match ctx.get_int("talk") {
                 1 => "30612-03.html",
                 2 => "30612-06.html",

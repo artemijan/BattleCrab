@@ -85,7 +85,7 @@ fn open_box(ctx: &mut QuestCtx, world: i32) {
     ctx.set_instance_status(world, 1);
     ctx.cancel_timer("chest_talk", ctx.npc, 0);
     ctx.spawn_instance_group(world, "wave_1");
-    let giver = QUEST_GIVERS[ctx.roll(5) as usize];
+    let giver = *ctx.pick(&QUEST_GIVERS);
     if let Some(npc) = ctx.spawn_in_instance(world, giver, QUEST_GIVER_AT) {
         ctx.npc_say_of(npc, THERE_S_NO_ONE_RIGHT);
     }
@@ -104,7 +104,7 @@ fn open_box(ctx: &mut QuestCtx, world: i32) {
             ctx.npc_set_targetable(captive, false);
         }
     } else if ctx.roll(10) < 3 {
-        let at = SPY_DWARF_AT[ctx.roll(3) as usize];
+        let at = *ctx.pick(&SPY_DWARF_AT);
         ctx.spawn_in_instance(world, SPY_DWARF, at);
     }
     ctx.instance_screen_message_npc_string(
@@ -224,7 +224,7 @@ impl QuestScript for AshenShadowRevolutionaries {
         }
         let status = ctx.instance_status(world);
         if ctx.npc_id == SIGNALMAN {
-            let commander = COMMANDERS[ctx.roll(12) as usize];
+            let commander = *ctx.pick(&COMMANDERS);
             ctx.spawn_in_instance(world, commander, COMMANDER_AT[usize::from(status != 1)]);
             return;
         }

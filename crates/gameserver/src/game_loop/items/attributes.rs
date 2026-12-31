@@ -3,6 +3,7 @@
 
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::attributes::ItemElementBase;
 use data::model::components::stats::StatModifiers;
 use data::model::inventory::Inventory;
@@ -129,7 +130,7 @@ fn limit(world: &World, kind: ItemKind, stone_id: i32) -> i32 {
     let Some(stone) = world.data.elemental_items.get(stone_id) else {
         return 0;
     };
-    let level = stone.kind.max_level() as usize;
+    let level = stone.kind.max_level().to_usize();
     if kind == ItemKind::Weapon {
         WEAPON_VALUES[level]
     } else {
@@ -373,7 +374,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
         ),
     );
     refresh(world, player);
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
     if successes > 0 {
         crate::game_loop::quests::notify_item_improved(
             world,
@@ -479,7 +480,7 @@ pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, bo
     }
     refresh(world, player);
     let changes = inventory::modified_changes(world, player, &[object_id]);
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
     let armor = target.kind == ItemKind::Armor;
     let real = if armor { element.opposite() } else { element };
     let enchant = target.item.enchant_level;
@@ -689,7 +690,7 @@ pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, bo
     );
     let mut changes = inventory::modified_changes(world, player, &[object_id]);
     changes.extend(taken);
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
     refresh_gear_elements(world, player);
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
     send_to_client(world, client_id, sp::ex_change_attribute_ok());

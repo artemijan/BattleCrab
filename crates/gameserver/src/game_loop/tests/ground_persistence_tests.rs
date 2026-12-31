@@ -57,9 +57,8 @@ fn a_stored_ground_item_comes_back_where_it_lay() {
     assert!(world.objects.has_component::<GroundItem>(&oid));
 
     ground_items::store_all(&mut world);
-    let rows = match db_rx.try_recv() {
-        Ok(db::DbCommand::StoreGroundItems { items }) => items,
-        _ => panic!("expected a StoreGroundItems command"),
+    let Ok(db::DbCommand::StoreGroundItems { items: rows }) = db_rx.try_recv() else {
+        panic!("expected a StoreGroundItems command");
     };
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].item_id, rows[0].count), (STACKABLE, 1234));
@@ -256,8 +255,8 @@ fn update_items_on_char_store_selects_whether_the_save_carries_items() {
         let save = loop {
             match db_rx.try_recv() {
                 Ok(db::DbCommand::StorePlayer { save }) => break save,
-                Ok(_) => continue,
-                Err(_) => panic!("no StorePlayer queued"),
+                Ok(_) => {}
+                Err(e) => panic!("no StorePlayer queued: {e:?}"),
             }
         };
         assert_eq!(save.store_items, key, "UpdateItemsOnCharStore = {key}");

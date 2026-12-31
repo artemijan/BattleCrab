@@ -2,6 +2,7 @@
 //! the client wants it listed in, augmentation and multisell.
 
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 
 /// Port of `clientpackets/UseItem` (`cdc`): the target item's object id, plus
 /// a ctrl-pressed flag (used for split-stack prompts — not needed while gear
@@ -39,7 +40,8 @@ impl RequestSaveInventoryOrder {
     #[must_use]
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
-        let count = (r.read_i32()? as usize).min(Self::LIMIT);
+        // A negative count reads as a huge one, so as the limit.
+        let count = (r.read_i32()?.cast_unsigned() as usize).min(Self::LIMIT);
         let mut order = Vec::with_capacity(count);
         for _ in 0..count {
             let object_id = r.read_i32()?;
@@ -85,7 +87,7 @@ pub(super) fn read_item_line(r: &mut PacketReader) -> Option<(i32, i64)> {
 /// regardless, so a caller that forgets to check cannot turn a four-byte header
 /// into a large allocation.
 pub fn read_item_lines(r: &mut PacketReader, count: i32) -> Option<Vec<(i32, i64)>> {
-    let mut items = Vec::with_capacity(count.clamp(0, 512) as usize);
+    let mut items = Vec::with_capacity(count.min(512).to_usize());
     for _ in 0..count {
         let (object_id, cnt) = read_item_line(r)?;
         if object_id < 1 || cnt < 0 {

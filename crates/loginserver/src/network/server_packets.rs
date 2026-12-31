@@ -40,14 +40,14 @@ pub fn account_kicked(reason: AccountKickedReason) -> Vec<u8> {
 /// `ServerList.java`. `chars_on_servers` is written only when present
 /// (populated by `ReplyCharacters` — M5).
 #[must_use]
-pub fn server_list(
+pub fn server_list<S: std::hash::BuildHasher>(
     servers: &[crate::controller::ServerListEntry],
     last_server: i32,
-    chars_on_servers: Option<&std::collections::HashMap<i32, i32>>,
+    chars_on_servers: Option<&std::collections::HashMap<i32, i32, S>>,
 ) -> Vec<u8> {
     let mut w = 0x04_u8.writer();
     w.write_u8(servers.len() as u8);
-    w.write_u8(last_server as u8);
+    w.write_u8(last_server.cast_unsigned() as u8);
     for s in servers {
         w.write_u8(s.server_id);
         w.write_bytes(&s.ip);
@@ -64,7 +64,12 @@ pub fn server_list(
     if let Some(chars) = chars_on_servers {
         for s in servers {
             w.write_u8(s.server_id);
-            w.write_u8(*chars.get(&i32::from(s.server_id)).unwrap_or(&0) as u8);
+            w.write_u8(
+                chars
+                    .get(&i32::from(s.server_id))
+                    .unwrap_or(&0)
+                    .cast_unsigned() as u8,
+            );
         }
     }
     w.into_bytes()

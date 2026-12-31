@@ -8,6 +8,7 @@ use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::{instances, sayune};
 use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, npc_here, strike, ti_world};
+use commons::unsigned::ToUnsigned;
 use data::model::command_channel::CommandChannel;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;
@@ -27,7 +28,7 @@ fn army() -> (World, Rx, i32) {
     let mut ids = vec![PLAYER];
     for n in 0..20 {
         let id = MATES + n;
-        let _ = ingame_player(&mut world, 2 + n as u32, id, SPOT.0, SPOT.1, SPOT.2);
+        let _ = ingame_player(&mut world, (2 + n).to_u32(), id, SPOT.0, SPOT.1, SPOT.2);
         set_level(&mut world, id, 100);
         ids.push(id);
     }

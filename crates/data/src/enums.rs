@@ -200,6 +200,10 @@ impl UserInfoType {
     /// Java `getBlockLength()` — the fixed byte size of this block (including
     /// its own 2-byte length prefix where the packet writes one).
     #[must_use]
+    #[expect(
+        clippy::match_same_arms,
+        reason = "one row per block, as in Java's enum"
+    )]
     pub fn block_length(self) -> i32 {
         match self {
             Self::Relation => 4,
@@ -281,6 +285,10 @@ impl NpcInfoType {
     /// Java `getBlockLength()` (strings add `chars * 2` on top — see
     /// `NpcInfo.calcBlockSize`).
     #[must_use]
+    #[expect(
+        clippy::match_same_arms,
+        reason = "one row per block, as in Java's enum"
+    )]
     pub fn block_length(self) -> i32 {
         match self {
             Self::Id => 4,

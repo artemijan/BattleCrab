@@ -14,6 +14,7 @@ use crate::game_loop::npc::minions::live_pack;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::{cast, skill_by_id};
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Immobilized;
 use data::model::components::stats::Vitals;
 use network::server_packets::ex_show_screen_message_npc_string;
@@ -178,7 +179,7 @@ fn lizardmans_gifts(ctx: &mut QuestCtx) {
     }
     if luck <= 25 {
         let one = [POWER, ATTACK_SPEED, CRITICAL_RATE, BANE_OF_AURAS, RANGE];
-        gifts.push(one[ctx.roll(5) as usize]);
+        gifts.push(*ctx.pick(&one));
     }
     if luck <= 10 {
         gifts.push(RANGE);
@@ -371,7 +372,7 @@ impl QuestScript for WildAreas {
                     .world
                     .objects
                     .get_component::<data::model::npc::Npc>(&npc)
-                    .map_or(0, |n| n.respawn_secs.max(0) as u64 * 1000);
+                    .map_or(0, |n| n.respawn_secs.to_u64() * 1000);
                 // `attacker.getHeading() + 32500`, unwrapped as Java sends it.
                 let heading = ctx.npc_location(player).map(|(.., h)| h + 32_500);
                 ambush(ctx, SPICULA_ELITE_GUARD, 4, npc, stays, heading);
@@ -384,7 +385,7 @@ impl QuestScript for WildAreas {
             }
             23290..=23300 => {
                 if ctx.roll(25) < 5 {
-                    let line = CEMETERY_LINES[ctx.roll(34) as usize];
+                    let line = *ctx.pick(&CEMETERY_LINES);
                     let npc = ctx.npc;
                     ctx.npc_say_known_of(npc, line);
                 }

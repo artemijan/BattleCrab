@@ -124,20 +124,18 @@ pub(crate) fn gate_character_select(world: &mut World, client_id: u32) -> bool {
     if !world.cfg.secondary_auth.enabled {
         return false;
     }
-    match world.secondary_auth.get(&client_id) {
-        Some(state) if state.authed => false,
-        Some(_) => {
-            open_dialog(world, client_id);
-            true
-        }
-        // Not loaded yet (the DB answers ahead of the character list, so
-        // only a client racing its own lobby gets here): not authed, and the
-        // window opens once the rows are in.
-        None => {
-            open_dialog(world, client_id);
-            true
-        }
+    if world
+        .secondary_auth
+        .get(&client_id)
+        .is_some_and(|state| state.authed)
+    {
+        return false;
     }
+    // Rows not loaded yet (the DB answers ahead of the character list, so
+    // only a client racing its own lobby gets here) count as not authed, and
+    // the window opens once they are in.
+    open_dialog(world, client_id);
+    true
 }
 
 /// `openDialog`. Java has read the rows in `setAccountName`; while the DB

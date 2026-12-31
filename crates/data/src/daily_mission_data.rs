@@ -49,6 +49,10 @@ pub enum MissionHandler {
 
 /// Java `DailyMissionDataHolder`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the yes/no attributes of a mission in the XML"
+)]
 pub struct DailyMission {
     pub id: i32,
     pub required_completions: i32,
@@ -93,13 +97,14 @@ impl DailyMissionData {
     }
 
     fn parse(content: &str) -> Self {
-        let mut by_id: Vec<(i32, Vec<DailyMission>)> = Vec::new();
-        let mut cur: Option<DailyMission> = None;
         // The element whose text is being read: a `<param name>` or `<classId>`.
         enum Text {
             Param(String),
             ClassId,
         }
+
+        let mut by_id: Vec<(i32, Vec<DailyMission>)> = Vec::new();
+        let mut cur: Option<DailyMission> = None;
         let mut text: Option<Text> = None;
         for event in xml::events(content) {
             match event {
@@ -253,6 +258,10 @@ mod tests {
 
     #[test]
     fn every_registered_handler_and_its_params() {
+        use MissionHandler::{
+            Boss, CeremonyOfChaos, Fishing, JoinClan, LoginMonth, LoginWeekend, Olympiad, Quest,
+            Siege,
+        };
         let d = DailyMissionData::parse(
             r#"<list>
             <reward id="1"><handler name="fishing"><param name="minLevel">20</param>
@@ -268,7 +277,6 @@ mod tests {
             </list>"#,
         );
         let h: Vec<MissionHandler> = d.missions().map(|m| m.handler).collect();
-        use MissionHandler::*;
         assert_eq!(
             h,
             [

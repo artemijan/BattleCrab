@@ -10,6 +10,7 @@
 pub(in crate::scripts) mod handys_block_checker;
 pub(crate) mod krateis_cube;
 
+use commons::unsigned::ToUnsigned;
 use std::sync::LazyLock;
 
 use crate::game_loop::net::broadcast::broadcast_from;
@@ -200,7 +201,7 @@ impl QuestScript for Parade {
     }
 
     fn on_move_finished(&self, ctx: &mut QuestCtx) {
-        let goal = ctx.npc_var_int(GOAL) as usize;
+        let goal = ctx.npc_var_int(GOAL).to_usize();
         let to = LEGS[goal / 3][goal % 3].1;
         let Some((x, y, _, _)) = ctx.npc_location(ctx.npc) else {
             return;

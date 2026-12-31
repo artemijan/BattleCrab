@@ -19,6 +19,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::space::Collision;
 use data::model::inventory::{Inventory, PaperdollSlot};
@@ -31,6 +32,7 @@ const MOUNT_STRIDER: u8 = 1;
 /// `CommonSkill.STRIDER_SIEGE_ASSAULT` (325, level 1).
 const STRIDER_SIEGE_ASSAULT: i32 = 325;
 
+#[derive(Clone, Copy)]
 pub(super) enum Mount {
     Strider,
     Wolf,
@@ -40,7 +42,7 @@ pub(super) enum Mount {
 impl Mount {
     /// The npc id `AdminRide` mounts (Java `petRideId`) and its `MountType`
     /// ordinal.
-    fn ids(&self) -> (i32, u8) {
+    fn ids(self) -> (i32, u8) {
         match self {
             Mount::Strider => (12526, MOUNT_STRIDER),
             Mount::Wyvern => (12621, 2),
@@ -678,7 +680,7 @@ pub(crate) fn handle_mount_feed_tick(world: &mut World, target: i32, due: u64) {
             .is_some_and(|p| p.is_flying() && p.mount_type == 2);
         dismount(world, target);
         if flying_wyvern {
-            let pick = world.roll(i32::MAX) as usize;
+            let pick = world.roll(i32::MAX).to_usize();
             crate::game_loop::death::teleport_to_town(world, target, pick);
         }
         send_sm_bare_to_client(

@@ -156,6 +156,7 @@ impl QuestScript for Q00135TempleExecutor {
                 }
             }
             SHEGFIELD if ctx.is_completed() => return Some(ctx.already_completed_html()),
+            #[expect(clippy::match_same_arms, reason = "one row per step, in order")]
             SHEGFIELD => match cond {
                 1 => {
                     ctx.set_cond(2, true);

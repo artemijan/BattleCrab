@@ -69,6 +69,10 @@ pub const STATE_REJECTED: i32 = 2;
 /// vestigial `isLocked` column (Java never reads or writes it and derives the
 /// flag from `req_adena > 0`).
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the boolean columns of the `messages` table"
+)]
 pub struct Message {
     pub id: i32,
     /// `-1` for system mail.
@@ -264,6 +268,10 @@ impl MailManager {
 
 /// A listing row, flattened out of a [`Message`] so the game-loop layer can
 /// resolve names without borrowing the manager while it writes.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the flags the mail list packets write"
+)]
 pub struct MailListRow {
     pub message_id: i32,
     pub subject: String,

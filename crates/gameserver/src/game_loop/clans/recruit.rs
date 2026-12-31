@@ -12,6 +12,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::{CL_JOIN_CLAN, CL_MANAGE_RANKS};
@@ -163,6 +164,7 @@ fn add_to_waiting_list(world: &mut World, info: PledgeWaitingInfo) -> bool {
 }
 
 /// Who an entry of the recruiting board belongs to.
+#[derive(Clone, Copy)]
 pub(crate) enum Listed {
     /// `_waitingList`.
     Player(i32),
@@ -345,6 +347,7 @@ pub(crate) fn handle_request_pledge_recruit_board_search(
     client_id: u32,
     ex_body: &[u8],
 ) {
+    const PER_PAGE: usize = 12;
     let mut r = PacketReader::new(ex_body);
     let Some((clan_level, karma, search_type, query)) = r.read::<(i32, i32, i32, String)>() else {
         return;
@@ -418,9 +421,8 @@ pub(crate) fn handle_request_pledge_recruit_board_search(
         });
     }
 
-    const PER_PAGE: usize = 12;
     let total = matches.len();
-    let start = ((page.max(1) as usize) - 1) * PER_PAGE;
+    let start = (page.max(1).to_usize() - 1) * PER_PAGE;
     let page_entries: Vec<_> = matches
         .into_iter()
         .skip(start)

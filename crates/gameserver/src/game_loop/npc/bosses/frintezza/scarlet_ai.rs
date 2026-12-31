@@ -2,6 +2,7 @@
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
+use commons::unsigned::ToUnsigned;
 
 use super::{SCARLET1, instance_members, var_oid};
 use crate::game_loop::scheduler::ScheduledTask;
@@ -130,6 +131,10 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
 }
 
 /// Java `getRndSkills` — the per-form probability table.
+#[expect(
+    clippy::same_functions_in_if_condition,
+    reason = "every test is a fresh roll"
+)]
 pub(crate) fn pick_daemon_skill(world: &mut World, instance_id: i32, npc_id: i32) -> (i32, i32) {
     if npc_id == SCARLET1 {
         if world.roll(100) < 10 {
@@ -144,7 +149,10 @@ pub(crate) fn pick_daemon_skill(world: &mut World, instance_id: i32, npc_id: i32
     } else {
         // SCARLET2 — richer table, with the two ranged skills gated by cooldown.
         let ranged_ready = {
-            let last = world.instances.get_var(instance_id, "scarletRanged") as u64;
+            let last = world
+                .instances
+                .get_var(instance_id, "scarletRanged")
+                .to_u64();
             world.tick.saturating_sub(last) >= RANGED_COOLDOWN_TICKS
         };
         if world.roll(100) < 10 {
@@ -205,5 +213,5 @@ fn pick_target(world: &mut World, instance_id: i32, scarlet: i32, range: f64) ->
     if candidates.is_empty() {
         return None;
     }
-    Some(candidates[world.roll(candidates.len() as i32) as usize])
+    Some(*world.pick(&candidates))
 }

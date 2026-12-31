@@ -19,6 +19,7 @@ use crate::game_loop::combat::death::remove_exp_and_sp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::servitor::servitors_of;
 use crate::scripts::ai::areas::area_monsters::appears_summoned;
+use commons::unsigned::ToUnsigned;
 use data::enums::Faction;
 use data::item_data::ADENA_ID;
 use network::server_packets::ex_show_screen_message_npc_string;
@@ -47,8 +48,8 @@ fn own_page(ctx: &mut QuestCtx) -> String {
     format!("{}.html", ctx.npc_id)
 }
 
-fn page(name: &str) -> Option<String> {
-    Some(name.to_string())
+fn page(name: &str) -> String {
+    name.to_string()
 }
 
 fn go(ctx: &mut QuestCtx, (x, y, z): Place) -> Option<String> {
@@ -88,7 +89,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         first: Some(own_page),
         talk: nothing,
         event: |ctx, event| match event {
-            "32900-1.html" => page(event),
+            "32900-1.html" => Some(page(event)),
             "playMovie" => {
                 ctx.play_movie(ctx.player, SI_ARKAN_ENTER);
                 None
@@ -137,7 +138,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         first: Some(own_page),
         talk: nothing,
         event: |ctx, event| match event {
-            "31595.html" | "31595-01.html" | "31595-02.html" | "31595-03.html" => page(event),
+            "31595.html" | "31595-01.html" | "31595-02.html" | "31595-03.html" => Some(page(event)),
             "playMovie" => {
                 ctx.play_movie(ctx.player, SC_HELLBOUND);
                 None
@@ -179,10 +180,10 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
                 return None;
             }
             if ctx.quest_items_count(ACADEMY_CIRCLET) > 0 {
-                return page("33905-3.html");
+                return Some(page("33905-3.html"));
             }
             ctx.give_items(ACADEMY_CIRCLET, 1);
-            page("33905-2.html")
+            Some(page("33905-2.html"))
         },
     },
     AreaNpc {
@@ -193,7 +194,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         talk: nothing,
         event: |ctx, event| {
             if ctx.faction_level(Faction::KingdomRoyalGuards) < 3 {
-                return page("34242-01.html");
+                return Some(page("34242-01.html"));
             }
             let to = match event {
                 "teleport1" => (-46_335, 59_575, -2960),
@@ -217,7 +218,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
                 "seedOfDestruction" => (-247_024, 251_794, 4336),
                 "seedOfInfinity" => (-213_699, 210_686, 4408),
                 "seedOfHellfire" if ctx.player_level() < 95 => {
-                    return page("SeedOfHellfire-noLv.html");
+                    return Some(page("SeedOfHellfire-noLv.html"));
                 }
                 "seedOfHellfire" => (-147_354, 152_581, -14_048),
                 _ => return None,
@@ -233,9 +234,9 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         talk: |ctx| {
             let trusted = "Q00240_ImTheOnlyOneYouCanTrust";
             if ctx.with_other_quest(trusted, |q| q.is_completed()) == Some(true) {
-                page("32640.htm")
+                Some(page("32640.htm"))
             } else {
-                page("32640-no.htm")
+                Some(page("32640-no.htm"))
             }
         },
         event: stakato_nest,
@@ -252,7 +253,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
                 .filter(|n| matches!(*n, "1" | "2"))?;
             let carries = |item| ctx.quest_items_count(item) > 0;
             if !carries(USED_GRAVE_PASS) && !carries(ANTIQUE_BROOCH) {
-                return page("31920-no.html");
+                return Some(page("31920-no.html"));
             }
             let at = |axis| ctx.npc_param_int(ctx.npc, &format!("TelPos_{axis}{n}"), 0);
             let to = (at("X"), at("Y"), at("Z"));
@@ -305,7 +306,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         first: None,
         talk: |ctx| {
             if ctx.quest_items_count(ADENA_ID) < FORTUNE_COST {
-                return page("lowadena.htm");
+                return Some(page("lowadena.htm"));
             }
             ctx.take_items(ADENA_ID, FORTUNE_COST);
             let fortune = 1_800_309 + ctx.roll(387);
@@ -341,10 +342,10 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         talk: nothing,
         event: |_, event| match event {
             "34237.html" | "34237-1.html" | "34237-2.html" | "34237-3.html" | "34237-4.html"
-            | "34237-5.html" | "34237-6.html" => page(event),
-            "first_area" | "second_area" | "third_area" => page("34223-1.html"),
-            "stronghold" => page("34223-2.html"),
-            "relics_rooom" => page("34223-3.html"),
+            | "34237-5.html" | "34237-6.html" => Some(page(event)),
+            "first_area" | "second_area" | "third_area" => Some(page("34223-1.html")),
+            "stronghold" => Some(page("34223-2.html")),
+            "relics_rooom" => Some(page("34223-3.html")),
             _ => None,
         },
     },
@@ -359,7 +360,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
                 return None;
             }
             if ctx.player_level() < 85 {
-                return page("32734-01.html");
+                return Some(page("32734-01.html"));
             }
             go(ctx, (-180_218, 185_923, -10_576))
         },
@@ -462,7 +463,7 @@ const PENNY_VOICE: [&str; 3] = [
 
 /// One of the three greetings (`PlaySound(3, …)`), then `<npc id>.html`.
 fn greeting(ctx: &mut QuestCtx, voices: &[&str; 3]) -> String {
-    let voice = voices[ctx.roll(3) as usize];
+    let voice = *ctx.pick(voices);
     ctx.play_voice(voice);
     own_page(ctx)
 }
@@ -501,10 +502,10 @@ fn dragon_vortex(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         return None;
     }
     if ctx.quest_items_count(LARGE_DRAGON_BONE) == 0 {
-        return page("32871-noItem.html");
+        return Some(page("32871-noItem.html"));
     }
     if ctx.npc_var_int(RESTS) == 1 {
-        return page("32871-noTime.html");
+        return Some(page("32871-noTime.html"));
     }
     let (x, y, z, _) = ctx.npc_location(ctx.npc)?;
     ctx.take_items(LARGE_DRAGON_BONE, 1);
@@ -556,7 +557,7 @@ fn separated_soul(ctx: &mut QuestCtx, event: &str) -> Option<String> {
             if ctx.quest_items_count(WILL_OF_ANTHARAS) == 0
                 || ctx.quest_items_count(SEALED_BLOOD_CRYSTAL) == 0
             {
-                return page("no-items.htm");
+                return Some(page("no-items.htm"));
             }
             ctx.take_items(WILL_OF_ANTHARAS, 1);
             ctx.take_items(SEALED_BLOOD_CRYSTAL, 1);
@@ -566,7 +567,7 @@ fn separated_soul(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         _ => return None,
     };
     if ctx.player_level() < 80 {
-        return page("no-level.htm");
+        return Some(page("no-level.htm"));
     }
     ctx.teleport_scattered(x, y, z);
     None
@@ -580,22 +581,22 @@ fn lykus(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let shields = ctx.quest_items_count(OLD_SHIELD);
     let count = match event {
         "33521-01.html" | "33521-02.html" | "33521-03.html" | "33521-04.html" | "33521-05.html"
-        | "33521-07.html" | "33521-08.html" | "33521-12.html" => return page(event),
+        | "33521-07.html" | "33521-08.html" | "33521-12.html" => return Some(page(event)),
         "trade1" => 1,
         // Java: any other `trade…` polishes them all.
         _ if event.starts_with("trade") => shields,
         _ => return None,
     };
     if shields == 0 {
-        return page("33521-11.html");
+        return Some(page("33521-11.html"));
     }
     if ctx.quest_items_count(ADENA_ID) < POLISHING_COST * count {
-        return page("33521-10.html");
+        return Some(page("33521-10.html"));
     }
     ctx.take_items(ADENA_ID, POLISHING_COST * count);
     ctx.take_items(OLD_SHIELD, count);
     ctx.give_items(POLISHED_SHIELD, count);
-    page("33521-09.html")
+    Some(page("33521-09.html"))
 }
 
 /// Terakan, Cassius and Ladar: one of each at a time, each for its stone.
@@ -639,10 +640,10 @@ fn seyo(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         _ => return None,
     };
     if ctx.npc_var_int(RESTS) == 1 {
-        return page("32737-04.html");
+        return Some(page("32737-04.html"));
     }
     if ctx.quest_items_count(STONE_FRAGMENT) < stake {
-        return page(poor);
+        return Some(page(poor));
     }
     ctx.set_npc_var_int(RESTS, 1);
     ctx.add_timer(RESTS, 5000, ctx.npc, 0);
@@ -687,7 +688,7 @@ fn eubina_refusal(ctx: &QuestCtx) -> String {
 
 fn to_the_blackbird_campsite(ctx: &mut QuestCtx, refusal: &str) -> Option<String> {
     if ctx.faction_level(Faction::UnworldlyVisitors) < 4 {
-        return page(refusal);
+        return Some(page(refusal));
     }
     go(ctx, (-48_354, 69_435, -3081))
 }
@@ -773,7 +774,7 @@ fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         .get_component::<data::model::Player>(&player)
         .map_or(0, |p| p.sp);
     if sp < RESEARCH_SP || ctx.quest_items_count(ADENA_ID) < RESEARCH_ADENA {
-        return page("nosp.html");
+        return Some(page("nosp.html"));
     }
     ctx.take_items(ADENA_ID, RESEARCH_ADENA);
     remove_exp_and_sp(ctx.world, player, 0, RESEARCH_SP, false);
@@ -797,13 +798,13 @@ const RACE_ENDS: &str = "race_ends";
 const RACE_TICKS: u64 = 18_000;
 
 fn race_goes_on(ctx: &QuestCtx) -> bool {
-    ctx.world.tick < ctx.npc_var_int(RACE_ENDS) as u64
+    ctx.world.tick < ctx.npc_var_int(RACE_ENDS).to_u64()
 }
 
 fn rignos(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let stamps = ctx.quest_items_count(RACE_STAMP);
     match event {
-        "32349-03.html" => return page(event),
+        "32349-03.html" => return Some(page(event)),
         "startRace" if !race_goes_on(ctx) => {
             let ends = ctx.world.tick + RACE_TICKS;
             ctx.set_npc_var_int(RACE_ENDS, ends as i32);
@@ -829,7 +830,7 @@ const STORIES: [i32; 3] = [261, 262, 263];
 /// Back into the story one has left, if it still goes on.
 fn lailly(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     match event {
-        "34181.html" => page(event),
+        "34181.html" => Some(page(event)),
         "okay" => {
             let story = ctx
                 .world
@@ -842,7 +843,7 @@ fn lailly(ctx: &mut QuestCtx, event: &str) -> Option<String> {
                     ctx.enter_instance(template);
                     None
                 }
-                None => page("34181-1.html"),
+                None => Some(page("34181-1.html")),
             }
         }
         _ => None,
@@ -890,7 +891,7 @@ impl QuestScript for AreaNpc {
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         ctx.set_npc_var_int(event, 0);
         if ctx.npc_id == SEYO {
-            let line = SEYOS_LINES[ctx.roll(5) as usize];
+            let line = *ctx.pick(&SEYOS_LINES);
             ctx.npc_say(line);
         }
     }

@@ -65,6 +65,10 @@ impl QuestScript for TownEvent {
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         Some((self.first_page)(ctx.npc_id))
     }
+    #[expect(
+        clippy::case_sensitive_file_extension_comparisons,
+        reason = "our own page names are lower case"
+    )]
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event.ends_with(".htm") {
             // Round 20: a page off the script's own list answers nothing.
@@ -447,14 +451,18 @@ fn letter_collector(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     for &(id, n) in word {
         ctx.take_items(id, n);
     }
+    #[expect(
+        clippy::same_functions_in_if_condition,
+        reason = "each test is a new roll"
+    )]
     let (item, count) = if ctx.roll(100) < 1 {
-        (TAUTI[ctx.roll(2) as usize], 1)
+        (*ctx.pick(&TAUTI), 1)
     } else if ctx.roll(100) < 3 {
         (SPECTER.start + ctx.roll(SPECTER.len() as i32), 1)
     } else if ctx.roll(100) < 3 {
         (SERAPH.start + ctx.roll(SERAPH.len() as i32), 1)
     } else {
-        OTHER[ctx.roll(OTHER.len() as i32) as usize]
+        *ctx.pick(&OTHER)
     };
     ctx.give_items(item, count);
     Some("33873-1.htm".to_string())
@@ -582,7 +590,7 @@ fn yogi_rewards(ctx: &QuestCtx, enchant: i32) -> Vec<(i32, i64)> {
     /// The soul crystals of stage 14.
     const CRYSTALS: [i32; 3] = [9570, 9571, 9572];
     const TOP_LIFE_STONE: i32 = 8762;
-    let any = |of: [i32; 3]| (of[ctx.roll(3) as usize], 1);
+    let any = |of: [i32; 3]| (*ctx.pick(&of), 1);
     match enchant {
         4 => vec![(FIREWORK, 1)],
         5 => vec![(FIREWORK, 2), (LARGE_FIREWORK, 1)],
@@ -665,6 +673,10 @@ impl QuestScript for DandysDragonWeapons {
     fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         Some("ev_10th_dandi001.htm".to_string())
     }
+    #[expect(
+        clippy::case_sensitive_file_extension_comparisons,
+        reason = "our own page names are lower case"
+    )]
     fn on_event(&self, _ctx: &mut QuestCtx, event: &str) -> Option<String> {
         event.ends_with(".htm").then(|| event.to_string())
     }
@@ -725,7 +737,7 @@ impl QuestScript for Jayce {
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
         /// `I_LOOK_WEST` and the two after it.
         const LINES: [i32; 3] = [2_000_155, 2_000_156, 2_000_157];
-        let line = LINES[ctx.roll(3) as usize];
+        let line = *ctx.pick(&LINES);
         // `Broadcast.toKnownPlayersInRadius(npc, …, 1000)` (round 20: was the
         // 1250 of `broadcastSay`).
         crate::game_loop::npc::say::npc_say_within(ctx.world, ctx.npc, line, 1000.0);
@@ -868,7 +880,7 @@ impl QuestScript for HappyHours {
                 inventory::add_inventory_item_tracked(ctx.world, player, SIBIS_COIN, 20)
             {
                 let changes = inventory::added_changes(ctx.world, player, &added);
-                inventory::send_inventory_update(ctx.world, player, changes);
+                inventory::send_inventory_update(ctx.world, player, &changes);
             }
             let text = "You obtained 20 Sibi's coins.";
             let packet =
@@ -1042,11 +1054,16 @@ impl QuestScript for LoversJubilee {
         const IMPROVED_ROSE_NECKLACE: i32 = 20915;
         const SPIRIT_TEST_REPORT: i32 = 20921;
         let Some(button) = event.strip_prefix("50020_") else {
+            #[expect(
+                clippy::case_sensitive_file_extension_comparisons,
+                reason = "our own page names are lower case"
+            )]
             return event.ends_with(".htm").then(|| event.to_string());
         };
         let button: i32 = button.parse().ok()?;
         let tested = ctx.quest_items_count(SPIRIT_TEST_REPORT) > 0;
         let ticket = ctx.quest_items_count(IMPROVED_SPIRIT_TICKET) > 0;
+        #[expect(clippy::match_same_arms, reason = "one row per button, in order")]
         let page = match button {
             1 if tested => "4305-010.htm",
             1 => "4305-002.htm",
@@ -1141,6 +1158,10 @@ impl QuestScript for RudolphsBlessing {
                 ctx.give_items(TREASURE_BOX, 1);
                 return None;
             }
+            #[expect(
+                clippy::case_sensitive_file_extension_comparisons,
+                reason = "our own page names are lower case"
+            )]
             page if page.ends_with(".htm") => page,
             _ => return None,
         };
@@ -1292,6 +1313,10 @@ impl QuestScript for CharacterBirthday {
         const EXPLORER_HAT: i32 = 10250;
         const BIRTHDAY_HAT: i32 = 21594;
         if event != "change" {
+            #[expect(
+                clippy::case_sensitive_file_extension_comparisons,
+                reason = "our own page names are lower case"
+            )]
             return event.ends_with(".htm").then(|| event.to_string());
         }
         if ctx.npc_id != ALEGRIA || ctx.is_oid_dead(ctx.npc) {

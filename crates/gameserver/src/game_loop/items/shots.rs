@@ -252,7 +252,7 @@ pub(crate) fn charge_shot(
         p.charge_shot(shot_type);
     }
     if !changes.is_empty() {
-        inventory::send_inventory_update(world, object_id, changes);
+        inventory::send_inventory_update(world, object_id, &changes);
     }
     send(
         world,
@@ -551,7 +551,7 @@ pub(crate) fn use_beast_shot(
             .get_component_mut::<Inventory>(&object_id)
             .map_or_default(|inv| inv.remove_item(shot_item_id, consumption));
         if !changes.is_empty() {
-            inventory::send_inventory_update(world, object_id, changes);
+            inventory::send_inventory_update(world, object_id, &changes);
         }
     }
     let client_id = crate::game_loop::helpers::client_for_player(world, object_id);
@@ -674,7 +674,7 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
         .get_component_mut::<Inventory>(&object_id)
         .map_or_default(|inv| inv.remove_item(shot_item_id, 1));
     if !changes.is_empty() {
-        inventory::send_inventory_update(world, object_id, changes);
+        inventory::send_inventory_update(world, object_id, &changes);
     }
     // The item's own skills, no brooch jewel in between.
     let visual = world

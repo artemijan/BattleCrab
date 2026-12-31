@@ -7,6 +7,7 @@
 use crate::game_loop::character::certification;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
+use commons::unsigned::ToUnsigned;
 use data::skill_tree::AcquireSkillType;
 
 const TRANDON: i32 = 33490;
@@ -162,7 +163,7 @@ impl QuestScript for Trandon {
                     return None;
                 }
                 let index = index_arg.filter(|i| (0..4).contains(i))?;
-                let level = SUB_SKILL_LEVELS[index as usize];
+                let level = SUB_SKILL_LEVELS[index.to_usize()];
                 Some(if s.level < level {
                     ctx.get_htm("33490-16.html")
                         .replace("%level%", &level.to_string())
@@ -179,7 +180,7 @@ impl QuestScript for Trandon {
                     return None;
                 }
                 let index = index_arg.filter(|i| (0..4).contains(i))?;
-                let level = SUB_SKILL_LEVELS[index as usize];
+                let level = SUB_SKILL_LEVELS[index.to_usize()];
                 let key = sub_var(s.class_index, level);
                 if s.level < level || has_var(ctx, &key) {
                     return None;
@@ -245,9 +246,9 @@ impl QuestScript for Trandon {
                 if !s.dual_active {
                     return None;
                 }
-                let index =
-                    index_arg.filter(|&i| i >= 0 && (i as usize) < DUAL_SKILL_LEVELS.len())?;
-                let level = DUAL_SKILL_LEVELS[index as usize];
+                let index = index_arg
+                    .filter(|&i| usize::try_from(i).is_ok_and(|i| i < DUAL_SKILL_LEVELS.len()))?;
+                let level = DUAL_SKILL_LEVELS[index.to_usize()];
                 let key = dual_var(level);
                 let page = if has_var(ctx, &key) {
                     ctx.get_htm("33490-27.html")

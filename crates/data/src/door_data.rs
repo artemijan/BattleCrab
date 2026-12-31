@@ -47,6 +47,10 @@ pub enum DoorOpenMethod {
 
 /// Java `DoorTemplate` narrowed to the fields with data behind them.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the yes/no attributes of a door in the XML"
+)]
 pub struct DoorTemplate {
     pub id: i32,
     pub name: String,

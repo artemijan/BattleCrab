@@ -16,6 +16,10 @@ use commons::config::{IniSection, PropertiesParser};
 pub const OFFLINE_TRADE_CONFIG_FILE: &str = "config/Custom/OfflineTrade.ini";
 
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of OfflineTrade.ini"
+)]
 pub struct OfflineTradeConfig {
     /// `OfflineTradeEnable` — sell / package-sell / buy stores may go offline.
     pub trade_enable: bool,

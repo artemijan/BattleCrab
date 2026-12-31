@@ -127,7 +127,7 @@ pub(crate) fn on_core_attacked(world: &mut World, core_oid: i32) {
     // Java `onSave()` persists `_firstAttacked` as `Core_Attacked`, so a
     // restart mid-fight does not replay the intro. Written on the transition
     // rather than on a save timer — same value, no lost-window.
-    crate::game_loop::upkeep::global_vars::set(world, CORE_ATTACKED_VAR, true);
+    crate::game_loop::upkeep::global_vars::set(world, CORE_ATTACKED_VAR, &true);
     // Both intro lines, in order.
     crate::game_loop::npc::say::npc_say_known(
         world,
@@ -197,7 +197,7 @@ pub(crate) fn on_core_killed(world: &mut World) {
         }
     }
     // `_firstAttacked = false` — the intro plays again next life.
-    crate::game_loop::upkeep::global_vars::set(world, CORE_ATTACKED_VAR, false);
+    crate::game_loop::upkeep::global_vars::set(world, CORE_ATTACKED_VAR, &false);
     let cores: Vec<i32> = world.npcs_with_id(CORE).to_vec();
     for oid in cores {
         if let Some(s) = world.objects.get_component_mut::<CoreState>(&oid) {

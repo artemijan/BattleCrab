@@ -27,6 +27,7 @@
 //! `MAX_PET_LEVEL = min(maxPetLevel + 1, MAX_LEVEL + 1)` — 111 here, so a pet
 //! stops at level 110 (`PetStat.getMaxLevel`, read by the pet exp gain).
 
+use commons::unsigned::ToUnsigned;
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use tracing::info;
@@ -107,7 +108,7 @@ impl ExperienceData {
                         if level > player_maximum_level || level > max_level {
                             continue;
                         }
-                        entries.push((level as u8, tolevel, training_rate));
+                        entries.push((level.to_u8(), tolevel, training_rate));
                     }
                     _ => {}
                 },
@@ -117,8 +118,8 @@ impl ExperienceData {
             }
         }
 
-        let max_level = max_level.max(0) as u8;
-        let max_pet_level = max_pet_level.max(0) as u8;
+        let max_level = max_level.to_u8();
+        let max_pet_level = max_pet_level.to_u8();
         let top = entries.iter().map(|(l, _, _)| *l).max().unwrap_or(0) as usize;
         let mut exp_for_level = vec![0i64; top + 1];
         let mut training_rates = vec![0f64; top + 1];
@@ -166,7 +167,9 @@ impl ExperienceData {
     /// — so clamping to the last row loaded is the same answer.
     #[must_use]
     pub fn exp_for_level(&self, level: i32) -> i64 {
-        let idx = level.clamp(1, self.exp_for_level.len() as i32 - 1) as usize;
+        let idx = level
+            .clamp(1, self.exp_for_level.len() as i32 - 1)
+            .to_usize();
         self.exp_for_level[idx]
     }
 
@@ -178,7 +181,7 @@ impl ExperienceData {
         if last < 0 {
             return 0.0;
         }
-        self.training_rates[level.clamp(0, last) as usize]
+        self.training_rates[level.clamp(0, last).to_usize()]
     }
 }
 

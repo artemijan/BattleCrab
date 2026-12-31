@@ -198,13 +198,13 @@ fn replacing_a_crest_drops_the_old_one() {
 #[test]
 fn a_crest_of_a_bad_length_changes_nothing() {
     use server_packets::sm_ids as sm;
+    type Upload = fn(&mut World, u32, &[u8]);
     let (mut world, _db, _l) = quest_test_world();
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001]);
     world.clans.get_mut(&5000).unwrap().level = 3;
     ally(&mut world, &[5000]);
 
-    type Upload = fn(&mut World, u32, &[u8]);
     let pledge: Upload = clans::handle_request_set_pledge_crest;
     let large: Upload = clans::handle_request_ex_set_pledge_crest_large;
     let alliance: Upload = clans::handle_request_set_ally_crest;

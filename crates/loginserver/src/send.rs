@@ -13,6 +13,10 @@ pub const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// [`write_frame`], or a `TimedOut` error after `limit`. Close the connection
 /// then: part of the frame may be out.
+///
+/// # Errors
+///
+/// When the socket fails, or `limit` runs out.
 pub async fn write_frame_within<W: AsyncWrite + Unpin>(
     write: &mut W,
     payload: &[u8],

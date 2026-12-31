@@ -2,6 +2,7 @@
 //! board, `//` build commands, user commands).
 
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 
 /// Port of `clientpackets/RequestSendPost` (G30): recipient, COD flag, subject,
 /// body, the attachment list, and the payment-request price.
@@ -49,7 +50,7 @@ impl RequestSendPost {
             items: Vec::new(),
             req_adena: 0,
         };
-        if attach_count < 0 || attach_count as usize * Self::BATCH_LENGTH + 8 != r.remaining() {
+        if attach_count < 0 || attach_count.to_usize() * Self::BATCH_LENGTH + 8 != r.remaining() {
             return Some(pkt);
         }
         for _ in 0..attach_count {
@@ -83,7 +84,7 @@ impl DeletePostList {
         if count <= 0 || count > 240 {
             return None;
         }
-        let mut message_ids = Vec::with_capacity(count as usize);
+        let mut message_ids = Vec::with_capacity(count.to_usize());
         for _ in 0..count {
             message_ids.push(r.read_i32()?);
         }

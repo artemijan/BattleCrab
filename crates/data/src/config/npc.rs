@@ -5,12 +5,14 @@ use super::character::CHARACTER_CONFIG_FILE;
 use super::general::general_ini;
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::PropertiesParser;
+use commons::unsigned::ToUnsigned;
 use commons::util::parse_list;
 
 pub const NPC_CONFIG_FILE: &str = "config/NPC.ini";
 /// The random-animation bounds live in `General.ini` in Java, not `NPC.ini`.
 
 #[derive(Debug, Clone)]
+#[expect(clippy::struct_excessive_bools, reason = "the on/off keys of NPC.ini")]
 pub struct NpcConfig {
     /// `DefaultCorpseTime` (seconds) — decay delay for NPCs whose template
     /// carries no `<corpseTime>`.
@@ -346,7 +348,7 @@ impl NpcConfig {
             announce_mammon_spawn: p.get_bool("AnnounceMammonSpawn", d.announce_mammon_spawn),
             inventory_maximum_pet: p
                 .get_int("MaximumSlotsForPet", d.inventory_maximum_pet as i32)
-                .max(0) as usize,
+                .to_usize(),
             // Java stores these already divided by 100 — see the field docs.
             raid_p_atk_multiplier: f64::from(p.get_float("RaidPAttackMultiplier", 100.0)) / 100.0,
             raid_m_atk_multiplier: f64::from(p.get_float("RaidMAttackMultiplier", 100.0)) / 100.0,

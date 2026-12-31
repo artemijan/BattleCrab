@@ -165,6 +165,10 @@ pub fn char_selection_info(
     };
 
     for (i, c) in chars.iter().enumerate() {
+        use data::model::components::player::{
+            VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
+        };
+
         // `restoreChar`: a character on a subclass shows that class's exp,
         // SP, level and vitality (`loadCharacterSubclassInfo`).
         let active = (c.class_id != c.base_class_id)
@@ -231,9 +235,6 @@ pub fn char_selection_info(
         }
         // `CharacterInfoHolder.getHairStyle()` and the rest: a Beauty Shop
         // look drawn over the character's own.
-        use data::model::components::player::{
-            VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
-        };
         w.write_i32(variable_int(c, VISUAL_HAIR_ID, c.hair_style));
         w.write_i32(variable_int(c, VISUAL_HAIR_COLOR_ID, c.hair_color));
         w.write_i32(variable_int(c, VISUAL_FACE_ID, c.face));
@@ -248,7 +249,11 @@ pub fn char_selection_info(
         });
         w.write_i32(c.class_id);
         w.write_i32(i32::from(i as i32 == active_id));
-        w.write_u8(inv.paperdoll_enchant_level(PaperdollSlot::RHand).min(127) as u8); // rhand weapon enchant (capped 127)
+        w.write_u8(
+            inv.paperdoll_enchant_level(PaperdollSlot::RHand)
+                .min(127)
+                .cast_unsigned() as u8,
+        ); // rhand weapon enchant (capped 127)
         // The worn weapon's augmentation (`item_variations`), 0 when none.
         let weapon = inv.paperdoll_item(PaperdollSlot::RHand);
         w.write_i32(weapon.map_or(0, |i| i.augment_option1));

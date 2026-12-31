@@ -133,8 +133,8 @@ fn buy_refusals() {
 /// bought 10000 times needs 10000 slots and is refused; one fits.
 #[test]
 fn buy_checks_slots_for_the_items_bought() {
-    let (mut world, mut rx) = setup();
     const FREE: i32 = 48284;
+    let (mut world, mut rx) = setup();
     world
         .data
         .item_data

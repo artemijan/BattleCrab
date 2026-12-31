@@ -6,6 +6,8 @@
 //! 256×64 dark field, eight circle outlines, five green letters spread over
 //! the width and each turned by up to 0.35 rad.
 
+use commons::unsigned::ToUnsigned;
+
 /// The picture's size; the client shows it as a 256×64 crest.
 pub(super) const WIDTH: usize = 256;
 pub(super) const HEIGHT: usize = 64;
@@ -105,7 +107,7 @@ fn draw(text: &str, random: &mut impl FnMut() -> f64) -> Vec<Rgb> {
     let mut image = vec![BACKGROUND; WIDTH * HEIGHT];
     let mut put = |x: i32, y: i32, colour: Rgb| {
         if (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y) {
-            image[y as usize * WIDTH + x as usize] = colour;
+            image[y.to_usize() * WIDTH + x.to_usize()] = colour;
         }
     };
 
@@ -140,11 +142,11 @@ fn draw(text: &str, random: &mut impl FnMut() -> f64) -> Vec<Rgb> {
                 // Back from the turned square to the upright glyph.
                 let (dx, dy) = (f64::from(x) + 0.5 - half, f64::from(y) + 0.5 - half);
                 let (sx, sy) = (dx * cos + dy * sin, dy * cos - dx * sin);
-                let column = (sx / SCALE + 2.5).floor();
-                let row = (sy / SCALE + 3.5).floor();
-                if (0.0..5.0).contains(&column)
-                    && (0.0..7.0).contains(&row)
-                    && glyph[row as usize] >> (4 - column as u32) & 1 == 1
+                let column = (sx / SCALE + 2.5).floor() as i32;
+                let row = (sy / SCALE + 3.5).floor() as i32;
+                if (0..5).contains(&column)
+                    && (0..7).contains(&row)
+                    && glyph[row.to_usize()] >> (4 - column) & 1 == 1
                 {
                     put(left + x, top + y, TEXT);
                 }

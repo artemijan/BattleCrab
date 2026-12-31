@@ -168,7 +168,7 @@ pub(crate) fn java_hash_set_order(values: &mut [i32]) {
         capacity *= 2;
     }
     let mask = capacity as i32 - 1;
-    values.sort_by_key(|&v| (v ^ ((v as u32 >> 16) as i32)) & mask);
+    values.sort_by_key(|&v| (v ^ (v.cast_unsigned() >> 16).cast_signed()) & mask);
 }
 
 /// `new ExEnchantSkillInfoDetail(type, skillId, level, sub, player)` — the
@@ -187,7 +187,7 @@ fn info_detail_packet(world: &World, ty: i32, skill_id: i32, level: i32, sub: i3
             (
                 c.sp.get(name).copied().unwrap_or(0),
                 c.chance.get(name).copied().unwrap_or(100),
-                c.items.get(name).map(Vec::as_slice).unwrap_or(&[]),
+                c.items.get(name).map_or_default(Vec::as_slice),
             )
         }),
     )

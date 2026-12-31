@@ -590,5 +590,5 @@ pub(crate) fn give_item(world: &mut World, player_oid: i32, item_id: i32, count:
     // `sendInventoryUpdate`, so the status-bar adena counter and weight bar
     // refresh with the loot. Sending the bare `InventoryUpdate` left the bar
     // stale until the next relog/item-list.
-    inventory::send_inventory_update(world, player_oid, changes);
+    inventory::send_inventory_update(world, player_oid, &changes);
 }

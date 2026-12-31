@@ -32,6 +32,10 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// memory mimalloc has reserved — which is the number that tracks a leak or a
 /// burst, as opposed to RSS, which also counts code, stacks and the mmapped
 /// geodata.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the monitor takes a probe that may have no answer"
+)]
 fn heap_bytes() -> Option<u64> {
     let mut current_commit: usize = 0;
     // SAFETY: mimalloc checks every out-pointer for NULL and writes only

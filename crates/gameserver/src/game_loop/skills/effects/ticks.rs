@@ -510,6 +510,7 @@ fn relax_tick(
 
 /// The three tick sizes of the damage-over-time effects: a flat power, a
 /// share of the current HP, a magic hit.
+#[derive(Clone, Copy)]
 enum Tick {
     Flat,
     Percent,
@@ -1082,7 +1083,12 @@ fn handle_buff_expire_inner(
     {
         for (magic_type, amount) in evasions {
             if let Some(bucket) = mods.skill_evasion.get_mut(&magic_type) {
-                if let Some(i) = bucket.iter().position(|&v| v == amount) {
+                #[expect(
+                    clippy::float_cmp,
+                    reason = "takes out the very number that was put in"
+                )]
+                let added = bucket.iter().position(|&v| v == amount);
+                if let Some(i) = added {
                     bucket.remove(i);
                 }
                 if bucket.is_empty() {

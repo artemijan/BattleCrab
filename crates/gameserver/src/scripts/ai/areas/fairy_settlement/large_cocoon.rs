@@ -59,7 +59,7 @@ fn break_open(ctx: &mut QuestCtx, attacker: i32, powerful: bool) {
     if ctx.roll(3) < 1 {
         ctx.add_spawn(LARGE_CONTAMINATED_COCOON, place, false, 30_000, 0);
     } else {
-        for fairy in INSIDE[ctx.roll(6) as usize] {
+        for fairy in *ctx.pick(&INSIDE) {
             let fairy = fairy + if powerful { TO_ENRAGED } else { 0 };
             if let Some(npc) = ctx.add_spawn(fairy, place, false, 90_000, 0) {
                 ctx.npc_attack_player_desire(npc, attacker);
@@ -126,7 +126,7 @@ impl QuestScript for LargeCocoon {
             (&WEST_AND_NORTH, -1, 0),
             (&WEST_AND_NORTH, 0, 1),
         ] {
-            let pair = pairs[ctx.roll(6) as usize];
+            let pair = *ctx.pick(pairs);
             for (fairy, off) in pair.into_iter().zip([270, 230]) {
                 let place = (x + dx * off, y + dy * off, z, heading);
                 ctx.add_spawn(fairy, place, false, 0, 0);

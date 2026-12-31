@@ -23,6 +23,7 @@ const MIN_LEVEL: i32 = 48;
 const MAX_LEVEL: i32 = 55;
 
 /// `MONSTER_CHANCES`: per-mob Article drop chance (0..1 for `giveItemRandomly`).
+#[expect(clippy::match_same_arms, reason = "one row per monster")]
 fn article_chance(npc_id: i32) -> Option<f64> {
     let v = match npc_id {
         20236 => 0.58,
@@ -117,7 +118,7 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
                 }
                 Some(ctx.already_completed_html())
             }
-            KAIEN => Some(self.exchange(
+            KAIEN => Some(Self::exchange(
                 ctx,
                 1,
                 OLD_HILT,
@@ -125,7 +126,7 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
                 "30623-01.html",
                 "30623-02.html",
             )),
-            RODEMAI => Some(self.exchange(
+            RODEMAI => Some(Self::exchange(
                 ctx,
                 2,
                 OLD_KEY,
@@ -133,7 +134,7 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
                 "30756-01.html",
                 "30756-02.html",
             )),
-            GARVARENTZ => Some(self.exchange(
+            GARVARENTZ => Some(Self::exchange(
                 ctx,
                 3,
                 TOTEM_NECKLACE,
@@ -141,7 +142,7 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
                 "30704-01.html",
                 "30704-02.html",
             )),
-            ORVEN => Some(self.exchange(
+            ORVEN => Some(Self::exchange(
                 ctx,
                 4,
                 CRUCIFIX,
@@ -233,7 +234,6 @@ impl Q003441000YearsTheEndOfLamentation {
     /// reset to cond 1 and show `ok`; otherwise `no_relic`. Returns the no-quest
     /// page when the memo doesn't match.
     fn exchange(
-        &self,
         ctx: &mut QuestCtx,
         memo: i32,
         relic: i32,

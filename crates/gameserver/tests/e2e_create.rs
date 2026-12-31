@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use commons::network::{PacketWriter, read_frame, write_frame};
 use commons::tls::ServerKey;
+use commons::unsigned::ToUnsigned;
 use fake_client::{auth_login, tls};
 use tokio::io::{ReadHalf, WriteHalf};
 
@@ -548,7 +549,7 @@ async fn create_and_enter(
     // class, level; then BASE_STATS: len and eight shorts, LUC/CHA last.
     let short = |p: usize| i16::from_le_bytes([ui[p], ui[p + 1]]);
     let basic = 18;
-    let name_units = short(basic + 2) as usize;
+    let name_units = short(basic + 2).to_usize();
     let p = basic + 4 + name_units * 2;
     assert_eq!(i32::from(ui[p + 1]), race, "class {class_id}: race");
     assert_eq!(ui[p + 2] != 0, female, "class {class_id}: sex");
@@ -557,7 +558,7 @@ async fn create_and_enter(
         (class_id, class_id)
     );
     assert_eq!(ui[p + 11], 1, "class {class_id}: level 1");
-    let stats = basic + short(basic) as usize;
+    let stats = basic + short(basic).to_usize();
     let t = templates.get(class_id).unwrap();
     assert_eq!(
         (short(stats + 14), short(stats + 16)),
@@ -672,7 +673,7 @@ async fn full_login_to_character_create() {
     // The listener refuses a second connection from one address within
     // `FastConnectionTime` of the first.
     let window = data::config::SecurityConfig::default().fast_connection_time;
-    tokio::time::sleep_until(connected_at + Duration::from_millis(window as u64)).await;
+    tokio::time::sleep_until(connected_at + Duration::from_millis(window.to_u64())).await;
     // The login in it waits for the logout to reach the login server.
     let mut g2 = enter_lobby(login_addr, game_addr, &account).await;
     let sel2 = g2.recv().await;
@@ -764,7 +765,7 @@ async fn full_login_to_character_create() {
 
     check_stored_character(&db_url, &name).await;
 
-    test_db.remove().await;
+    test_db.remove();
 }
 
 /// The rows the created Human Mystic has after its logout.
@@ -929,7 +930,7 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
     assert!(opcodes.contains(&0x5F), "SkillList");
     assert!(opcodes.contains(&0x75), "L2FriendList");
     assert!(
-        opcodes.iter().filter(|&&o| o == 0x32).count() >= 2,
+        opcodes.iter().filter(|&&o| o == 0x32).nth(1).is_some(),
         "UserInfo sent twice"
     );
 

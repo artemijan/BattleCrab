@@ -107,7 +107,7 @@ fn raid_respawn_multipliers_scale_a_boss_window_before_it_is_rolled() {
         world.cfg.npc.raid_min_respawn_multiplier = mult;
         world.cfg.npc.raid_max_respawn_multiplier = mult;
         game_loop::npc::spawn::spawn_all(&mut world);
-        boss_respawn::resolve_boot(&mut world, Vec::new());
+        boss_respawn::resolve_boot(&mut world, &Vec::new());
         let oid = live_boss(&mut world).expect("boss placed");
         death::npc_do_die(&mut world, oid, 0);
         // `Npc.doDie` → `updateStatus` schedules it; the decay adds nothing.
@@ -160,7 +160,7 @@ fn the_raid_respawn_multipliers_leave_ordinary_spawns_alone() {
 fn a_db_boss_respawn_runs_from_its_death_and_once() {
     let (mut world, _db, _l) = boss_world();
     game_loop::npc::spawn::spawn_all(&mut world);
-    boss_respawn::resolve_boot(&mut world, Vec::new());
+    boss_respawn::resolve_boot(&mut world, &Vec::new());
     let respawns = |world: &World| {
         world
             .scheduler
@@ -183,7 +183,7 @@ fn a_db_boss_respawn_runs_from_its_death_and_once() {
 
     let (mut world, _db, _l) = boss_world();
     game_loop::npc::spawn::spawn_all(&mut world);
-    boss_respawn::resolve_boot(&mut world, Vec::new());
+    boss_respawn::resolve_boot(&mut world, &Vec::new());
     let oid = live_boss(&mut world).expect("boss placed");
     death::on_decay(&mut world, oid);
     assert!(live_boss(&mut world).is_none(), "removed");
@@ -214,7 +214,7 @@ fn boss_with_no_stored_row_spawns_at_full_hp_and_is_persisted() {
     let (mut world, mut db, _l) = boss_world();
     game_loop::npc::spawn::spawn_all(&mut world);
 
-    boss_respawn::resolve_boot(&mut world, Vec::new());
+    boss_respawn::resolve_boot(&mut world, &Vec::new());
 
     let oid = live_boss(&mut world).expect("fresh DB → boss spawns");
     let v = world.vitals(oid);
@@ -263,7 +263,7 @@ fn a_restart_reads_the_boss_from_its_row() {
         let (mut world, _db, _l) = boss_world();
         game_loop::npc::spawn::spawn_all(&mut world);
 
-        boss_respawn::resolve_boot(&mut world, vec![row(respawn_time, hp, mp)]);
+        boss_respawn::resolve_boot(&mut world, &[row(respawn_time, hp, mp)]);
 
         assert!(
             world.boss_spawn_refs.contains_key(&BOSS_ID),
@@ -283,7 +283,7 @@ fn a_restart_reads_the_boss_from_its_row() {
 fn killing_a_boss_banks_its_absolute_respawn_time() {
     let (mut world, mut db, _l) = boss_world();
     game_loop::npc::spawn::spawn_all(&mut world);
-    boss_respawn::resolve_boot(&mut world, Vec::new());
+    boss_respawn::resolve_boot(&mut world, &Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
     let _ = drain_db(&mut db); // discard the spawn-time insert
 
@@ -325,7 +325,7 @@ fn an_ordinary_monster_death_writes_no_respawn_row() {
         let (mut world, mut db, _l) = boss_world();
         world.data.spawn_data.spawns.last_mut().unwrap().groups[0].npcs[0].db_save = db_save;
         game_loop::npc::spawn::spawn_all(&mut world);
-        boss_respawn::resolve_boot(&mut world, Vec::new());
+        boss_respawn::resolve_boot(&mut world, &Vec::new());
         let oid = live_boss(&mut world).expect("placed");
         drain_db(&mut db);
 
@@ -346,7 +346,7 @@ fn an_ordinary_monster_death_writes_no_respawn_row() {
 fn shutdown_flushes_living_boss_hp() {
     let (mut world, mut db, _l) = boss_world();
     game_loop::npc::spawn::spawn_all(&mut world);
-    boss_respawn::resolve_boot(&mut world, Vec::new());
+    boss_respawn::resolve_boot(&mut world, &Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
     world.vitals_mut(oid).cur_hp = 4321.0;
     let _ = drain_db(&mut db);

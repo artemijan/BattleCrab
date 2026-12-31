@@ -474,7 +474,7 @@ fn teleport_home(world: &mut World, player: i32) {
         _ => "talking_island_town",
     };
     let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
+        world.roll_index(64)
     } else {
         0
     };
@@ -654,12 +654,13 @@ const SUPER_HASTE_ID: i32 = 7029;
 /// `applyEffects(…, time)`, 0 = the skill's own time). Any other whole level
 /// only stops it; a missing or bad number is the usage line.
 pub(super) fn admin_superhaste(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+    use crate::game_loop::skills::effects::{FinishType, handle_buff_finish};
+
     let usage = "Usage: //superhaste <Effect level (0-4)> <Time in seconds>";
     let Some(level) = nth_arg::<i32>(args, 0) else {
         send_message(world, client_id, usage);
         return;
     };
-    use crate::game_loop::skills::effects::{FinishType, handle_buff_finish};
     let affected = crate::game_loop::skills::abnormal::has_buff(world, object_id, SUPER_HASTE_ID);
     handle_buff_finish(
         world,

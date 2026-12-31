@@ -12,6 +12,7 @@
 
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 type Place = (i32, i32, i32, i32);
 
@@ -254,7 +255,7 @@ impl QuestScript for AteliaManager {
             // J, fixed: Java shouts at `chance > 90` (nine blows in ten) and
             // `ATELIA_MSG[getRandom(1)]`, the first line only; one in eleven,
             // any of the four.
-            let line = LINES[ctx.roll(4) as usize];
+            let line = *ctx.pick(&LINES);
             let npc = ctx.npc;
             ctx.npc_say_known_of(npc, line);
         }
@@ -340,7 +341,7 @@ fn raise_alert(ctx: &mut QuestCtx) {
         return;
     };
     let target = ctx.killing_playable();
-    let count = 3 + ctx.roll(2) as usize;
+    let count = 3 + ctx.roll(2).to_usize();
     for id in ON_ALERT.into_iter().take(count) {
         let at = (x + 10, y + 10, z + 20, heading);
         if let Some(oid) = ctx.add_spawn(id, at, false, HALF_AN_HOUR_MS, 0) {

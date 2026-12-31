@@ -14,6 +14,7 @@ use crate::game_loop::space::zones::set_teleport_zone_enabled;
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{
     self as caverns, ENTRANCE, MIDDLE_CENTER,
 };
+use commons::unsigned::ToUnsigned;
 
 const KECHI: [i32; 4] = [25797, 26113, 26112, 26111];
 const VICIOUS: [i32; 3] = [23014, 23016, 23015];
@@ -59,7 +60,7 @@ fn set_up(ctx: &mut QuestCtx, world: i32) {
     for fire in ctx.instance_alive_npcs(world, FIRE_REGION) {
         let limit = ctx.npc_param_int(fire, "Limit_Time", 0);
         if limit > 0 {
-            ctx.add_timer("FIRE_REGION_TIMER_1", limit as u64 * 3000, fire, 0);
+            ctx.add_timer("FIRE_REGION_TIMER_1", limit.to_u64() * 3000, fire, 0);
         }
         ctx.npc_set_targetable(fire, false);
         ctx.npc_set_invul(fire, true);
@@ -224,7 +225,7 @@ impl QuestScript for SteamCorridor {
             return;
         }
         let killed = ctx.instance_param(world, "KILL_COUNT") + 1;
-        if killed < KILL_TARGETS[row as usize - 1] {
+        if killed < KILL_TARGETS[row.to_usize() - 1] {
             ctx.set_instance_param(world, "KILL_COUNT", killed);
             return;
         }

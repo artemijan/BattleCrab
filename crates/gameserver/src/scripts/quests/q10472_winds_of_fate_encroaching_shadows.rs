@@ -99,7 +99,7 @@ impl Q10472WindsOfFateEncroachingShadows {
     }
 
     /// Raina's two choices: a soul crystal, then the stones it comes with.
-    fn choose(&self, ctx: &mut QuestCtx, choice: &str) -> Option<String> {
+    fn choose(ctx: &mut QuestCtx, choice: &str) -> Option<String> {
         if !ctx.is_cond(19) || ctx.npc_id != RAINA {
             return None;
         }
@@ -163,10 +163,11 @@ impl QuestScript for Q10472WindsOfFateEncroachingShadows {
         if !ctx.has_qs() {
             return None;
         }
+        // Raina's pages come the same way as her choices, but by file name.
         if let Some(choice) = event.strip_prefix("33491-")
-            && !choice.ends_with(".html")
+            && !choice.contains('.')
         {
-            return self.choose(ctx, choice);
+            return Self::choose(ctx, choice);
         }
         let cond = ctx.cond();
         let (npc, player) = (ctx.npc, ctx.player);

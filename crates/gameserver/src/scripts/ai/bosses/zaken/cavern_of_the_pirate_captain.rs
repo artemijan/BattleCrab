@@ -10,6 +10,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
+use commons::unsigned::ToUnsigned;
 
 const PATHFINDER: i32 = 32713;
 const CANDLE: i32 = 32705;
@@ -158,7 +159,7 @@ impl QuestScript for CavernOfThePirateCaptain {
                 }
             }
         }
-        let elapsed = now.saturating_sub(ctx.instance_param(world, BEGUN) as u64) / 10;
+        let elapsed = now.saturating_sub(ctx.instance_param(world, BEGUN).to_u64()) / 10;
         let ends = ctx.world.instances.get(world).and_then(|i| i.end_tick);
         let left = ends.map_or(0, |end| end.saturating_sub(now) / 10);
         ctx.send_ui_event(false, true, elapsed as i32, left as i32, ELAPSED_TIME);
@@ -179,7 +180,7 @@ impl QuestScript for CavernOfThePirateCaptain {
         }
         let candle = candle_at(ctx, npc)?;
         ctx.set_npc_script_value(1);
-        let room = ctx.instance_param(world, ROOM) as usize;
+        let room = ctx.instance_param(world, ROOM).to_usize();
         let blue = candle / 12 == room / 5 && ROOMS[room % 5].2.contains(&(candle % 12));
         let burn = if blue { BURN_BLUE } else { BURN_RED };
         ctx.add_timer(burn, 500, npc, player);
@@ -244,7 +245,7 @@ impl QuestScript for CavernOfThePirateCaptain {
                         &[],
                     );
                 }
-                let room = ctx.instance_param(world, ROOM) as usize;
+                let room = ctx.instance_param(world, ROOM).to_usize();
                 call(ctx, world, "Zaken", room, None);
                 for who in ["DollBlader", "PiratesZombie", "PiratesZombieCaptain"] {
                     call(ctx, world, who, room, Some(player));

@@ -33,7 +33,7 @@ fn the_inzone_window_names_the_instance_the_player_is_bound_to() {
 
     let bound = world.instances.create(127);
     world.instances.add_allowed(bound, PLAYER);
-    on_packet(&mut world, 1, request.clone());
+    on_packet(&mut world, 1, &request.clone());
     assert_eq!(inzone_template_id(&mut rx), 127, "bound, standing outside");
 
     world.instances.destroy(bound);
@@ -41,7 +41,7 @@ fn the_inzone_window_names_the_instance_the_player_is_bound_to() {
     world
         .objects
         .add_components(&PLAYER, data::model::components::space::InstanceId(visited));
-    on_packet(&mut world, 1, request);
+    on_packet(&mut world, 1, &request);
     assert_eq!(inzone_template_id(&mut rx), -1, "inside, not allowed");
 }
 

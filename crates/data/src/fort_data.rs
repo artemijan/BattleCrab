@@ -2,6 +2,7 @@
 //! and, per fortress, the barracks commanders and the combat flags.
 
 use commons::config::PropertiesParser;
+use commons::unsigned::ToUnsigned;
 
 use crate::model::siege::SiegeSpawn;
 
@@ -72,7 +73,7 @@ impl FortSiegeData {
         }
         Self {
             just_to_territory: p.get_bool("JustToTerritory", true),
-            attacker_max_clans: p.get_int("AttackerMaxClans", 500) as usize,
+            attacker_max_clans: p.get_int("AttackerMaxClans", 500).to_usize(),
             max_flags: p.get_int("MaxFlags", 1),
             siege_clan_min_level: p.get_int("SiegeClanMinLevel", 4),
             siege_length: p.get_int("SiegeLength", 60),

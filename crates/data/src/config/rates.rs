@@ -294,7 +294,9 @@ impl RatesConfig {
                 // `RATE_KARMA_LOST = getFloat("RateKarmaLost", -1); if (== -1)
                 // RATE_KARMA_LOST = RATE_XP;`
                 let raw = f64::from(p.get_float("RateKarmaLost", -1.0));
-                if raw == -1.0 {
+                #[expect(clippy::float_cmp, reason = "exactly -1 in the file, as Java compares it")]
+                let as_rate_xp = raw == -1.0;
+                if as_rate_xp {
                     f64::from(p.get_float("RateXp", 1.0))
                 } else {
                     raw

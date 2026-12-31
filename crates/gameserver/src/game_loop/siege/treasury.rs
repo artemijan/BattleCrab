@@ -22,6 +22,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::castle::TaxType;
 use db::DbCommand;
 
@@ -181,7 +182,7 @@ const CASTLE_CIRCLETS: [i32; 10] = [0, 6838, 6835, 6839, 6837, 6840, 6834, 6836,
 /// Java `CastleManager.getCircletByCastleId` — `0` for anything outside 1..=9.
 pub(crate) fn circlet_of(castle_id: i32) -> i32 {
     if (1..10).contains(&castle_id) {
-        CASTLE_CIRCLETS[castle_id as usize]
+        CASTLE_CIRCLETS[castle_id.to_usize()]
     } else {
         0
     }
@@ -230,7 +231,7 @@ pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32)
     if changes.is_empty() {
         return;
     }
-    inventory::send_inventory_update(world, member_oid, changes);
+    inventory::send_inventory_update(world, member_oid, &changes);
     // Java's `broadcastUserInfo()` after removal — the circlet is a
     // head-slot item, so onlookers must stop drawing it.
     crate::game_loop::character::player_info::broadcast_user_info(world, member_oid);
@@ -473,7 +474,7 @@ fn find_upgradable_door(world: &World, door_id: i32) -> Option<i32> {
 /// re-derive the door's max HP (healing it to full, as Java's
 /// `setCurrentHp(getMaxHp())` does on upgrade).
 pub(crate) fn set_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
-    crate::game_loop::upkeep::global_vars::set(world, &door_upgrade_key(door_id), ratio);
+    crate::game_loop::upkeep::global_vars::set(world, &door_upgrade_key(door_id), &ratio);
     apply_door_upgrade(world, door_id, ratio);
 }
 
@@ -526,7 +527,7 @@ pub(crate) fn set_trap_upgrade(world: &mut World, castle_id: i32, tower_index: i
     crate::game_loop::upkeep::global_vars::set(
         world,
         &trap_upgrade_key(castle_id, tower_index),
-        level,
+        &level,
     );
 }
 

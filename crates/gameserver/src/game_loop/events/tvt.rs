@@ -16,6 +16,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
+use commons::unsigned::ToUnsigned;
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 use tracing::warn;
@@ -357,7 +358,7 @@ pub(crate) fn start_fight(world: &mut World) {
 fn schedule_countdown(world: &mut World, phase_end_ticks: u64, from: i32) {
     let seq = world.events.tvt.countdown_seq;
     for n in 1..=from {
-        let at = phase_end_ticks.saturating_sub(n as u64 * TICKS_PER_SECOND);
+        let at = phase_end_ticks.saturating_sub(n.to_u64() * TICKS_PER_SECOND);
         world.scheduler.schedule(
             world.tick + at,
             ScheduledTask::TvtCountdown { seconds: n, seq },

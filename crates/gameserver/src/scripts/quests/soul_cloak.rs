@@ -23,7 +23,7 @@ pub(in crate::scripts) struct SoulCloak {
     /// The bosses whose death gives fragments: one, or Freya's two modes.
     pub bosses: &'static [i32],
     pub soul_fragment: i32,
-    pub soul_cloak: i32,
+    pub reward: i32,
     pub min_level: i32,
 }
 
@@ -75,7 +75,7 @@ impl QuestScript for SoulCloak {
         } else if ctx.is_cond(1) {
             "32612-05.html"
         } else if ctx.is_cond(2) && ctx.quest_items_count(self.soul_fragment) >= FRAGMENT_COUNT {
-            ctx.give_items(self.soul_cloak, 1);
+            ctx.give_items(self.reward, 1);
             ctx.play_sound(quest_sounds::ITEMGET);
             ctx.exit_quest(false, true);
             "32612-06.html"

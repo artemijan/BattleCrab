@@ -174,7 +174,7 @@ impl TestDb {
     }
 
     async fn shutdown(self) {
-        self.stop().await.remove().await;
+        self.stop().await.remove();
     }
 
     /// A connection of the test's own, past the DB thread.
@@ -245,7 +245,7 @@ impl TestDb {
                 | DbEvent::HeroesLoaded { .. }
                 | DbEvent::NpcRespawnsLoaded { .. }
                 | DbEvent::InstanceTimesLoaded { .. }
-                | DbEvent::OfflineTradersLoaded { .. } => continue,
+                | DbEvent::OfflineTradersLoaded { .. } => {}
                 other => return other,
             }
         }
@@ -454,9 +454,8 @@ async fn unreadable_item_variations_refuse_the_character() {
             request: 10,
             char_id: hero.object_id,
         });
-        let selected = match test_db.recv() {
-            DbEvent::SelectedCharacterLoaded { chr, .. } => chr,
-            _ => panic!("expected SelectedCharacterLoaded"),
+        let DbEvent::SelectedCharacterLoaded { chr: selected, .. } = test_db.recv() else {
+            panic!("expected SelectedCharacterLoaded");
         };
         let augment = |i: &ItemRow| (i.augment_mineral, i.augment_option1, i.augment_option2);
         let whole = there.then(|| vec![(8723, 14_561, 16_340)]);
@@ -1397,10 +1396,10 @@ async fn daily_missions_persist_and_purge_with_the_character() {
 /// rest (Java `restoreInstanceTimes`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn instance_reenter_times_persist() {
-    let test_db = TestDb::boot("instancetime").await;
-    let char_id = test_db.create(new_char("Penalized")).object_id;
     // Future times: a boot's `cleanTimestamps` deletes every row already due.
     const T: i64 = 4_000_000_000_000;
+    let test_db = TestDb::boot("instancetime").await;
+    let char_id = test_db.create(new_char("Penalized")).object_id;
     for (instance_id, time) in [(253, T + 1_000), (253, T + 2_000), (194, T + 3_000)] {
         test_db.send(DbCommand::InsertInstanceTime {
             char_id,

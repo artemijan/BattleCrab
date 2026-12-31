@@ -116,7 +116,7 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
         );
     }
     if let Some(changes) = inventory::add_inventory_item_changes(world, oid, item_id, total) {
-        inventory::send_inventory_update(world, oid, changes);
+        inventory::send_inventory_update(world, oid, &changes);
     }
     BUY_SUCCESS
 }

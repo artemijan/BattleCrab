@@ -42,6 +42,10 @@ pub(crate) fn chest_drop_template(
 /// Everything `calculateGroupDrops`/`calculateUngroupedDrops` read off the
 /// world once, so the two loops below can take `&mut World` for their rolls
 /// without re-borrowing config out of it per item.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts about one kill: who killed, and what died"
+)]
 struct DropCtx {
     /// The killing player, whose `tryLuck` a LUCKY line asks.
     killer_oid: i32,
@@ -278,17 +282,22 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
                 let rate_chance = death_rate_chance(world, ctx, drop.item_id);
                 // "only use total chance on x1, custom rates break this logic
                 // because total chance is more than 100%"
-                if rate_chance == 1.0 {
+                #[expect(
+                    clippy::float_cmp,
+                    reason = "Java's `rateChance == 1`: x1 rates multiply to exactly 1"
+                )]
+                let at_x1 = rate_chance == 1.0;
+                if at_x1 {
                     total_chance += drop.chance;
                 } else {
                     total_chance = drop.chance;
                 }
                 let group_item_chance = total_chance * (group.chance / 100.0) * rate_chance;
-                budget.make_room(group_item_chance, rate_chance == 1.0);
+                budget.make_room(group_item_chance, at_x1);
                 if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
                     continue;
                 }
-                let roll = if rate_chance == 1.0 {
+                let roll = if at_x1 {
                     *group_roll.get_or_insert_with(|| world.roll_f64() * 100.0)
                 } else {
                     world.roll_f64() * 100.0
@@ -298,14 +307,8 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
                 }
                 let rate_amount = death_rate_amount(world, ctx, drop.item_id);
                 let item = (drop.item_id, rolled_count(world, drop, rate_amount));
-                budget.record(
-                    ctx,
-                    drop.item_id,
-                    (group_item_chance, true),
-                    item,
-                    rate_chance == 1.0,
-                );
-                if rate_chance == 1.0 {
+                budget.record(ctx, drop.item_id, (group_item_chance, true), item, at_x1);
+                if at_x1 {
                     break;
                 }
             }

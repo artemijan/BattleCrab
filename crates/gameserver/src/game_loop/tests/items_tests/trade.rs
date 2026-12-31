@@ -109,7 +109,7 @@ fn private_store_sell_and_buy() {
     on_packet(
         &mut world,
         1,
-        set_sell_list(false, &[(crystal_oid, 4, 100)]),
+        &set_sell_list(false, &[(crystal_oid, 4, 100)]),
     );
     assert_eq!(world.player(9600).store_type, 1, "store active");
     assert_eq!(
@@ -124,7 +124,7 @@ fn private_store_sell_and_buy() {
     on_packet(
         &mut world,
         2,
-        store_buy_body(9600, &[(crystal_oid, 4, 100)]),
+        &store_buy_body(9600, &[(crystal_oid, 4, 100)]),
     );
 
     assert_eq!(world.bag(9601).count_of(1458), 4, "buyer got 4 crystals");
@@ -324,13 +324,13 @@ fn private_buy_store_takes_items_and_pays_out() {
     inventory::add_inventory_item(&mut world, 9611, 1458, 10).unwrap();
 
     // Wanted: 4 crystals at 100 adena each (400 total, affordable).
-    on_packet(&mut world, 1, buy_store_packet(&[(1458, 4, 100)]));
+    on_packet(&mut world, 1, &buy_store_packet(&[(1458, 4, 100)]));
     assert_eq!(world.player(9610).store_type, 3, "the buy store is open");
 
     // The customer offers ten, but only four are wanted — the rest stay put.
     // The line's first field is the slot in the wanted list (1-based).
     world.tick += 20; // past the Transaction flood protector
-    on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 10, 100)]));
+    on_packet(&mut world, 2, &store_sell_body(9610, &[(1, 1458, 10, 100)]));
     {
         let seller_inv = world.bag(9611);
         assert_eq!(
@@ -351,9 +351,9 @@ fn private_buy_store_takes_items_and_pays_out() {
     );
 
     // Re-open a smaller store and fill it in two goes.
-    on_packet(&mut world, 1, buy_store_packet(&[(1458, 4, 100)]));
+    on_packet(&mut world, 1, &buy_store_packet(&[(1458, 4, 100)]));
     world.tick += 20; // past the Transaction flood protector
-    on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 3, 100)]));
+    on_packet(&mut world, 2, &store_sell_body(9610, &[(1, 1458, 3, 100)]));
     let seller_inv = world.bag(9611);
     assert_eq!(
         seller_inv.count_of(1458),
@@ -376,7 +376,7 @@ fn private_buy_store_takes_items_and_pays_out() {
 
     // Filling the last one closes the store.
     world.tick += 20; // past the Transaction flood protector
-    on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 1, 100)]));
+    on_packet(&mut world, 2, &store_sell_body(9610, &[(1, 1458, 1, 100)]));
     assert_eq!(
         world.player(9610).store_type,
         0,
@@ -397,7 +397,7 @@ fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
     drain(&mut rx);
 
     // 10 × 100 = 1000 adena wanted, but only 100 in the purse.
-    on_packet(&mut world, 1, buy_store_packet(&[(1458, 10, 100)]));
+    on_packet(&mut world, 1, &buy_store_packet(&[(1458, 10, 100)]));
     assert_eq!(world.player(9612).store_type, 0, "the store never opened");
     assert!(
         has_sm(
@@ -409,14 +409,14 @@ fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
 
     give_item(&mut world, 9612, 9613, 57, 1_000_000);
     let five = crystals.map(|id| (id, 1, 100));
-    on_packet(&mut world, 1, buy_store_packet(&five));
+    on_packet(&mut world, 1, &buy_store_packet(&five));
     assert_eq!(
         world.player(9612).store_type,
         0,
         "five lines is one over the limit"
     );
 
-    on_packet(&mut world, 1, buy_store_packet(&five[..4]));
+    on_packet(&mut world, 1, &buy_store_packet(&five[..4]));
     assert_eq!(world.player(9612).store_type, 3, "four lines is fine");
 }
 
@@ -459,12 +459,12 @@ fn package_store_is_all_or_nothing() {
 
     // Open the package store with both lines.
     let lines = [(a, 5, 100), (b, 5, 200)];
-    on_packet(&mut world, 1, set_sell_list(true, &lines));
+    on_packet(&mut world, 1, &set_sell_list(true, &lines));
     assert_eq!(world.player(9700).store_type, 8, "PACKAGE_SELL");
     assert!(world.comp::<PrivateStore>(9700).packaged);
 
     // Buying only one of the two lines is refused — nothing moves.
-    on_packet(&mut world, 2, store_buy_body(9700, &lines[..1]));
+    on_packet(&mut world, 2, &store_buy_body(9700, &lines[..1]));
     assert_eq!(
         world.bag(9701).count_of(57),
         10_000,
@@ -473,7 +473,7 @@ fn package_store_is_all_or_nothing() {
     assert_eq!(world.bag(9701).count_of(1458), 0, "…and delivers nothing");
 
     // Taking the whole package works: 5×100 + 5×200 = 1500 adena.
-    on_packet(&mut world, 2, store_buy_body(9700, &lines));
+    on_packet(&mut world, 2, &store_buy_body(9700, &lines));
 
     let buyer = world.bag(9701);
     assert_eq!(buyer.count_of(1458), 5, "first line delivered");
@@ -599,7 +599,7 @@ fn buy_manage_window_lists_unique_available_items() {
 
     let mut w = PacketWriter::new();
     w.write_u8(cop::REQUEST_PRIVATE_STORE_MANAGE_BUY);
-    on_packet(&mut world, 1, w.into_bytes());
+    on_packet(&mut world, 1, &w.into_bytes());
     let windows: Vec<_> = drain(&mut rx)
         .into_iter()
         .filter(|p| p[0] == server_packets::opcodes::PRIVATE_STORE_BUY_MANAGE_LIST)

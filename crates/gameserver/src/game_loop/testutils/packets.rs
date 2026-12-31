@@ -311,12 +311,12 @@ pub(crate) fn dlg_answer_body(message_id: i32, answer: i32, requester_id: i32) -
 
 /// A packet as the client sends it.
 pub(crate) fn send(world: &mut World, client_id: u32, opcode: u8, body: Vec<u8>) {
-    on_packet(world, client_id, [vec![opcode], body].concat());
+    on_packet(world, client_id, &[vec![opcode], body].concat());
 }
 
 /// The same behind `EX_PACKET`.
 pub(crate) fn send_ex(world: &mut World, client_id: u32, sub: u16, body: &[u8]) {
-    on_packet(world, client_id, ex_packet(sub, body));
+    on_packet(world, client_id, &ex_packet(sub, body));
 }
 
 /// [`send_ex`] with one int in it.
@@ -326,7 +326,7 @@ pub(crate) fn send_ex_int(world: &mut World, client_id: u32, sub: u16, v: i32) {
 
 /// `//command`, as a GM types it; without the slashes.
 pub(crate) fn gm(world: &mut World, client_id: u32, command: &str) {
-    on_packet(world, client_id, build_admin(command));
+    on_packet(world, client_id, &build_admin(command));
 }
 
 /// A click on a page's button. See [`handle_request_bypass_to_server`].
@@ -362,7 +362,7 @@ pub(crate) fn say(world: &mut World, text: &str) {
     on_packet(
         world,
         1,
-        [vec![cop::SAY2], say2_body(text, 0, None)].concat(),
+        &[vec![cop::SAY2], say2_body(text, 0, None)].concat(),
     );
 }
 

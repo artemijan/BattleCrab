@@ -16,6 +16,7 @@ use crate::game_loop::space::distance::{within_2d, within_3d};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
@@ -34,7 +35,7 @@ fn max_cubics(world: &World, owner_oid: i32) -> usize {
                 * mods.mul.get(&Stat::MaxCubic).copied().unwrap_or(1.0)
         });
     // Java compares the count with the double; a fraction allows one more.
-    allowed.ceil().max(0.0) as usize
+    (allowed.ceil() as i64).to_usize()
 }
 
 /// One live cubic on a player.
@@ -138,7 +139,7 @@ pub(crate) fn summon_cubic(
             .get_component::<Cubics>(&owner_oid)
             .map_or(0, |c| c.0.len());
         if count > 0 && count >= max_cubics(world, owner_oid) {
-            let pick = world.roll(count as i32) as usize;
+            let pick = world.roll_index(count);
             let victim = world
                 .objects
                 .get_component::<Cubics>(&owner_oid)
@@ -158,7 +159,7 @@ pub(crate) fn summon_cubic(
         slot: template.slot,
         given_by_other: source_oid != owner_oid,
         caster_oid,
-        expires_at_tick: world.tick + (template.duration.max(0) as u64) * TICKS_PER_SECOND,
+        expires_at_tick: world.tick + template.duration.to_u64() * TICKS_PER_SECOND,
     };
     if world.objects.get_component::<Cubics>(&owner_oid).is_none() {
         world.objects.add_components(&owner_oid, Cubics::default());
@@ -311,7 +312,7 @@ pub(crate) fn handle_cubic_action(world: &mut World, owner_oid: i32, cubic_id: i
         }
     }
 
-    let next = world.tick + (template.delay.max(1) as u64) * TICKS_PER_SECOND;
+    let next = world.tick + template.delay.max(1).to_u64() * TICKS_PER_SECOND;
     schedule_action(world, owner_oid, cubic_id, next.min(active.expires_at_tick));
 }
 

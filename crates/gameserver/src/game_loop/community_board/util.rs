@@ -18,6 +18,10 @@ pub(super) fn custom_page_path(page: Option<&str>) -> Option<String> {
     let page = page.filter(|p| !p.is_empty())?;
     // Java's `_bbsbuff`/`_bbsheal` pass a bare tail (`buffer/main`) and append
     // ".html" unconditionally; the scheme/premium paths already carry it.
+    #[expect(
+        clippy::case_sensitive_file_extension_comparisons,
+        reason = "our own page names are lower case"
+    )]
     let file = if page.ends_with(".html") {
         page.to_string()
     } else {
@@ -43,7 +47,7 @@ pub(super) fn serve_page(
         warn!("CommunityBoard: missing sub-page [{rel}].");
         return;
     };
-    let html = finalize_custom(world, object_id, html, error_message);
+    let html = finalize_custom(world, object_id, &html, error_message);
     send_cb_html(world, client_id, &html);
 }
 
@@ -52,7 +56,7 @@ pub(super) fn serve_page(
 pub(super) fn finalize_custom(
     world: &World,
     object_id: i32,
-    html: String,
+    html: &str,
     error_message: &str,
 ) -> String {
     let navigation = read_html_for(

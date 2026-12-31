@@ -135,7 +135,11 @@ pub fn mon_race_info(
         w.write_f64(coll_r);
         w.write_i32(120);
         for &step in &speeds[i] {
-            w.write_u8(if code1 == 0 { step as u8 } else { 0 });
+            w.write_u8(if code1 == 0 {
+                step.cast_unsigned() as u8
+            } else {
+                0
+            });
         }
     }
     w.into_bytes()

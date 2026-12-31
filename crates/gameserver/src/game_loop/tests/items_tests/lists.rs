@@ -95,7 +95,7 @@ fn inventory_update_header_and_augment_block() {
     let sword = item_oid(&world, 9900, 2551);
     world.bag_mut(9900).set_augmentation(sword, 0, 111, 222);
     let changes = inventory::modified_changes(&world, 9900, &[sword]);
-    inventory::send_inventory_update(&world, 9900, changes);
+    inventory::send_inventory_update(&world, 9900, &changes);
     let out = drain(&mut rx);
     let iu = packet_of(&out, INVENTORY_UPDATE);
 
@@ -120,7 +120,7 @@ fn inventory_update_writes_one_row_per_item() {
     let mut changes = inventory::modified_changes(&world, 9900, &[sword]);
     changes.extend(inventory::modified_changes(&world, 9900, &[sword]));
     assert_eq!(changes.len(), 2);
-    inventory::send_inventory_update(&world, 9900, changes);
+    inventory::send_inventory_update(&world, 9900, &changes);
     let out = drain(&mut rx);
     let iu = packet_of(&out, INVENTORY_UPDATE);
     let mut r = PacketReader::new(&iu[1..]);

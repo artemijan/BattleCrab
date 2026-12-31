@@ -13,6 +13,10 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 
 /// `Ok` when every address `host` resolves to is internal. A hostname is
 /// resolved once, here, the same way the bind that follows resolves it.
+///
+/// # Errors
+///
+/// When `host` does not resolve, or one of its addresses is not internal.
 pub fn check_bind(host: &str, port: u16) -> Result<(), String> {
     let addrs: Vec<IpAddr> = (host, port)
         .to_socket_addrs()

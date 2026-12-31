@@ -609,7 +609,7 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
 /// How many ticks `dist` takes at the ship's speed now.
 fn travel_ticks(a: &AirShip, dist: f64) -> u64 {
     let travel_ms = dist / a.move_speed().max(0.01) * 1000.0;
-    ms_to_ticks(travel_ms.max(100.0) as u64).max(1)
+    ms_to_ticks(travel_ms.max(100.0) as i64).max(1)
 }
 
 /// Java reads `getMoveSpeed()` on every movement update, so a ship whose

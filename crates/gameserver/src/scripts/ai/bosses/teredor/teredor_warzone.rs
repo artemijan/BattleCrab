@@ -13,6 +13,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
+use commons::unsigned::ToUnsigned;
 
 const TEMPLATE: i32 = 160;
 const MIN_PLAYERS: usize = 5;
@@ -84,7 +85,7 @@ fn routes(spot: i32) -> std::ops::RangeInclusive<i32> {
 }
 
 fn one_of(ctx: &QuestCtx, kinds: &[i32]) -> i32 {
-    kinds[ctx.roll(kinds.len() as i32) as usize]
+    *ctx.pick(kinds)
 }
 
 /// `npc_id` where `npc` is, and at `foe`'s throat if there is one.
@@ -242,7 +243,7 @@ impl QuestScript for TeredorWarzone {
             FAKE_REUSE => ctx.set_npc_script_value(0),
             EGG_WAKES => {
                 let mut routes = routes(ctx.npc_param_int(npc, "Spot", 0));
-                let nth = ctx.roll(routes.clone().count() as i32) as usize;
+                let nth = ctx.world.roll_index(routes.clone().count());
                 let awakened = spawn_at(ctx, npc, AWAKENED_MILLIPEDE, 0);
                 if let (Some(awakened), Some(route)) = (awakened, routes.nth(nth)) {
                     ctx.npc_start_route(awakened, &format!("trajan{route}"));
@@ -335,7 +336,7 @@ impl QuestScript for TeredorWarzone {
             }
             EGG => {
                 ctx.set_npc_var_int(SEEN, creature);
-                let wait = (180 + ctx.roll(120)) as u64 * 1000;
+                let wait = (180 + ctx.roll(120)).to_u64() * 1000;
                 ctx.add_timer(EGG_WAKES, wait, npc, 0);
             }
             _ => {}

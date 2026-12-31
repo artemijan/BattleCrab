@@ -432,7 +432,7 @@ pub(crate) fn oust_all_players(world: &mut World, castle_id: i32) {
             .residence_teleport_spawns(castle_id)
             .to_vec();
         let idx = if world.cfg.character.random_respawn_in_town {
-            world.roll(spawns.len() as i32) as usize
+            world.roll_index(spawns.len())
         } else {
             0
         };

@@ -384,6 +384,7 @@ fn a_mob_with_a_cast_in_flight_does_not_chase() {
 /// obstacle is gone.
 #[test]
 fn a_mob_does_not_cast_what_it_cannot_or_need_not() {
+    type Step = fn(&mut World);
     const FELLOW: i32 = NPC_OID + 7;
     fn carry_might(world: &mut World) {
         let buff = model::skill::active_buff::ActiveBuff {
@@ -398,7 +399,6 @@ fn a_mob_does_not_cast_what_it_cannot_or_need_not() {
         mp_consume: 400,
         ..nuke()
     };
-    type Step = fn(&mut World);
     let rows: [(&str, Skill, i32, Step, i32, Step); 3] = [
         (
             "a buff of this level is on already",

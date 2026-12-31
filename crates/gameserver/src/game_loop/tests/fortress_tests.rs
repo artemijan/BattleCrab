@@ -98,7 +98,7 @@ fn scene() -> Scene {
             seeded_fort(SHANTY, "Shanty", 0),
             seeded_fort(SOUTHERN, "Southern", 1),
         ],
-        Vec::new(),
+        &Vec::new(),
     );
     Scene {
         world,
@@ -210,7 +210,7 @@ fn a_fortress_stands_with_its_people_and_its_pole() {
             spawn: spawn(6),
             respawn_delay: 60,
         }];
-        fort::load(&mut world, vec![keep], Vec::new());
+        fort::load(&mut world, vec![keep], &Vec::new());
 
         let pole = fort::flagpole(&world, SHANTY).expect("the pole is found");
         let pole = world.comp::<StaticObj>(pole);
@@ -504,7 +504,7 @@ fn a_contract_pays_the_castle_and_fills_the_supplies() {
         .warehouse
         .0
         .add_item(&s.world.data.item_data, 0x2000_0002, ADENA, fee);
-    let period = s.world.cfg.feature.fortress_update_minutes as u64 * 600;
+    let period = u64::try_from(s.world.cfg.feature.fortress_update_minutes).unwrap() * 600;
     advance_ticks(&mut s.world, period);
     let shanty = &s.world.forts[&SHANTY];
     assert_eq!((shanty.supply_level, shanty.state), (1, 2));

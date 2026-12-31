@@ -21,12 +21,20 @@ use tokio_rustls::rustls::{
 
 pub type Stream = TlsStream<TcpStream>;
 
-/// Connects and shakes hands. A server with any other key is an error.
+/// Connects and shakes hands.
+///
+/// # Errors
+///
+/// When there is no connection, or [`shake_hands`] fails.
 pub async fn connect(server: impl ToSocketAddrs, server_key: &str) -> Result<Stream> {
     shake_hands(TcpStream::connect(server).await?, server_key).await
 }
 
 /// The handshake on a connection that is open already.
+///
+/// # Errors
+///
+/// When the connection breaks, or the server has another key.
 pub async fn shake_hands(stream: TcpStream, server_key: &str) -> Result<Stream> {
     let address = stream.peer_addr()?.ip();
     stream.set_nodelay(true)?;

@@ -783,6 +783,10 @@ fn some_effects_pump_a_stat_beside_their_own_work() {
 /// the default target and the fields around it.
 #[test]
 fn damage_triggers_read_their_shared_half() {
+    const FULL: &str = "skillId=9 skillLevel=2 chance=15 minDamage=50 minAttackerLevel=10 \
+        maxAttackerLevel=90 attackerType=Playable targetType=ENEMY skillLevelScaleTo=4 \
+        triggerSkills=5,1;6,2";
+
     let base = || DamageTrigger {
         min_attacker_level: 1,
         max_attacker_level: i32::MAX,
@@ -795,9 +799,6 @@ fn damage_triggers_read_their_shared_half() {
         skill_level_scale_to: 0,
         trigger_skills: Vec::new(),
     };
-    const FULL: &str = "skillId=9 skillLevel=2 chance=15 minDamage=50 minAttackerLevel=10 \
-        maxAttackerLevel=90 attackerType=Playable targetType=ENEMY skillLevelScaleTo=4 \
-        triggerSkills=5,1;6,2";
     let full = || DamageTrigger {
         min_attacker_level: 10,
         max_attacker_level: 90,

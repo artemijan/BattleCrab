@@ -18,6 +18,7 @@
 //! ```
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
@@ -255,7 +256,7 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if !["benches", "migration", "target"].contains(&name.as_str()) {
                 rust_files(&path, out);
             }
-        } else if name.ends_with(".rs") && name != "generated.rs" {
+        } else if path.extension().is_some_and(|e| e == "rs") && name != "generated.rs" {
             out.push(path);
         }
     }
@@ -291,17 +292,13 @@ fn check(what: &str, groups: &[Vec<Place>], limit: usize, changed: &str) {
     if shown.is_empty() || std::env::var_os("ALL_COPIES").is_some() {
         shown = groups.iter().collect();
     }
-    let list: String = shown
-        .iter()
-        .map(|group| {
-            let at = |p: &Place| format!("\n    crates/{}:{}-{}", p.file, p.first, p.last);
-            format!(
-                "\n  {} copies{}",
-                group.len(),
-                group.iter().map(at).collect::<String>()
-            )
-        })
-        .collect();
+    let mut list = String::new();
+    for group in shown {
+        let _ = write!(list, "\n  {} copies", group.len());
+        for p in group {
+            let _ = write!(list, "\n    crates/{}:{}-{}", p.file, p.first, p.last);
+        }
+    }
     assert!(
         copies < limit,
         "{copies} copies in the {what}, {limit} allowed: give the new one's code one owner.{list}"

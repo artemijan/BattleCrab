@@ -9,6 +9,7 @@ use super::send_message;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::instance_data::InstanceTemplate;
 use std::fmt::Write as _;
 
@@ -171,7 +172,7 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
     let mut data = String::new();
     for t in templates
         .into_iter()
-        .skip(current as usize * TEMPLATES_PER_PAGE)
+        .skip(current.to_usize() * TEMPLATES_PER_PAGE)
         .take(TEMPLATES_PER_PAGE)
     {
         let _ = write!(

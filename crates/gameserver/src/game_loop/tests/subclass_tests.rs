@@ -1,6 +1,7 @@
 //! Subclasses (G17 slice 2) — `addSubClass` / `setActiveClass`.
 
 use super::*;
+use commons::unsigned::ToUnsigned;
 use data::model::stats::BaseStatValues;
 
 use crate::game_loop::character::subclass::{AddError, add_subclass, set_active_class};
@@ -138,14 +139,15 @@ fn learn_by_hand(world: &mut World, skill_id: i32) {
 /// anything learned by hand vanished.
 #[test]
 fn each_slot_keeps_its_own_hand_learned_skills() {
+    const LEARNED: [i32; 3] = [7777, 8001, 8002];
+
     let (mut world, _db, _l) = sub_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_subclass(&mut world, PLAYER, 3).unwrap();
     add_subclass(&mut world, PLAYER, 4).unwrap();
-    const LEARNED: [i32; 3] = [7777, 8001, 8002];
     for slot in [0, 1, 2] {
         set_active_class(&mut world, PLAYER, slot);
-        learn_by_hand(&mut world, LEARNED[slot as usize]);
+        learn_by_hand(&mut world, LEARNED[slot.to_usize()]);
     }
 
     for slot in [1, 0, 2] {
@@ -153,7 +155,7 @@ fn each_slot_keeps_its_own_hand_learned_skills() {
         for (owner, skill) in LEARNED.into_iter().enumerate() {
             assert_eq!(
                 knows(&world, skill, PLAYER),
-                owner == slot as usize,
+                owner == slot.to_usize(),
                 "slot {owner}'s skill while on slot {slot}"
             );
         }
@@ -389,9 +391,6 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     use commons::network::PacketReader;
     use data::model::SubClass;
 
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-
     /// The `(index, class, level, type)` rows, which must end the packet.
     fn rows(world: &World) -> Vec<(i32, i32, i32, u8)> {
         let pkt =
@@ -414,6 +413,9 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
         assert_eq!(r.read_u8(), None, "nothing after the rows");
         rows
     }
+
+    let (mut world, _db, _l) = combat_test_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
 
     assert_eq!(rows(&world), [(0, 0, 5, 0)], "the base class alone");
 
@@ -519,7 +521,7 @@ fn the_class_change_skill_switches_and_reports() {
         })
         .expect("SM 1270");
     // id, count 2, then (type 15, short class id) twice.
-    assert_eq!(&sm[3..], &[2, 15, base as u8, 0, 15, 3, 0]);
+    assert_eq!(&sm[3..], &[2, 15, base.to_u8(), 0, 15, 3, 0]);
     assert!(
         out.iter()
             .any(|p| p[0] == server_packets::opcodes::EX && p[1..3] == [0xEA, 0] && p[3] == 2),

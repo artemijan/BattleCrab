@@ -65,7 +65,7 @@ impl QuestScript for DelusionTeleport {
                 0
             };
             ctx.set_player_var_int(DELUSION_RETURN, town);
-            let (x, y, z) = HALL_LOCATIONS[ctx.roll(HALL_LOCATIONS.len() as i32) as usize];
+            let (x, y, z) = *ctx.pick(&HALL_LOCATIONS);
             ctx.teleport_to(x, y, z);
         } else {
             let town = ctx.player_var_int(DELUSION_RETURN, 0);

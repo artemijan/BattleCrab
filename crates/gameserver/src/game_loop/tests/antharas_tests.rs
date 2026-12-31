@@ -363,6 +363,7 @@ fn a_group_too_large_for_the_remaining_room_is_refused() {
 /// cc.getMembers() : party.getMembers()`).
 #[test]
 fn a_command_channel_enters_under_its_leader() {
+    use crate::game_loop::party::command_channel as cc;
     let (mut world, _db, _l) = gate_world();
     let other_leader = MEMBER + 1;
     let other_member = MEMBER + 2;
@@ -376,7 +377,6 @@ fn a_command_channel_enters_under_its_leader() {
         &[other_leader, other_member],
         LootRule::FindersKeepers,
     );
-    use crate::game_loop::party::command_channel as cc;
     let cc_id = cc::create_channel(&mut world, LEADER, first);
     cc::add_party_to_channel(&mut world, cc_id, second);
     give_stone(&mut world, LEADER);
@@ -1179,7 +1179,7 @@ fn a_restart_while_waiting_rearms_the_clock() {
     grand_boss::resolve_at_boot(&mut world);
     let oid = *world.npcs_with_id(ANTHARAS).first().expect("restored");
     assert_eq!(at(&world, oid), (185_708, 114_298, -8_221));
-    let wait = world.cfg.grand_boss.antharas_wait_minutes.max(1) as u64 * 600;
+    let wait = u64::try_from(world.cfg.grand_boss.antharas_wait_minutes.max(1)).unwrap() * 600;
     advance_ticks(&mut world, wait + 1);
     assert_eq!(
         boss_status(&world),

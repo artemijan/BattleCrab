@@ -115,10 +115,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Scheduled LS restart (Java: ThreadPool.schedule(() -> shutdown(true))).
     // Exit code 2 = restart request, honored by a wrapper/orchestrator.
     let restart = async {
-        if ctx.config.login_server_schedule_restart {
-            let hours = ctx.config.login_server_schedule_restart_time;
+        // A time below zero never comes.
+        let hours = u64::try_from(ctx.config.login_server_schedule_restart_time);
+        if ctx.config.login_server_schedule_restart
+            && let Ok(hours) = hours
+        {
             info!("Scheduled LS restart after {hours} hours.");
-            tokio::time::sleep(std::time::Duration::from_secs(hours as u64 * 3600)).await;
+            tokio::time::sleep(std::time::Duration::from_secs(hours * 3600)).await;
             true
         } else {
             std::future::pending().await

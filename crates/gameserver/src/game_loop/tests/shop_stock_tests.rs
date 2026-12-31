@@ -7,6 +7,7 @@
 use super::*;
 use crate::game_loop::commerce::shop;
 use crate::game_loop::scheduler::ScheduledTask;
+use commons::unsigned::ToUnsigned;
 use data::buy_list_data::BuyListData;
 use data::item_data::kinds::EtcItemType;
 use db::DbEvent;
@@ -161,7 +162,7 @@ fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
             && i16::from_le_bytes([p[1], p[2]]) == network::trade::EX_BUY_SELL_LIST
             && i32_at(p, 3) == 0
     })?;
-    let n = i16::from_le_bytes([p[HEADER_LEN - 2], p[HEADER_LEN - 1]]) as usize;
+    let n = i16::from_le_bytes([p[HEADER_LEN - 2], p[HEADER_LEN - 1]]).to_usize();
     assert_eq!(
         p.len(),
         HEADER_LEN + n * PRODUCT_LEN,

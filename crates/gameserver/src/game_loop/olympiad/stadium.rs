@@ -5,6 +5,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::space::InstanceId;
 use data::model::door::Door;
@@ -234,7 +235,7 @@ pub(crate) fn on_arrival(world: &mut World, object_id: i32) {
         crate::game_loop::servitor::unsummon(world, summon);
     }
     world.objects.remove_component::<InstanceId>(&object_id);
-    let pick = world.roll(i32::MAX) as usize;
+    let pick = world.roll(i32::MAX).to_usize();
     crate::game_loop::death::teleport_to_town(world, object_id, pick);
 }
 

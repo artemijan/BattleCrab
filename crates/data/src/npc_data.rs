@@ -95,6 +95,10 @@ pub struct MpReward {
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per boolean of the NPC XML"
+)]
 pub struct NpcTemplate {
     pub id: i32,
     /// `displayId` attribute, defaults to `id`; `NpcInfo` sends `+1000000`.
@@ -788,6 +792,10 @@ impl NpcData {
 
     /// The shipped `<fakePlayer>` template `npc_id` (`custom/fpc_*.xml`),
     /// parsed as `EnableFakePlayers` on would keep it.
+    ///
+    /// # Panics
+    ///
+    /// When no shipped fake player has `npc_id`.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn shipped_fake_template_for_test(npc_id: i32) -> NpcTemplate {
@@ -1818,7 +1826,10 @@ mod tests {
     #[test]
     fn factions_overlap_by_name_or_the_callers_all() {
         let clans = |names: &[&str]| {
-            let names: String = names.iter().map(|n| format!("<clan>{n}</clan>")).collect();
+            let names: String = names
+                .iter()
+                .flat_map(|name| ["<clan>", *name, "</clan>"])
+                .collect();
             npc(
                 "Monster",
                 &format!(

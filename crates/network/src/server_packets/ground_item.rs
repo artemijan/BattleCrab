@@ -40,7 +40,7 @@ pub fn spawn_item(it: &GroundItemView) -> Vec<u8> {
         I32(i32::from(it.stackable)),
         I64(it.count),
         I32(0), // c2
-        U8(it.enchant as u8),
+        U8(it.enchant.cast_unsigned() as u8),
         U8(u8::from(it.augmented)),
         U8(it.special_abilities),
     ])
@@ -59,7 +59,7 @@ pub fn drop_item(dropper_object_id: i32, it: &GroundItemView) -> Vec<u8> {
         U8(u8::from(it.stackable)),
         I64(it.count),
         U8(0),
-        U8(it.enchant as u8),
+        U8(it.enchant.cast_unsigned() as u8),
         U8(u8::from(it.augmented)),
         U8(it.special_abilities),
     ])

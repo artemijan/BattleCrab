@@ -18,6 +18,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
 use crate::game_loop::world::World;
 use crate::game_loop::{quests, servitor, siege};
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::{Movement, RegionCell};
 use data::model::components::stats::Vitals;
 use data::model::npc::Npc;
@@ -264,7 +265,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // The mob stays *selected* while its corpse lasts — a player keeps it in
     // target so corpse actions (sweep/spoil, looting) can act on it. The
     // selection is dropped only when the corpse decays; see `handle_npc_decay`.
-    let decay_at = world.tick + corpse_secs.max(0) as u64 * 10;
+    let decay_at = world.tick + corpse_secs.to_u64() * 10;
     if let Some(npc) = world.objects.get_component_mut::<Npc>(&npc_oid) {
         npc.decay_at_tick = decay_at;
     }
@@ -350,7 +351,7 @@ pub(crate) fn on_decay(world: &mut World, npc_oid: i32) {
     if let Some(spawn) = runtime_spawn.filter(|s| s.respawn_secs > 0) {
         let (delay, _) = respawn_window_secs(spawn.respawn_secs, 0);
         world.scheduler.schedule(
-            world.tick + data::model::ticks::ms_to_ticks(delay as u64 * 1000),
+            world.tick + data::model::ticks::ms_to_ticks(delay.to_u64() * 1000),
             ScheduledTask::RuntimeSpawnRespawn {
                 spawn,
                 object_id: npc_oid,
@@ -402,7 +403,7 @@ pub(crate) fn schedule_line_respawn(
         .copied()
         .unwrap_or(0);
     world.scheduler.schedule(
-        world.tick + delay_secs as u64 * 10,
+        world.tick + delay_secs.to_u64() * 10,
         ScheduledTask::NpcRespawn {
             spawn_idx,
             group_idx,

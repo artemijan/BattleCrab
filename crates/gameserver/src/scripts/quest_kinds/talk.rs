@@ -14,6 +14,10 @@ use data::model::quest::state;
 /// Broken Device (10784), Quieting the Storm (10757), An Interdimensional
 /// Draft (10756), and the Embryo supporter and commander assassination
 /// quests.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it is the whole `on_talk` of its callers"
+)]
 pub(in crate::scripts) fn by_cond(
     ctx: &mut QuestCtx,
     first: &str,
@@ -37,6 +41,10 @@ pub(in crate::scripts) fn by_cond(
 /// Callers: Unbelievable Sight (10831), Energy of Sadness and Anger (10832),
 /// To Revive the Fishing Guild (937), The Fisherman's Other Hobby (938),
 /// Final Embryo Apostle (10454), Embryo Stronghold Raid (10423).
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it is the whole `on_talk` of its callers"
+)]
 pub(in crate::scripts) fn by_cond_else_no_quest(
     ctx: &mut QuestCtx,
     first: &str,
@@ -98,18 +106,18 @@ pub(in crate::scripts) fn daily_by_cond(
     ctx: &mut QuestCtx,
     done: &str,
     [first, ongoing, ready]: [&str; 3],
-) -> Option<String> {
+) -> String {
     ctx.ensure_qs();
     if let Some(answer) = ctx.done_today(done) {
-        return Some(answer);
+        return answer;
     }
     let page = match ctx.cond() {
         _ if ctx.is_created() => first,
         1 => ongoing,
         2 => ready,
-        _ => return Some(ctx.no_quest_html()),
+        _ => return ctx.no_quest_html(),
     };
-    Some(page.to_string())
+    page.to_string()
 }
 
 /// The giver of a quest that goes on elsewhere: `offer`, then `ongoing` while

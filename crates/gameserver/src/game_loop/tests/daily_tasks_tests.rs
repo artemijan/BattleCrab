@@ -14,9 +14,9 @@ use db::DbCommand;
 /// happens.
 #[test]
 fn the_vitality_refill_tops_up_online_pools_and_offline_rows() {
+    const MAX: i32 = MAX_VITALITY_POINTS;
     let (mut world, _tx, mut db_rx, _link) = test_world();
     let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    const MAX: i32 = MAX_VITALITY_POINTS;
     for (enabled, weekly, start, end, why) in [
         (true, false, 50_000, 50_000 + MAX / 4, "daily: a quarter"),
         (true, false, MAX - 1000, MAX, "daily: capped"),

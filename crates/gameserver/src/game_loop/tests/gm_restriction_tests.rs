@@ -91,7 +91,7 @@ fn gm_restart_fighting_exempts_only_a_gm_and_only_while_set() {
         crate::game_loop::combat::refresh_attack_stance(&mut world, 7305);
         drain(&mut rx);
 
-        on_packet(&mut world, 1, vec![cop::REQUEST_RESTART]);
+        on_packet(&mut world, 1, &[cop::REQUEST_RESTART]);
         // `RestartResponse` goes out on **both** paths (Java sends TRUE as well
         // as FALSE), so the packet says nothing. What distinguishes them is
         // whether the character actually left the world.
@@ -125,7 +125,7 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
         on_packet(
             &mut world,
             1,
-            drop_packet_for(bound, 1, pos.x, pos.y, pos.z),
+            &drop_packet_for(bound, 1, pos.x, pos.y, pos.z),
         );
         let dropped = world
             .objects
@@ -180,6 +180,8 @@ fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
 /// which is why the two branches have to be told apart by what they change.
 #[test]
 fn use_super_haste_as_gm_speed_redirects_the_command() {
+    /// `AdminSuperHaste.SUPER_HASTE_ID`.
+    const SUPER_HASTE: i32 = 7029;
     // Off: the multiplier moves.
     let (mut world, ..) = admin_world();
     let _rx = ingame_player_access(&mut world, 1, 7309, GM_LEVEL);
@@ -194,8 +196,6 @@ fn use_super_haste_as_gm_speed_redirects_the_command() {
 
     // On: it forwards, so the multiplier is untouched and the super-haste
     // skill lands instead, at the level the argument names.
-    /// `AdminSuperHaste.SUPER_HASTE_ID`.
-    const SUPER_HASTE: i32 = 7029;
     let (mut world, ..) = admin_world();
     for level in 1..=4 {
         world.data.skill_data.insert_for_test(Skill {

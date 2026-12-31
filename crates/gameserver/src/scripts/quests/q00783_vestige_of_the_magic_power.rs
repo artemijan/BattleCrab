@@ -14,6 +14,7 @@ use crate::game_loop::quests::tables::{
     Step::SetCond,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use commons::unsigned::ToUnsigned;
 use data::enums::Faction;
 
 const LEONA_BLACKBIRD: i32 = 31595;
@@ -31,7 +32,7 @@ const CHANCES: [[f64; 3]; 3] = [[0.9, 0.4, 0.2], [0.4, 0.9, 0.2], [0.2, 0.5, 0.9
 fn pay(ctx: &mut QuestCtx, size: i32) {
     ctx.exit_quest_type(QuestType::Daily, true);
     ctx.add_faction_points(Faction::BlackbirdClan, 100 * size);
-    let chances = CHANCES[size as usize - 1];
+    let chances = CHANCES[(size - 1).to_usize()];
     for (supply, chance) in [
         BASIC_SUPPLY_BOX,
         INTERMEDIATE_SUPPLY_BOX,

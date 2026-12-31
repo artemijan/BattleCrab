@@ -160,7 +160,7 @@ fn shyeed_returns_in_her_time_and_leaves() {
     let (mut world, _rx, _) = raid();
     let return_at = |world: &mut World, from_now: i64| {
         let at = commons::util::now_millis() + from_now;
-        global_vars::set(world, "QueenShyeedRespawn", at);
+        global_vars::set(world, "QueenShyeedRespawn", &at);
     };
     return_at(&mut world, 10_000);
     queen_shyeed::start(&mut world);

@@ -279,7 +279,7 @@ pub(crate) fn on_wave_kill(world: &mut World, killer_oid: i32, npc_id: i32) {
         SAILREN => {
             world.sailren.in_fight = false;
             let respawn = commons::util::now_millis() + RESPAWN_DELAY_MS;
-            crate::game_loop::upkeep::global_vars::set(world, RESPAWN_VAR, respawn);
+            crate::game_loop::upkeep::global_vars::set(world, RESPAWN_VAR, &respawn);
             if let Some(cube) = crate::game_loop::npc::spawn::spawn_npc_at(
                 world,
                 CUBIC,

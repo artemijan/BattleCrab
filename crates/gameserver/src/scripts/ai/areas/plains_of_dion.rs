@@ -6,6 +6,7 @@ use crate::game_loop::npc::ai;
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::AttackState;
 
 const DELU_LIZARDMEN: [i32; 3] = [
@@ -61,7 +62,7 @@ impl QuestScript for PlainsOfDion {
             return;
         }
         let attacker_name = ctx.player_name();
-        let i = ctx.roll(5) as usize;
+        let i = ctx.roll(5).to_usize();
         if i < 2 {
             npc_say_param(ctx.world, ctx.npc, MONSTERS_MSG[i], Some(&attacker_name));
         } else {
@@ -105,7 +106,7 @@ impl QuestScript for PlainsOfDion {
                 continue;
             }
             ai::seed_attack(ctx.world, helper, ctx.player);
-            let assist = ASSIST_MSG[ctx.roll(3) as usize];
+            let assist = *ctx.pick(&ASSIST_MSG);
             npc_say_param(ctx.world, helper, assist, None);
         }
         ctx.set_npc_script_value(1);

@@ -10,6 +10,7 @@ use crate::game_loop::helpers::{send_action_failed, send_to_client};
 use crate::game_loop::npc::{self, teleporter};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::config::feature::FortFee;
 use data::item_data::ADENA_ID;
 use data::model::clan::{CL_VIEW_WAREHOUSE, CS_DISMISS, CS_OPEN_DOOR, CS_SET_FUNCTIONS};
@@ -298,7 +299,9 @@ fn logistics_bypass(world: &mut World, talk: Talk, verb: &str) -> bool {
         "supply" => {
             let level = world.forts.get(&talk.fort_id).map_or(0, |f| f.supply_level);
             match (
-                SUPPLY_BOXES.get((level - 1) as usize),
+                usize::try_from(level - 1)
+                    .ok()
+                    .and_then(|at| SUPPLY_BOXES.get(at)),
                 maybe_position(world, talk.npc),
             ) {
                 (Some(&supply_box), Some(at)) => {
@@ -542,7 +545,7 @@ impl Facility {
 
     /// The price of `level`, when the fortress sells it.
     fn price(&self, fees: &[FortFee; 5], level: i32) -> Option<(i64, i64)> {
-        let fee = &fees[(self.func - 1) as usize];
+        let fee = &fees[(self.func - 1).to_usize()];
         let at = self.levels.iter().position(|&l| l == level)?;
         Some((fee.fee[at], fee.rate_ms))
     }

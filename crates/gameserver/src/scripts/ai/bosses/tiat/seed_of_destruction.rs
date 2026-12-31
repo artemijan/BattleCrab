@@ -341,12 +341,12 @@ impl QuestScript for SeedOfDestruction {
                 if sent >= MOST_SENT || players.is_empty() {
                     return;
                 }
-                let one = players[ctx.roll(players.len() as i32) as usize];
+                let one = *ctx.pick(&players);
                 if ctx.is_oid_dead(one) {
                     return;
                 }
                 ctx.set_instance_param(world, SENT, sent + 1);
-                let mob = DEVICE_SENDS[ctx.roll(DEVICE_SENDS.len() as i32) as usize];
+                let mob = *ctx.pick(&DEVICE_SENDS);
                 let Some(at) = ctx.npc_location(npc) else {
                     return;
                 };

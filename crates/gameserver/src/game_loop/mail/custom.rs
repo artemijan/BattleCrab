@@ -13,6 +13,7 @@
 //! and the delete only happens on the delivering pass.
 
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::mail::{MailType, Message};
 use db::{CustomMailRow, DbCommand};
 
@@ -21,7 +22,7 @@ use crate::game_loop::helpers::{client_for_player, send_to_player};
 /// Java `Config.CUSTOM_MAIL_MANAGER_DELAY` is `DatabaseQueryDelay * 1000`, so
 /// the ini's `30` is thirty **seconds** — three hundred game-loop ticks.
 pub(crate) fn poll_period_ticks(world: &World) -> u64 {
-    (world.cfg.custom_mail.query_delay_secs.max(1) as u64) * 10
+    world.cfg.custom_mail.query_delay_secs.max(1).to_u64() * 10
 }
 
 /// Ask the DB thread for the pending rows. The reply arrives as

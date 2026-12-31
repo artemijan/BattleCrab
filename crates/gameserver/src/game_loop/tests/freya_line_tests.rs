@@ -421,7 +421,14 @@ fn raid_at_the_gate(world: &mut World, size: i32) -> (i32, Vec<Outbox>) {
     let (x, y, z) = at(world, PLAYER);
     let mut rxs = Vec::new();
     for i in 1..size {
-        rxs.push(ingame_player(world, 1 + i as u32, PLAYER + i, x, y, z));
+        rxs.push(ingame_player(
+            world,
+            1 + i.cast_unsigned(),
+            PLAYER + i,
+            x,
+            y,
+            z,
+        ));
         set_level(world, PLAYER + i, 90);
     }
     let members: Vec<i32> = (0..size).map(|i| PLAYER + i).collect();

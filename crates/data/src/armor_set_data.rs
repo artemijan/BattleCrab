@@ -274,8 +274,7 @@ fn parse(content: &str) -> Vec<ArmorSet> {
                 "requiredItems" | "optionalItems" => list = ItemList::None,
                 _ => {}
             },
-            Ok(Event::Eof) => break,
-            Err(_) => break,
+            Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
         buf.clear();

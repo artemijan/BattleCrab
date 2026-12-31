@@ -20,6 +20,7 @@ use commons::ini_settings;
 pub const PVP_CONFIG_FILE: &str = "config/PVP.ini";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(clippy::struct_excessive_bools, reason = "the on/off keys of PVP.ini")]
 pub struct PvpConfig {
     /// `PvPVsNormalTime` (ms) — how long the flag lasts after a hostile action
     /// toward a **clean** target.

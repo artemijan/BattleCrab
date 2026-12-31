@@ -753,6 +753,8 @@ fn my_birthday(world: &World, client_id: u32, object_id: i32) {
 /// is *already* mounted dismounts instead (Java's `else if (isMounted())`
 /// branch, with its `NO_LANDING` and hungry guards).
 pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
+    const COMBAT_FLAG: i32 = 9819;
+
     use data::model::Player;
 
     if world
@@ -866,7 +868,6 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         return;
     }
     // `_inventory.getItemByItemId(9819) != null` — the Combat Flag.
-    const COMBAT_FLAG: i32 = 9819;
     if world
         .objects
         .get_component::<data::model::inventory::Inventory>(&object_id)

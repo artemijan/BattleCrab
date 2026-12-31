@@ -26,7 +26,7 @@ const FANTASY_ISLE: [(i32, i32, i32); 5] = [
 pub struct TeleportToUndergroundColiseum;
 
 fn send(ctx: &mut QuestCtx, places: &[(i32, i32, i32)]) {
-    let (x, y, z) = places[ctx.roll(places.len() as i32) as usize];
+    let (x, y, z) = *ctx.pick(places);
     ctx.teleport_to(x, y, z);
 }
 

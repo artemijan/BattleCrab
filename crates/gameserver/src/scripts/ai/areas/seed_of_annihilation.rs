@@ -16,6 +16,7 @@ use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::skills::effects::expire_buffs_where;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::skills::Buffs;
 use data::model::components::space::NpcFollow;
 use data::model::npc::Npc;
@@ -98,7 +99,7 @@ const TRANSFORM_TREYKAN: i32 = 6649;
 /// Which energy region `region` has now.
 fn energy(world: &World, region: usize) -> usize {
     let order = global_vars::get_i64(world, ORDER, 0).clamp(0, 5);
-    ORDERS[order as usize][region]
+    ORDERS[order.to_usize()][region]
 }
 
 /// `EffectZone.addSkill`: what the datapack leaves out of the three zones.
@@ -110,13 +111,13 @@ pub(crate) fn energy_of_zone(world: &World, zone_id: i32) -> Option<(i32, i32)> 
 /// A new order, until Monday at 13:00.
 fn draw(world: &mut World, now: i64) {
     let order = world.roll(ORDERS.len() as i32);
-    global_vars::set(world, ORDER, order);
-    global_vars::set(world, NEXT_CHANGE, next_siege_millis(now, 0, 13));
+    global_vars::set(world, ORDER, &order);
+    global_vars::set(world, NEXT_CHANGE, &next_siege_millis(now, 0, 13));
 }
 
 fn wait_for_monday(world: &mut World, now: i64) {
     let wait = global_vars::get_i64(world, NEXT_CHANGE, now) - now;
-    timers::add(world, NAME, CHANGE, wait.max(0) as u64, 0, 0, false);
+    timers::add(world, NAME, CHANGE, wait.to_u64(), 0, 0, false);
 }
 
 /// Once the global variables are known.
@@ -176,7 +177,7 @@ impl QuestScript for SeedOfAnnihilation {
         let Some(region) = REGIONS.iter().find(|r| r.elites.contains(&ctx.npc_id)) else {
             return;
         };
-        let escort = region.escorts[ctx.roll(region.escorts.len() as i32) as usize];
+        let escort = *ctx.pick(region.escorts);
         for minion in escort {
             add_minion(ctx.world, ctx.npc, minion);
         }
@@ -427,7 +428,7 @@ impl QuestScript for Maguen {
         if party.is_empty() {
             return;
         }
-        let lucky = party[ctx.roll(party.len() as i32) as usize];
+        let lucky = *ctx.pick(&party);
         if ctx.roll(1000) < 10 + 10 * party.len() as i32
             && ctx.in_range_of_npc(ctx.player, 2000, true)
             && ctx.in_range_of_npc(lucky, 2000, true)
@@ -487,7 +488,7 @@ impl QuestScript for Maguen {
                     "COLOUR 2" => ("COLOUR 3", 4600 + ctx.roll(600)),
                     _ => ("COLOUR 4", 4200 + ctx.roll(900)),
                 };
-                ctx.add_timer(next, wait as u64, npc, player);
+                ctx.add_timer(next, wait.to_u64(), npc, player);
                 let gesture = 1 + ctx.roll(3);
                 ctx.npc_social_action(npc, gesture);
             }
@@ -508,7 +509,7 @@ impl QuestScript for Maguen {
             ctx.cancel_timer(&format!("COLOUR {n}"), npc, player);
         }
         ctx.set_npc_var_int(CAUGHT, 1);
-        let i = colour as usize - 1;
+        let i = colour.to_usize() - 1;
         let level = (gathered(ctx, player)[i] + 1).min(3);
         ctx.npc_do_cast(npc, player, (PLASMAS[i].0, level));
     }
@@ -528,7 +529,7 @@ impl QuestScript for Maguen {
         let becomes = if let Some(i) = has.iter().position(|&n| n == 3) {
             Some((i, PLASMAS[i].3))
         } else if has == [1, 1, 1] {
-            Some((ctx.roll(3) as usize, HARMONIZED))
+            Some((ctx.roll(3).to_usize(), HARMONIZED))
         } else {
             None
         };

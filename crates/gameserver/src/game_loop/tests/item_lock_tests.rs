@@ -60,7 +60,7 @@ fn a_split_holds_the_distributors_adena() {
             adena_count: 1000,
         },
     );
-    on_packet(&mut world, 1, drop_packet(adena, 10));
+    on_packet(&mut world, 1, &drop_packet(adena, 10));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::THAT_ITEM_CANNOT_BE_DISCARDED
@@ -156,7 +156,7 @@ fn a_held_item_cannot_be_offered_in_trade() {
     p.extend_from_slice(&0i32.to_le_bytes());
     p.extend_from_slice(&sword.to_le_bytes());
     p.extend_from_slice(&1i64.to_le_bytes());
-    on_packet(&mut world, 1, p);
+    on_packet(&mut world, 1, &p);
     assert!(has_sm(&drain(&mut rx), sm_ids::NOTHING_HAPPENED));
     assert!(world.comp::<Trade>(P).items.is_empty());
 }

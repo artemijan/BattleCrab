@@ -9,7 +9,7 @@ pub(in crate::scripts) const SHILENS_MARK: i32 = 17589;
 
 /// Rumiese's pages: the offer, the hunt (cond 1), the mark in hand (cond 2),
 /// and the shared "complete" page.
-pub(in crate::scripts) fn talk(ctx: &mut QuestCtx) -> Option<String> {
+pub(in crate::scripts) fn talk(ctx: &mut QuestCtx) -> String {
     ctx.ensure_qs();
     let page = match ctx.cond() {
         _ if ctx.is_created() => "33293-01.htm",
@@ -17,7 +17,7 @@ pub(in crate::scripts) fn talk(ctx: &mut QuestCtx) -> Option<String> {
         2 => "33293-06.html",
         _ => "33293-05.html",
     };
-    Some(page.to_string())
+    page.to_string()
 }
 
 /// Istina down: every member of the killer's party (F229: and command

@@ -224,6 +224,10 @@ game_data_catalogues! {
 
 /// Run `load` on a throwaway datapack root (ending in `/`, as the loaders
 /// expect) that holds just `files`, each a path below the root and its text.
+///
+/// # Panics
+///
+/// When a file cannot be written.
 pub fn with_datapack_files<T>(files: &[(&str, &str)], load: impl FnOnce(&str) -> T) -> T {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);

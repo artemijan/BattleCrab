@@ -31,7 +31,11 @@ use network::server_packets::sm_ids;
 /// hand-built string naming the castle, which [`register_refusal_text`]
 /// reproduces.
 fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
-    use RegisterOutcome::*;
+    use RegisterOutcome::{
+        AllianceWithOwner, AlreadyRegistered, AlreadyRegisteredSameDay, Approved, AttackerSideFull,
+        ClanTooLow, DefenderSideFull, DefendingNpcCastle, OwnerAutoRegistered, OwnsAnotherCastle,
+        RegistrationOver, SiegeInProgress,
+    };
     match outcome {
         ClanTooLow => Some(sm_ids::ONLY_CLANS_OF_LEVEL_5_OR_ABOVE_MAY_REGISTER_FOR_A_CASTLE_SIEGE),
         OwnerAutoRegistered => {
@@ -63,7 +67,7 @@ fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
 /// Deliver a registration outcome, including the two Java does not express as
 /// a bare `SystemMessage` id.
 fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome: RegisterOutcome) {
-    use RegisterOutcome::*;
+    use RegisterOutcome::{DefendingNpcCastle, RegistrationOver};
     match outcome {
         // `sm.addCastleId(residenceId)` — the client resolves the castle's name
         // from the id, so this needs the parameterised writer.

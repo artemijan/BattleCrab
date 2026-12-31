@@ -10,7 +10,7 @@ fn sent(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(u8, Option<i16>)> {
 /// `SkillCoolTime` as client 1 is answered: the count, then four ints a skill.
 #[track_caller]
 fn cool_time_list(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i32> {
-    on_packet(world, 1, vec![cop::REQUEST_SKILL_COOL_TIME]);
+    on_packet(world, 1, &[cop::REQUEST_SKILL_COOL_TIME]);
     let pkt = rx.try_recv().unwrap();
     assert_eq!(pkt[0], server_packets::opcodes::SKILL_COOL_TIME);
     i32s(&pkt[1..])

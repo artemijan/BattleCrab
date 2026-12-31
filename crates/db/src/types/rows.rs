@@ -21,6 +21,10 @@ pub struct GroundItemRow {
 /// The `messages` columns, flattened for binding. Booleans go to the DB as the
 /// strings `'true'`/`'false'` exactly like Java (the column is an enum there).
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the boolean columns of the `messages` table"
+)]
 pub struct MailRow {
     pub message_id: i32,
     pub sender_id: i32,

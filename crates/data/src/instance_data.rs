@@ -3,6 +3,7 @@
 //! private world: its doors, spawn groups, the enter/exit locations, and the
 //! activity / empty-destroy timers.
 
+use commons::unsigned::ToUnsigned;
 use rustc_hash::FxHashMap;
 
 use crate::spawn_data::{PendingTerritory, SpawnMinion, Territory, parse_duration_secs};
@@ -243,7 +244,7 @@ impl InstanceTemplate {
             EnterType::Random if self.enter_locations.is_empty() => None,
             EnterType::Random => {
                 let i = roll(self.enter_locations.len() as i32);
-                self.enter_locations.get(i as usize).copied()
+                self.enter_locations.get(i.to_usize()).copied()
             }
         }
     }
@@ -560,8 +561,8 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                 });
                 p.reenter.push(ReenterReset::At {
                     day,
-                    hour: attr_i32(e, "hour").unwrap_or(0).max(0) as u32,
-                    minute: attr_i32(e, "minute").unwrap_or(0).max(0) as u32,
+                    hour: attr_i32(e, "hour").unwrap_or(0).to_u32(),
+                    minute: attr_i32(e, "minute").unwrap_or(0).to_u32(),
                 });
             }
         }

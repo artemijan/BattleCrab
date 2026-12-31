@@ -3,6 +3,7 @@
 //! checks, applied when composing a creature's modifier set.
 
 use crate::GameData;
+use crate::skill_tree::KnownSkills;
 
 use super::components::skills::SkillBook;
 use super::inventory::{Inventory, PaperdollSlot};
@@ -153,10 +154,7 @@ pub(crate) fn effect_counts(
 pub fn conditioned_passive_buffs(
     data: &GameData,
     skills: &SkillBook,
-    grants: &[(
-        &rustc_hash::FxHashMap<i32, i32>,
-        Option<&rustc_hash::FxHashMap<i32, i32>>,
-    )],
+    grants: &[(&KnownSkills, Option<&KnownSkills>)],
     inventory: &Inventory,
     hp_percent_now: i32,
     night: bool,

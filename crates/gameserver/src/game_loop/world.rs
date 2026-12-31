@@ -19,6 +19,7 @@ use crate::game_loop::quests::timers::QuestTimers;
 use crate::game_loop::quests::timers::ScriptTimers;
 use crate::game_loop::upkeep::announcements::Announcements;
 use bevy_ecs::component::{Component, Mutable};
+use commons::unsigned::ToUnsigned;
 use data::item_data::template::ItemTemplate;
 use data::model::boat::BoatRoutes;
 use data::model::commission::Commission;
@@ -247,6 +248,10 @@ pub struct RegionActivation {
     pub active_until: u64,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "server-wide switches of unrelated features"
+)]
 pub struct World {
     /// Monotonic tick counter (10 ticks/s). This *is* `GameTimeTaskManager` —
     /// no dedicated game-time thread (`THREADING_MODEL` §1).
@@ -1111,6 +1116,13 @@ impl World {
     /// feeds a *decision the client can observe* (a price, a gate, an
     /// availability window). Timestamps merely being *recorded* — a respawn
     /// deadline, a siege date — can keep using the free function.
+    #[cfg_attr(
+        not(test),
+        expect(
+            clippy::unused_self,
+            reason = "only a test build reads the pinned clock"
+        )
+    )]
     pub(crate) fn now_millis(&self) -> i64 {
         #[cfg(test)]
         if let Some(t) = self.forced_now_millis {
@@ -1381,6 +1393,9 @@ impl World {
     /// broadcasts to whoever is nearby. So the game loop asserts this on every
     /// tick in debug and test builds, which puts the whole test suite behind
     /// the invariant; release builds pay nothing.
+    ///
+    /// # Panics
+    /// When a player is in the index under another region, or not at all.
     #[cfg(debug_assertions)]
     pub fn debug_check_player_regions(&mut self) {
         use data::model::components::space::RegionCell;
@@ -1410,6 +1425,9 @@ impl World {
 
     /// Panic if the summon index is not exactly the summons of `npc_regions`:
     /// a summon it misses would silently never be attacked by monsters.
+    ///
+    /// # Panics
+    /// When the two disagree.
     #[cfg(debug_assertions)]
     pub fn debug_check_summon_regions(&mut self) {
         use data::model::components::{space::RegionCell, summons::ServitorOf};
@@ -1617,6 +1635,16 @@ impl World {
             return v;
         }
         self.rng.borrow_mut().random_range(0..bound.max(1))
+    }
+
+    /// `Rnd.get(length)`, one [`Self::roll`], as an index.
+    pub fn roll_index(&self, length: usize) -> usize {
+        self.roll(length as i32).to_usize()
+    }
+
+    /// `array[Rnd.get(array.length)]`, one [`Self::roll`]. Panics on none.
+    pub fn pick<'a, T>(&self, among: &'a [T]) -> &'a T {
+        &among[self.roll_index(among.len())]
     }
 
     /// `Rnd.get(n)` from the seeded world rng, past the forced-roll queue: the

@@ -12,6 +12,7 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 
 const NPC_SHOUT: i32 = 23;
 
@@ -98,7 +99,7 @@ impl QuestScript for AreaScenes {
                 ctx.add_timer(&format!("COMMAND {}", n + 1), 60_000, npc, 0);
             }
             "COMMAND" => {
-                let line = SPREAD_THE_WORD[ctx.roll(3) as usize];
+                let line = *ctx.pick(&SPREAD_THE_WORD);
                 ctx.npc_say_typed(npc, NPC_SHOUT, line);
                 ctx.add_timer("COMMAND 0", 60_000, npc, 0);
             }
@@ -242,7 +243,7 @@ fn next_visit(now: i64) -> i64 {
 /// `scheduleNextLindviorVisit()`.
 pub(crate) fn await_lindvior(world: &mut World) {
     let now = commons::util::now_millis();
-    let wait = (next_visit(now) - now) as u64;
+    let wait = (next_visit(now) - now).to_u64();
     timers::add(world, LINDVIOR_SCENE, "start", wait, 0, 0, false);
 }
 
@@ -439,7 +440,7 @@ impl QuestScript for Isabella {
             return;
         }
         let calls = ctx.npc_script_value();
-        let Some(&at) = ISABELLAS_CALLS.get(calls as usize) else {
+        let Some(&at) = ISABELLAS_CALLS.get(calls.to_usize()) else {
             return;
         };
         if ctx.npc_hp_ratio() * 100.0 <= at {

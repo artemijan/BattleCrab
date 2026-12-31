@@ -12,6 +12,10 @@ use commons::ini_settings;
 /// `Custom/PvpRewardItem.ini` — an item paid to the killer on a `PvP` or PK kill.
 /// **300 000 adena per `PvP` kill** on this dist; the PK arm ships off.
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of PvpRewardItem.ini"
+)]
 pub struct PvpRewardConfig {
     /// `RewardPvpItem` (True here) — pay out when the victim was **flagged**.
     pub reward_pvp: bool,

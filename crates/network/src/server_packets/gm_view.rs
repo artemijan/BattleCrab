@@ -140,7 +140,9 @@ pub fn gm_view_character_info(
     w.write_u8(if p.is_mounted() {
         0
     } else {
-        inventory.paperdoll_enchant_level(PaperdollSlot::RHand) as u8
+        inventory
+            .paperdoll_enchant_level(PaperdollSlot::RHand)
+            .cast_unsigned() as u8
     }); // the weapon's enchant glow
     w.write_u8(p.team);
     // The large crest's place. Clients released before 2026-12-27 read the

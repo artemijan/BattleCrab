@@ -274,7 +274,7 @@ fn the_first_attack_stores_core_attacked_and_death_clears_it() {
 #[test]
 fn spawning_restores_core_attacked_from_the_stored_variable() {
     let (mut world, _db, _l) = core_world();
-    global_vars::set(&mut world, core_boss::CORE_ATTACKED_VAR, true);
+    global_vars::set(&mut world, core_boss::CORE_ATTACKED_VAR, &true);
     add_test_npc(&mut world, CORE_OID, CORE, "GrandBoss", 50, 0, 0, 0);
 
     core_boss::on_core_spawned(&mut world, CORE_OID);

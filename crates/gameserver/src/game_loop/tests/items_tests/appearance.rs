@@ -66,7 +66,7 @@ fn has_item(world: &World, oid: i32) -> bool {
 
 fn use_stone(world: &mut World, stone_id: i32) {
     give_item(world, PLAYER, STONE_OID, stone_id, 1);
-    on_packet(world, CID, use_item_packet(STONE_OID));
+    on_packet(world, CID, &use_item_packet(STONE_OID));
 }
 
 /// An ex-packet about the item being modified.
@@ -199,7 +199,7 @@ fn a_second_stone_waits_for_the_first() {
     use_stone(&mut world, MODIFY_WEAPON_A);
     drain(&mut rx);
     // Opening the window spends nothing: the same stone is used again.
-    on_packet(&mut world, CID, use_item_packet(STONE_OID));
+    on_packet(&mut world, CID, &use_item_packet(STONE_OID));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::APPEARANCE_MODIFICATION_OR_RESTORATION_IN_PROGRESS_PLEASE_TRY_AGAIN_AFTER_COMPLETING_THIS_TASK

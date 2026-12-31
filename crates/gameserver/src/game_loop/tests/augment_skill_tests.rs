@@ -379,11 +379,11 @@ fn destroying_a_worn_augmented_item_takes_its_option_back() {
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     use data::model::components::commerce::{ActiveMultisell, PreparedRow};
+    const LIST_ID: i32 = 990_501;
 
     let (mut world, _rx) = wearing_the_active();
     world.bag_mut(PLAYER).set_item_enchant(BLADE_OID, 1);
 
-    const LIST_ID: i32 = 990_501;
     let mut list = test_multisell(LIST_ID, -1, &[(&[(BLADE, 1)], (57, 1))]);
     list.entries[0].ingredients[0].enchant_level = 1;
     world.data.multisells.insert_for_test(list);

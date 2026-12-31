@@ -5,6 +5,7 @@
 //! `SnoopQuit` (0xB4) is covered in `snoop_tests` beside the rest of snooping.
 
 use super::*;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use network::server_packets::sm_ids;
 
@@ -26,7 +27,7 @@ fn the_skill_list_can_be_re_requested_for_oneself_only() {
     for (whose, answered) in [(3001, true), (3002, false)] {
         let mut body = vec![cop::REQUEST_MAGIC_SKILL_LIST];
         body.extend_from_slice(&i32::to_le_bytes(whose));
-        on_packet(&mut world, 1, body);
+        on_packet(&mut world, 1, &body);
         let sent = has_opcode(&drain(&mut rx), SKILL_LIST_OPCODE);
         assert_eq!(sent, answered, "{whose}");
         assert!(
@@ -73,7 +74,7 @@ fn the_clan_roster_can_be_re_requested() {
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_PLEDGE_MEMBER_LIST]);
+    on_packet(&mut world, 1, &[cop::REQUEST_PLEDGE_MEMBER_LIST]);
     assert!(
         drain(&mut rx).is_empty(),
         "no roster, and no complaint either"
@@ -81,7 +82,7 @@ fn the_clan_roster_can_be_re_requested() {
 
     with_clan(&mut world, 5000, &[3001, 3002]);
     drain(&mut rx);
-    on_packet(&mut world, 1, vec![cop::REQUEST_PLEDGE_MEMBER_LIST]);
+    on_packet(&mut world, 1, &[cop::REQUEST_PLEDGE_MEMBER_LIST]);
     assert!(
         has_opcode(
             &drain(&mut rx),
@@ -111,7 +112,7 @@ fn gmlist_hides_every_gm_from_a_plain_player() {
     let mut rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut rx);
 
-    on_packet(&mut world, 2, vec![cop::REQUEST_GM_LIST]);
+    on_packet(&mut world, 2, &[cop::REQUEST_GM_LIST]);
 
     let msgs = sm_ids_of(&drain(&mut rx));
     assert!(
@@ -132,7 +133,7 @@ fn gmlist_shows_hidden_gms_to_a_gm() {
     crate::game_loop::admin::apply_gm_startup(&mut world, 2, 3002);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_GM_LIST]);
+    on_packet(&mut world, 1, &[cop::REQUEST_GM_LIST]);
 
     let msgs = sm_ids_of(&drain(&mut rx));
     assert!(msgs.contains(&sm_ids::GM_LIST), "header sent, got {msgs:?}");
@@ -163,7 +164,7 @@ fn a_keyboard_turn_commits_the_heading_at_its_finish() {
         let mut body = vec![opcode];
         body.extend_from_slice(&32_000i32.to_le_bytes());
         body.extend_from_slice(&last.to_le_bytes());
-        on_packet(world, 1, body);
+        on_packet(world, 1, &body);
     };
 
     turn(&mut world, cop::START_ROTATING, 1);
@@ -195,7 +196,7 @@ fn appearing_without_a_teleport_sends_user_info() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, vec![cop::APPEARING]);
+    on_packet(&mut world, 1, &[cop::APPEARING]);
 
     assert!(
         has_opcode(&drain(&mut rx), network::user_info::OPCODE_USER_INFO),
@@ -217,7 +218,7 @@ fn rotation_packets_are_inert_when_keyboard_movement_is_off() {
         let mut body = vec![opcode];
         body.extend_from_slice(&32_000i32.to_le_bytes());
         body.extend_from_slice(&0i32.to_le_bytes());
-        on_packet(&mut world, 1, body);
+        on_packet(&mut world, 1, &body);
         assert!(
             drain(&mut watcher_rx).is_empty(),
             "nothing is sent for {opcode:#04x}"
@@ -302,7 +303,7 @@ fn only_a_noble_can_title_themselves() {
         let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
         body.extend_from_slice(&name_body(&name));
         body.extend_from_slice(&name_body("Wanderer"));
-        on_packet(&mut world, 1, body);
+        on_packet(&mut world, 1, &body);
 
         let (title, message) = if noble {
             ("Wanderer", sm_ids::YOUR_TITLE_HAS_BEEN_CHANGED)
@@ -374,7 +375,7 @@ fn a_link_html_serves_the_named_page() {
     offer_html_action(&world, 1, "link villagemaster/30031.htm");
     let mut body = vec![cop::REQUEST_LINK_HTML];
     body.extend_from_slice(&name_body("villagemaster/30031.htm"));
-    on_packet(&mut world, 1, body);
+    on_packet(&mut world, 1, &body);
 
     assert!(
         has_opcode(&drain(&mut rx), server_packets::opcodes::NPC_HTML_MESSAGE),
@@ -402,7 +403,7 @@ fn a_link_html_path_cannot_escape_the_html_root() {
         offer_html_action(&world, 1, &format!("link {link}"));
         let mut body = vec![cop::REQUEST_LINK_HTML];
         body.extend_from_slice(&name_body(link));
-        on_packet(&mut world, 1, body);
+        on_packet(&mut world, 1, &body);
         assert_eq!(
             has_opcode(&drain(&mut rx), server_packets::opcodes::NPC_HTML_MESSAGE),
             served,
@@ -423,7 +424,7 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
     // Both products on the fixture list: the chest piece, and 1061, an etc
     // item with no paperdoll slot at all.
     let body = preview_packet(&[PREVIEW_CHEST, 1061]);
-    on_packet(&mut world, 1, body);
+    on_packet(&mut world, 1, &body);
 
     assert!(
         has_opcode(&drain(&mut rx), server_packets::opcodes::SHOP_PREVIEW_INFO),
@@ -451,7 +452,7 @@ fn two_items_for_one_slot_are_refused() {
     let before = adena_of(&world, 3001);
 
     let body = preview_packet(&[PREVIEW_CHEST, PREVIEW_CHEST]);
-    on_packet(&mut world, 1, body);
+    on_packet(&mut world, 1, &body);
 
     let out = drain(&mut rx);
     assert!(
@@ -472,7 +473,7 @@ fn two_items_for_one_slot_are_refused() {
 fn a_try_on_pays_through_reduce_adena() {
     let (mut world, mut rx) = preview_world();
     let body = preview_packet(&[PREVIEW_CHEST]);
-    on_packet(&mut world, 1, body.clone());
+    on_packet(&mut world, 1, &body.clone());
     let out = drain(&mut rx);
     assert!(sm_ids_of(&out).contains(&sm_ids::S1_ADENA_DISAPPEARED));
 
@@ -481,7 +482,7 @@ fn a_try_on_pays_through_reduce_adena() {
         .bag_mut(3001)
         .remove_item(data::item_data::ADENA_ID, held);
     world.tick += 100; // past the transaction flood gate
-    on_packet(&mut world, 1, body);
+    on_packet(&mut world, 1, &body);
     let out = drain(&mut rx);
     assert!(!has_opcode(
         &out,
@@ -507,7 +508,7 @@ fn a_gm_try_on_needs_a_merchant_targeted() {
     crate::game_loop::combat::target::set_ref(&mut world, 3001, None);
     let before = adena_of(&world, 3001);
     let body = preview_packet(&[PREVIEW_CHEST]);
-    on_packet(&mut world, 1, body);
+    on_packet(&mut world, 1, &body);
     assert!(!has_opcode(
         &drain(&mut rx),
         server_packets::opcodes::SHOP_PREVIEW_INFO
@@ -521,10 +522,10 @@ fn a_gm_try_on_needs_a_merchant_targeted() {
 fn the_try_on_wears_off_after_the_delay() {
     let (mut world, mut rx) = preview_world();
     let body = preview_packet(&[PREVIEW_CHEST]);
-    on_packet(&mut world, 1, body);
+    on_packet(&mut world, 1, &body);
     drain(&mut rx);
 
-    let ticks = world.cfg.general.wear_delay as u64 * 10;
+    let ticks = world.cfg.general.wear_delay.to_u64() * 10;
     advance_ticks(&mut world, ticks - 1);
     assert!(drain(&mut rx).is_empty(), "not yet");
     advance_ticks(&mut world, 1);
@@ -544,6 +545,12 @@ fn the_try_on_wears_off_after_the_delay() {
 /// refuses a GM whose access level lacks `allowAltg`.**
 #[test]
 fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
+    // Java asks `isGM()` and `allowAltG()` apart, and either one alone is
+    // refused without a word: made-up levels, since the dist's GM levels all
+    // have both.
+    const GM_WITHOUT_ALT_G: i32 = 77;
+    const ALT_G_WITHOUT_GM: i32 = 78;
+
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _target = ingame_player(&mut world, 2, 3002, 0, 0, 0);
@@ -554,7 +561,7 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
         let mut body = vec![cop::REQUEST_GM_COMMAND];
         body.extend_from_slice(&name_body(name));
         body.extend_from_slice(&cmd.to_le_bytes());
-        on_packet(world, 1, body);
+        on_packet(world, 1, &body);
     };
 
     pane(&mut world, 1, &target_name);
@@ -589,11 +596,6 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
         "warehouse pane"
     );
 
-    // Java asks `isGM()` and `allowAltG()` apart, and either one alone is
-    // refused without a word: made-up levels, since the dist's GM levels all
-    // have both.
-    const GM_WITHOUT_ALT_G: i32 = 77;
-    const ALT_G_WITHOUT_GM: i32 = 78;
     for (level, is_gm) in [(GM_WITHOUT_ALT_G, true), (ALT_G_WITHOUT_GM, false)] {
         world
             .data

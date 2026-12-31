@@ -122,6 +122,10 @@ pub fn sha1_password(password: &str) -> String {
 
 /// Runs `work`, which hashes passwords, on a blocking thread, a few at a time.
 /// On an async worker it would stall every connection that worker serves.
+///
+/// # Panics
+///
+/// When `work` does.
 pub async fn run_password_hashing<T, F>(work: F) -> T
 where
     T: Send + 'static,
@@ -210,7 +214,7 @@ mod tests {
     /// RFC 7914, section 11: the first block of its PBKDF2-HMAC-SHA256 vectors.
     #[test]
     fn pbkdf2_matches_the_published_vectors() {
-        let hex = |key: [u8; 32]| key.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let hex = |key: [u8; 32]| crate::util::hex_string(&key);
         assert_eq!(
             hex(super::pbkdf2(b"passwd", b"salt", 1)),
             "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"

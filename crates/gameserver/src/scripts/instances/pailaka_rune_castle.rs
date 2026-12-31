@@ -9,6 +9,7 @@
 //! counted as one won, so the third could be skipped or paid for unfought. The
 //! castle's day was forgotten with every restart.
 
+use commons::unsigned::ToUnsigned;
 use std::sync::LazyLock;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -65,7 +66,7 @@ fn disarm(ctx: &mut QuestCtx, timer: &str, world: i32) {
 
 /// The instance's status is the number of waves that are over.
 fn spawn_wave(ctx: &mut QuestCtx, world: i32) {
-    let wave = ctx.instance_status(world) as usize;
+    let wave = ctx.instance_status(world).to_usize();
     let Some(&(group, banner)) = WAVES.get(wave) else {
         return;
     };
@@ -78,7 +79,7 @@ fn spawn_wave(ctx: &mut QuestCtx, world: i32) {
         if victims.is_empty() {
             continue;
         }
-        let victim = victims[ctx.roll(victims.len() as i32) as usize];
+        let victim = *ctx.pick(&victims);
         // Java's 1-HP blows each way (its own "TODO: find a better way for
         // attack"), which seed both hate lists through the damage path.
         ctx.npc_reduce_current_hp(victim, 1.0, monster);
@@ -106,7 +107,7 @@ fn check_defeated(ctx: &mut QuestCtx, world: i32) {
     disarm(ctx, FORCE_NEXT, world);
     let over = ctx.instance_status(world) + 1;
     ctx.set_instance_status(world, over);
-    if (over as usize) < WAVES.len() {
+    if over.to_usize() < WAVES.len() {
         arm(ctx, NEXT_WAVE, 20_000, world);
         return;
     }
@@ -167,7 +168,7 @@ impl QuestScript for PailakaRuneCastle {
         }
         let world = ctx.enter_instance(template)?;
         if !inside {
-            global_vars::set(ctx.world, &var, now + DAY_MS);
+            global_vars::set(ctx.world, &var, &(now + DAY_MS));
             arm(ctx, NEXT_WAVE, 120_000, world);
         }
         None

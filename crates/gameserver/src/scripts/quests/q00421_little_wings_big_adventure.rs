@@ -99,18 +99,18 @@ pub struct Q00421LittleWingsBigAdventure;
 
 impl Q00421LittleWingsBigAdventure {
     /// `getQuestItemsCount(player, WIND, STAR, TWILIGHT)`.
-    fn flute_count(&self, ctx: &QuestCtx) -> i64 {
+    fn flute_count(ctx: &QuestCtx) -> i64 {
         FLUTES.iter().map(|&id| ctx.quest_items_count(id)).sum()
     }
 
     /// `getFlute(player)`'s item id — the single flute the player carries.
-    fn flute_item_id(&self, ctx: &QuestCtx) -> Option<i32> {
+    fn flute_item_id(ctx: &QuestCtx) -> Option<i32> {
         FLUTES.into_iter().find(|&id| ctx.quest_items_count(id) > 0)
     }
 
     /// Whether a *pet* is out and was summoned by the flute this quest is bound
     /// to (`summon.getControlObjectId() == qs.getInt("fluteObjectId")`).
-    fn pet_matches_flute(&self, ctx: &QuestCtx) -> bool {
+    fn pet_matches_flute(ctx: &QuestCtx) -> bool {
         ctx.pet_control_object_id() == Some(ctx.get_int("fluteObjectId"))
     }
 }
@@ -152,7 +152,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                     return Some("30610-07.html".to_string());
                 }
                 // CREATED: the quest is invisible without a flute in inventory.
-                let flute_count = self.flute_count(ctx);
+                let flute_count = Self::flute_count(ctx);
                 if flute_count == 0 {
                     return Some(ctx.no_quest_html());
                 }
@@ -161,7 +161,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                 } else if flute_count > 1 {
                     Some("30610-02.htm".to_string())
                 } else if ctx
-                    .item_enchant_level(self.flute_item_id(ctx)?)
+                    .item_enchant_level(Self::flute_item_id(ctx)?)
                     .unwrap_or(0)
                     < MIN_HATCHLING_LEVEL
                 {
@@ -178,7 +178,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                 200 => {
                     if ctx.pet_control_object_id().is_none() {
                         Some("30747-02.html".to_string())
-                    } else if !self.pet_matches_flute(ctx) {
+                    } else if !Self::pet_matches_flute(ctx) {
                         Some("30747-03.html".to_string())
                     } else {
                         Some("30747-04.html".to_string())
@@ -198,7 +198,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                     }
                     if ctx.pet_control_object_id().is_none() {
                         Some("30747-12.html".to_string())
-                    } else if self.pet_matches_flute(ctx) {
+                    } else if Self::pet_matches_flute(ctx) {
                         ctx.set_memo_state(16);
                         Some("30747-13.html".to_string())
                     } else {
@@ -213,14 +213,14 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                     if ctx.has_summon() {
                         return Some("30747-15.html".to_string());
                     }
-                    let flute_count = self.flute_count(ctx);
+                    let flute_count = Self::flute_count(ctx);
                     if flute_count > 1 {
                         return Some("30747-17.html".to_string());
                     }
                     if flute_count != 1 {
                         return Some(ctx.no_quest_html());
                     }
-                    let flute_id = self.flute_item_id(ctx)?;
+                    let flute_id = Self::flute_item_id(ctx)?;
                     if ctx.item_object_id(flute_id) == Some(ctx.get_int("fluteObjectId")) {
                         ctx.take_items(flute_id, -1);
                         ctx.give_items(bugle_for_flute(flute_id), 1);
@@ -249,10 +249,10 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                 if !ctx.is_created() || ctx.player_level() < MIN_PLAYER_LEVEL {
                     return None;
                 }
-                if self.flute_count(ctx) != 1 {
+                if Self::flute_count(ctx) != 1 {
                     return Some("30610-06.html".to_string());
                 }
-                let flute_id = self.flute_item_id(ctx)?;
+                let flute_id = Self::flute_item_id(ctx)?;
                 if ctx.item_enchant_level(flute_id).unwrap_or(0) < MIN_HATCHLING_LEVEL {
                     return Some("30610-06.html".to_string());
                 }
@@ -267,14 +267,14 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
             "30747-04.html" => {
                 if ctx.pet_control_object_id().is_none() {
                     Some("30747-02.html".to_string())
-                } else if !self.pet_matches_flute(ctx) {
+                } else if !Self::pet_matches_flute(ctx) {
                     Some("30747-03.html".to_string())
                 } else {
                     Some(event.to_string())
                 }
             }
             "30747-05.html" => {
-                if ctx.pet_control_object_id().is_none() || !self.pet_matches_flute(ctx) {
+                if ctx.pet_control_object_id().is_none() || !Self::pet_matches_flute(ctx) {
                     Some("30747-06.html".to_string())
                 } else {
                     ctx.give_items(FAIRY_LEAF, 4);
@@ -356,7 +356,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
             return;
         }
         // The drink only counts from the bound hatchling.
-        if !self.pet_matches_flute(ctx) {
+        if !Self::pet_matches_flute(ctx) {
             return;
         }
         let hits = ctx.get_int("hits") + 1;

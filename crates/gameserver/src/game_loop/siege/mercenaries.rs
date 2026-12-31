@@ -197,7 +197,7 @@ pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) 
     // `player.destroyItem("Consume", item.getObjectId(), 1, null, false)`.
     let changes = crate::game_loop::items::destroy_item_by_id(world, object_id, item_id, 1);
     if !changes.is_empty() {
-        inventory::send_inventory_update(world, object_id, changes);
+        inventory::send_inventory_update(world, object_id, &changes);
     }
     true
 }

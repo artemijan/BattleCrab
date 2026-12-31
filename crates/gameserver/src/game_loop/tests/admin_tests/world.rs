@@ -246,8 +246,6 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
 /// plain system-message line, not a banner.
 #[test]
 fn admin_announce_screen_broadcasts_a_banner() {
-    let (mut world, _gm_rx, mut user) = with_gm_and_other(7601, 7602);
-
     /// Decode `ExShowScreenMessage`: the 11-int field block, then the text.
     fn decode_screen(pkt: &[u8]) -> Option<(i32, i32, i32, String)> {
         if pkt[0] != server_packets::opcodes::EX
@@ -266,6 +264,7 @@ fn admin_announce_screen_broadcasts_a_banner() {
         let npc_string = r.read_i32()?;
         Some((msg_type, position, npc_string, r.read_string()?))
     }
+    let (mut world, _gm_rx, mut user) = with_gm_and_other(7601, 7602);
 
     gm(&mut world, 1, "announce_screen hello world");
     let (msg_type, position, npc_string, text) = drain(&mut user)

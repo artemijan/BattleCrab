@@ -256,7 +256,7 @@ fn a_female_npc_takes_the_female_template() {
     let (id, female_height) = forms(&world)
         .find(|tf| {
             tf.female.collision_height > 0.0
-                && tf.female.collision_height != tf.male.collision_height
+                && (tf.female.collision_height - tf.male.collision_height).abs() > 1e-9
                 && !tf.flying
         })
         .map(|tf| (tf.id, tf.female.collision_height))

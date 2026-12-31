@@ -18,6 +18,7 @@ use crate::game_loop::siege::effective_siege_millis;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc};
 
@@ -138,7 +139,7 @@ pub(crate) fn on_siege_finish(world: &mut World, castle_id: i32) {
     if castle_id != RUNE {
         return;
     }
-    global_vars::set(world, STATUS, ALIVE);
+    global_vars::set(world, STATUS, &ALIVE);
     restore_keepers(world);
     // `changeLocation(PRISON)`: the living one goes back as he is, wounds and
     // all; a fallen one comes back (F257).
@@ -185,7 +186,7 @@ fn send_away(ctx: &mut QuestCtx, player: i32) {
     if ctx.is_oid_dead(player) {
         return;
     }
-    let (x, y, z, spread) = PLACES[ctx.roll(PLACES.len() as i32) as usize];
+    let (x, y, z, spread) = *ctx.pick(&PLACES);
     let x = x + ctx.roll(2 * spread + 1) - spread;
     let y = y + ctx.roll(2 * spread + 1) - spread;
     crate::game_loop::combat::death::teleport_player(ctx.world, player, x, y, z);
@@ -244,7 +245,7 @@ impl QuestScript for Venom {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         if ctx.npc_id == CUBE {
-            let pick = ctx.roll(i32::MAX) as usize;
+            let pick = ctx.roll(i32::MAX).to_usize();
             teleport_to_town(ctx.world, ctx.player, pick);
             return None;
         }
@@ -391,7 +392,7 @@ impl QuestScript for Venom {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        global_vars::set(ctx.world, STATUS, DEAD);
+        global_vars::set(ctx.world, STATUS, &DEAD);
         ctx.npc_say_typed(ctx.npc, NPC_SHOUT, IT_S_NOT_OVER_YET);
         if !siege_goes_on(ctx.world) {
             ctx.add_spawn(CUBE, CUBE_PLACE, false, 120_000, 0);

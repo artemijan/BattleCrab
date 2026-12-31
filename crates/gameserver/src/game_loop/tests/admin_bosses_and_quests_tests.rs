@@ -33,7 +33,7 @@ fn gm_and_player() -> (
 }
 
 fn gm_cmd(world: &mut World, line: &str) {
-    on_packet(world, 1, build_admin(line));
+    on_packet(world, 1, &build_admin(line));
 }
 
 fn boss_row(world: &mut World, boss_id: i32, status: i32) {

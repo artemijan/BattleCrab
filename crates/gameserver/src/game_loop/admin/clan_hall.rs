@@ -7,6 +7,7 @@ use crate::game_loop::clans;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::Position;
 use network::server_packets::sm_ids;
 use std::fmt::Write as _;
@@ -159,7 +160,7 @@ fn send_list(world: &World, client_id: u32, page: i32) {
         String::new()
     };
     let current = if page > pages { pages - 1 } else { page };
-    let start = (HALLS_PER_PAGE as i32 * current).max(0) as usize;
+    let start = (HALLS_PER_PAGE as i32 * current).to_usize();
     let mut data = String::new();
     for &(id, owned) in halls.iter().skip(start).take(HALLS_PER_PAGE) {
         let status = if owned {

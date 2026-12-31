@@ -51,6 +51,7 @@ mod common;
 /// Transcriptions of Java's expressions. Each function quotes the source it
 /// came from; nothing here calls the port.
 mod java {
+    use commons::unsigned::ToUnsigned;
     use data::item_data::kinds::CrystalType as Grade;
     use data::model::formulas::heal::HealCaster as Caster;
     use data::model::movement::Position;
@@ -383,6 +384,10 @@ mod java {
     /// // …npc hitTimeFactorSkill divisor…
     /// return Math.max(0.01, factor);
     /// ```
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "each is one of the conditions in Java's `if`"
+    )]
     pub fn skill_time_factor(
         multiplier: f64,
         magic: bool,
@@ -661,7 +666,7 @@ mod java {
                 && target_level >= min_npc_level_for_magic_penalty
                 && (target_level - player_level) >= 3
             {
-                let level_diff = (target_level - player_level - 2) as usize;
+                let level_diff = (target_level - player_level - 2).to_usize();
                 target_modifier = if level_diff >= skill_chance_penalty.len() {
                     skill_chance_penalty[skill_chance_penalty.len() - 1] as f32
                 } else {
@@ -700,6 +705,10 @@ mod java {
     /// restorePercent = Math.max(restorePercent, baseRestorePercent);
     /// restorePercent = Math.min(restorePercent, 90.0);
     /// ```
+    #[expect(
+        clippy::float_cmp,
+        reason = "Java compares exactly, and both are values the datapack holds"
+    )]
     pub fn resurrect_restore_percent(base: f64, wit_bonus: f64) -> f64 {
         if base == 0.0 || base == 100.0 {
             return base;

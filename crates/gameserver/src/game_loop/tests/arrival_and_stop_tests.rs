@@ -239,7 +239,7 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
         assert_eq!(x, acc as i32, "tick {ticks}");
         assert!(world.objects.has_component::<Movement>(&ME));
     }
-    let linear = (3000.0 / speed).ceil() as u64;
+    let linear = ((3000.0 / speed).ceil() as i64).cast_unsigned();
     assert!(
         ticks < linear,
         "{ticks} ticks, the plain walk takes {linear}"

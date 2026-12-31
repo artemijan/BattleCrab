@@ -51,19 +51,28 @@ pub fn provider() -> CryptoProvider {
 #[must_use]
 pub fn fingerprint(public_key_info: &[u8]) -> String {
     let hash = Sha256::digest(public_key_info);
-    hash.iter().map(|b| format!("{b:02x}")).collect()
+    crate::util::hex_string(&hash)
 }
 
 /// The server's private key.
 pub struct ServerKey(KeyPair);
 
 impl ServerKey {
+    /// A new random key.
+    ///
+    /// # Panics
+    ///
+    /// When the system has no randomness to give.
     #[must_use]
     pub fn generate() -> Self {
         Self(KeyPair::generate_for(&PKCS_ED25519).expect("the system has randomness"))
     }
 
     /// Reads the key file. The error says what to do about it.
+    ///
+    /// # Errors
+    ///
+    /// When the file is missing, cannot be read or holds no Ed25519 key.
     pub fn load(path: &Path) -> Result<Self, String> {
         let at = path.display();
         let pem = std::fs::read_to_string(path).map_err(|e| match e.kind() {
@@ -81,6 +90,10 @@ impl ServerKey {
 
     /// Writes the key to a new file that only its owner can read. A file that
     /// exists is left alone: it may be the key the clients know.
+    ///
+    /// # Errors
+    ///
+    /// When the file exists or cannot be written.
     pub fn save_new(&self, path: &Path) -> std::io::Result<()> {
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
@@ -98,6 +111,10 @@ impl ServerKey {
     }
 
     /// What a listener needs to serve TLS under this key.
+    ///
+    /// # Panics
+    ///
+    /// When the TLS library refuses the key or our settings.
     #[must_use]
     pub fn acceptor(&self) -> TlsAcceptor {
         let certificate = CertificateParams::default()
@@ -122,6 +139,10 @@ impl ServerKey {
 pub type ServerStream = TlsStream<TcpStream>;
 
 /// The server's half of the handshake, within [`HANDSHAKE_TIMEOUT`].
+///
+/// # Errors
+///
+/// When the handshake fails or takes too long.
 pub async fn accept(acceptor: &TlsAcceptor, stream: TcpStream) -> std::io::Result<ServerStream> {
     tokio::time::timeout(HANDSHAKE_TIMEOUT, acceptor.accept(stream))
         .await

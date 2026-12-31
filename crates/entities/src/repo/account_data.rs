@@ -8,6 +8,10 @@ use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};
 use crate::entity::account_data::{ActiveModel, Column, Entity};
 
 /// One variable's value, or `None` when the row does not exist.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn get<C: ConnectionTrait>(
     db: &C,
     account: &str,
@@ -22,6 +26,10 @@ pub async fn get<C: ConnectionTrait>(
 }
 
 /// `insert_or_update_account_data` — upsert on the `(account_name, var)` key.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn set<C: ConnectionTrait>(
     db: &C,
     account: &str,

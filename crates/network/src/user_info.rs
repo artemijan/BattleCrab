@@ -8,6 +8,7 @@
 //! stat modifiers alone.
 
 use commons::network::{Opcode, PacketWriter};
+use commons::unsigned::ToUnsigned;
 
 use crate::masks::{build_mask, contains_mask};
 use crate::server_packets::opcodes;
@@ -218,14 +219,14 @@ pub fn user_info_of(
         w.write_i16((UserInfoType::BasicInfo.block_length() + name_units * 2) as i16);
         w.write_sized_string(p.shown_name());
         w.write_u8(u8::from(p.is_gm(data))); // isGM — enables the client's `//command` bar
-        w.write_u8(p.race as u8);
+        w.write_u8(p.race.cast_unsigned() as u8);
         w.write_u8(u8::from(p.is_female));
         // `getBaseTemplate().getPlayerClass().getRootClass()`.
         w.write_i32(data::model::class_names::root_class(
             p.base_template_class(),
         ));
         w.write_i32(p.class_id);
-        w.write_u8(p.level as u8);
+        w.write_u8(p.level.cast_unsigned() as u8);
     }
 
     if has(UserInfoType::BaseStats) {
@@ -266,10 +267,13 @@ pub fn user_info_of(
         // backwards — it is a max over each set's minimum piece — and it is what
         // draws the +6 set glow.
         w.write_i16(UserInfoType::EnchantLevel.block_length() as i16);
-        w.write_u8(inventory.paperdoll_enchant_level(PaperdollSlot::RHand) as u8);
         w.write_u8(
-            data::model::armor_sets::max_set_enchant_for(&data.armor_sets, inventory)
-                .clamp(0, i32::from(u8::MAX)) as u8,
+            inventory
+                .paperdoll_enchant_level(PaperdollSlot::RHand)
+                .cast_unsigned() as u8,
+        );
+        w.write_u8(
+            data::model::armor_sets::max_set_enchant_for(&data.armor_sets, inventory).to_u8(),
         );
     }
 
@@ -295,7 +299,7 @@ pub fn user_info_of(
         });
         w.write_u8(u8::from(can_crystallize));
         // `getAbilityPoints() - getAbilityPointsUsed()`.
-        w.write_u8((p.ability_points() - v.ability_points_used()) as u8);
+        w.write_u8((p.ability_points() - v.ability_points_used()).cast_unsigned() as u8);
     }
 
     if has(UserInfoType::Stats) {
@@ -367,7 +371,11 @@ pub fn user_info_of(
         // above 0; NONE (client id -2), with value 0, when there is none.
         w.write_i16(UserInfoType::AtkElemental.block_length() as i16);
         let attack_element = data::model::attributes::attack_element(v.mods);
-        w.write_u8(attack_element.map_or(-2i8, |el| el.index() as i8) as u8);
+        w.write_u8(
+            attack_element
+                .map_or(-2i8, |el| el.index() as i8)
+                .cast_unsigned(),
+        );
         w.write_i16(attack_element.map_or(0, |el| {
             data::model::attributes::element_value(v.mods, el, false, 0.0)
         }) as i16);

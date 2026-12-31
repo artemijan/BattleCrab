@@ -7,11 +7,19 @@ use sea_orm::{ActiveModelTrait, ConnectionTrait, DbErr, EntityTrait};
 use crate::entity::gameservers::{ActiveModel, Entity, Model};
 
 /// Every registered server, in table order.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn all<C: ConnectionTrait>(db: &C) -> Result<Vec<Model>, DbErr> {
     Entity::find().all(db).await
 }
 
 /// `registerServerOnDB` — records a server that completed the hexid handshake.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn register<C: ConnectionTrait>(
     db: &C,
     server_id: i32,

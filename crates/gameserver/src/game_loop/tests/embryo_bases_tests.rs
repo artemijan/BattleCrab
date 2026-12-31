@@ -262,7 +262,11 @@ fn the_cells_of_the_command_post() {
             .into_iter()
             .filter(|&n| targetable(&world, n))
             .collect();
-        assert_eq!(out.len(), [7, 5, 6, 7][cell as usize], "{cell}");
+        assert_eq!(
+            out.len(),
+            [7, 5, 6, 7][usize::try_from(cell).unwrap()],
+            "{cell}"
+        );
         assert!(out.iter().all(|&n| !is_invul(&world, n)));
         // It is the second cell's freed selves that Java counted on.
         for npc in out {

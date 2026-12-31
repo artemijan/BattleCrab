@@ -126,8 +126,9 @@ fn add_tactical_sign(world: &mut World, party_id: u32, actor: i32, sign_id: i32,
 /// `$c1 used $s3 on $c2.` — `addPcName(player)`, `addString(target.getName())`,
 /// `addSystemString(TACTICAL_SYS_STRINGS[id])`, in that order.
 fn used_message(world: &World, actor: i32, target: i32, sign_id: i32) -> Vec<u8> {
-    let sys_string = TACTICAL_SYS_STRINGS
-        .get(sign_id as usize)
+    let sys_string = usize::try_from(sign_id)
+        .ok()
+        .and_then(|id| TACTICAL_SYS_STRINGS.get(id))
         .copied()
         .unwrap_or(0);
     server_packets::system_message_with(

@@ -47,6 +47,10 @@ pub struct BanFields {
 }
 
 /// Every ban, expired ones included, newest first.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn list(db: &DatabaseConnection) -> ApiResult<Vec<IpBan>> {
     Ok(Entity::find()
         .order_by_desc(Column::CreatedAt)
@@ -70,6 +74,10 @@ fn row(fields: &BanFields, banned_by: &str, now: i64) -> ActiveModel {
 
 /// Bans `fields.ip`, replacing any ban already on it
 /// (`entities::repo::ip_bans::ban`).
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn upsert(
     db: &DatabaseConnection,
     fields: &BanFields,
@@ -91,6 +99,10 @@ pub async fn upsert(
 /// Rewrites the ban on `ip` — its address too, when `fields.ip` differs. The
 /// edit is attributed to the admin making it. 404 when there is no such ban;
 /// 400 when the new address already has a ban of its own.
+///
+/// # Errors
+///
+/// `NotFound` and `BadRequest` as above; else when the database query fails.
 pub async fn update(
     db: &DatabaseConnection,
     ip: &str,
@@ -124,6 +136,10 @@ pub async fn update(
 }
 
 /// Lifts the ban on `ip`. 404 when there is none.
+///
+/// # Errors
+///
+/// `NotFound` as above; else when the database query fails.
 pub async fn delete(db: &DatabaseConnection, ip: &str) -> ApiResult<()> {
     let result = Entity::delete_by_id(ip.to_string()).exec(db).await?;
     if result.rows_affected == 0 {

@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 
 use crate::opcodes;
 
@@ -159,7 +160,7 @@ fn item(r: R) -> Option<(i32, Item)> {
 fn inventory_block(r: R) -> Option<()> {
     let n = r.read_i16()?;
     if n > 0 {
-        skip(r, 1 + n as usize * 4)?;
+        skip(r, 1 + n.to_usize() * 4)?;
     }
     Some(())
 }
@@ -234,7 +235,7 @@ impl World {
                 let oid = r.read_i32()?;
                 skip(r, 9 * 4 + 1 + 4)?;
                 let n = r.read_i32()?;
-                skip(r, n.max(0) as usize * 4)?;
+                skip(r, n.to_usize() * 4)?;
                 if oid == self.oid {
                     self.dead = true;
                 }
@@ -382,7 +383,7 @@ impl World {
                 pos(r)?;
                 let more = r.read_i16()?;
                 // Hit: target, damage, flags, grade.
-                skip(r, more.max(0) as usize * 16)?;
+                skip(r, more.to_usize() * 16)?;
                 pos(r)?;
                 self.push(Event::Hit(attacker, target, damage));
             }
@@ -573,7 +574,7 @@ impl World {
     }
 
     fn decode_ex(&mut self, r: R) -> Option<bool> {
-        match r.read_i16()? as u16 {
+        match r.read_i16()?.cast_unsigned() {
             // ExColosseumFenceInfo, the lifts' ExShuttleGetOn, GetOff, Move,
             // ExMoveToLocationInShuttle and ExStopMoveInShuttle.
             0x03 => skip(r, 7 * 4)?,
@@ -689,7 +690,7 @@ impl World {
             n.title = r.read_string()?;
         }
         let mut short = before - r.remaining() != len;
-        let len = r.read_i16()? as u16 as usize;
+        let len = usize::from(r.read_i16()?.cast_unsigned());
         let before = r.remaining();
         if has(0x00) {
             n.id = r.read_i32()? - 1_000_000;
@@ -753,7 +754,7 @@ impl World {
         short |= before - r.remaining() != len;
         if has(0x24) {
             let k = r.read_i16()?;
-            skip(r, k.max(0) as usize * 2)?;
+            skip(r, k.to_usize() * 2)?;
         }
         if short {
             self.faults
@@ -783,7 +784,7 @@ impl World {
                 continue;
             }
             let size = r.read_i16()?;
-            let block = r.read_bytes((size as usize).checked_sub(2)?)?;
+            let block = r.read_bytes(size.to_usize().checked_sub(2)?)?;
             let mut b = PacketReader::new(block);
             let fits = self.user_block(bit, &mut b).is_some() && b.remaining() == 0;
             if !fits {
@@ -842,12 +843,11 @@ impl World {
                 let n = match bit {
                     2 | 13 => 16,
                     5 | 19 => 2,
-                    6 => 13,
+                    6 | 17 => 13,
                     7 => 4,
                     9 => 12,
                     14 => 3,
                     16 => 20,
-                    17 => 13,
                     18 => 9,
                     20 => 8,
                     21 | 22 => 7,

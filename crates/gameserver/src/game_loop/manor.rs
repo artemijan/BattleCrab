@@ -304,7 +304,14 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
                         .manor
                         .crop_procure_for(castle, crop_id, false)
                         .filter(|c| c.amount > 0)
-                        .map(|c| (castle, c.amount, c.price, c.reward_type as u8))
+                        .map(|c| {
+                            (
+                                castle,
+                                c.amount,
+                                c.price,
+                                c.reward_type.cast_unsigned() as u8,
+                            )
+                        })
                 })
                 .collect();
             send_to_client(
@@ -340,7 +347,7 @@ fn sell_crop_entries(
                 .manor
                 .crop_procure_for(castle_id, seed.crop_id, false)
                 .filter(|c| c.amount > 0)
-                .map(|c| (c.amount, c.price, c.reward_type as u8));
+                .map(|c| (c.amount, c.price, c.reward_type.cast_unsigned() as u8));
             Some(server_packets::SellCropEntry {
                 object_id: item.object_id,
                 crop_id: seed.crop_id,
@@ -396,6 +403,7 @@ fn parse_manor_select(command: &str) -> Option<(i32, i32, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use commons::unsigned::ToUnsigned;
 
     #[test]
     fn parses_manor_menu_select() {
@@ -416,7 +424,7 @@ mod tests {
     fn every_castle_has_exactly_two_chamberlains() {
         let mut per_castle = [0; 9];
         for castle in (35_000..37_000).filter_map(chamberlain_castle_id) {
-            per_castle[castle as usize - 1] += 1;
+            per_castle[castle.to_usize() - 1] += 1;
         }
         assert_eq!(per_castle, [2; 9]);
     }

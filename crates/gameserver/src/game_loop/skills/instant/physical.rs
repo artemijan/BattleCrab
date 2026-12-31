@@ -18,13 +18,13 @@ pub(in crate::game_loop::skills) fn blow(
     critical_chance: Option<f64>,
     backstab: bool,
 ) {
+    use data::model::components::space::Position as PosComp;
     let CastCtx {
         caster_oid,
         target_oid,
         ss,
         ..
     } = *ctx;
-    use data::model::components::space::Position as PosComp;
     // Attacker position relative to the target's facing (for the
     // land roll's positional bonus, the blow's back/side damage
     // bonus, and Backstab's flank requirement).

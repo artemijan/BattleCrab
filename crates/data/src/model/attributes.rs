@@ -122,13 +122,14 @@ pub struct ItemElementBase {
 impl ItemElementBase {
     #[must_use]
     pub fn of(data: &GameData, inventory: &Inventory) -> Self {
-        let mut base = Self::default();
         fn templated<'a>(
             data: &'a GameData,
             item: &'a ItemInstance,
         ) -> Option<(&'a ItemInstance, &'a ItemTemplate)> {
             data.item_data.get(item.item_id).map(|t| (item, t))
         }
+
+        let mut base = Self::default();
         if let Some((weapon, t)) = inventory
             .paperdoll_item(PaperdollSlot::RHand)
             .and_then(|item| templated(data, item))

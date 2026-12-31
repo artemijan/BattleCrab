@@ -50,6 +50,10 @@ pub struct GameServerStatus {
 }
 
 /// `/server/status`.
+///
+/// # Errors
+///
+/// Never: a server that does not answer is shown as down.
 pub async fn status(State(app): State<AppState>) -> ApiResult<Json<ServerStatus>> {
     let servers = probe(&app.config.status_channel_address).await;
     // `online` requires a *game* server, not merely a reachable login server:

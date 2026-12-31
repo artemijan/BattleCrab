@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::game_loop::space::position::set_position;
+use commons::unsigned::ToUnsigned;
 
 use crate::game_loop::events::tvt;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -59,7 +60,7 @@ fn started_with_players(n: i32) -> (World, Vec<i32>) {
     tvt::event_start(&mut world);
     let mut oids = Vec::new();
     for i in 0..n {
-        let cid = (i + 1) as u32;
+        let cid = (i + 1).to_u32();
         let oid = 100 + i;
         eligible_player(&mut world, cid, oid);
         tvt::on_manager_event(&mut world, cid, oid, "Participate");
@@ -113,12 +114,12 @@ fn a_player_registers_and_cancels() {
 fn registration_takes_level_85() {
     let (mut world, _) = started_with_players(0);
     for (oid, level, page) in [
-        (300, 84, "registration-failed.html"),
+        (300i32, 84, "registration-failed.html"),
         (301, 85, "registration-success.html"),
     ] {
-        ingame_player(&mut world, oid as u32, oid, 83425, 148_585, -3406);
+        ingame_player(&mut world, oid.to_u32(), oid, 83425, 148_585, -3406);
         set_level(&mut world, oid, level);
-        let html = tvt::on_manager_event(&mut world, oid as u32, oid, "Participate");
+        let html = tvt::on_manager_event(&mut world, oid.to_u32(), oid, "Participate");
         assert_eq!(html.as_deref(), Some(page), "at {level}");
     }
 }
@@ -474,6 +475,11 @@ fn each_phase_arms_a_countdown_that_the_end_cancels() {
 fn the_arena_manager_buffs_and_heals() {
     use data::model::components::combat::AttackState;
 
+    // The first melody everybody gets, and two classes' Harmonies.
+    const HORN_MELODY: i32 = 15642;
+    const KNIGHT_HARMONY: i32 = 15648;
+    const WARRIOR_HARMONY: i32 = 15649;
+
     let (mut world, _oids) = fighting_arena(4);
     let player = world.events.tvt.blue_team[0];
     // The manager the player clicked (Java passes the npc straight through;
@@ -485,10 +491,6 @@ fn the_arena_manager_buffs_and_heals() {
         .first()
         .expect("an arena manager stands in the instance");
     world.objects.add_components(&player, LastFolkNpc(manager));
-    // The first melody everybody gets, and two classes' Harmonies.
-    const HORN_MELODY: i32 = 15642;
-    const KNIGHT_HARMONY: i32 = 15648;
-    const WARRIOR_HARMONY: i32 = 15649;
     for (id, kind) in [
         (HORN_MELODY, "MELODY"),
         (KNIGHT_HARMONY, "HARMONY"),
@@ -687,7 +689,7 @@ fn a_cron_schedule_starts_the_event_and_re_arms() {
         |world: &World| armed_tasks(world, |t| matches!(t, ScheduledTask::EventSchedule { .. }));
     assert_eq!(armed(&world), 1, "the slot is armed");
 
-    crate::game_loop::events::on_schedule_fired(&mut world, 0, "0 20 * * *".to_string());
+    crate::game_loop::events::on_schedule_fired(&mut world, 0, "0 20 * * *");
     assert_eq!(world.events.active, Some(tvt::NAME), "the event started");
     assert_eq!(armed(&world), 2, "…and the slot re-armed for tomorrow");
 }
@@ -804,11 +806,12 @@ fn can_register_honours_every_ported_busy_gate() {
 /// servitor too), breaks up the event's parties and leaves nothing behind.
 #[test]
 fn end_fight_freezes_everyone_and_teleport_out_clears_the_arena() {
+    const PANTHER: i32 = 14799;
+
     let (mut world, oids) = fighting_arena(4);
     let instance_id = world.events.tvt.world_id.unwrap();
 
     // Give one participant a servitor to carry through the freeze.
-    const PANTHER: i32 = 14799;
     register_npc_vitals(&mut world, PANTHER, "Servitor", 20, 400.0, 200.0);
     let owner = oids[0];
     let pet =

@@ -88,7 +88,9 @@ pub(crate) fn tick(world: &mut World, receiver: i32, ticks_left: i32, per_tick_b
         return;
     };
     let cur_mp = (vitals.cur_mp + per_tick).min(f64::from(vitals.max_mp));
-    if cur_mp != vitals.cur_mp {
+    #[expect(clippy::float_cmp, reason = "whether the capped sum moved at all")]
+    let changed = cur_mp != vitals.cur_mp;
+    if changed {
         vitals.cur_mp = cur_mp;
         broadcast_vitals(world, receiver);
     }

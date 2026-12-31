@@ -8,6 +8,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan;
@@ -130,7 +131,7 @@ fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
     match length {
         ..0 => None,
         0 => Some(Vec::new()),
-        _ => r.read_bytes(length as usize).map(<[u8]>::to_vec),
+        _ => r.read_bytes(length.to_usize()).map(<[u8]>::to_vec),
     }
 }
 
@@ -346,6 +347,8 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
 /// bitmap, chunked into ≤14336-byte `ExPledgeEmblem` packets (always a single
 /// chunk on this dist's 2176-byte cap, but the loop stays general).
 pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32, ex_body: &[u8]) {
+    const CHUNK: usize = 14_336;
+
     let Some((_, (crest_id, clan_id))) = player_and_fields::<(i32, i32)>(world, client_id, ex_body)
     else {
         return;
@@ -353,7 +356,6 @@ pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32
     let Some(data) = world.crests.get(&crest_id).map(|c| c.data.clone()) else {
         return;
     };
-    const CHUNK: usize = 14_336;
     for i in 0..5 {
         let start = CHUNK * i;
         if start >= data.len() {

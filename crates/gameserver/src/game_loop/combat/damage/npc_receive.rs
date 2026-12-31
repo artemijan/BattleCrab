@@ -547,7 +547,9 @@ fn uc_tower_reduce_current_hp(world: &mut World, npc_oid: i32, attacker_oid: i32
             // new HP clamped at the maximum (`newHp >= maxHp`).
             let old_hp = vitals.cur_hp.trunc();
             vitals.cur_hp = (vitals.cur_hp - amount).min(f64::from(vitals.max_hp));
-            Some(old_hp != vitals.cur_hp)
+            #[expect(clippy::float_cmp, reason = "Java compares the two exactly")]
+            let changed = old_hp != vitals.cur_hp;
+            Some(changed)
         } else {
             // `Creature.doDie`: `setCurrentHp(0); setDead(true)`.
             vitals.cur_hp = 0.0;

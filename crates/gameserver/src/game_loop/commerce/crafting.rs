@@ -17,6 +17,7 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::net::broadcast;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::components::combat::Casting;
 use data::model::components::commerce::{ManufactureStore, RecipeBook};
@@ -294,7 +295,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
     if let Some(destroyed) =
         inventory::remove_inventory_item_change(world, object_id, item_object_id, 1)
     {
-        inventory::send_inventory_update(world, object_id, vec![destroyed]);
+        inventory::send_inventory_update(world, object_id, &[destroyed]);
     }
     send(
         world,
@@ -412,10 +413,11 @@ fn workshop_allowed(world: &World, client_id: u32, oid: i32) -> bool {
 /// `RequestRecipeShopMessageSet` — set the store title (Java `setStoreName`,
 /// stored on the player across store types; here on the `ManufactureStore`).
 pub(crate) fn handle_message_set(world: &mut World, client_id: u32, name: String) {
+    const MAX_MSG_LENGTH: usize = 29;
+
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
-    const MAX_MSG_LENGTH: usize = 29;
     if name.chars().count() > MAX_MSG_LENGTH {
         let who = player_name_or_empty(world, oid);
         punishment::illegal_action(
@@ -453,7 +455,7 @@ pub(crate) fn handle_list_set(
         return;
     };
     let max_items = world.cfg.character.max_item_in_packet();
-    let Some(lines) = lines.filter(|l| l.len() <= max_items.max(0) as usize) else {
+    let Some(lines) = lines.filter(|l| l.len() <= max_items.to_usize()) else {
         send_sm_to_client(
             world,
             client_id,
@@ -1010,7 +1012,7 @@ fn do_craft(
         if changes.is_empty() {
             return None;
         }
-        inventory::send_inventory_update(world, player, changes);
+        inventory::send_inventory_update(world, player, &changes);
         send_disappeared(world, client_id, item_id, need);
     }
     // Lady Luck was asked before this, and the draw happens on a failure too.
@@ -1144,7 +1146,7 @@ fn take_offerings(
         else {
             continue;
         };
-        inventory::send_inventory_update(world, player, vec![change]);
+        inventory::send_inventory_update(world, player, &[change]);
         send_disappeared(world, client_id, item_id, count);
         let price = world.data.item_data.get(item_id).map_or(0, |t| t.price);
         worth += price * count;
@@ -1194,12 +1196,12 @@ fn pay_manufacturer(world: &mut World, player: i32, manufacturer: i32, price: i6
     else {
         return false;
     };
-    inventory::send_inventory_update(world, player, vec![change]);
+    inventory::send_inventory_update(world, player, &[change]);
     world.unsaved_moves.link(player, manufacturer);
     if let Some(changes) =
         inventory::add_inventory_item_changes(world, manufacturer, ADENA_ID, price)
     {
-        inventory::send_inventory_update(world, manufacturer, changes);
+        inventory::send_inventory_update(world, manufacturer, &changes);
     }
     true
 }

@@ -305,6 +305,15 @@ fn speed(world: &World, ship_oid: i32) -> f64 {
     ship(world, ship_oid).map_or(0.0, AirShip::move_speed)
 }
 
+/// A speed that is not `before` any more holds for the rest of the way.
+fn retime_if_changed(world: &mut World, ship_oid: i32, before: f64) {
+    #[expect(clippy::float_cmp, reason = "any change at all counts")]
+    let changed = speed(world, ship_oid) != before;
+    if changed {
+        airships::retime(world, ship_oid);
+    }
+}
+
 /// `ControllableAirShip.setFuel`, with its word to the passengers. A tank
 /// running dry (or refilled from dry) in flight changes the ship's speed for
 /// the rest of the way.
@@ -321,9 +330,7 @@ fn set_fuel(world: &mut World, ship_oid: i32, fuel: i32) {
     else {
         return;
     };
-    if speed(world, ship_oid) != before {
-        airships::retime(world, ship_oid);
-    }
+    retime_if_changed(world, ship_oid, before);
     let sm = if new == 0 && old > 0 {
         sm_ids::THE_AIRSHIP_S_FUEL_EP_HAS_RUN_OUT_THE_AIRSHIP_S_SPEED_WILL_BE_GREATLY_DECREASED_IN_THIS_CONDITION
     } else if new < LOW_FUEL {
@@ -509,9 +516,7 @@ pub(crate) fn on_enter_dock(world: &mut World, dock: usize, ship_oid: i32) {
         a.oust = def.oust;
     }
     // Docked, an empty tank no longer slows it.
-    if speed(world, ship_oid) != before {
-        airships::retime(world, ship_oid);
-    }
+    retime_if_changed(world, ship_oid, before);
     let riders = crate::game_loop::space::boats::riders(world, ship_oid);
     if riders.is_empty() {
         let d = &mut world.air_ship_docks[dock];
@@ -544,9 +549,7 @@ pub(crate) fn on_exit_dock(world: &mut World, dock: usize, ship_oid: i32) {
     if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship_oid) {
         a.dock_id = 0;
     }
-    if speed(world, ship_oid) != before {
-        airships::retime(world, ship_oid);
-    }
+    retime_if_changed(world, ship_oid, before);
 }
 
 /// `AirShipController.DepartTask`: a ship still docked and standing leaves.

@@ -6,6 +6,7 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::npc::spawn::spawn_and_show;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::player::AdvancedHeadquarter;
 use data::model::components::space::Position;
@@ -380,12 +381,8 @@ pub(crate) fn spawn_towers(world: &mut World, castle_id: i32) {
         let mut enabled = Vec::new();
         if type_name == "FlameTower" {
             let level = super::treasury::trap_upgrade_level(world, castle_id, flame_index);
-            if let Some(list) = zone_lists.get(flame_index as usize) {
-                enabled = list
-                    .iter()
-                    .copied()
-                    .take((level.max(0) * 2) as usize)
-                    .collect();
+            if let Some(list) = zone_lists.get(flame_index.to_usize()) {
+                enabled = list.iter().copied().take(level.to_usize() * 2).collect();
             }
             flame_index += 1;
             for &zone_id in &enabled {

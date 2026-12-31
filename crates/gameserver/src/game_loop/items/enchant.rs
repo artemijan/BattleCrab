@@ -376,6 +376,12 @@ fn consume_one(world: &mut World, client_id: u32, player: i32, item_oid: i32, wh
 
 /// `RequestEnchantItem` (0x5F): consume the scroll, roll, and apply the result.
 pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
+    // Java's fast auto-enchant check measures wall-clock ms. This measures
+    // ticks (100 ms each, so 2 s is 20 of them), which is the same threshold
+    // with a coarser grain and — the reason to prefer it — no dependence on
+    // the host clock, so the test is not one of this suite's wall-clock flakes.
+    const AUTOENCHANT_MIN_TICKS: u64 = 20;
+
     let Some(player) = player_of(world, client_id) else {
         return;
     };
@@ -519,12 +525,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     // every packet that can set it also stamps, so a request that reaches here
     // has always been stamped. `None` is still not folded into "too fast",
     // because the two mean different things if that ever stops holding.
-    //
-    // Java measures wall-clock ms. This measures ticks (100 ms each, so 2 s is
-    // 20 of them), which is the same threshold with a coarser grain and — the
-    // reason to prefer it — no dependence on the host clock, so the test is not
-    // one of this suite's wall-clock flakes.
-    const AUTOENCHANT_MIN_TICKS: u64 = 20;
     let stamped = world
         .objects
         .get_component::<EnchantRequest>(&player)

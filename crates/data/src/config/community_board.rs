@@ -23,6 +23,10 @@ pub const CUSTOM_COMMUNITY_BOARD_CONFIG_FILE: &str = "config/Custom/CommunityBoa
 /// Everything the community board handlers read at runtime. Travels to the
 /// game thread on `World.cfg` (see [`crate::config::CombatConfig`]).
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of CommunityBoard.ini"
+)]
 pub struct CommunityBoardConfig {
     /// `General.ini` `EnableCommunityBoard`: the master switch. When off the
     /// board answers `THE_COMMUNITY_SERVER_IS_CURRENTLY_OFFLINE`.

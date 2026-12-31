@@ -70,6 +70,10 @@ impl Backend {
     /// `jdbc:postgresql:`, `postgres:` and `postgresql:` are PostgreSQL; a
     /// `jdbc:sqlite:` URL or a bare path is SQLite; any other `jdbc:` driver
     /// is refused.
+    ///
+    /// # Errors
+    ///
+    /// When the URL names another driver.
     pub fn of(url: &str) -> Result<Self, DbError> {
         if url.starts_with("jdbc:postgresql:")
             || url.starts_with("postgres:")
@@ -91,6 +95,10 @@ impl Backend {
 /// executable-relative paths and the password from the environment work the
 /// same in every binary — those behaviours have tests below and are the reason
 /// one URL string serves them all.
+///
+/// # Errors
+///
+/// When the URL is not one we support or the database cannot be opened.
 pub async fn connect(
     jdbc_url: &str,
     max_connections: u32,
@@ -115,6 +123,10 @@ pub async fn connect(
 /// an empty database: either way the connection succeeds and every query
 /// fails later. Checking the tables a binary cannot run without turns that
 /// into one clear error at boot.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn missing_tables<'a, C: sea_orm::ConnectionTrait>(
     db: &C,
     tables: &[&'a str],
@@ -213,6 +225,11 @@ pub fn redact(url: &str) -> String {
     out
 }
 
+/// Opens a pool of connections to a PostgreSQL database.
+///
+/// # Errors
+///
+/// When the URL is not valid or the server cannot be reached.
 pub async fn init_postgres(jdbc_url: &str, max_connections: u32) -> Result<sqlx::PgPool, DbError> {
     let options = postgres_options(jdbc_url)?;
     let shown = format!(
@@ -237,6 +254,11 @@ pub async fn init_postgres(jdbc_url: &str, max_connections: u32) -> Result<sqlx:
 
 /// Opens a SQLite database. [`connect`] is what servers use; this is the pool
 /// for the code that needs SQLite itself.
+///
+/// # Errors
+///
+/// When the URL is not valid, the parent folder is missing or the file cannot be
+/// opened.
 pub async fn init(jdbc_url: &str, max_connections: u32) -> Result<SqlitePool, DbError> {
     let (resolved, params) = resolve_sqlite_url(jdbc_url)?;
 
@@ -435,7 +457,7 @@ pub mod testing {
         }
 
         /// Removes it now rather than at the end of the scope.
-        pub async fn remove(self) {
+        pub fn remove(self) {
             drop(self);
         }
     }

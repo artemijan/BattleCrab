@@ -16,6 +16,7 @@
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::Movement;
 use data::model::npc::{NpcAi, NpcIntention};
 use data::route_data::RepeatStyle;
@@ -296,7 +297,7 @@ pub(crate) fn walker_tick(world: &mut World) {
             let delay_ticks = route
                 .nodes
                 .get(state.node)
-                .map_or(0, |n| n.delay.max(0) as u64 * 10)
+                .map_or(0, |n| n.delay.to_u64() * 10)
                 // `100 + delay * 1000` ms.
                 + 1;
             let chat = route
@@ -391,7 +392,7 @@ fn advance(
         }
         let mut next = current;
         while next == current {
-            next = world.draw(count as i32) as usize;
+            next = world.draw(count as i32).to_usize();
         }
         return Some(next);
     }
@@ -420,6 +421,6 @@ fn advance(
         *forward = true;
     }
 
-    let node = node.clamp(0, count as i64 - 1) as usize;
+    let node = node.clamp(0, count as i64 - 1).to_usize();
     Some(node)
 }

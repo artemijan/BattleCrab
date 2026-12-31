@@ -12,6 +12,8 @@ use network::server_packets;
 /// afar the player walks there first (`AI_INTENTION_INTERACT`), and reads it
 /// on arrival.
 pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) {
+    const CRYSTAL_GOLEM_TOMB: i32 = 24_230_101;
+
     let Some(object) = world
         .objects
         .get_component::<model::static_object::StaticObj>(&object_id)
@@ -19,7 +21,6 @@ pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) 
     else {
         return;
     };
-    const CRYSTAL_GOLEM_TOMB: i32 = 24_230_101;
     match object.kind {
         0 => helpers::send_to_client(
             world,

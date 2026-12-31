@@ -442,6 +442,10 @@ pub(super) fn admin_vitality(
     mode: &str,
     args: &[&str],
 ) {
+    // Every arm past the first gate leads with this, so the GM can always tell
+    // a refusal apart from a command that ran and had nothing to do.
+    const ON: &str = "Vitality is enabled on the server.";
+
     // Java's first gate, ahead of the target check: `if (!Config.ENABLE_VITALITY)
     // { sendSysMessage("Vitality is not enabled on the server!"); return false; }`.
     // Inert on this dist (`EnableVitality = True`), but a server that turns it
@@ -455,9 +459,6 @@ pub(super) fn admin_vitality(
         );
         return;
     }
-    // Every arm below leads with this, so the GM can always tell a refusal
-    // apart from a command that ran and had nothing to do.
-    const ON: &str = "Vitality is enabled on the server.";
     let Some(target) = target::current_player(world, object_id) else {
         helpers::send_message(
             world,
@@ -961,7 +962,7 @@ pub(super) fn admin_set_element(
     crate::game_loop::items::attributes::refresh_gear_elements(world, target);
     let changes =
         crate::game_loop::character::inventory::modified_changes(world, target, &[item.object_id]);
-    crate::game_loop::character::inventory::send_inventory_update(world, target, changes);
+    crate::game_loop::character::inventory::send_inventory_update(world, target, &changes);
     let item_name = world
         .data
         .item_data

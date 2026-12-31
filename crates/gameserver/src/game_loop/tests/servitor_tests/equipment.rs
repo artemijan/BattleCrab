@@ -110,7 +110,7 @@ fn a_pet_fetches_a_ground_item_into_its_own_bag() {
 
     let mut body = vec![cop::REQUEST_PET_GET_ITEM];
     body.extend_from_slice(&item.to_le_bytes());
-    on_packet(&mut world, CID, body);
+    on_packet(&mut world, CID, &body);
 
     // The errand is running and the pet stopped trailing its owner.
     assert!(
@@ -174,7 +174,7 @@ fn a_starving_pet_will_not_fetch() {
 
     let mut body = vec![cop::REQUEST_PET_GET_ITEM];
     body.extend_from_slice(&item.to_le_bytes());
-    on_packet(&mut world, CID, body);
+    on_packet(&mut world, CID, &body);
 
     assert!(
         !world
@@ -347,7 +347,7 @@ fn pet_lifts(world: &mut World, pet: i32, item_id: i32, count: i64, enchant: i32
     );
     let mut body = vec![cop::REQUEST_PET_GET_ITEM];
     body.extend_from_slice(&item.to_le_bytes());
-    on_packet(world, CID, body);
+    on_packet(world, CID, &body);
     item
 }
 
@@ -355,10 +355,11 @@ fn pet_lifts(world: &mut World, pet: i32, item_id: i32, count: i64, enchant: i32
 /// a single item.
 #[test]
 fn a_pet_pickup_names_what_it_lifted() {
+    use server_packets::{SmParam, sm_ids, system_message_with};
+
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet = plain_wolf(&mut world);
-    use server_packets::{SmParam, sm_ids, system_message_with};
 
     drain(&mut rx);
     pet_lifts(&mut world, pet, 57, 100, 0);

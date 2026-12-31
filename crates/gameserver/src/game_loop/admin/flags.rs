@@ -7,6 +7,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::player::AdminFlags;
 use network::server_packets;
@@ -443,7 +444,7 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
     // (`//ave_abnormal 3` of 3) runs off the end and lists nothing. No pager
     // button can reach it — they only ever link 0..pages-1.
     let current = if page > pages { pages - 1 } else { page.max(0) };
-    let start = (AVE_PAGE_SIZE as i32 * current).max(0) as usize;
+    let start = (AVE_PAGE_SIZE as i32 * current).to_usize();
 
     // Java's body handler: one full-width button per effect, no table around
     // them — the htm's own `<center>` lays them out.

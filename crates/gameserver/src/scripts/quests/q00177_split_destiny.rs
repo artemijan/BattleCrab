@@ -166,14 +166,11 @@ impl QuestScript for Q00177SplitDestiny {
         let page = match (ctx.npc_id, ctx.cond()) {
             (HADEL, _) if ctx.is_created() => "33344-01.htm",
             (HADEL, _) if ctx.is_started() && !same_class(ctx) => "33344-16.htm",
-            (HADEL, 1) if ctx.is_started() => "33344-15.htm",
-            (HADEL, 2) if ctx.is_started() => "33344-15.htm",
+            (HADEL, 1 | 2) if ctx.is_started() => "33344-15.htm",
             (HADEL, 3) if ctx.is_started() => "33344-17.htm",
-            (HADEL, 4) if ctx.is_started() => "33344-20.htm",
-            (HADEL, 5) if ctx.is_started() => "33344-20.htm",
+            (HADEL, 4 | 5) if ctx.is_started() => "33344-20.htm",
             (HADEL, 6) if ctx.is_started() => "33344-21.htm",
-            (HADEL, 7) if ctx.is_started() => "33344-23.htm",
-            (HADEL, 8) if ctx.is_started() => "33344-23.htm",
+            (HADEL, 7 | 8) if ctx.is_started() => "33344-23.htm",
             (HADEL, 9) if ctx.is_started() => "33344-24.htm",
             (ISHUMA, 7) if ctx.is_started() => "32615-01.htm",
             (ISHUMA, 8) if ctx.is_started() => {

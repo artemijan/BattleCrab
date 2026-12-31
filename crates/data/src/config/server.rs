@@ -32,6 +32,7 @@
 //!   that nothing outside `Config.java` reads, in Java as much as here.
 
 use commons::config::PropertiesParser;
+use commons::unsigned::ToUnsigned;
 use commons::util::parse_list;
 
 /// Matches Java's constant, and is **datapack-relative**: `Config::load_from`
@@ -76,6 +77,10 @@ impl From<&str> for NameTemplate {
 }
 
 #[derive(Debug, Clone, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of Server.ini"
+)]
 pub struct ServerConfig {
     // Network binding.
     pub gameserver_hostname: String,
@@ -189,8 +194,8 @@ impl ServerConfig {
 
         Self {
             gameserver_hostname: p.get_string("GameserverHostname", "0.0.0.0"),
-            port_game: p.get_int("GameserverPort", 7777) as u16,
-            game_server_login_port: p.get_int("LoginPort", 9014) as u16,
+            port_game: p.get_int("GameserverPort", 7777).cast_unsigned() as u16,
+            game_server_login_port: p.get_int("LoginPort", 9014).cast_unsigned() as u16,
             game_server_login_host: p.get_string("LoginHost", "127.0.0.1"),
             tls_key_file: super::datapack_path(root, &p.get_string("TlsKeyFile", "../tls.key")),
             request_id: p.get_int("RequestServerID", 0),
@@ -200,7 +205,7 @@ impl ServerConfig {
             database_url: db.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
             database_login: db.get_string("Login", "root"),
             database_password: db.get_string("Password", ""),
-            database_max_connections: db.get_int("MaximumDatabaseConnections", 10).max(1) as u32,
+            database_max_connections: db.get_int("MaximumDatabaseConnections", 10).max(1).to_u32(),
             database_test_connections: db.get_bool("TestDatabaseConnections", false),
             backup_database: db.get_bool("BackupDatabase", false),
             backup_path: super::datapack_path(root, &db.get_string("BackupPath", "../backup/")),

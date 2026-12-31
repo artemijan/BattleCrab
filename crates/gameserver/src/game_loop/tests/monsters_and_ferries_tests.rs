@@ -371,7 +371,7 @@ fn the_scheduled_airship_flies_at_its_path_points_speed() {
     );
     assert_eq!(
         flying.travel_ticks,
-        data::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0) as u64).max(1),
+        data::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0) as i64).max(1),
         "the leg takes distance / 350"
     );
 }

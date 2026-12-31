@@ -320,7 +320,7 @@ pub(crate) fn handle_try(world: &mut World, client_id: u32, _body: &[u8]) {
     // Java ends with one `InventoryUpdate` for both slots, after the ones the
     // destroys sent.
     if !changes.is_empty() {
-        crate::game_loop::character::inventory::send_inventory_update(world, player, changes);
+        crate::game_loop::character::inventory::send_inventory_update(world, player, &changes);
     }
     remove_request(world, player);
 }

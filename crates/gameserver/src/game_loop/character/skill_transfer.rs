@@ -62,7 +62,7 @@ pub(crate) fn on_profession_cancel(world: &mut World, player: i32, cancelled_cla
         .map_or(0, |i| i.count_of(pomander));
     if held > 0 {
         let changes = crate::game_loop::items::destroy_item_by_id(world, player, pomander, held);
-        inventory::send_inventory_update(world, player, changes);
+        inventory::send_inventory_update(world, player, &changes);
     }
     helpers::unset_player_var(world, player, &format!("{HOLY_POMANDER}{cancelled_class}"));
 }
@@ -133,6 +133,6 @@ pub(crate) fn on_enter_world(world: &mut World, player: i32) {
     if count > 0
         && let Some(changes) = inventory::add_inventory_item_changes(world, player, pomander, count)
     {
-        inventory::send_inventory_update(world, player, changes);
+        inventory::send_inventory_update(world, player, &changes);
     }
 }

@@ -27,6 +27,7 @@
 //! Queen Ant's nurses and Orfen's minions — via `on_faction_call_script`.
 
 use crate::game_loop::time::TICKS_PER_SECOND;
+use commons::unsigned::ToUnsigned;
 
 use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
@@ -88,8 +89,8 @@ pub(crate) fn refresh_active_regions(
         return world.npc_regions.keys().collect();
     }
     let now = world.tick;
-    let turn_on = (cfg.grid_neighbor_turn_on_secs.max(0) as u64) * 10;
-    let turn_off = (cfg.grid_neighbor_turn_off_secs.max(0) as u64) * 10;
+    let turn_on = cfg.grid_neighbor_turn_on_secs.to_u64() * 10;
+    let turn_off = cfg.grid_neighbor_turn_off_secs.to_u64() * 10;
 
     // Refresh: a player's own cell is awake now, its neighbours after the
     // turn-on delay. Both keep their liveness for `turn_off` past this tick.
@@ -343,7 +344,7 @@ fn random_animation_think(world: &mut World, npc_oid: i32) {
 /// `Rnd.get(min, max) * 1000` ms as ticks (inclusive of `max`).
 fn animation_delay_ticks(world: &mut World, min_s: i32, max_s: i32) -> u64 {
     let secs = world.draw_range(min_s.max(0), max_s.max(min_s).max(0));
-    secs as u64 * TICKS_PER_SECOND
+    secs.to_u64() * TICKS_PER_SECOND
 }
 
 /// `ScheduledTask::NpcAttackReady` — the NPC's swing period elapsed. Re-run its

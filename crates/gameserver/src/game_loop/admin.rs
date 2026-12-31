@@ -22,6 +22,7 @@ use data::enums::AdminTeleportType;
 use data::model::Player;
 use data::model::inventory::PaperdollSlot;
 use data::model::punishment::{PunishmentAffect, PunishmentType};
+use network::client_packets::social::DlgAnswer;
 use network::server_packets::{self, sm_ids};
 
 mod announcements;
@@ -385,9 +386,13 @@ pub(crate) fn handle_request_gm_list(world: &mut World, client_id: u32) {
 pub(crate) fn handle_dlg_answer(
     world: &mut World,
     client_id: u32,
-    answer: network::client_packets::social::DlgAnswer,
+    DlgAnswer {
+        message_id,
+        accepted,
+        ..
+    }: DlgAnswer,
 ) {
-    if answer.message_id != server_packets::S1_3_MESSAGE_ID {
+    if message_id != server_packets::S1_3_MESSAGE_ID {
         return;
     }
     let pending = match world.clients.get_mut(&client_id) {
@@ -395,7 +400,7 @@ pub(crate) fn handle_dlg_answer(
         _ => return,
     };
     let Some(command) = pending else { return };
-    if answer.accepted {
+    if accepted {
         use_admin_command(world, client_id, &command, false);
     }
 }
@@ -907,8 +912,6 @@ fn dispatch_editchar_utility(
         // --- AdminAdmin / GM utility & comms (B5) ---
         "admin_gmliston" => admin_gmlist(world, client_id, true),
         "admin_gmlistoff" => admin_gmlist(world, client_id, false),
-        // Java `//gmon` is intentionally empty.
-        "admin_gmon" => {}
         "admin_diet" => admin_diet(world, client_id, object_id, args),
         "admin_worldchat" => admin_worldchat(world, client_id, object_id, args),
         "admin_online" => admin_online(world, client_id),
@@ -924,9 +927,10 @@ fn dispatch_editchar_utility(
         // `AdminAdmin`'s live-rates panel and its setter.
         "admin_config_server" => admin_config_server(world, client_id),
         "admin_setconfig" => admin_setconfig(world, client_id, args),
-        // `AdminAdmin` lists these, but its `onCommand` has no branch for
-        // them (only `startsWith("admin_set")`-free tests): Java does nothing.
-        "admin_set" | "admin_set_mod" => {}
+        // Java `//gmon` is intentionally empty. `AdminAdmin` lists the other
+        // two, but its `onCommand` has no branch for them (only
+        // `startsWith("admin_set")`-free tests): Java does nothing.
+        "admin_gmon" | "admin_set" | "admin_set_mod" => {}
         "admin_checkolympiad" => admin_checkolympiad(world, client_id),
         // `AdminTest`'s `//skill_test <id>` — play a skill's animation.
         "admin_skill_test" => admin_skill_test(world, client_id, object_id, args),

@@ -84,6 +84,7 @@ fn kill_in_one_swing(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>
 /// persists on the next flush, not on pickup).
 #[test]
 fn a_kill_pays_xp_sp_a_level_and_the_loot() {
+    use server_packets::sm_ids;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     // Level 5 exactly at its threshold +500 (table: L5 = 4000, L6 = 5000).
@@ -102,7 +103,6 @@ fn a_kill_pays_xp_sp_a_level_and_the_loot() {
     assert_eq!((p.exp, p.level, p.sp), (6500, 6, 100));
     let cp = pcp(&world, 3001);
     assert_eq!(cp.cur_cp, f64::from(cp.max_cp), "level-up refills CP");
-    use server_packets::sm_ids;
     for (what, id) in [
         (
             "XP/SP",
@@ -298,7 +298,7 @@ fn player_death_penalty_and_revive_to_village() {
     assert!(revive < teleport, "revived before the teleport");
 
     // Client finished loading: Appearing ends the teleport.
-    on_packet(&mut world, 1, vec![cp::opcodes::APPEARING]);
+    on_packet(&mut world, 1, &[cp::opcodes::APPEARING]);
     let p = &world.player(3001);
     assert!(!pvit(&world, 3001).dead && !p.teleporting && !p.pending_revive);
 }
@@ -315,7 +315,7 @@ fn a_revive_during_a_teleport_waits_for_the_landing() {
     assert!(!game_loop::death::do_revive(&mut world, 3001));
     let p = world.player(3001);
     assert!(p.pending_revive && pvit(&world, 3001).dead, "deferred");
-    on_packet(&mut world, 1, vec![cp::opcodes::APPEARING]);
+    on_packet(&mut world, 1, &[cp::opcodes::APPEARING]);
     assert!(!pvit(&world, 3001).dead, "the landing revives");
 }
 

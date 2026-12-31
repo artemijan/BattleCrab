@@ -18,6 +18,7 @@
 //!   `email` is a copy of its master's, which is what links the two, and its
 //!   `is_verified` is NULL.
 
+use commons::unsigned::ToUnsigned;
 use entities::entity::accounts::{ActiveModel, Column, Entity, Model};
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::{Expr, ExprTrait, Func};
@@ -95,6 +96,10 @@ pub fn normalize_email(email: &str) -> String {
 
 /// Looks up a game account by login name. Cannot return a master account:
 /// `login = ?` never matches a NULL login.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn find_by_login(db: &DatabaseConnection, login: &str) -> ApiResult<Option<Account>> {
     Ok(Entity::find()
         .filter(Column::Login.eq(normalize_login(login)))
@@ -108,6 +113,10 @@ pub async fn find_by_login(db: &DatabaseConnection, login: &str) -> ApiResult<Op
 /// The `login IS NULL` predicate is what makes this the *master* lookup. Game
 /// accounts carry their master's address, so without it a sub-account row could
 /// be returned here and authenticated against.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn find_master_by_email(
     db: &DatabaseConnection,
     email: &str,
@@ -126,6 +135,10 @@ pub async fn find_master_by_email(
 /// check-then-insert, so two concurrent registrations for one address cannot
 /// both succeed. (MariaDB cannot express that index — see the note in its
 /// `accounts.sql`; the dashboard only runs on SQLite today.)
+///
+/// # Errors
+///
+/// `EmailTaken` when the address has an account; else when the database query fails.
 pub async fn create_master(
     db: &DatabaseConnection,
     email: &str,
@@ -170,6 +183,11 @@ pub async fn create_master(
 /// insert share one transaction that no other create for the same master can
 /// interleave with — otherwise two concurrent requests could both read
 /// `max - 1` and both insert.
+///
+/// # Errors
+///
+/// `LoginTaken` when the login exists, `TooManyGameAccounts` when the master has
+/// `max_per_master`; else when the database query fails.
 pub async fn create_game_account(
     db: &DatabaseConnection,
     master_email: &str,
@@ -271,7 +289,7 @@ async fn create_game_account_sqlite(
     .fetch_one(&mut *tx)
     .await?;
 
-    if existing as usize >= max_per_master {
+    if existing.to_usize() >= max_per_master {
         return Err(ApiError::TooManyGameAccounts(max_per_master));
     }
 
@@ -301,6 +319,10 @@ async fn create_game_account_sqlite(
 }
 
 /// Every game account belonging to a master address.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn game_accounts_for_master(
     db: &DatabaseConnection,
     email: &str,
@@ -319,6 +341,10 @@ pub async fn game_accounts_for_master(
 /// Stores a master's new password in place of `old_hash`, the one the caller
 /// checked the password or the reset link against. Returns whether it did:
 /// hashing takes a while, and a password set in the meantime must not be undone.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn replace_master_password(
     db: &DatabaseConnection,
     email: &str,
@@ -337,6 +363,10 @@ pub async fn replace_master_password(
 
 /// Changes a game account's password. Callers must first confirm the account
 /// belongs to the authenticated master — this helper does not check.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn set_game_account_password(
     db: &DatabaseConnection,
     login: &str,
@@ -359,6 +389,10 @@ pub async fn set_game_account_password(
 /// Written *only* by the verification-link handler. Registration now stores the
 /// address up front, so `is_verified` — not the mere presence of `email` — is
 /// what records that the address was proven (superseding DASHBOARD.md §5.4).
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn mark_verified(db: &DatabaseConnection, email: &str) -> ApiResult<()> {
     Entity::update_many()
         .col_expr(Column::IsVerified, 1.into())

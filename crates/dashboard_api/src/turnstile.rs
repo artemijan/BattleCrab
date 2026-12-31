@@ -102,6 +102,10 @@ impl TurnstileVerifier {
     /// Ok(()) when the verifier is disabled or the token verifies.
     /// `remote_ip` is forwarded as `remoteip` so Cloudflare can cross-check
     /// the token against the visitor it was issued to.
+    ///
+    /// # Errors
+    ///
+    /// When the token is missing or refused, or Cloudflare cannot be asked.
     pub async fn verify(
         &self,
         token: Option<&str>,
@@ -142,13 +146,13 @@ impl TurnstileVerifier {
             CaptchaError::Unavailable
         })?;
 
-        evaluate(body)
+        evaluate(&body)
     }
 }
 
 /// Classifies a parsed siteverify answer. Pure so the mapping is testable
 /// without a server.
-fn evaluate(resp: SiteverifyResponse) -> Result<(), CaptchaError> {
+fn evaluate(resp: &SiteverifyResponse) -> Result<(), CaptchaError> {
     if resp.success {
         return Ok(());
     }
@@ -187,14 +191,14 @@ mod tests {
 
     #[test]
     fn only_a_successful_answer_passes_whichever_side_erred() {
-        assert!(evaluate(resp(true, &[])).is_ok());
+        assert!(evaluate(&resp(true, &[])).is_ok());
         // No codes at all still fails: success:false is the verdict.
         for codes in [
             &["invalid-input-response"][..],
             &["invalid-input-secret"],
             &[],
         ] {
-            let result = evaluate(resp(false, codes));
+            let result = evaluate(&resp(false, codes));
             assert!(
                 matches!(result, Err(CaptchaError::Rejected)),
                 "{codes:?}: {result:?}"

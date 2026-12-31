@@ -33,19 +33,7 @@ fn auth_then_load_reaches_lobby_with_char_list() {
     ));
 
     // DB returns the list → InLobby + CharSelectionInfo (opcode 0x09).
-    on_characters_loaded(
-        &mut world,
-        1,
-        "bob".to_string(),
-        vec![dummy_char(0x1000_0000, "Hero")],
-        true,
-    );
-    assert!(matches!(
-        world.clients.get(&1),
-        Some(ClientSession::InLobby(_))
-    ));
-    let sel = out_rx.try_recv().unwrap();
-    assert_eq!(sel[0], server_packets::opcodes::CHARACTER_SELECTION_INFO);
+    assert_list_opens_lobby(&mut world, &mut out_rx, dummy_char(0x1000_0000, "Hero"));
 }
 
 #[test]
@@ -256,7 +244,7 @@ pub(super) fn restarted(listed: CharData) -> (World, UnboundedReceiver<bytes::By
     let (mut world, ..) = test_world();
     let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     handle_request_restart(&mut world, 1);
-    on_characters_loaded(&mut world, 1, "bob".into(), vec![listed], true);
+    on_characters_loaded(&mut world, 1, "bob", vec![listed], true);
     drain(&mut out_rx); // RestartResponse + CharSelectionInfo
     (world, out_rx)
 }
@@ -344,7 +332,7 @@ fn a_save_carries_the_online_flag_and_the_time_played() {
         match db_rx.try_recv() {
             Ok(db::DbCommand::StorePlayer { save }) => break *save,
             Ok(_) => {}
-            Err(_) => panic!("no StorePlayer on leaving"),
+            Err(e) => panic!("no StorePlayer on leaving: {e:?}"),
         }
     };
     assert_eq!(save.base.online, 0);
@@ -558,7 +546,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
         server_packets::char_delete_fail(1)
     );
     assert_reloads_from_slot_0(&world, &mut db_rx);
-    on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
+    on_characters_loaded(&mut world, 1, "bob", chars.clone(), true);
     let list = out_rx.try_recv().unwrap();
     let play_ok1 = match world.clients.get(&1) {
         Some(ClientSession::InLobby(s)) => s.play_ok1(),
@@ -590,7 +578,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
     handle_character_restore(&mut world, 1, &int_body(5));
     assert_reloads_from_slot_0(&world, &mut db_rx);
     // A real restore asks for the list with the first slot highlighted too.
-    on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
+    on_characters_loaded(&mut world, 1, "bob", chars.clone(), true);
     handle_character_restore(&mut world, 1, &int_body(1));
     assert!(matches!(
         db_rx.try_recv().unwrap(),
@@ -784,8 +772,9 @@ fn the_creation_screen_is_offered_the_allowed_races_only() {
         assert_eq!(packet[0], server_packets::opcodes::NEW_CHARACTER_SUCCESS);
         let int = |at: usize| i32::from_le_bytes(packet[at..at + 4].try_into().unwrap());
         // Per template: race, class, then six stats of three numbers and a 99.
-        let entry = (packet.len() - 5) / int(1) as usize;
-        (0..int(1) as usize)
+        let count = usize::try_from(int(1)).unwrap();
+        let entry = (packet.len() - 5) / count;
+        (0..count)
             .map(|i| (int(5 + i * entry), int(9 + i * entry)))
             .collect()
     };
@@ -914,11 +903,11 @@ async fn character_create_inserts_into_real_schema() {
     // this test asserts on. A create that never answers still fails via the
     // recv timeout.
     let next_event = || loop {
-        match db_event_rx.recv_timeout(Duration::from_secs(5)).unwrap() {
-            crate::game_loop::channel::GameEvent::Db(
-                e @ (DbEvent::CharacterCreated { .. } | DbEvent::CharactersLoaded { .. }),
-            ) => return e,
-            _ => continue,
+        if let crate::game_loop::channel::GameEvent::Db(
+            e @ (DbEvent::CharacterCreated { .. } | DbEvent::CharactersLoaded { .. }),
+        ) = db_event_rx.recv_timeout(Duration::from_secs(5)).unwrap()
+        {
+            return e;
         }
     };
     // The DB thread sends the reloaded list, then reports the insert.
@@ -948,5 +937,5 @@ async fn character_create_inserts_into_real_schema() {
         .await
         .unwrap()
         .ok();
-    test_db.remove().await;
+    test_db.remove();
 }

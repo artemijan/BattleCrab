@@ -377,8 +377,8 @@ pub(super) fn send_post_body(
 }
 
 /// `RequestSendPost` from client 1.
-fn send_post(world: &mut World, body: Vec<u8>) {
-    send_ex(world, 1, cp::ex_opcodes::REQUEST_SEND_POST, &body);
+fn send_post(world: &mut World, body: &[u8]) {
+    send_ex(world, 1, cp::ex_opcodes::REQUEST_SEND_POST, body);
 }
 
 fn give_adena(world: &mut World, oid: i32, count: i64) {
@@ -387,7 +387,7 @@ fn give_adena(world: &mut World, oid: i32, count: i64) {
 
 /// 3001 sends `body`; the one mail that is then in 3002's inbox.
 #[track_caller]
-fn the_mail_sent(world: &mut World, body: Vec<u8>) -> Message {
+fn the_mail_sent(world: &mut World, body: &[u8]) -> Message {
     send_post(world, body);
     let inbox = world.mail.inbox(3002);
     assert_eq!(inbox.len(), 1, "the message goes");
@@ -403,7 +403,7 @@ fn sending_a_mail_charges_the_flat_fee_and_reaches_the_recipient() {
 
     send_post(
         &mut world,
-        send_post_body("P3002", false, "hi", "there", &[], 0),
+        &send_post_body("P3002", false, "hi", "there", &[], 0),
     );
 
     assert_eq!(adena_of(&world, 3001), 10_000 - 100, "flat 100 adena fee");
@@ -438,7 +438,7 @@ fn each_attachment_slot_adds_a_thousand_adena_to_the_fee() {
 
     send_post(
         &mut world,
-        send_post_body("P3002", false, "gift", "", &[(potion_oid, 2)], 0),
+        &send_post_body("P3002", false, "gift", "", &[(potion_oid, 2)], 0),
     );
 
     assert_eq!(
@@ -575,7 +575,7 @@ fn a_refused_mail_is_not_sent_nor_charged() {
         drain(&mut a_rx);
 
         let body = send_post_body(case.to, case.cod, "hi", "there", items, case.price);
-        send_post(&mut world, body);
+        send_post(&mut world, &body);
 
         assert!(world.mail.messages.is_empty(), "{label}: sent");
         assert_eq!(adena_of(&world, 3001), case.adena, "{label}: charged");
@@ -598,7 +598,7 @@ fn an_access_level_without_transactions_cannot_send() {
         });
     world.player_mut(3001).access_level = 30;
     drain(&mut a_rx);
-    send_post(&mut world, send_post_body("P3002", false, "x", "", &[], 0));
+    send_post(&mut world, &send_post_body("P3002", false, "x", "", &[], 0));
     assert!(world.mail.inbox(3002).is_empty());
     assert_eq!(
         texts(&drain(&mut a_rx)),
@@ -616,7 +616,7 @@ fn mail_can_be_addressed_to_an_offline_character() {
 
     send_post(
         &mut world,
-        send_post_body("ghost", false, "knock", "", &[], 0),
+        &send_post_body("ghost", false, "knock", "", &[], 0),
     );
     assert_eq!(
         world.mail.inbox(4242).len(),
@@ -635,7 +635,7 @@ fn attachments_off_still_delivers_the_message_without_them() {
     drain(&mut a_rx);
 
     let body = send_post_body("P3002", true, "hi", "", &[(adena_oid, 500)], 500);
-    let mail = the_mail_sent(&mut world, body);
+    let mail = the_mail_sent(&mut world, &body);
     assert!(!mail.has_attachments);
     assert_eq!(mail.req_adena, 0, "the payment request is stripped too");
     assert_eq!(adena_of(&world, 3001), 10_000 - 100, "no per-slot fee");
@@ -1199,7 +1199,10 @@ fn sending_a_mail_arms_its_expiry_timer() {
     give_adena(&mut world, 3001, 10_000);
     drain(&mut a_rx);
 
-    send_post(&mut world, send_post_body("P3002", false, "hi", "", &[], 0));
+    send_post(
+        &mut world,
+        &send_post_body("P3002", false, "hi", "", &[], 0),
+    );
     let msg_id = world.mail.inbox(3002)[0].id;
     let timers = expiry_timers(&world, msg_id);
     assert_eq!(timers.len(), 1, "one timer");
@@ -1358,7 +1361,7 @@ fn a_malformed_attachment_list_still_sends_the_mail_bare() {
     // An item line with count 0: Java stops the read, keeps the mail and
     // never reads the payment request.
     let body = send_post_body("P3002", false, "bare", "", &[(sword, 0)], 500);
-    let mail = the_mail_sent(&mut world, body);
+    let mail = the_mail_sent(&mut world, &body);
     assert!(!mail.has_attachments);
     assert_eq!(mail.req_adena, 0);
     assert_eq!(adena_of(&world, 3001), 10_000 - 100);
@@ -1374,7 +1377,7 @@ fn a_tradable_quest_item_can_be_attached() {
     let relic = inventory::add_inventory_item(&mut world, 3001, RELIC, 1).unwrap()[0];
     drain(&mut a_rx);
     let body = send_post_body("P3002", false, "x", "", &[(relic, 1)], 0);
-    assert!(the_mail_sent(&mut world, body).has_attachments);
+    assert!(the_mail_sent(&mut world, &body).has_attachments);
 }
 
 #[test]
@@ -1389,16 +1392,16 @@ fn the_mail_flood_window_counts_only_mail_that_passed_its_checks() {
     );
     drain(&mut a_rx);
     // Refused before the flood check: mailing yourself.
-    send_post(&mut world, send_post_body("P3001", false, "x", "", &[], 0));
+    send_post(&mut world, &send_post_body("P3001", false, "x", "", &[], 0));
     send_post(
         &mut world,
-        send_post_body("P3002", false, "first", "", &[], 0),
+        &send_post_body("P3002", false, "first", "", &[], 0),
     );
     assert_eq!(world.mail.inbox(3002).len(), 1);
     drain(&mut a_rx);
     send_post(
         &mut world,
-        send_post_body("P3002", false, "second", "", &[], 0),
+        &send_post_body("P3002", false, "second", "", &[], 0),
     );
     assert_eq!(world.mail.inbox(3002).len(), 1);
     assert!(has_sm(

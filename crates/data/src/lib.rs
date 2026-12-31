@@ -232,6 +232,10 @@ impl Default for CombatCaps {
 /// production overwrites them from the parsed config at boot (`main.rs`),
 /// tests keep the defaults.
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per GM key of the .ini files"
+)]
 pub struct GmSettings {
     pub hero_aura: bool,
     pub startup_builder_hide: bool,
@@ -415,6 +419,10 @@ pub struct GameData {
 /// `data::dist`'s snapshot macro needs a one-argument `load_from`, so the
 /// cached snapshot is always the shipped configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per loader switch of the .ini files"
+)]
 pub struct DataOptions {
     /// `MaximumPlayerLevel` **as Java stores it** (the ini value + 1) — the
     /// ceiling `ExperienceData` clamps its own `maxLevel + 1` to, and stops

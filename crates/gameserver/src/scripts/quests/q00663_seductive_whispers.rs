@@ -92,7 +92,7 @@ fn random_card(ctx: &QuestCtx, player: Option<Card>, npc: Option<Card>) -> Card 
         .map(Card)
         .filter(|&c| Some(c) != player && Some(c) != npc)
         .collect();
-    left[ctx.roll(left.len() as i32) as usize]
+    *ctx.pick(&left)
 }
 
 /// `isWinner`.
@@ -127,11 +127,11 @@ fn give_rewards(ctx: &mut QuestCtx, wins: i32) {
         3 => (110_000, vec![(955, 1)]),
         4 => (199_000, vec![(951, 1)]),
         5 => {
-            let recipe = RECIPES_B_GRADE[ctx.roll(RECIPES_B_GRADE.len() as i32) as usize];
+            let recipe = *ctx.pick(&RECIPES_B_GRADE);
             (388_000, vec![(recipe, 1)])
         }
         6 => {
-            let part = PART_B_GRADE[ctx.roll(PART_B_GRADE.len() as i32) as usize];
+            let part = *ctx.pick(&PART_B_GRADE);
             (675_000, vec![(part, 1)])
         }
         7 => (1_284_000, vec![(947, 2), (948, 2)]),

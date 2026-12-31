@@ -96,12 +96,12 @@ fn enter_as(world: &mut World, db_rx: &mut db::CmdRx, listed: &CharData) {
 fn items_traded_away_do_not_come_back_through_a_reconnect() {
     let (mut world, mut db_rx, listed, _rx) = two_players();
     let crystal = item_oid(&world, OWNER, CRYSTAL);
-    on_packet(&mut world, 1, one_int(cop::TRADE_REQUEST, OTHER));
-    on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
+    on_packet(&mut world, 1, &one_int(cop::TRADE_REQUEST, OTHER));
+    on_packet(&mut world, 2, &one_int(cop::ANSWER_TRADE_REQUEST, 1));
     let add = packet_body(&[&cop::ADD_TRADE_ITEM, &0, &crystal, &10i64]);
-    on_packet(&mut world, 1, add);
-    on_packet(&mut world, 1, one_int(cop::TRADE_DONE, 1));
-    on_packet(&mut world, 2, one_int(cop::TRADE_DONE, 1));
+    on_packet(&mut world, 1, &add);
+    on_packet(&mut world, 1, &one_int(cop::TRADE_DONE, 1));
+    on_packet(&mut world, 2, &one_int(cop::TRADE_DONE, 1));
     assert_eq!(item_count(&world, OTHER, CRYSTAL), 10, "traded");
 
     world
@@ -162,7 +162,7 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
         let sold = if same_account { 4 } else { 10 };
         let _out = at_lobby(&mut world, 3, vec![]);
         if !same_account {
-            on_characters_loaded(&mut world, 3, "bob".into(), vec![listed.clone()], true);
+            on_characters_loaded(&mut world, 3, "bob", vec![listed.clone()], true);
             assert!(world.offline_traders.contains_key(&OWNER), "left alone");
         }
         let mut w = PacketWriter::new();
@@ -172,10 +172,10 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
         w.write_i32(crystal);
         w.write_i64(sold);
         w.write_i64(100);
-        on_packet(&mut world, 2, w.into_bytes());
+        on_packet(&mut world, 2, &w.into_bytes());
         assert_eq!(item_count(&world, OTHER, CRYSTAL), sold, "sold");
         if same_account {
-            on_characters_loaded(&mut world, 3, "bob".into(), vec![listed.clone()], true);
+            on_characters_loaded(&mut world, 3, "bob", vec![listed.clone()], true);
         }
         assert!(!world.objects.has_component::<Player>(&OWNER), "shop gone");
 
@@ -206,7 +206,7 @@ fn only_its_own_answer_resumes_a_select() {
     assert_eq!(reads, 1);
 
     // The late list has lost the first character: 556 is at slot 0 now.
-    on_characters_loaded(&mut world, 1, "bob".into(), chars[1..].to_vec(), true);
+    on_characters_loaded(&mut world, 1, "bob", chars[1..].to_vec(), true);
     assert!(is_pending(&world, 1));
     assert_eq!(drain(&mut out)[0][0], opcodes::CHARACTER_SELECTION_INFO);
 
@@ -249,7 +249,7 @@ fn a_failed_read_goes_back_to_the_list() {
             cmds[0],
             db::DbCommand::LoadCharacters { client_id: 1, .. }
         ));
-        on_characters_loaded(&mut world, 1, "bob".into(), vec![], true);
+        on_characters_loaded(&mut world, 1, "bob", vec![], true);
         let pkts = drain(&mut out);
         assert_eq!(pkts.len(), 1);
         assert_eq!(pkts[0][0], opcodes::CHARACTER_SELECTION_INFO);

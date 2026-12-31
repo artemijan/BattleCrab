@@ -361,13 +361,13 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
     else {
         return;
     };
-    inventory::send_inventory_update(world, player, vec![mineral_change]);
+    inventory::send_inventory_update(world, player, &[mineral_change]);
     let Some(fee_change) =
         inventory::remove_inventory_item_change(world, player, gemstone.object_id, fee_count)
     else {
         return;
     };
-    inventory::send_inventory_update(world, player, vec![fee_change]);
+    inventory::send_inventory_update(world, player, &[fee_change]);
 
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.set_augmentation(target_obj, mineral.item_id, option1, option2);
@@ -381,7 +381,7 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         updated.push(target_obj);
     }
     let changes = inventory::modified_changes(world, player, &updated);
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
     crate::game_loop::quests::notify_item_improved(world, client_id, player, target.item_id);
 }
 
@@ -467,5 +467,5 @@ pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8
         updated.push(target_obj);
     }
     let changes: Vec<ItemChange> = inventory::modified_changes(world, player, &updated);
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
 }

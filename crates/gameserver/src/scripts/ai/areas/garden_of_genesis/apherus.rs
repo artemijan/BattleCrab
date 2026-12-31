@@ -137,7 +137,7 @@ impl QuestScript for Apherus {
         }
         let (x, y, z) = pos_of(ctx.world, player)?;
         for _ in 0..4 {
-            let guard = GUARDS[ctx.roll(3) as usize];
+            let guard = *ctx.pick(&GUARDS);
             let (dx, dy) = (ctx.roll(21) + 10, ctx.roll(21) + 10);
             if let Some(guard) = ctx.add_spawn(guard, (x + dx, y + dy, z, 0), false, 600_000, 0) {
                 ctx.npc_set_running(guard);

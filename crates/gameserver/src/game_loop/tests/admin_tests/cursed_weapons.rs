@@ -278,14 +278,14 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
 #[test]
 fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     use model::components::space::Position;
+    const HOLDER: i32 = 9102;
+    const GROUND_ITEM: i32 = 9103;
     let (mut world, _db_rx) = cursed_weapon_world(CursedWeaponData::load_from(data::DIST_GAME));
     let item_id = world.cursed_weapons[0].item_id;
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 9101, 100);
     // Both anchors must be *registered* objects — components attached to an
     // unknown object id are silently dropped by the store.
-    const HOLDER: i32 = 9102;
-    const GROUND_ITEM: i32 = 9103;
     let _holder_rx = ingame_player_access(&mut world, 2, HOLDER, 0);
     let _item_rx = ingame_player_access(&mut world, 3, GROUND_ITEM, 0);
     // The holder is flagged but has NO position — the case that must fall through.

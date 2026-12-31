@@ -11,6 +11,7 @@ use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 
@@ -125,7 +126,7 @@ fn until_announce(now_ms: i64) -> u64 {
     if into_hour / 60_000 >= fs::ENTRY_MINUTE {
         at += 3_600_000;
     }
-    (at - into_hour) as u64
+    (at - into_hour).to_u64()
 }
 
 /// The constructor's `startQuestTimer("ANNOUNCE", …)`: at five to every hour
@@ -425,7 +426,7 @@ pub(crate) fn handle_victim_flee(world: &mut crate::game_loop::world::World, npc
     if away < 600.0 {
         ai::move_npc_to(world, npc_oid, home.0 + dx, home.1 + dy, pos.z);
     }
-    let msg = VICTIM_MSG[world.roll(3) as usize];
+    let msg = *world.pick(&VICTIM_MSG);
     if let Some(npc_id) = npc_id_of(world, npc_oid) {
         let pkt = network::server_packets::npc_say(npc_oid, npc_id, msg);
         if let Some(region) = region_cell_of(world, npc_oid) {

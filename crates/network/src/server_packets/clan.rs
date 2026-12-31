@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, Str, U8},
     Opcode, PacketWriter,
 };
+use commons::unsigned::ToUnsigned;
 use data::model::clan_entry::PledgeRecruitInfo;
 
 /// Java `Clan.getCastleId`/`getHideoutId`/`getRank`/`isAtWar` — what the
@@ -84,7 +85,7 @@ pub fn ex_pledge_item_list(
         w.write_u8(if clan_level < p.clan_level { 0 } else { 2 });
         w.write_i64(p.adena);
         w.write_i32(p.fame);
-        w.write_u8(p.clan_level as u8);
+        w.write_u8(p.clan_level.cast_unsigned() as u8);
         w.write_u8(0); // required mastery
         w.write_i64(0); // activation price: adena
         w.write_i32(0); // activation price: reputation
@@ -118,7 +119,7 @@ pub fn ex_pledge_contribution_info(score: i32, total: i32, claims: i32) -> Vec<u
     w.write_i32(score);
     w.write_i32(total);
     let (reputation, fame) = if claims < 4 {
-        let i = claims.max(0) as usize;
+        let i = claims.to_usize();
         (CONTRIBUTION_REPUTATION_TIERS[i], CONTRIBUTION_FAME_TIERS[i])
     } else {
         (15_000 * claims, 10_600 + (claims - 4) * 200)

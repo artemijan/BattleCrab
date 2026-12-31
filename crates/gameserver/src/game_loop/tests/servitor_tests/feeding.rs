@@ -49,10 +49,10 @@ fn the_feed_tick_burns_food_and_a_hungry_pet_eats() {
     );
 }
 
-/// `Pet.FeedTask` at an empty bar, which floors at zero (`fed > consume ? fed
-/// - consume : 0`). On a roll of 30 and up the pet stays, says it is
-/// unresponsive, and does **not** eat the food in its bag: Java returns
-/// before the auto-feed. Under 30 it leaves (`unSummon`).
+/// `Pet.FeedTask` at an empty bar, which floors at zero
+/// (`fed > consume ? fed - consume : 0`). On a roll of 30 and up the pet
+/// stays, says it is unresponsive, and does **not** eat the food in its bag:
+/// Java returns before the auto-feed. Under 30 it leaves (`unSummon`).
 #[test]
 fn a_starving_pet_stays_unfed_or_leaves_on_a_roll_under_30() {
     use server_packets::sm_ids;

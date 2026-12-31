@@ -27,6 +27,10 @@ impl<'a> PacketReader<'a> {
         Some(slice)
     }
 
+    fn take_array<const N: usize>(&mut self) -> Option<[u8; N]> {
+        self.take(N)?.try_into().ok()
+    }
+
     /// The next field, or the next few as a tuple: `None` when the packet ends
     /// before the last of them.
     pub fn read<T: ReadField>(&mut self) -> Option<T> {
@@ -46,23 +50,19 @@ impl<'a> PacketReader<'a> {
     }
 
     pub fn read_i16(&mut self) -> Option<i16> {
-        self.take(2)
-            .map(|s| i16::from_le_bytes(s.try_into().unwrap()))
+        self.take_array().map(i16::from_le_bytes)
     }
 
     pub fn read_i32(&mut self) -> Option<i32> {
-        self.take(4)
-            .map(|s| i32::from_le_bytes(s.try_into().unwrap()))
+        self.take_array().map(i32::from_le_bytes)
     }
 
     pub fn read_i64(&mut self) -> Option<i64> {
-        self.take(8)
-            .map(|s| i64::from_le_bytes(s.try_into().unwrap()))
+        self.take_array().map(i64::from_le_bytes)
     }
 
     pub fn read_f64(&mut self) -> Option<f64> {
-        self.take(8)
-            .map(|s| f64::from_le_bytes(s.try_into().unwrap()))
+        self.take_array().map(f64::from_le_bytes)
     }
 
     pub fn read_bytes(&mut self, n: usize) -> Option<&'a [u8]> {
@@ -73,7 +73,7 @@ impl<'a> PacketReader<'a> {
     pub fn read_string(&mut self) -> Option<String> {
         let mut units = Vec::new();
         loop {
-            let unit = u16::from_le_bytes(self.take(2)?.try_into().unwrap());
+            let unit = u16::from_le_bytes(self.take_array()?);
             if unit == 0 {
                 break;
             }

@@ -35,7 +35,7 @@ fn a_spoiled_or_seeded_corpse_lasts_longer_by_the_configured_extension() {
         // 10 ticks per second.
         assert_eq!(
             world.comp::<Npc>(npc_oid).decay_at_tick,
-            seconds as u64 * 10,
+            u64::try_from(seconds).unwrap() * 10,
             "{label}"
         );
     }

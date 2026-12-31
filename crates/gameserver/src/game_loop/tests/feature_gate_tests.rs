@@ -56,7 +56,7 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
         on_packet(
             &mut world,
             1,
-            drop_packet_for(90_101, 10, pos.x, pos.y, pos.z),
+            &drop_packet_for(90_101, 10, pos.x, pos.y, pos.z),
         );
         let gone = world
             .objects

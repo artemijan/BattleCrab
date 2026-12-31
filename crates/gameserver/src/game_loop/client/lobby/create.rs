@@ -94,6 +94,8 @@ pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
 /// Port of `CharacterCreate.runImpl`: cheap validation on the game thread, then
 /// hand the insert (name-uniqueness + count) to the DB thread.
 pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &[u8]) {
+    use network::server_packets::char_create_fail as fail;
+
     if !matches!(
         world.clients.get(&client_id),
         Some(ClientSession::InLobby(_))
@@ -103,7 +105,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(pkt) = CharacterCreate::read(body) else {
         return;
     };
-    use network::server_packets::char_create_fail as fail;
     // Fail reasons: 16-chars=3, incorrect-name=4, creation-failed=0.
     // Java's `_name.length()` counts UTF-16 units.
     // `ForbiddenNames`: Java rejects a name *containing* any listed substring,
@@ -207,7 +208,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     } else {
         template
             .creation_points
-            .get(world.roll(template.creation_points.len() as i32) as usize)
+            .get(world.roll_index(template.creation_points.len()))
             .copied()
             .unwrap_or((0, 0, 0))
     };

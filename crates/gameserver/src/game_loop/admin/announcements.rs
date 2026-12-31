@@ -7,6 +7,7 @@ use crate::game_loop::community_board::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::upkeep::announcements::{self as table, Kind};
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use network::server_packets;
 use std::fmt::Write as _;
 
@@ -307,7 +308,8 @@ fn list(world: &mut World, client_id: u32, args: &[&str]) {
         .first()
         .map(|t| t.replace("page=", ""))
         .and_then(|t| numeric(Some(&t.as_str())))
-        .unwrap_or(0) as usize;
+        .unwrap_or(0)
+        .to_usize();
     let path = format!("{}data/html/admin/announces-list.htm", world.data.root);
     let Some(html) = crate::game_loop::helpers::read_htm_for_client(world, client_id, &path) else {
         return;

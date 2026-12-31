@@ -19,13 +19,13 @@ struct StepContext {
 /// is attacking a creature, its own otherwise. An NPC's or summon's target is
 /// its AI's (`NpcAi.target`), which a plain `moveTo` keeps.
 fn step_context(world: &crate::game_loop::world::World, id: i32) -> StepContext {
+    use data::model::components::combat::{Intent, TargetRef};
     let radius = |oid: i32| -> f64 {
         if let Some(door) = world.objects.get_component::<data::model::door::Door>(&oid) {
             return crate::game_loop::combat::door_collision_radius(world, door.door_id);
         }
         collision_radius(world, oid)
     };
-    use data::model::components::combat::{Intent, TargetRef};
     let attack_target = if world.objects.has_component::<data::model::Player>(&id) {
         let attacking = matches!(
             world.objects.get_component::<Intent>(&id),

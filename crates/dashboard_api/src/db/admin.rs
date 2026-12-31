@@ -176,6 +176,10 @@ impl SortDir {
 /// `query` matches the master's address *or* the login of any game account
 /// under it — "which master owns login X" is the single most common admin
 /// lookup, and making the one search box answer it beats a second endpoint.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn list_masters(
     db: &DatabaseConnection,
     query: &str,
@@ -228,6 +232,10 @@ pub async fn list_masters(
 /// The one master account at `email`, with the fields and counts of its row in
 /// [`list_masters`]. Not a search: that also matches longer addresses and game
 /// logins that contain this one.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn master_summary(
     db: &DatabaseConnection,
     email: &str,
@@ -274,6 +282,10 @@ async fn game_accounts(
 }
 
 /// Every game account under a master address, with the admin-only columns.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn game_accounts_for_master(
     db: &DatabaseConnection,
     email: &str,
@@ -293,6 +305,10 @@ pub async fn game_accounts_for_master(
 ///
 /// The master list cannot reach a row the login server auto-created with no
 /// email — this is the only way an admin finds those.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn search_game_accounts(
     db: &DatabaseConnection,
     query: &str,
@@ -323,6 +339,10 @@ pub async fn search_game_accounts(
 /// account above (or below a different admin than) itself. The player-facing
 /// `create_game_account` cap (`MaxGameAccounts`) deliberately does not apply —
 /// this is a privileged, logged path, not a farmable one.
+///
+/// # Errors
+///
+/// `LoginTaken` when the login exists; else when the database query fails.
 pub async fn create_gm_game_account(
     db: &DatabaseConnection,
     actor: &super::accounts::Account,
@@ -368,6 +388,11 @@ pub enum AccessLevelTarget<'a> {
 /// The `level <= 0` check lives here rather than only in the handler so that no
 /// future caller — however convinced it has validated — can turn this into a
 /// promotion primitive. See the module docs.
+///
+/// # Errors
+///
+/// `BadRequest` when `level` is above 0, `NotFound` when there is no such
+/// account; else when the database query fails.
 pub async fn set_access_level(
     db: &DatabaseConnection,
     target: AccessLevelTarget<'_>,

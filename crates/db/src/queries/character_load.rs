@@ -6,6 +6,7 @@ use super::super::EventTx;
 use super::account::{load_account_var, load_account_vars};
 use super::character_store::delete_char;
 use super::{load, load_or_empty};
+use commons::unsigned::ToUnsigned;
 use commons::util::now_millis;
 use data::model::char_data::CharData;
 use data::model::char_data::FriendInfo;
@@ -878,7 +879,7 @@ pub(super) async fn with_extras(
     {
         let slots = ensouls.entry(a.object_id).or_default();
         match (a.r#type, a.position) {
-            (1, p @ 0..=1) => slots.0[p as usize] = a.option_id,
+            (1, p @ 0..=1) => slots.0[p.to_usize()] = a.option_id,
             (2, 0) => slots.1 = a.option_id,
             _ => {}
         }

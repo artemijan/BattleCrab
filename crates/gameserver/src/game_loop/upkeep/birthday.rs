@@ -111,6 +111,8 @@ fn send_gift(world: &mut World, char_id: i32, name: &str, age: i32) -> bool {
 /// birthday gift." on the day itself, "There are $s1 days remaining until
 /// your birthday…" in the five days before it.
 pub(crate) fn on_enter_world(world: &World, object_id: i32) {
+    use network::server_packets::{self, SmParam, sm_ids};
+
     let Some(create_date) = world
         .objects
         .get_component::<data::model::Player>(&object_id)
@@ -119,7 +121,6 @@ pub(crate) fn on_enter_world(world: &World, object_id: i32) {
         return;
     };
     let today = world.now_millis().div_euclid(86_400_000);
-    use network::server_packets::{self, SmParam, sm_ids};
     match days_until_birthday(&create_date, today) {
         -1 => {}
         0 => crate::game_loop::helpers::send_sm_bare_to_player(

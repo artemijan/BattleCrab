@@ -75,6 +75,7 @@ impl QuestScript for Q10746SeeTheWorld {
         Some(event.to_string())
     }
 
+    #[expect(clippy::match_same_arms, reason = "each NPC's pages together")]
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
         let started = ctx.is_started();

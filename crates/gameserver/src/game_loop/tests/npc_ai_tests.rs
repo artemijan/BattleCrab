@@ -30,8 +30,8 @@ fn ai(world: &World, oid: i32) -> NpcAi {
 /// attacker as the target and thinks.
 #[test]
 fn a_blow_retargets_a_fighting_mob_whose_target_is_not_the_most_hated() {
-    let (mut world, _rx) = world_with_mob();
     const GONE: i32 = 777_777;
+    let (mut world, _rx) = world_with_mob();
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&MOB) {
         ai.intention = NpcIntention::Attack;
         ai.target = GONE;
@@ -274,8 +274,8 @@ fn an_npc_regenerates_on_its_own_phase() {
 /// timers, and `cancelQuestTimer` takes only the one asked for.
 #[test]
 fn quest_timers_are_keyed_by_npc_and_player() {
-    let (mut world, _rx) = world_with_mob();
     use crate::game_loop::quests::timers;
+    let (mut world, _rx) = world_with_mob();
     timers::start_quest_timer(&mut world, QUEST, "CHECK", 1000, MOB, PLAYER, false);
     timers::start_quest_timer(&mut world, QUEST, "CHECK", 1000, 0, PLAYER, false);
     assert!(world.quest_timers.has(QUEST, "CHECK", MOB, PLAYER));
@@ -295,8 +295,8 @@ fn quest_timers_are_keyed_by_npc_and_player() {
 /// re-arms when it fires; a player's timers stop at logout.
 #[test]
 fn player_less_and_repeating_quest_timers() {
-    let (mut world, _rx) = world_with_mob();
     use crate::game_loop::quests::timers;
+    let (mut world, _rx) = world_with_mob();
     timers::start_quest_timer(&mut world, QUEST, "despawn", 300_000, MOB, 0, false);
     assert!(world.quest_timers.has(QUEST, "despawn", MOB, 0));
 

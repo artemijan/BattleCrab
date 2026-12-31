@@ -8,6 +8,7 @@
 //! the game database, and this file must stay droppable on its own.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
@@ -88,10 +89,10 @@ pub fn column(name: &str) -> Option<&'static Column> {
 const SCHEMA_VERSION: i64 = 2;
 
 fn schema_v1() -> String {
-    let metric_cols: String = COLUMNS
-        .iter()
-        .map(|c| format!("  {} INTEGER,\n", c.name))
-        .collect();
+    let mut metric_cols = String::new();
+    for c in COLUMNS {
+        let _ = writeln!(metric_cols, "  {} INTEGER,", c.name);
+    }
     format!(
         "CREATE TABLE IF NOT EXISTS metric_sample (
   service     TEXT    NOT NULL,
@@ -131,6 +132,10 @@ impl MetricsDb {
     /// Opens (creating if needed) the file at `path` and brings its schema up
     /// to date. WAL plus `synchronous = NORMAL`: a crash can lose the last
     /// few samples, which for derived data is the right trade.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be opened or its schema cannot be updated.
     pub async fn open(path: &Path) -> Result<Self, sqlx::Error> {
         let options = SqliteConnectOptions::new()
             .filename(path)
@@ -147,6 +152,10 @@ impl MetricsDb {
 
     /// A private in-memory store — for tests. One connection, because each
     /// connection to `:memory:` is its own empty database.
+    ///
+    /// # Errors
+    ///
+    /// When the schema cannot be created.
     pub async fn in_memory() -> Result<Self, sqlx::Error> {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -210,6 +219,10 @@ impl MetricsDb {
     /// The newest stored sample for `service` — where a poller resumes, so a
     /// dashboard restart backfills from the server's ring instead of leaving
     /// a gap.
+    ///
+    /// # Errors
+    ///
+    /// When the database query fails.
     pub async fn last_ts(&self, service: &str) -> Result<Option<i64>, sqlx::Error> {
         let (ts,): (Option<i64>,) =
             sqlx::query_as("SELECT MAX(ts) FROM metric_sample WHERE service = ?")
@@ -221,6 +234,10 @@ impl MetricsDb {
 
     /// Stores one poll's samples in one transaction. `OR IGNORE`: a sample
     /// already stored (an overlapping re-poll) is not an error.
+    ///
+    /// # Errors
+    ///
+    /// When the database query fails.
     pub async fn insert_samples(&self, samples: &[WireSample]) -> Result<u64, sqlx::Error> {
         if samples.is_empty() {
             return Ok(0);
@@ -263,6 +280,10 @@ impl MetricsDb {
 
     /// Deletes everything stamped before `before_ms`. No `VACUUM`: the row
     /// count is steady, so freed pages are reused and the file plateaus.
+    ///
+    /// # Errors
+    ///
+    /// When the database query fails.
     pub async fn prune(&self, before_ms: i64) -> Result<u64, sqlx::Error> {
         Ok(sqlx::query("DELETE FROM metric_sample WHERE ts < ?")
             .bind(before_ms)
@@ -274,6 +295,14 @@ impl MetricsDb {
     /// `service`'s samples in `[from, to)`, folded into `bucket_ms` buckets
     /// aligned to the epoch. `metrics` must already be validated against
     /// [`COLUMNS`] — this builds SQL from their names.
+    ///
+    /// # Errors
+    ///
+    /// When the database query fails.
+    ///
+    /// # Panics
+    ///
+    /// Never: every metric it reads has its list by then.
     pub async fn series(
         &self,
         service: &str,
@@ -282,16 +311,14 @@ impl MetricsDb {
         bucket_ms: i64,
         metrics: &[&'static Column],
     ) -> Result<Buckets, sqlx::Error> {
-        let aggs: String = metrics
-            .iter()
-            .map(|c| {
-                let f = match c.agg {
-                    Agg::Sum => "SUM",
-                    Agg::Max => "MAX",
-                };
-                format!(", {f}({})", c.name)
-            })
-            .collect();
+        let mut aggs = String::new();
+        for c in metrics {
+            let f = match c.agg {
+                Agg::Sum => "SUM",
+                Agg::Max => "MAX",
+            };
+            let _ = write!(aggs, ", {f}({})", c.name);
+        }
         let sql = format!(
             "SELECT (ts / ?1) * ?1 AS bucket, COUNT(*), SUM(interval_ms){aggs} \
              FROM metric_sample WHERE service = ?2 AND ts >= ?3 AND ts < ?4 \
@@ -327,6 +354,10 @@ impl MetricsDb {
 
     /// The `extra` JSON of one stored row — for tests and for checking what a
     /// promoted column would have held.
+    ///
+    /// # Errors
+    ///
+    /// When the database query fails.
     pub async fn extra(&self, service: &str, ts: i64) -> Result<Option<String>, sqlx::Error> {
         let row: Option<(Option<String>,)> =
             sqlx::query_as("SELECT extra FROM metric_sample WHERE service = ? AND ts = ?")

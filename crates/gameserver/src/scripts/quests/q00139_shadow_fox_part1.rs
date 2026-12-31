@@ -52,6 +52,10 @@ impl QuestScript for Q00139ShadowFoxPart1 {
         &[FRAGMENT, CHEST]
     }
 
+    #[expect(
+        clippy::match_same_arms,
+        reason = "the page a low level is refused stands by its refusal"
+    )]
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         // J, fixed: Java acts on whichever NPC was last talked to; each page
         // is its NPC's here.

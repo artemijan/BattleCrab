@@ -19,6 +19,7 @@
 //! Wigoth's table, and show the empty-box pages when nothing came out.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use network::server_packets::quest_sounds;
 
 // NPCs
@@ -196,7 +197,7 @@ fn open_sealed_box(ctx: &mut QuestCtx) -> bool {
             ctx.give_items(ADENA, 10000);
             true
         }
-        kind => TREASURES[kind as usize - 1]
+        kind => TREASURES[kind.to_usize() - 1]
             .into_iter()
             .any(|treasure| try_treasure(ctx, treasure)),
     }

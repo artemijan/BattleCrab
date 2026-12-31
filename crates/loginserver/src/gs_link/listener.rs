@@ -14,6 +14,10 @@ use crate::net_flood::ConnectionFloodGuard;
 /// interface. Anyone who can reach this port can try to register as a game
 /// server, so it follows the rule of the internal channels: loopback or a
 /// private address, or the login server does not start. Java listens anywhere.
+///
+/// # Errors
+///
+/// When the address is a public one, with a text for the log.
 pub fn bind_host(configured: &str, port: u16) -> Result<&str, String> {
     let host = if configured == "*" {
         "0.0.0.0"

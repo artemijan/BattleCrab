@@ -103,7 +103,7 @@ impl<'a> NodeBuffer<'a> {
             geo,
             cfg,
             map_size,
-            grid: vec![0; (map_size * map_size) as usize],
+            grid: vec![0; (map_size * map_size).cast_unsigned() as usize],
             nodes: Vec::new(),
             base_x: 0,
             base_y: 0,
@@ -215,7 +215,7 @@ impl<'a> NodeBuffer<'a> {
         if ay < 0 || ay >= self.map_size {
             return None;
         }
-        let slot = (ax * self.map_size + ay) as usize;
+        let slot = (ax * self.map_size + ay).cast_unsigned() as usize;
         match self.grid[slot] {
             0 => {
                 let idx = self.nodes.len();
@@ -345,7 +345,7 @@ impl<'a> NodeBuffer<'a> {
 
     /// `PriorityQueue.remove(o)` → `removeAt(indexOf(o))`.
     fn remove(&mut self, node: usize) {
-        let i = self.nodes[node].heap_pos as usize;
+        let i = self.nodes[node].heap_pos.cast_unsigned() as usize;
         self.nodes[node].heap_pos = -1;
         let moved = self.open.pop().expect("node is in the open list");
         if i < self.open.len() {
@@ -398,7 +398,7 @@ impl<'a> NodeBuffer<'a> {
         let mut previous_direction = (i32::MIN, i32::MIN);
         let mut temp = target;
         while self.nodes[temp].parent != -1 {
-            let parent = self.nodes[temp].parent as usize;
+            let parent = self.nodes[temp].parent.cast_unsigned() as usize;
             // The step away from the parent — and, under the plain strategy,
             // the step away from the *grandparent* instead when those two hops
             // form one clean diagonal, which is how Java collapses a staircase
@@ -408,7 +408,7 @@ impl<'a> NodeBuffer<'a> {
                 self.nodes[temp].loc.geo_y - self.nodes[parent].loc.geo_y,
             );
             if !self.cfg.advanced_diagonal_strategy && self.nodes[parent].parent != -1 {
-                let grandparent = self.nodes[parent].parent as usize;
+                let grandparent = self.nodes[parent].parent.cast_unsigned() as usize;
                 let tmp_x = self.nodes[temp].loc.geo_x - self.nodes[grandparent].loc.geo_x;
                 let tmp_y = self.nodes[temp].loc.geo_y - self.nodes[grandparent].loc.geo_y;
                 if tmp_x.abs() == tmp_y.abs() {
@@ -559,18 +559,18 @@ mod tests {
             buf.offer(i);
             i
         }
-        let g = GeoEngine::empty();
+        let geo = GeoEngine::empty();
         let cfg = PathConfig::default();
-        let mut buf = NodeBuffer::new(&g, &cfg, 16);
-        let a = open(&mut buf, 0, 5.0, 1.0);
-        let b = open(&mut buf, 1, 3.0, 2.0);
-        let c = open(&mut buf, 2, 3.0, 1.0);
-        let d = open(&mut buf, 3, 4.0, 0.0);
-        buf.nodes[d].f = 1.0;
-        buf.remove(d);
-        buf.offer(d);
+        let mut buf = NodeBuffer::new(&geo, &cfg, 16);
+        let last = open(&mut buf, 0, 5.0, 1.0);
+        let third = open(&mut buf, 1, 3.0, 2.0);
+        let second = open(&mut buf, 2, 3.0, 1.0);
+        let first = open(&mut buf, 3, 4.0, 0.0);
+        buf.nodes[first].f = 1.0;
+        buf.remove(first);
+        buf.offer(first);
         let order: Vec<usize> = std::iter::from_fn(|| buf.poll()).collect();
-        assert_eq!(order, vec![d, c, b, a]);
+        assert_eq!(order, vec![first, second, third, last]);
         assert!(buf.nodes.iter().all(|n| n.heap_pos == -1));
     }
 

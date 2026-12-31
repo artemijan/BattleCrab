@@ -18,6 +18,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::npc::bosses::common::players_in_lair_oids;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
+use commons::unsigned::ToUnsigned;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
@@ -311,12 +312,12 @@ fn choose_skill(world: &mut World, valakas_oid: i32) -> i32 {
     }
     // Surrounded (≥20 players within 1200) → a mass spell.
     if players_within(world, valakas_oid, SURROUND_RANGE) >= SURROUND_COUNT {
-        return AOE_SKILLS[world.roll(AOE_SKILLS.len() as i32) as usize];
+        return *world.pick(&AOE_SKILLS);
     }
     if hp_percent > 50 {
-        REGULAR_SKILLS[world.roll(REGULAR_SKILLS.len() as i32) as usize]
+        *world.pick(&REGULAR_SKILLS)
     } else {
-        LOWHP_SKILLS[world.roll(LOWHP_SKILLS.len() as i32) as usize]
+        *world.pick(&LOWHP_SKILLS)
     }
 }
 
@@ -352,7 +353,7 @@ fn random_target(world: &mut World, valakas_oid: i32) -> i32 {
     if alive.is_empty() {
         return 0;
     }
-    alive[world.roll(alive.len() as i32) as usize]
+    *world.pick(&alive)
 }
 
 /// `npc.isInSurroundingRegion(target)`: the target stands in his region cell
@@ -760,7 +761,7 @@ pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static
     // during WAITING must not re-arm it (Java only arms on `status == 0`).
     if crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) == Some(DORMANT) {
         crate::game_loop::npc::bosses::grand_boss::set_status(world, VALAKAS, WAITING);
-        let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1) as u64 * 60;
+        let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1).to_u64() * 60;
         world.scheduler.schedule(
             world.tick + wait_secs * TICKS_PER_SECOND,
             ScheduledTask::ValakasBeginning,
@@ -792,7 +793,7 @@ pub(crate) fn on_spawned_from_record(
         world.valakas_entry_count = 0;
     }
     if !fresh && status == WAITING {
-        let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1) as u64 * 60;
+        let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1).to_u64() * 60;
         world.scheduler.schedule(
             world.tick + wait_secs * TICKS_PER_SECOND,
             ScheduledTask::ValakasBeginning,

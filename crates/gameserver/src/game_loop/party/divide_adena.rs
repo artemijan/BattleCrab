@@ -213,7 +213,7 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
         {
             world.unsaved_moves.link(player, t);
             let changes = inventory::added_changes(world, t, &added);
-            inventory::send_inventory_update(world, t, changes);
+            inventory::send_inventory_update(world, t, &changes);
         }
         if let Some(client) = client_for_player(world, t) {
             send_to_client(

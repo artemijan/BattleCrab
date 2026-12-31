@@ -27,7 +27,7 @@ pub struct Q00460PreciousResearchMaterial;
 impl Q00460PreciousResearchMaterial {
     /// Filaur's talk test: cond 2 and the twenty fragments. Java's button
     /// tests nothing (F230); it is held to the same.
-    fn ready(&self, ctx: &mut QuestCtx) -> bool {
+    fn ready(ctx: &mut QuestCtx) -> bool {
         ctx.is_cond(2) && ctx.quest_items_count(TEREDOR_EGG_FRAGMENT) >= FRAGMENTS
     }
 }
@@ -60,7 +60,7 @@ impl QuestScript for Q00460PreciousResearchMaterial {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event != "30535-02.html" || !self.ready(ctx) {
+        if event != "30535-02.html" || !Self::ready(ctx) {
             return None;
         }
         ctx.give_items(PROOF_OF_FIDELITY, 3);
@@ -71,7 +71,7 @@ impl QuestScript for Q00460PreciousResearchMaterial {
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
         if ctx.npc_id == FILAUR {
-            return Some(if self.ready(ctx) {
+            return Some(if Self::ready(ctx) {
                 "30535-01.html".to_string()
             } else {
                 ctx.no_quest_html()

@@ -88,7 +88,7 @@ impl QuestScript for Q00458PerfectForm {
             }
             "32768-17.html" if ctx.is_cond(2) => {
                 let in_a_row = ctx.get_int("overhitsConsecutive");
-                let pick = ctx.roll(ICARUS_WEAPON_PIECES.len() as i32) as usize;
+                let pick = ctx.world.roll_index(ICARUS_WEAPON_PIECES.len());
                 if in_a_row >= 20 {
                     ctx.reward_items(ICARUS_WEAPON_RECIPES[pick], 1);
                 } else if in_a_row >= 7 {

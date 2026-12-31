@@ -11,6 +11,7 @@ use crate::model::skill::{AffectType, BasicProperty, NextAction, PercentType, Sk
 use crate::model::stats::Element;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 
 mod conditions;
 mod effects;
@@ -21,13 +22,12 @@ fn params_xml(params: &str) -> String {
     if params.starts_with('<') {
         return params.to_string();
     }
-    params
-        .split_whitespace()
-        .map(|p| {
-            let (key, value) = p.split_once('=').expect("key=value");
-            format!("<{key}>{value}</{key}>")
-        })
-        .collect()
+    let mut xml = String::new();
+    for param in params.split_whitespace() {
+        let (key, value) = param.split_once('=').expect("key=value");
+        let _ = write!(xml, "<{key}>{value}</{key}>");
+    }
+    xml
 }
 
 /// `<tag name="…">` around its [`params_xml`]; self-closing without any.
@@ -88,7 +88,7 @@ fn skill_fields_load_over_javas_defaults() {
         ..Skill::default()
     };
     #[rustfmt::skip]
-    let rows = [
+    let rows = vec![
         ("", plain()),
         ("castRange=600 effectRange=1100", Skill { cast_range: 600, effect_range: 1100, ..plain() }),
         ("hitTime=4000 coolTime=500 hitCancelTime=0.5", Skill { hit_time: 4000, cool_time: 500, hit_cancel_time: 0.5, ..plain() }),
@@ -342,13 +342,13 @@ fn parses_wind_strike_shaped_skill() {
     assert_eq!(l1.mp_consume, 7);
     assert_eq!(l1.mp_initial_consume, 2);
     assert!(
-        matches!(l1.effects.as_slice(), [SkillEffect::MagicalDamage { power, .. }] if *power == 12.0)
+        matches!(l1.effects.as_slice(), [SkillEffect::MagicalDamage { power, .. }] if (*power - 12.0).abs() < 1e-9)
     );
 
     let l2 = out.skills.get(&(1177, 2)).expect("level 2 parsed");
     assert_eq!(l2.target_type, TargetType::Enemy);
     assert!(
-        matches!(l2.effects.as_slice(), [SkillEffect::MagicalDamage { power, .. }] if *power == 13.0)
+        matches!(l2.effects.as_slice(), [SkillEffect::MagicalDamage { power, .. }] if (*power - 13.0).abs() < 1e-9)
     );
 }
 

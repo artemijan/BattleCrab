@@ -259,6 +259,7 @@ fn cancelling_the_window_spends_nothing() {
 /// beside it, and a second stone neither.
 #[test]
 fn the_window_blocks_other_item_windows() {
+    const SECOND_STONE_OID: i32 = STONE_OID + 50;
     let (mut world, mut rx) = attr_world();
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 2);
     use_item(&mut world, STONE_OID);
@@ -276,7 +277,6 @@ fn the_window_blocks_other_item_windows() {
     ));
 
     // A water stone on top: refused, and the window stays the fire stone's.
-    const SECOND_STONE_OID: i32 = STONE_OID + 50;
     give_item(&mut world, PLAYER, SECOND_STONE_OID, WATER_STONE, 1);
     drain(&mut rx);
     use_item(&mut world, SECOND_STONE_OID);

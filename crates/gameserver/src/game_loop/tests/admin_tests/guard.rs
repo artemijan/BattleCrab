@@ -542,6 +542,8 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
 #[test]
 fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     use data::model::skill::abnormal::STEALTH_CLIENT_ID;
+    // The whole title, up to its closing NUL.
+    const INVISIBLE_TITLE: &str = "Invisible\0";
     let (mut world, [mut gm_rx, mut watcher_rx, mut mate_rx]) =
         admin_world_with([(7921, 100), (7922, 100), (7923, 0)]);
     world.data.root = data::DIST_GAME.to_string();
@@ -551,9 +553,6 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
     drain(&mut mate_rx);
-
-    // The whole title, up to its closing NUL.
-    const INVISIBLE_TITLE: &str = "Invisible\0";
 
     visibility::on_enter_world(&world, 2, 7922);
     let seen_by_gm =

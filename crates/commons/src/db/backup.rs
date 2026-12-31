@@ -14,6 +14,11 @@ use super::{DbError, OpenError};
 ///
 /// The snapshot is made and checked under a temporary name, so a failure
 /// leaves the old `dest` as it was.
+///
+/// # Errors
+///
+/// When the database file is missing, or the snapshot cannot be written or fails
+/// its check.
 pub async fn to_file(url: &str, dest: &Path) -> Result<(), DbError> {
     let (source, _) = super::resolve_sqlite_url(url)?;
     let failed = |reason: String| {
@@ -85,6 +90,11 @@ pub struct Folder {
 }
 
 impl Folder {
+    /// The backups in `dir` of the database `url` names.
+    ///
+    /// # Errors
+    ///
+    /// When `url` is not a valid SQLite URL.
     pub fn new(url: &str, dir: &Path) -> Result<Self, DbError> {
         let (source, _) = super::resolve_sqlite_url(url)?;
         Ok(Self {
@@ -125,6 +135,10 @@ impl Folder {
     }
 
     /// Take a backup dated `now`. Returns its path.
+    ///
+    /// # Errors
+    ///
+    /// When the folder cannot be made or the backup fails.
     pub async fn add(&self, now: u64) -> Result<PathBuf, DbError> {
         std::fs::create_dir_all(&self.dir).map_err(|e| {
             DbError::Open(OpenError {

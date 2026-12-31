@@ -6,6 +6,7 @@ use super::HERO_SOCIAL_ACTION;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::olympiad::FightRecord;
 use db::DbCommand;
@@ -17,7 +18,7 @@ use std::fmt::Write as _;
 /// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown.
 pub(crate) fn apply_heroes_loaded(
     world: &mut World,
-    heroes: Vec<HeroRow>,
+    heroes: &[HeroRow],
     counts: Vec<(i32, i32)>,
     diary: Vec<(i32, i64, i8, i32)>,
     fights: Vec<(i32, FightRecord)>,
@@ -28,7 +29,7 @@ pub(crate) fn apply_heroes_loaded(
     // `COMPLETE_HEROS`: the count of every hero there has been, so one who sat
     // a round out counts on when crowned again.
     world.olympiad.hero_counts = counts.into_iter().collect();
-    for h in &heroes {
+    for h in heroes {
         world.olympiad.hero_counts.insert(h.char_id, h.count);
     }
     world.olympiad.claimed_heroes = heroes
@@ -392,7 +393,7 @@ fn diary_action_text(world: &World, action: i8, param: i32) -> String {
 /// 1) and the hero holding that class. `None` when no hero does.
 fn hero_page(world: &World, args: &str) -> Option<(i32, usize, i32)> {
     let class_id = query_param(args, "class").unwrap_or(0);
-    let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
+    let page = query_param(args, "page").unwrap_or(1).max(1).to_usize();
     let &(char_id, _) = world
         .olympiad
         .heroes

@@ -236,6 +236,8 @@ pub(crate) fn give_retail_point(world: &mut World, player_object_id: i32) {
 /// Inert while `PcCafeRetailLike` is on (its own first guard), which is this
 /// dist's configuration.
 pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
+    use data::zone_data::ZoneKind;
+
     let cfg = &world.cfg.premium;
     if cfg.pc_cafe_retail_like || !cfg.pc_cafe_enabled {
         return;
@@ -245,7 +247,6 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
     let in_zone = |kind: ZoneKind| {
         crate::game_loop::space::zones::has_zone_flag(world, player_object_id, kind)
     };
-    use data::zone_data::ZoneKind;
     if in_zone(ZoneKind::Peace) || in_zone(ZoneKind::Pvp) || in_zone(ZoneKind::Siege) {
         return;
     }

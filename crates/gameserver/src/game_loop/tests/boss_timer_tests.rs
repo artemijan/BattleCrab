@@ -46,7 +46,7 @@ fn venom_start_removes_the_gatekeeper_when_venom_is_dead() {
         register_npc_vitals(&mut world, GATEKEEPER, "Npc", 85, 1000.0, 100.0);
         crate::game_loop::npc::spawn::spawn_npc_at(&mut world, GATEKEEPER, 300, 0, -100, 0)
             .unwrap();
-        crate::game_loop::upkeep::global_vars::set(&mut world, "VenomStatus", venom_status);
+        crate::game_loop::upkeep::global_vars::set(&mut world, "VenomStatus", &venom_status);
         crate::scripts::ai::areas::rune::rune_castle::venom::start(&mut world);
         advance_ticks(&mut world, 1);
         assert_eq!(

@@ -870,7 +870,7 @@ fn teleport_party_duel(world: &mut World, duel_id: u32) {
         return;
     };
     let (team_a, team_b) = (duel.team_a.clone(), duel.team_b.clone());
-    let template = DUEL_ARENAS[world.roll(DUEL_ARENAS.len() as i32) as usize];
+    let template = *world.pick(&DUEL_ARENAS);
     let instance_id = instances::create_from_template(world, template)
         .unwrap_or_else(|| world.instances.create(0));
     if let Some(d) = world.duels.get_mut(&duel_id) {
@@ -884,8 +884,8 @@ fn teleport_party_duel(world: &mut World, duel_id: u32) {
         return;
     };
     let half = spawns.len() / 2;
-    let spawn_a = spawns[world.roll(half as i32) as usize];
-    let spawn_b = spawns[half + world.roll((spawns.len() - half) as i32) as usize];
+    let spawn_a = spawns[world.roll_index(half)];
+    let spawn_b = spawns[half + world.roll_index(spawns.len() - half)];
     for (team, spawn) in [(team_a, spawn_a), (team_b, spawn_b)] {
         for oid in team {
             world.objects.add_components(

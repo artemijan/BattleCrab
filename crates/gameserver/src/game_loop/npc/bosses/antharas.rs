@@ -17,6 +17,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::CoreAiDisabled;
 
 pub const ANTHARAS: i32 = 29068;
@@ -419,6 +420,8 @@ pub(crate) fn try_enter_with_occupancy(
     heart_oid: i32,
     inside: usize,
 ) -> EntryVerdict {
+    use crate::game_loop::party::command_channel as cc;
+
     match crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) {
         Some(3) => return EntryVerdict::BossDead,
         Some(2) => return EntryVerdict::AlreadyFighting,
@@ -430,7 +433,6 @@ pub(crate) fn try_enter_with_occupancy(
 
     // `isInCC ? cc.getMembers() : party.getMembers()`, and the leader to
     // match: the channel's for a party in one.
-    use crate::game_loop::party::command_channel as cc;
     let group = cc::party_id_of(world, player_oid)
         .and_then(|pid| cc::cc_id_of_party(world, pid))
         .and_then(|cc_id| {
@@ -1196,7 +1198,7 @@ pub(crate) fn heart_enter(
             // `if (getStatus() != WAITING)`).
             if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(WAITING) {
                 crate::game_loop::npc::bosses::grand_boss::set_status(world, ANTHARAS, WAITING);
-                let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1) as u64 * 60;
+                let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1).to_u64() * 60;
                 world.scheduler.schedule(
                     world.tick + wait_secs * TICKS_PER_SECOND,
                     ScheduledTask::AntharasSpawn,
@@ -1345,7 +1347,7 @@ pub(crate) fn on_spawned_from_record(
     }
     match status {
         WAITING => {
-            let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1) as u64 * 60;
+            let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1).to_u64() * 60;
             world.scheduler.schedule(
                 world.tick + wait_secs * TICKS_PER_SECOND,
                 ScheduledTask::AntharasSpawn,

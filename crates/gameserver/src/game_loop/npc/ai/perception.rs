@@ -84,7 +84,7 @@ pub(super) fn target_reconsider_random(world: &mut World, npc_oid: i32) -> Optio
     if valid.is_empty() {
         return None;
     }
-    Some(valid[world.roll(valid.len() as i32) as usize])
+    Some(*world.pick(&valid))
 }
 
 /// The "if npc is aggressive, add characters within aggro range too" leg of

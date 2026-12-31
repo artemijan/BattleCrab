@@ -47,7 +47,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     let delay = world.data.siege_settings.attacker_respawn;
     if delay > 0 && attacks_castle_here(world, object_id) {
         world.scheduler.schedule(
-            world.tick + data::model::ticks::ms_to_ticks(delay as u64).max(1),
+            world.tick + data::model::ticks::ms_to_ticks(delay).max(1),
             crate::game_loop::scheduler::ScheduledTask::AttackerRespawn {
                 client_id,
                 player_oid: object_id,
@@ -91,7 +91,7 @@ fn port_player(world: &mut World, client_id: u32, object_id: i32, point_type: i3
         return;
     }
     let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
+        world.roll_index(64)
     } else {
         0
     };
@@ -492,7 +492,7 @@ fn residence_point(
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.reputation < 0);
     let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
+        world.roll_index(64)
     } else {
         0
     };

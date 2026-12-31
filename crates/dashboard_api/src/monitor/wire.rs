@@ -57,6 +57,10 @@ pub fn parse_body<T: DeserializeOwned>(body: &str) -> Parsed<T> {
 }
 
 /// A `kick` response (§10): `Ok(kicked)`, or the channel's error.
+///
+/// # Errors
+///
+/// The channel's error, or that the answer is not one to a kick.
 pub fn parse_kick(body: &str) -> Result<bool, String> {
     let line = body.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
     if let Some(e) = error_of(line) {
@@ -71,6 +75,10 @@ pub fn parse_kick(body: &str) -> Result<bool, String> {
 /// A `logs streams` answer: one line per stream, or the channel's error. A
 /// line that is neither fails the whole answer — a listing with holes in it
 /// would read as streams that don't exist.
+///
+/// # Errors
+///
+/// The channel's error, or that a line is not a stream.
 pub fn parse_streams(body: &str) -> Result<Vec<StreamInfo>, String> {
     body.lines()
         .filter(|l| !l.trim().is_empty())
@@ -85,6 +93,10 @@ pub fn parse_streams(body: &str) -> Result<Vec<StreamInfo>, String> {
 
 /// A `logs search` answer: the server's one `Outcome` line, kept as an object
 /// to pass on, or the channel's error.
+///
+/// # Errors
+///
+/// The channel's error, or that the answer is not an `Outcome`.
 pub fn parse_search(body: &str) -> Result<serde_json::Map<String, serde_json::Value>, String> {
     let line = body.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
     if let Some(e) = error_of(line) {

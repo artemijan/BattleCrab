@@ -48,6 +48,10 @@ pub struct AggroInfo {
 /// `Collision` (phase 2), presence-based `Movement` (phase 3),
 /// `CombatStats`/`AttackState` (phase 4), `NpcAi`/`AggroList` (phase 5).
 #[derive(Debug, Clone, bevy_ecs::component::Component)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the independent boolean fields of Java's `Npc` and `Attackable`"
+)]
 pub struct Npc {
     pub object_id: i32,
     /// Template id (`world.data.npc_data.get(npc_id)`).
@@ -316,6 +320,10 @@ impl AggroList {
 
 /// Borrowed view of an NPC's component set for packet builders (the NPC
 /// counterpart of `PlayerView`).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the flags the NPC packets write"
+)]
 pub struct NpcView<'a> {
     pub npc: &'a Npc,
     pub pos: &'a crate::model::components::space::Position,

@@ -176,7 +176,7 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
         );
     }
     if !changes.is_empty() {
-        inventory::send_inventory_update(world, owner, changes);
+        inventory::send_inventory_update(world, owner, &changes);
     }
 
     // `destroyControlItem` — the collar is consumed, and with it the pet's
@@ -194,7 +194,7 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
                 &[network::server_packets::SmParam::ItemName(item_id)],
             );
         }
-        inventory::send_inventory_update(world, owner, vec![change]);
+        inventory::send_inventory_update(world, owner, &[change]);
         crate::game_loop::space::visibility::refresh_char_info(world, owner);
     }
     world

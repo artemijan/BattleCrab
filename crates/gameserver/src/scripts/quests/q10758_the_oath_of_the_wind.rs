@@ -87,7 +87,7 @@ impl QuestScript for Q10758TheOathOfTheWind {
                 ctx.accept_quest()?;
             }
             "SPAWN" => {
-                if ctx.is_cond(1) && !self.windima_alive(ctx) {
+                if ctx.is_cond(1) && !Self::windima_alive(ctx) {
                     let mob = ctx.add_spawn(WINDIMA, WINDIMA_SPAWN, true, 180_000, 0);
                     if let Some(mob) = mob {
                         ctx.set_var(WINDIMA_VAR, mob.to_string());
@@ -127,7 +127,7 @@ impl QuestScript for Q10758TheOathOfTheWind {
 
 impl Q10758TheOathOfTheWind {
     /// F167: whether the Windima this player last summoned is still up.
-    fn windima_alive(&self, ctx: &QuestCtx) -> bool {
+    fn windima_alive(ctx: &QuestCtx) -> bool {
         let oid = ctx.get_int(WINDIMA_VAR);
         oid != 0
             && !ctx.is_oid_dead(oid)

@@ -20,6 +20,10 @@ pub const FAKE_PLAYER_CHAT_FILE: &str = "data/FakePlayerChatData.xml";
 /// `FakePlayerHolder`: a `<fakePlayer>` element's attributes, with
 /// `NpcData`'s defaults.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per attribute of the `<fakePlayer>` element"
+)]
 pub struct FakePlayerInfo {
     /// `classId` (1): `PlayerClass.getPlayerClass`.
     pub class_id: i32,
@@ -244,6 +248,8 @@ mod tests {
     /// trailing empty pieces go, others stay.
     #[test]
     fn chat_rows_split_their_texts_and_name_a_search() {
+        use ChatSearch::{Contains, Equals, Other, StartsWith};
+
         let mut d = FakePlayerData::default();
         d.parse_chat(
             r#"<list>
@@ -255,7 +261,6 @@ mod tests {
         );
         let chat = d.chat();
         let methods: Vec<ChatSearch> = chat.iter().map(|c| c.search).collect();
-        use ChatSearch::*;
         assert_eq!(methods, [Equals, StartsWith, Contains, Other]);
         assert_eq!(chat[0].fpc_name, "ALL");
         assert_eq!(chat[0].answers, ["hello", "hi"]);

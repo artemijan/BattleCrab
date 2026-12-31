@@ -32,6 +32,11 @@ pub struct FrameReader {
 
 impl FrameReader {
     /// The next payload, or `None` when the peer has closed between two frames.
+    ///
+    /// # Errors
+    ///
+    /// When reading fails, the peer closes inside a frame, or the length in the
+    /// header is not allowed.
     pub async fn next<R: AsyncRead + Unpin>(
         &mut self,
         read: &mut R,
@@ -68,6 +73,11 @@ const READ_AHEAD: usize = 1024;
 /// clean EOF before the header. Oversized/undersized frames are IO errors.
 ///
 /// Not for a `select!`: see [`FrameReader`].
+///
+/// # Errors
+///
+/// When reading fails, the peer closes inside a frame, or the length in the
+/// header is not allowed.
 pub async fn read_frame<R: AsyncRead + Unpin>(
     read: &mut R,
     max_payload: usize,
@@ -96,6 +106,10 @@ pub async fn read_frame<R: AsyncRead + Unpin>(
 /// A payload over [`MAX_FRAME_PAYLOAD`] is an `InvalidInput` error and leaves
 /// `buf` as it was. Its length would wrap in the header, and the receiver would
 /// read the rest of the payload as packets of its own.
+///
+/// # Errors
+///
+/// When the payload is over [`MAX_FRAME_PAYLOAD`].
 pub fn frame_into(buf: &mut Vec<u8>, payload: &[u8]) -> std::io::Result<()> {
     let Ok(total) = u16::try_from(payload.len() + HEADER_SIZE) else {
         return Err(std::io::Error::new(
@@ -115,6 +129,10 @@ pub fn frame_into(buf: &mut Vec<u8>, payload: &[u8]) -> std::io::Result<()> {
 /// `TCP_NODELAY`. Use [`frame_into`] directly when more than one packet is
 /// ready, so they share a write too. A payload that does not fit a frame is an
 /// error, and nothing is written.
+///
+/// # Errors
+///
+/// When the payload does not fit a frame or writing fails.
 pub async fn write_frame<W: AsyncWrite + Unpin>(
     write: &mut W,
     payload: &[u8],

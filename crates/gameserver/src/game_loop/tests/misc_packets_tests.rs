@@ -19,7 +19,7 @@ fn net_ping_answers_the_game_time() {
     let (mut world, mut rx) = one_player(PLAYER);
     // 65 game-minutes (10 real seconds each) past in-game midnight: 01:05.
     world.forced_now_millis = Some(65 * 10_000);
-    on_packet(&mut world, 1, vec![cop::NET_PING]);
+    on_packet(&mut world, 1, &[cop::NET_PING]);
     let mut want = vec![sop::NET_PING];
     want.extend_from_slice(&65i32.to_le_bytes());
     assert_eq!(drain(&mut rx), vec![want]);

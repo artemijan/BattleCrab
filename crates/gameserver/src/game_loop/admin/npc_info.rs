@@ -300,20 +300,17 @@ fn ai_rows(world: &World, npc_object_id: i32, t: &NpcTemplate) -> Vec<(&'static 
     vec![
         (
             "ai_intention",
-            row(true, "Intention:", intention_name(ai.intention)),
+            row(true, "Intention:", &intention_name(ai.intention)),
         ),
         // Every AI-driven NPC here runs the one `AttackableAI` port.
-        ("ai", row(false, "AI", "AttackableAI".to_string())),
-        (
-            "ai_type",
-            row(true, "AIType", ai_type_name(t.ai_type).into()),
-        ),
+        ("ai", row(false, "AI", "AttackableAI")),
+        ("ai_type", row(true, "AIType", ai_type_name(t.ai_type))),
         (
             "ai_clan",
             row(
                 false,
                 "Clan & Range:",
-                format!("{} {}", t.clans.join(", "), t.clan_help_range),
+                &format!("{} {}", t.clans.join(", "), t.clan_help_range),
             ),
         ),
         (
@@ -321,14 +318,14 @@ fn ai_rows(world: &World, npc_object_id: i32, t: &NpcTemplate) -> Vec<(&'static 
             row(
                 true,
                 "Ignore & Range:",
-                format!("{ignore_clans} {}", t.aggro_range),
+                &format!("{ignore_clans} {}", t.aggro_range),
             ),
         ),
     ]
 }
 
 /// One `%ai*%` table row; the shaded rows alternate exactly as in Java.
-fn row(shaded: bool, label: &str, value: String) -> String {
+fn row(shaded: bool, label: &str, value: &str) -> String {
     let bg = if shaded { " bgcolor=131210" } else { "" };
     format!(
         "<tr><td><table width=270 border=0{bg}><tr><td width=100><font color=FFAA00>{label}</font>\
@@ -361,10 +358,11 @@ fn ai_type_name(t: AiType) -> &'static str {
 /// `NpcTemplate.getRace().toString()` — the `Race` enum constant name. Java
 /// prints a bare `null` for the templates that declare no race.
 pub(super) fn race_name(t: &NpcTemplate) -> &'static str {
+    use data::enums::Race;
+
     let Some(race) = t.race.and_then(Race::from_ordinal) else {
         return "null";
     };
-    use data::enums::Race;
     match race {
         Race::Human => "HUMAN",
         Race::Elf => "ELF",

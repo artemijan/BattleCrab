@@ -30,6 +30,10 @@ pub(in crate::game_loop::skills) mod physical;
 /// The per-cast state the instant effects share, computed once by
 /// `effects::cast_ctx` before `apply_instant_effects` walks the effect list.
 #[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one flag per shot kind, as Java's formulas take them, and whether a crit may happen"
+)]
 pub(super) struct CastCtx {
     pub caster_oid: i32,
     pub target_oid: i32,

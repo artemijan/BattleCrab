@@ -2029,6 +2029,10 @@ pub enum SkillEffect {
 impl SkillEffect {
     /// The `Heal` powers of an effect list, in order: a fixture that gives
     /// each effect its own power can name exactly which ones loaded.
+    ///
+    /// # Panics
+    ///
+    /// When an effect is not a `Heal`.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn heal_powers_for_test(effects: &[SkillEffect]) -> Vec<f64> {

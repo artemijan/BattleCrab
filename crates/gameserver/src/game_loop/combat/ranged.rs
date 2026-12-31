@@ -89,6 +89,7 @@ fn is_crossbow(t: WeaponType) -> bool {
 }
 
 /// Why a ranged swing was refused, so the caller can send the right reply.
+#[derive(Clone, Copy)]
 pub(crate) enum RangedRefusal {
     /// The reload delay has not elapsed — Java sends a bare `ActionFailed`.
     Reloading,
@@ -292,7 +293,7 @@ pub(crate) fn equip_picked_up_ammunition(world: &mut World, object_id: i32, item
     inventory::send_inventory_update(
         world,
         object_id,
-        vec![data::model::inventory::ItemChange::Modified(item)],
+        &[data::model::inventory::ItemChange::Modified(item)],
     );
 }
 
@@ -374,13 +375,13 @@ fn consume_one(world: &mut World, object_id: i32, ammo_object_id: i32) {
             .objects
             .get_component_mut::<Inventory>(&object_id)
             .map_or_default(|inv| inv.remove_item(item_id, 1));
-        inventory::send_inventory_update(world, object_id, changes);
+        inventory::send_inventory_update(world, object_id, &changes);
         return;
     }
     // The last arrow: the quiver leaves the left hand, so this takes the
     // destroy protocol (paperdoll, options, stats) like any other worn item.
     let changes = crate::game_loop::items::destroy_item_by_id(world, object_id, item_id, 1);
-    inventory::send_inventory_update(world, object_id, changes);
+    inventory::send_inventory_update(world, object_id, &changes);
 }
 
 /// The MP a single shot costs — `weapon.getMpConsume()`, with Java's

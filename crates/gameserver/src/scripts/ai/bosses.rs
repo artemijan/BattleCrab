@@ -8,6 +8,7 @@ use crate::game_loop::npc::death::delete_me;
 use crate::game_loop::quests::QuestCtx;
 use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 
 pub(in crate::scripts) mod anais;
 pub(crate) mod anakim_and_lilith;
@@ -56,7 +57,7 @@ fn clear_fight(
 fn clear_raid(world: &mut World, monsters: &[i32], zone: i32) {
     delete_monsters(world, monsters, 0);
     for player in open_world_players_in_zone(world, zone) {
-        let pick = world.roll(i32::MAX) as usize;
+        let pick = world.roll(i32::MAX).to_usize();
         teleport_to_town(world, player, pick);
     }
 }

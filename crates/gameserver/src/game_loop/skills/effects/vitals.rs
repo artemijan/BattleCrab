@@ -238,6 +238,7 @@ fn rebalance_hp(world: &mut World, touched: &[i32]) {
 
 /// Which of the MP-restore family computed the amount — four Java handlers,
 /// four amount formulas, one shared apply path (`restore_mp`).
+#[derive(Clone, Copy)]
 pub(crate) enum ManaHealKind {
     Flat,
     ByLevel,

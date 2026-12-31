@@ -146,6 +146,8 @@ fn read_three(body: &[u8]) -> Option<(i32, i32, i32)> {
 /// `RequestRegistBeauty`: price the requested hair, colour and face, take
 /// the adena and tickets, and wear them.
 pub(crate) fn handle_regist(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::helpers::set_player_var_int;
+
     let Some(oid) = world.player_oid(client_id) else {
         return;
     };
@@ -205,7 +207,6 @@ pub(crate) fn handle_regist(world: &mut World, client_id: u32, body: &[u8]) {
     if tickets > 0 && !inventory::destroy_item_by_item_id(world, oid, BEAUTY_TICKET_ID, tickets) {
         return fail(world);
     }
-    use crate::game_loop::helpers::set_player_var_int;
     if hair_id > 0 {
         set_player_var_int(world, oid, VISUAL_HAIR_ID, hair_id);
     }

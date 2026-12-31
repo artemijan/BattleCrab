@@ -101,7 +101,7 @@ const KILL_NPCS: &[i32] = &[
 pub struct DarkCloudMansion;
 
 fn any_of(ctx: &QuestCtx, list: &[i32]) -> i32 {
-    list[ctx.roll(list.len() as i32) as usize]
+    *ctx.pick(list)
 }
 
 /// One of `ids` beside the in-context NPC.
@@ -140,7 +140,7 @@ fn spawn_room_e(ctx: &mut QuestCtx, world: i32) {
         if npcs.is_empty() {
             return;
         }
-        let real = npcs.remove(ctx.roll(npcs.len() as i32) as usize);
+        let real = npcs.remove(ctx.world.roll_index(npcs.len()));
         ctx.set_npc_script_value_of(real, REAL);
     }
 }
@@ -355,7 +355,7 @@ impl QuestScript for DarkCloudMansion {
                 let mut desks = ctx.spawn_instance_group(world, "roomB");
                 let mut order = 0;
                 while !desks.is_empty() {
-                    let desk = desks.remove(ctx.roll(desks.len() as i32) as usize);
+                    let desk = desks.remove(ctx.world.roll_index(desks.len()));
                     ctx.set_npc_script_value_of(desk, order);
                     order += 1;
                 }
@@ -370,7 +370,7 @@ impl QuestScript for DarkCloudMansion {
                 for row in 1..=7 {
                     let mut columns = ctx.spawn_instance_group(world, &format!("roomD{row}"));
                     for _ in 0..2.min(columns.len()) {
-                        let column = columns.remove(ctx.roll(columns.len() as i32) as usize);
+                        let column = columns.remove(ctx.world.roll_index(columns.len()));
                         ctx.npc_set_invul(column, true);
                     }
                 }

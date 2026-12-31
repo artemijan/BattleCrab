@@ -16,6 +16,7 @@
 
 mod image;
 
+use commons::unsigned::ToUnsigned;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::helpers;
@@ -105,7 +106,7 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, monster_oid:
 /// `validationTasks`: draw the picture, send it, start the clock.
 fn start(world: &mut World, player_oid: i32) {
     let text: String = (0..WORD_LENGTH)
-        .map(|_| image::LETTERS[world.roll(image::LETTERS.len() as i32) as usize])
+        .map(|_| *world.pick(&image::LETTERS))
         .collect();
     let crest_id = MIN_ID + world.roll(MAX_ID - MIN_ID + 1);
     let dds = image::dds_of(&text, || world.roll_f64());
@@ -128,7 +129,7 @@ fn start(world: &mut World, player_oid: i32) {
     );
     let time = world.cfg.captcha.validation_time;
     world.scheduler.schedule(
-        world.tick + time.max(0) as u64 * TICKS_PER_SECOND,
+        world.tick + time.to_u64() * TICKS_PER_SECOND,
         ScheduledTask::CaptchaTimeout {
             player_object_id: player_oid,
             seq,
@@ -378,7 +379,7 @@ fn jail(world: &mut World, player_oid: i32) {
         let minutes = if now - last >= 24 * 3_600_000 {
             base
         } else {
-            2i32.saturating_pow(*count as u32)
+            2i32.saturating_pow(count.to_u32())
                 .saturating_mul(base)
                 .min(MAX_JAIL_TIME)
         };

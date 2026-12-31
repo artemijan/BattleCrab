@@ -11,6 +11,7 @@ use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_p
 use crate::game_loop::items::item_lock;
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 use data::model::components::commerce::{StoreItem, Trade};
 use data::model::components::social::TransactionKind;
 use data::model::inventory::{Inventory, ItemInstance};
@@ -44,6 +45,8 @@ fn within_trade_range(world: &World, a: i32, b: i32) -> bool {
 
 /// `TradeRequest` (0x1A): ask the targeted player to trade.
 pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::moderation::bot_report::{TRADE_ACTION_BLOCK_ID, is_action_blocked};
+
     let Some((me, target)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
@@ -56,7 +59,6 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         helpers::send_to_client(world, client_id, sp::action_failed());
         return;
     }
-    use crate::game_loop::moderation::bot_report::{TRADE_ACTION_BLOCK_ID, is_action_blocked};
     if is_action_blocked(world, me, TRADE_ACTION_BLOCK_ID) {
         send_sm(
             world,
@@ -299,7 +301,7 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
     let level = world
         .objects
         .get_component::<data::model::Player>(&partner)
-        .map_or(1, |p| p.level as u8);
+        .map_or(1, |p| p.level.to_u8());
     let mask = trade_mask(world, viewer, partner);
     // `TradeStart` reads `getAvailableItems(true, isGM() &&
     // GM_TRADE_RESTRICTED_ITEMS, false)`. Named for what it decides,
@@ -696,7 +698,7 @@ fn transfer_items(world: &mut World, from: i32, to: i32, lines: &[StoreItem]) {
         changes.push(change);
         inventory::give_transferred_item(world, to, &src, line.count);
     }
-    inventory::send_inventory_update(world, from, changes);
+    inventory::send_inventory_update(world, from, &changes);
 }
 
 /// Java `Player.onTradeFinish(successful)`.

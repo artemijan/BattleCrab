@@ -105,14 +105,14 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::DamOverTimeTick { .. }
         | ScheduledTask::GetMomentumTick { .. }
         | ScheduledTask::ResetCharges { .. }
-        | ScheduledTask::ResetSouls { .. }) => run_skill_task(world, task),
+        | ScheduledTask::ResetSouls { .. }) => run_skill_task(world, &task),
         task @ (ScheduledTask::ArrivedRevalidate { .. }
         | ScheduledTask::AttackerRespawn { .. }
         | ScheduledTask::AttackHit { .. }
         | ScheduledTask::AttackFinish { .. }
         | ScheduledTask::DuelCountdown { .. }
         | ScheduledTask::DuelTick { .. }
-        | ScheduledTask::DuelEnd { .. }) => run_combat_task(world, task),
+        | ScheduledTask::DuelEnd { .. }) => run_combat_task(world, &task),
         task @ (ScheduledTask::GrandBossRespawn { .. }
         | ScheduledTask::QueenAntHeal { .. }
         | ScheduledTask::QueenAntDistanceCheck { .. }
@@ -157,7 +157,7 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::FrintezzaDemons { .. }
         | ScheduledTask::FrintezzaFinish { .. }
         | ScheduledTask::ScarletSkill { .. }
-        | ScheduledTask::BossRespawn { .. }) => run_boss_task(world, task),
+        | ScheduledTask::BossRespawn { .. }) => run_boss_task(world, &task),
         task @ (ScheduledTask::NpcMoveFinished { .. }
         | ScheduledTask::MpReward { .. }
         | ScheduledTask::DoppelgangerTick { .. }
@@ -192,7 +192,7 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::MountFeedTick { .. }
         | ScheduledTask::PetFeedTick { .. }
         | ScheduledTask::BabyPetHealTick { .. }
-        | ScheduledTask::SummonAvoid { .. }) => run_servitor_task(world, task),
+        | ScheduledTask::SummonAvoid { .. }) => run_servitor_task(world, &task),
         task @ (ScheduledTask::HennaExpire { .. }
         | ScheduledTask::FlyMoveStart { .. }
         | ScheduledTask::ClassChange { .. }
@@ -212,7 +212,7 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::InventoryEnable { .. }
         | ScheduledTask::SitDownFinish { .. }
         | ScheduledTask::StandUpFinish { .. }
-        | ScheduledTask::CursedWeaponExpiry { .. }) => run_player_task(world, task),
+        | ScheduledTask::CursedWeaponExpiry { .. }) => run_player_task(world, &task),
         task @ (ScheduledTask::CaptchaCountdown { .. }
         | ScheduledTask::CaptchaTimeout { .. }
         | ScheduledTask::CaptchaJailWarning { .. }
@@ -231,7 +231,7 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::GroundItemDecay { .. }
         | ScheduledTask::DailyReset
         | ScheduledTask::DailyResetSave
-        | ScheduledTask::NpcTraceMarker { .. }) => run_server_task(world, task),
+        | ScheduledTask::NpcTraceMarker { .. }) => run_server_task(world, &task),
         task @ (ScheduledTask::BlockCheckerRound { .. }
         | ScheduledTask::BlockCheckerEnd { .. }
         | ScheduledTask::KrateisClock { .. }
@@ -280,7 +280,7 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::InstanceEmptyCheck { .. }
         | ScheduledTask::InstanceCleanUp { .. }
         | ScheduledTask::InstanceDestroy { .. }
-        | ScheduledTask::InstanceNpcRespawn { .. }) => run_space_task(world, task),
+        | ScheduledTask::InstanceNpcRespawn { .. }) => run_space_task(world, &task),
         task @ (ScheduledTask::UpdateClanRanks
         | ScheduledTask::ClanHallAuctionEnd
         | ScheduledTask::ClanHallAuctionStart
@@ -296,16 +296,16 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::SiegeStart { .. }
         | ScheduledTask::ManorModeChange
         | ScheduledTask::ManorAutosave
-        | ScheduledTask::CastleFunctionRenew { .. }) => run_clan_siege_task(world, task),
+        | ScheduledTask::CastleFunctionRenew { .. }) => run_clan_siege_task(world, &task),
         task @ (ScheduledTask::BuyListRestock { .. }
         | ScheduledTask::RemoveWornPreview { .. }
         | ScheduledTask::CommissionExpire { .. }
         | ScheduledTask::MailExpire { .. }
-        | ScheduledTask::ItemAuctionState { .. }) => run_commerce_task(world, task),
+        | ScheduledTask::ItemAuctionState { .. }) => run_commerce_task(world, &task),
         task @ (ScheduledTask::RequestTimeout { .. }
         | ScheduledTask::PartyPositionBroadcast { .. }
         | ScheduledTask::PartyLootChangeTimeout { .. }
-        | ScheduledTask::MentorBuffsRemoval { .. }) => run_social_task(world, task),
+        | ScheduledTask::MentorBuffsRemoval { .. }) => run_social_task(world, &task),
         task @ (ScheduledTask::OlympiadCompStart
         | ScheduledTask::OlympiadCompEnd
         | ScheduledTask::OlympiadWeeklyChange
@@ -314,7 +314,7 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::OlympiadRegistrationEnd
         | ScheduledTask::OlympiadAnnounce
         | ScheduledTask::OlympiadEnd
-        | ScheduledTask::OlympiadValidationEnd) => run_olympiad_task(world, task),
+        | ScheduledTask::OlympiadValidationEnd) => run_olympiad_task(world, &task),
         task @ (ScheduledTask::QuestTimer { .. }
         | ScheduledTask::ScriptTimer { .. }
         | ScheduledTask::CreatureSeeSweep) => run_quest_task(world, task),
@@ -322,8 +322,8 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Casting, buffs and effects, traps, cubics and effect points.
-fn run_skill_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_skill_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::AbilityLearnDone { object_id, reset } => {
             skills::ability::ability_learn_done(world, object_id, reset);
         }
@@ -482,8 +482,8 @@ fn run_skill_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Attack swings, respawn after death and duels.
-fn run_combat_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_combat_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::ArrivedRevalidate { object_id } => {
             crate::game_loop::combat::arrived_revalidate(world, object_id);
         }
@@ -529,8 +529,8 @@ fn run_combat_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Grand bosses, raid-boss respawns and the Frintezza instance.
-fn run_boss_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_boss_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::GrandBossRespawn { boss_id } => {
             grand_boss::handle_grand_boss_respawn(world, boss_id);
         }
@@ -772,8 +772,8 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Pets, summons, tamed beasts and mounts.
-fn run_servitor_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_servitor_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::PetEvolveFinalizer { player_oid } => {
             crate::game_loop::servitor::evolve::evolve_finalizer(world, player_oid);
         }
@@ -809,8 +809,8 @@ fn run_servitor_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// A player's own timers: class, items, posture, session.
-fn run_player_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_player_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::HennaExpire {
             object_id,
             slot,
@@ -954,8 +954,8 @@ fn run_moderation_task(world: &mut World, task: ScheduledTask) {
 
 /// Server upkeep: shutdown and restart, daily resets, announcements, ground
 /// items and GM debug drawing.
-fn run_server_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_server_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::ServerShutdownTick { deadline } => {
             admin::server_shutdown_tick(world, deadline);
         }
@@ -1091,7 +1091,7 @@ fn run_event_task(world: &mut World, task: ScheduledTask) {
             events::tvt::resurrect_player(world, player);
         }
         ScheduledTask::EventSchedule { index, pattern } => {
-            events::on_schedule_fired(world, index, pattern);
+            events::on_schedule_fired(world, index, &pattern);
         }
         ScheduledTask::TvtInactivity {
             player,
@@ -1118,8 +1118,8 @@ fn run_event_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Vehicles (airships, shuttles, boats) and instance life cycle.
-fn run_space_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_space_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::AirShipArrive { ship, seq } => {
             crate::game_loop::space::airships::handle_arrive(world, ship, seq);
         }
@@ -1197,8 +1197,8 @@ fn run_space_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Clans, clan halls, sieges, forts, castle functions and the manor.
-fn run_clan_siege_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_clan_siege_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::UpdateClanRanks => {
             crate::game_loop::clans::update_clan_ranks(world);
             world.scheduler.schedule(
@@ -1267,8 +1267,8 @@ fn run_clan_siege_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Shops, commission, item auctions and mail.
-fn run_commerce_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_commerce_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::BuyListRestock { list_id, item_id } => {
             shop::handle_restock(world, list_id, item_id);
         }
@@ -1289,8 +1289,8 @@ fn run_commerce_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Party requests and broadcasts, and mentoring.
-fn run_social_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_social_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::RequestTimeout { object_id, seq } => {
             party::handle_request_timeout(world, object_id, seq);
         }
@@ -1308,8 +1308,8 @@ fn run_social_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// The Olympiad cycle and its games.
-fn run_olympiad_task(world: &mut World, task: ScheduledTask) {
-    match task {
+fn run_olympiad_task(world: &mut World, task: &ScheduledTask) {
+    match *task {
         ScheduledTask::OlympiadCompStart => olympiad::handle_comp_start(world),
         ScheduledTask::OlympiadCompEnd => olympiad::handle_comp_end(world),
         ScheduledTask::OlympiadWeeklyChange => olympiad::handle_weekly_change(world),

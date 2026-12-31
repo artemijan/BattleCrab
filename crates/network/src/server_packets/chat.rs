@@ -41,7 +41,7 @@ pub fn creature_say(
     if let Some((mask, level)) = whisper_tail {
         w.write_u8(mask);
         if mask & 0x10 == 0 {
-            w.write_u8(level as u8);
+            w.write_u8(level.cast_unsigned() as u8);
         }
     }
     w.into_bytes()

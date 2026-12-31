@@ -33,7 +33,7 @@ fn a_seed_purchase_is_charged_once() {
 
     // A malformed list, which the handler answers with ActionFailed.
     let purchase = vec![cop::REQUEST_BUY_SEED, 0, 0, 0, 0];
-    on_packet(&mut world, 1, purchase.clone());
+    on_packet(&mut world, 1, &purchase.clone());
     let first = drain(&mut rx);
     assert!(
         !sent_text(&first, "You are buying seeds too fast!"),
@@ -44,7 +44,7 @@ fn a_seed_purchase_is_charged_once() {
         "it reached the handler"
     );
 
-    on_packet(&mut world, 1, purchase);
+    on_packet(&mut world, 1, &purchase);
     assert!(
         sent_text(&drain(&mut rx), "You are buying seeds too fast!"),
         "the second one in the window is"
@@ -67,8 +67,8 @@ fn crystallizing_is_not_flood_protected() {
     w.write_i32(12345);
     w.write_i64(1);
     let packet = w.into_bytes();
-    on_packet(&mut world, 1, packet.clone());
-    on_packet(&mut world, 1, packet);
+    on_packet(&mut world, 1, &packet.clone());
+    on_packet(&mut world, 1, &packet);
     let answer = server_packets::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM;
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
@@ -99,7 +99,7 @@ fn a_flooded_freight_send_is_worded() {
     w.write_i32(1);
     w.write_i32(1);
     w.write_i64(1);
-    on_packet(&mut world, 1, w.into_bytes());
+    on_packet(&mut world, 1, &w.into_bytes());
     assert!(sent_text(
         &drain(&mut rx),
         "You are sending freight packages too fast."

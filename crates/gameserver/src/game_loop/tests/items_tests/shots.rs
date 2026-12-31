@@ -66,6 +66,11 @@ fn a_soulshot_of_the_weapons_grade_charges_it() {
 /// damage, and sets the `SHOT_USED` flag (`generateHit`).
 #[test]
 fn soulshot_consumed_on_hit_doubles_melee_damage() {
+    // A non-miss swing consumes five rolls in order: miss(1000), shield-rate(100),
+    // shield-perfect(100), crit(100), random-damage(2r+1). Force them so both
+    // swings are identical: hit, no shield (the NPC has none anyway), no crit,
+    // and rand roll 10 → `rand_roll = 10 - 10 = 0` → random multiplier 1.0.
+    const SWING_ROLLS: [i32; 5] = [0, 0, 0, 99, 10];
     fn attack_damage_and_flags(packets: &[Vec<u8>]) -> (i32, i32) {
         let atk = packets
             .iter()
@@ -81,12 +86,6 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = spawn_dummy(&mut world);
     drain(&mut a_rx);
-
-    // A non-miss swing consumes five rolls in order: miss(1000), shield-rate(100),
-    // shield-perfect(100), crit(100), random-damage(2r+1). Force them so both
-    // swings are identical: hit, no shield (the NPC has none anyway), no crit,
-    // and rand roll 10 → `rand_roll = 10 - 10 = 0` → random multiplier 1.0.
-    const SWING_ROLLS: [i32; 5] = [0, 0, 0, 99, 10];
 
     // Control swing (no shot): plain hit, no crit.
     world.force_rolls(SWING_ROLLS);

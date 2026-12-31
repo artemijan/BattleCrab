@@ -177,6 +177,10 @@ pub struct TransformTemplate {
 /// A transform (`Transform`): id, display id, flying flag, and the two gender
 /// templates.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per boolean of a `<transform>`"
+)]
 pub struct Transform {
     pub id: i32,
     /// Java `_displayId = getInt("displayId", _id)`; no template on this dist
@@ -318,6 +322,10 @@ impl TransformData {
     }
 
     /// Add one `<transform>` from XML text, as the loader would.
+    ///
+    /// # Panics
+    ///
+    /// When `xml` is not a transform.
     #[cfg(any(test, feature = "test-support"))]
     pub fn insert_xml_for_test(&mut self, xml: &str) {
         let t = parse(xml).expect("test transform parses");
@@ -526,8 +534,7 @@ fn parse(content: &str) -> Option<Transform> {
             Ok(Event::End(e)) if e.name().as_ref() == "items" => in_items = false,
             Ok(Event::End(e)) if e.name().as_ref() == "additionalSkills" => in_additional = false,
             Ok(Event::End(e)) if e.name().as_ref() == "skills" => in_skills = false,
-            Ok(Event::Eof) => break,
-            Err(_) => break,
+            Ok(Event::Eof) | Err(_) => break,
             _ => {}
         }
         buf.clear();

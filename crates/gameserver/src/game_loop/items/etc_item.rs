@@ -499,7 +499,7 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
             );
             continue;
         }
-        inventory::send_inventory_update(world, object_id, changes);
+        inventory::send_inventory_update(world, object_id, &changes);
         // `player.broadcastSkillPacket(new MagicSkillUse(player, player,
         // skillId, skillLevel, 0, 0), player)`.
         if let Some(pos) = maybe_position(world, object_id) {
@@ -874,15 +874,18 @@ pub(crate) fn check_consume(
         // Java: `if (!hasConsumeSkill && hasImmediateEffect()) return true;`
         // then falls out of the switch to `return hasConsumeSkill`.
         ActionType::Capsule | ActionType::SkillReduce => has_consume_skill || immediate_effect,
-        // Java returns false: these are destroyed by `SkillCaster.finishSkill`
-        // when the cast actually *lands* — the cast carries the item
+        // Java returns false for `SkillReduceOnSkillSuccess`: these are
+        // destroyed by `SkillCaster.finishSkill` when the cast actually
+        // *lands* — the cast carries the item
         // (`CastState.trigger_item_object_id`) and the finish phase spends
         // `itemConsumeCount` of it, so an interrupted cast costs nothing.
-        ActionType::SkillReduceOnSkillSuccess => false,
+        //
         // Summon shots are never consumed by the item-use tail: the Beast
         // shot handler spends the stack itself, in the count the summons'
         // per-hit costs demand.
-        ActionType::SummonSoulshot | ActionType::SummonSpiritshot => false,
+        ActionType::SkillReduceOnSkillSuccess
+        | ActionType::SummonSoulshot
+        | ActionType::SummonSpiritshot => false,
         ActionType::None | ActionType::Other | ActionType::StartQuest => has_consume_skill,
     }
 }
@@ -900,7 +903,7 @@ pub(super) fn destroy_used_item(world: &mut World, object_id: i32, item_object_i
     };
     // Memory-first: the count decrement / removal already applied to the
     // `Inventory` component; it persists on the next flush.
-    inventory::send_inventory_update(world, object_id, vec![destroyed]);
+    inventory::send_inventory_update(world, object_id, &[destroyed]);
 }
 
 /// Port of `handlers/itemhandlers/ExtractableItems.useItem`: destroys the
@@ -1036,7 +1039,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
                 }
             }
             let changes = inventory::added_changes(world, object_id, &added);
-            inventory::send_inventory_update(world, object_id, changes);
+            inventory::send_inventory_update(world, object_id, &changes);
         }
         passes += 1;
         if count_min <= 0 || extracted.len() as i32 >= count_min || passes >= 1000 {

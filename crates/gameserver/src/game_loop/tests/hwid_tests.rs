@@ -158,7 +158,7 @@ fn reported_hardware_names_are_text_on_the_gm_page() {
         data::model::components::combat::TargetRef(Some(7602)),
     );
     drain(&mut gm);
-    on_packet(&mut world, 1, build_admin("hwid"));
+    on_packet(&mut world, 1, &build_admin("hwid"));
     let html = drain(&mut gm)
         .iter()
         .find_map(|p| decode_npc_html(p))

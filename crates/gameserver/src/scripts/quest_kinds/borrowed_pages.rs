@@ -5,6 +5,10 @@ use crate::game_loop::quests::QuestCtx;
 
 /// The page `answer` names, with the buttons of quest `other` turned to
 /// `own`. An answer that is html already (one of the server's own pages) stays.
+#[expect(
+    clippy::case_sensitive_file_extension_comparisons,
+    reason = "our own page names are lower case"
+)]
 pub(in crate::scripts) fn own_links(
     ctx: &QuestCtx,
     answer: Option<String>,

@@ -13,6 +13,10 @@ use commons::config::{IniSection, PropertiesParser};
 pub const PREMIUM_SYSTEM_CONFIG_FILE: &str = "config/Custom/PremiumSystem.ini";
 
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of PremiumSystem.ini"
+)]
 pub struct PremiumConfig {
     /// `EnablePremiumSystem` — master switch (True on this dist). When false
     /// `Player.hasPremiumStatus()` is always false and every rate below is

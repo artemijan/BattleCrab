@@ -12,6 +12,7 @@
 
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::npc::npc_template;
+use commons::unsigned::ToUnsigned;
 use tracing::warn;
 
 use crate::game_loop::character::inventory;
@@ -140,7 +141,7 @@ fn restock_sweep_tick(due: u64) -> u64 {
 }
 
 fn restock_ticks(delay_ms: i64) -> u64 {
-    (delay_ms.max(0) as u64 * crate::game_loop::time::TICKS_PER_SECOND).div_ceil(1000)
+    (delay_ms.to_u64() * crate::game_loop::time::TICKS_PER_SECOND).div_ceil(1000)
 }
 
 fn save_stock(world: &mut World, list_id: i32, item_id: i32, stock: ProductStock) {
@@ -293,19 +294,21 @@ pub(crate) fn show_wear_window(world: &mut World, client_id: u32, player: i32, l
 /// it ends at the false-list punishment, as in Java.)
 const CUSTOM_CB_SELL_LIST: i32 = 423;
 
+/// A shop request turned away, its answer already sent.
+struct ShopRefused;
+
 /// The prologue `RequestBuyItem`, `RequestSellItem` and `RequestRefundItem`
 /// share after their flood, list and karma checks: a non-GM outside the
 /// community-board list needs a `Merchant` target within
 /// `INTERACTION_DISTANCE` in the same instance; the buy list must exist (or
-/// the player is punished) and allow that merchant. `None` means refused
-/// (`ActionFailed` already sent); `Some(merchant)` carries the merchant, absent
-/// for a GM or the board.
+/// the player is punished) and allow that merchant. `Ok` carries the merchant,
+/// absent for a GM or the board.
 fn shop_merchant(
     world: &mut World,
     client_id: u32,
     player: i32,
     list_id: i32,
-) -> Option<Option<i32>> {
+) -> Result<Option<i32>, ShopRefused> {
     let mut merchant = None;
     if !helpers::is_gm(world, player) && list_id != CUSTOM_CB_SELL_LIST {
         let Some(target) = target::current(world, player).filter(|&t| {
@@ -319,7 +322,7 @@ fn shop_merchant(
                 && helpers::instance_of(world, player) == helpers::instance_of(world, t)
         }) else {
             send_action_failed(world, client_id);
-            return None;
+            return Err(ShopRefused);
         };
         merchant = Some(target);
     }
@@ -329,15 +332,15 @@ fn shop_merchant(
             player,
             &format!("Player {player} sent a false BuyList list_id {list_id}"),
         );
-        return None;
+        return Err(ShopRefused);
     };
     if let Some(m) = merchant
         && !list.is_npc_allowed(npc_id_of(world, m).unwrap_or(0))
     {
         send_action_failed(world, client_id);
-        return None;
+        return Err(ShopRefused);
     }
-    Some(merchant)
+    Ok(merchant)
 }
 
 /// The flood, malformed-list, `MAX_ITEM_IN_PACKET` and karma checks the three
@@ -355,7 +358,7 @@ fn shop_opening(
     if !crate::game_loop::client::flood::allows_transaction(world, client_id, flood_text) {
         return false;
     }
-    if lines.is_none_or(|n| n > world.cfg.character.max_item_in_packet().max(0) as usize) {
+    if lines.is_none_or(|n| n > world.cfg.character.max_item_in_packet().to_usize()) {
         send_action_failed(world, client_id);
         return false;
     }
@@ -388,7 +391,7 @@ fn merchant_lines<T>(
     if !shop_opening(world, client_id, player, flood_text, count, true) {
         return None;
     }
-    let merchant = shop_merchant(world, client_id, player, list_id)?;
+    let merchant = shop_merchant(world, client_id, player, list_id).ok()?;
     Some((player, lines.unwrap_or_default(), merchant))
 }
 
@@ -604,7 +607,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     }
 
     let refund_items = refund_items_of(world, player);
-    inventory::send_inventory_update(world, player, added);
+    inventory::send_inventory_update(world, player, &added);
     if let Some(inventory) = world.objects.get_component::<Inventory>(&player) {
         helpers::send_to_client(
             world,
@@ -749,7 +752,7 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
     }
     if over_limit {
         if !changes.is_empty() {
-            inventory::send_inventory_update(world, player, changes);
+            inventory::send_inventory_update(world, player, &changes);
         }
         helpers::send_sm_bare_to_client(
             world,
@@ -774,7 +777,7 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
     }
     // `ExUserInfoInvenWeight` rides the inventory update; then
     // `ExBuySellList(player, true)` and "The trade was successful.".
-    send_sell_list_refresh(world, client_id, player, changes);
+    send_sell_list_refresh(world, client_id, player, &changes);
     helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_TRADE_WAS_SUCCESSFUL);
 }
 
@@ -785,7 +788,7 @@ fn send_sell_list_refresh(
     world: &mut World,
     client_id: u32,
     player: i32,
-    changes: Vec<data::model::inventory::ItemChange>,
+    changes: &[data::model::inventory::ItemChange],
 ) {
     let refund_items = refund_items_of(world, player);
     let collar = crate::game_loop::servitor::active_pet_collar(world, player);
@@ -854,7 +857,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
         return;
     }
     let indexes = pkt.indexes.unwrap_or_default();
-    if shop_merchant(world, client_id, player, pkt.list_id).is_none() {
+    if shop_merchant(world, client_id, player, pkt.list_id).is_err() {
         return;
     }
 
@@ -862,7 +865,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
     // duplicate index; then totals weight, price and slots.
     let (mut weight, mut adena_cost, mut slots): (i64, i64, i64) = (0, 0, 0);
     for (i, &idx) in indexes.iter().enumerate() {
-        if idx < 0 || idx as usize >= refund_items.len() {
+        if idx < 0 || idx.to_usize() >= refund_items.len() {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
                 player,
@@ -878,7 +881,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
             );
             return;
         }
-        let inst = &refund_items[idx as usize];
+        let inst = &refund_items[idx.to_usize()];
         let Some(t) = world.data.item_data.get(inst.item_id) else {
             continue;
         };
@@ -935,7 +938,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
         let Some(inst) = world
             .objects
             .get_component_mut::<data::model::inventory::Refund>(&player)
-            .and_then(|r| r.take(idx as usize))
+            .and_then(|r| r.take(idx.to_usize()))
         else {
             continue;
         };
@@ -948,7 +951,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
         .into_iter()
         .map(data::model::inventory::ItemChange::Modified)
         .collect();
-    send_sell_list_refresh(world, client_id, player, changes);
+    send_sell_list_refresh(world, client_id, player, &changes);
 }
 
 /// `RequestPreviewItem` (0xC7) — the merchant window's "try on" button.
@@ -975,7 +978,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
         return;
     }
     let count = count.max(0);
-    let mut wanted = Vec::with_capacity(count as usize);
+    let mut wanted = Vec::with_capacity(count.to_usize());
     for _ in 0..count {
         let Some(id) = r.read_i32() else { return };
         wanted.push(id);
@@ -1116,8 +1119,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
         ),
     );
     // `ThreadPool.schedule(new RemoveWearItemsTask(player), WEAR_DELAY * 1000)`.
-    let delay =
-        (world.cfg.general.wear_delay.max(0) as u64) * crate::game_loop::time::TICKS_PER_SECOND;
+    let delay = world.cfg.general.wear_delay.to_u64() * crate::game_loop::time::TICKS_PER_SECOND;
     world.scheduler.schedule(
         world.tick + delay,
         ScheduledTask::RemoveWornPreview { player_oid: player },

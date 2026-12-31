@@ -224,6 +224,10 @@ pub struct GroundSkillTarget {
 /// alongside it. Player-only for now: the peace gate only ever checks
 /// playables, and NPC water/no-restart behavior has no consumer yet.
 #[derive(Component, Debug, Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent zone memberships; a creature can be in several at once"
+)]
 pub struct ZoneFlags {
     /// OR of `ZoneKind::bit()`s the player currently stands in.
     pub mask: u8,

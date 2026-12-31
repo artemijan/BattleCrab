@@ -123,6 +123,7 @@ impl QuestScript for ClassTransferTalk {
             return Some("second_class_transfer.html".into());
         }
         let (race, mage) = (ctx.player_race(), ctx.is_mage_class());
+        #[expect(clippy::match_same_arms, reason = "one row per master and test")]
         let page = match npc {
             FRANCO if race != HUMAN => "32153-01.html",
             FRANCO if mage => "32153-02.html",

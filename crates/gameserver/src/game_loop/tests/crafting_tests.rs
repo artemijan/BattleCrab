@@ -656,10 +656,10 @@ fn manage_list(out: &[Vec<u8>]) -> (i32, Vec<i32>, Vec<i32>) {
         .expect("a RecipeShopManageList");
     let int = |at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
     let kind = int(9);
-    let recipes = int(13) as usize;
+    let recipes = usize::try_from(int(13)).unwrap();
     let book = (0..recipes).map(|i| int(17 + i * 8)).collect();
     let shop_at = 17 + recipes * 8;
-    let shop = (0..int(shop_at) as usize)
+    let shop = (0..usize::try_from(int(shop_at)).unwrap())
         .map(|i| int(shop_at + 4 + i * 16))
         .collect();
     (kind, book, shop)
@@ -787,7 +787,7 @@ fn the_manufacture_back_button_resends_the_targets_list() {
     // The number of lines in the list sent, or `None` for a refusal.
     let mut back = |world: &mut World| {
         drain(&mut c_rx);
-        on_packet(world, 2, vec![cop::REQUEST_RECIPE_SHOP_MANAGE_PREV]);
+        on_packet(world, 2, &[cop::REQUEST_RECIPE_SHOP_MANAGE_PREV]);
         let out = drain(&mut c_rx);
         let list = out
             .iter()

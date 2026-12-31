@@ -75,6 +75,10 @@ impl QuestScript for Q10293SevenSignsForbiddenBook {
         START
     }
 
+    #[expect(
+        clippy::match_same_arms,
+        reason = "the pages in the order of the steps"
+    )]
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
             return None;

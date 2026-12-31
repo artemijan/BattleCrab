@@ -226,9 +226,8 @@ impl QuestScript for ImprovedBabyPets {
         } else if has_attack_stance(ctx.world, owner) {
             let (hp, mp) = (ctx.hp_fraction_of(owner), ctx.mp_fraction_of(owner));
             match ctx.npc_param_int(pet, "heal_type", 0) {
-                1 if hp < 0.3 => heal_owner(ctx, step.clamp(0, 3), 2),
+                0 | 1 if hp < 0.3 => heal_owner(ctx, step.clamp(0, 3), 2),
                 1 if hp < 0.7 => heal_owner(ctx, step.clamp(0, 3), 1),
-                0 if hp < 0.3 => heal_owner(ctx, step.clamp(0, 3), 2),
                 0 if mp < 0.6 => heal_owner(ctx, step.clamp(0, 5), 1),
                 _ => {}
             }

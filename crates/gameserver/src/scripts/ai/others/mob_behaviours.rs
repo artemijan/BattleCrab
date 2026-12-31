@@ -13,6 +13,7 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Immobilized;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
@@ -209,10 +210,9 @@ impl QuestScript for PolymorphingOnAttack {
             return;
         }
         if morph.bark_group >= 0 {
-            let barks = MORPH_BARKS[morph.bark_group as usize];
-            let pick = ctx.roll(barks.len() as i32) as usize;
+            let bark = *ctx.pick(&MORPH_BARKS[morph.bark_group.to_usize()]);
             // `npc.broadcastPacket(new CreatureSay(npc, NPC_GENERAL, …))`.
-            ctx.npc_creature_say(barks[pick], &[]);
+            ctx.npc_creature_say(bark, &[]);
         }
         let Some(pos) = ctx
             .world
@@ -322,8 +322,8 @@ impl QuestScript for TimakOrcTroopLeader {
             if already_out {
                 continue;
             }
-            let pick = ctx.roll(TIMAK_BARKS.len() as i32) as usize;
-            ctx.npc_say(TIMAK_BARKS[pick]);
+            let bark = *ctx.pick(TIMAK_BARKS);
+            ctx.npc_say(bark);
             crate::game_loop::npc::minions::add_minion(ctx.world, ctx.npc, npc_id);
             break;
         }

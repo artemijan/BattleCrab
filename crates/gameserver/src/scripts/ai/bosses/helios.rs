@@ -24,6 +24,7 @@ use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Casting;
 use network::server_packets as sp;
 
@@ -185,7 +186,7 @@ fn announce(ctx: &QuestCtx, id: i32) {
 fn begin(ctx: &mut QuestCtx) {
     ctx.world.helios = Some(HeliosFight::default());
     grand_boss::set_status(ctx.world, HELIOS, WAITING);
-    let minutes = ctx.world.cfg.grand_boss.helios_wait_minutes.max(0) as u64;
+    let minutes = ctx.world.cfg.grand_boss.helios_wait_minutes.to_u64();
     crate::game_loop::quests::timers::add(
         ctx.world,
         SCRIPT,
@@ -212,7 +213,7 @@ pub fn reset(world: &mut World) {
 fn time_out(world: &mut World) {
     reset(world);
     for player in raid(world) {
-        let pick = world.roll(i32::MAX) as usize;
+        let pick = world.roll(i32::MAX).to_usize();
         crate::game_loop::combat::death::teleport_to_town(world, player, pick);
     }
     world.broadcast_to_all_online(&message(THE_HEROES_ARE_BANISHED));
@@ -351,8 +352,7 @@ fn anyone(ctx: &mut QuestCtx) -> Option<i32> {
     if players.is_empty() {
         return None;
     }
-    let pick = ctx.roll(players.len() as i32) as usize;
-    Some(players[pick])
+    Some(*ctx.pick(&players))
 }
 
 /// He throws one of the spears, for as long as it is there.

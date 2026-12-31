@@ -33,6 +33,7 @@
 //! as a stand-in for a detector whose condition cannot arise here.
 
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
+use commons::unsigned::ToUnsigned;
 use tracing::info;
 
 use crate::game_loop::scheduler::ScheduledTask;
@@ -134,7 +135,7 @@ pub(crate) fn next_restart_time_text(now_millis: i64, schedule: &[String], days:
         3 | 23 => "rd",
         _ => "th",
     };
-    let month_name = MONTHS[(month as usize).saturating_sub(1).min(11)];
+    let month_name = MONTHS[month.to_usize().saturating_sub(1).min(11)];
     format!("{month_name} {day}{suffix} {hour:02}:{minute:02}")
 }
 

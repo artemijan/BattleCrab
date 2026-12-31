@@ -99,7 +99,7 @@ impl QuestScript for QueenNavarisLetter {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        talk_on_the_way(ctx, self.npcs, "01.htm")
+        Some(talk_on_the_way(ctx, self.npcs, "01.htm"))
     }
 
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
@@ -115,6 +115,6 @@ impl QuestScript for QueenNavarisLetter {
         self.letter().on_login(ctx);
     }
     fn on_quest_aborted(&self, ctx: &mut QuestCtx) {
-        self.letter().on_quest_aborted(ctx);
+        Letter::on_quest_aborted(ctx);
     }
 }

@@ -19,6 +19,7 @@ pub mod network;
 pub mod shutdown;
 pub mod system_messages;
 pub mod tls;
+pub mod unsigned;
 pub mod util;
 
 /// `assert!(x.is_empty())` that shows what `x` held.

@@ -13,6 +13,7 @@ use crate::game_loop::helpers::{instance_of, is_gm};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::sm_ids;
 
 const SCRIPT: &str = "EnergySeeds";
@@ -79,10 +80,10 @@ pub(crate) fn sod_ends(world: &World) -> Option<i64> {
 pub(crate) fn set_sod_state(world: &mut World, state: i32) {
     let state = if state == OPEN { OPEN } else { FORTRESS };
     let before = sod_state(world);
-    global_vars::set(world, STATE_VAR, state);
-    global_vars::set(world, SINCE_VAR, commons::util::now_millis());
+    global_vars::set(world, STATE_VAR, &state);
+    global_vars::set(world, SINCE_VAR, &commons::util::now_millis());
     if state == FORTRESS {
-        global_vars::set(world, TIAT_KILLS_VAR, 0);
+        global_vars::set(world, TIAT_KILLS_VAR, &0);
         // J, fixed: Java's closing task is a bare `ThreadPool.schedule` that
         // nothing cancels, so a seed shut early (by an administrator) still
         // had it pending, and when it ran it zeroed the Tiat kills counted
@@ -102,7 +103,7 @@ pub(crate) fn tiat_killed(world: &mut World) {
         return;
     }
     let kills = global_vars::get_i64(world, TIAT_KILLS_VAR, 0) + 1;
-    global_vars::set(world, TIAT_KILLS_VAR, kills);
+    global_vars::set(world, TIAT_KILLS_VAR, &kills);
     if kills >= world.cfg.gracia_seeds.tiat_kills {
         set_sod_state(world, OPEN);
     }
@@ -115,7 +116,7 @@ fn timer(world: &mut World, event: &str, delay_ms: u64) {
 fn await_end(world: &mut World) {
     if let Some(ends) = sod_ends(world) {
         let left = (ends - commons::util::now_millis()).max(1000);
-        timer(world, SOD_ENDS, left as u64);
+        timer(world, SOD_ENDS, left.to_u64());
     }
 }
 
@@ -176,7 +177,7 @@ fn appear(world: &mut World, place: usize) {
     {
         return;
     }
-    let npc = kinds[world.roll(kinds.len() as i32) as usize];
+    let npc = *world.pick(kinds);
     if let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(world, npc, x, y, z, 0) {
         crate::game_loop::npc::introduce_npc(world, oid);
         world.energy_seeds.insert(oid, place);
@@ -293,7 +294,7 @@ impl QuestScript for EnergySeeds {
             && !surprises.is_empty()
             && ctx.roll(100) < 50
         {
-            let mob = surprises[ctx.roll(surprises.len() as i32) as usize];
+            let mob = *ctx.pick(surprises);
             if let Some(mob) = ctx.add_spawn(mob, at, false, 0, 0) {
                 ctx.npc_attack_player_desire(mob, player);
                 ctx.add_timer(LEAVE, LEAVE_MS, mob, 0);
@@ -310,7 +311,7 @@ impl QuestScript for EnergySeeds {
 }
 
 fn respawn(ctx: &mut QuestCtx, place: usize) {
-    let delay = RESPAWN_MS + ctx.roll(RESPAWN_SPREAD_MS) as u64;
+    let delay = RESPAWN_MS + ctx.roll(RESPAWN_SPREAD_MS).to_u64();
     timer(ctx.world, &format!("{RESPAWN}{place}"), delay);
 }
 
@@ -849,6 +850,6 @@ fn java_date_string(ms: i64) -> String {
     let (y, m, d, hh, mm, ss) = commons::util::civil_from_millis(ms);
     // 1970-01-01 was a Thursday.
     let weekday = DAYS[ms.div_euclid(86_400_000).rem_euclid(7) as usize];
-    let month = MONTHS[(m - 1).clamp(0, 11) as usize];
+    let month = MONTHS[(m - 1).clamp(0, 11).to_usize()];
     format!("{weekday} {month} {d:02} {hh:02}:{mm:02}:{ss:02} UTC {y}")
 }

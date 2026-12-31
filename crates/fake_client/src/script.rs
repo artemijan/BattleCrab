@@ -623,7 +623,7 @@ impl Runner {
                 .await
             }
             "tell" => {
-                let to = self.name_of(a.first().ok_or("whom?")?)?;
+                let to = self.name_of(a.first().ok_or("whom?")?);
                 let text = a[1..].join(" ");
                 self.send(packet(0x49, |w| {
                     w.write_string(&text);
@@ -651,7 +651,7 @@ impl Runner {
                 self.wait(Duration::from_millis(300)).await
             }
             "invite" => {
-                let to = self.name_of(a.first().ok_or("whom?")?)?;
+                let to = self.name_of(a.first().ok_or("whom?")?);
                 self.send(packet(0x42, |w| {
                     w.write_string(&to);
                     w.write_i32(0);
@@ -734,7 +734,7 @@ impl Runner {
             login: self.o.login,
             server_key: self.o.server_key.clone(),
             server_id: self.o.server_id,
-            account: option(a, "account")
+            name: option(a, "account")
                 .map_or_else(|| format!("{name}{}", self.tag), str::to_string)
                 .to_lowercase(),
             password: option(a, "password").unwrap_or("fake").to_string(),
@@ -867,11 +867,10 @@ impl Runner {
         }
     }
 
-    fn name_of(&mut self, client: &str) -> Result<String, String> {
-        Ok(self
-            .bots
+    fn name_of(&self, client: &str) -> String {
+        self.bots
             .get(client)
-            .map_or_else(|| client.to_string(), |b| b.world.name.clone()))
+            .map_or_else(|| client.to_string(), |b| b.world.name.clone())
     }
 
     /// The object id of a held item, the worn one last.
@@ -1129,8 +1128,8 @@ impl Runner {
                 .map(|b| b.world.oid),
             _ => None,
         };
-        let b = self.bot()?;
-        let (w, now) = (&b.world, &b.world.events[b.mark..]);
+        let bot = self.bot()?;
+        let (world, now) = (&bot.world, &bot.world.events[bot.mark..]);
         let text = a.first().cloned().unwrap_or_default();
         let number = |have: i64, a: &[String]| Ok((holds(have, a)?, have.to_string()));
         let any = |f: &dyn Fn(&Event) -> Option<(bool, String)>| {
@@ -1139,26 +1138,29 @@ impl Runner {
             Ok((seen.iter().any(|s| s.0), have.join(" | ")))
         };
         match what {
-            "level" => number(w.level.into(), a),
-            "class" => number(w.class.into(), a),
-            "hp" => number(w.hp.into(), a),
-            "mp" => number(w.mp.into(), a),
-            "maxhp" => number(w.max_hp.into(), a),
-            "maxmp" => number(w.max_mp.into(), a),
-            "exp" => number(w.exp, a),
-            "sp" => number(w.sp, a),
-            "patk" => number(w.stats.p_atk.into(), a),
-            "pdef" => number(w.stats.p_def.into(), a),
-            "matk" => number(w.stats.m_atk.into(), a),
-            "mdef" => number(w.stats.m_def.into(), a),
-            "pspd" => number(w.stats.p_atk_spd.into(), a),
-            "mspd" => number(w.stats.m_atk_spd.into(), a),
-            "speed" => number((f64::from(w.run_speed) * w.speed_mult).round() as i64, a),
-            "dead" => Ok((w.dead, if w.dead { "dead" } else { "alive" }.into())),
-            "online" => Ok((b.link.is_some(), "the connection".into())),
+            "level" => number(world.level.into(), a),
+            "class" => number(world.class.into(), a),
+            "hp" => number(world.hp.into(), a),
+            "mp" => number(world.mp.into(), a),
+            "maxhp" => number(world.max_hp.into(), a),
+            "maxmp" => number(world.max_mp.into(), a),
+            "exp" => number(world.exp, a),
+            "sp" => number(world.sp, a),
+            "patk" => number(world.stats.p_atk.into(), a),
+            "pdef" => number(world.stats.p_def.into(), a),
+            "matk" => number(world.stats.m_atk.into(), a),
+            "mdef" => number(world.stats.m_def.into(), a),
+            "pspd" => number(world.stats.p_atk_spd.into(), a),
+            "mspd" => number(world.stats.m_atk_spd.into(), a),
+            "speed" => number(
+                (f64::from(world.run_speed) * world.speed_mult).round() as i64,
+                a,
+            ),
+            "dead" => Ok((world.dead, if world.dead { "dead" } else { "alive" }.into())),
+            "online" => Ok((bot.link.is_some(), "the connection".into())),
             "item" => {
                 let id: i32 = num(a, 0, "an item id")?;
-                let have: i64 = w
+                let have: i64 = world
                     .items
                     .values()
                     .filter(|i| i.id == id)
@@ -1172,7 +1174,7 @@ impl Runner {
             }
             "worn" => {
                 let id: i32 = num(a, 0, "an item id")?;
-                let worn: Vec<i32> = w
+                let worn: Vec<i32> = world
                     .items
                     .values()
                     .filter(|i| i.equipped)
@@ -1182,7 +1184,7 @@ impl Runner {
             }
             "enchant" => {
                 let id: i32 = num(a, 0, "an item id")?;
-                let have = w
+                let have = world
                     .items
                     .values()
                     .filter(|i| i.id == id)
@@ -1191,7 +1193,7 @@ impl Runner {
                 number(have.map_or(-1, i64::from), &a[1..])
             }
             "skill" => {
-                let have = w
+                let have = world
                     .skills
                     .get(&num(a, 0, "a skill id")?)
                     .copied()
@@ -1204,23 +1206,28 @@ impl Runner {
             }
             "buff" => {
                 let id: i32 = num(a, 0, "a skill id")?;
-                Ok((w.buffs.contains_key(&id), format!("{:?}", w.buffs)))
+                Ok((world.buffs.contains_key(&id), format!("{:?}", world.buffs)))
             }
             // The bit set of a quest's conditions, read as the highest one.
             "quest" => {
                 let id: i32 = num(a, 0, "a quest id")?;
-                let have = w
+                let have = world
                     .quests
                     .get(&id)
                     .map(|c| i64::from(32 - (*c & i32::MAX).leading_zeros()));
                 match have {
                     Some(c) if a.len() > 1 => number(c, &a[1..]),
                     Some(c) => Ok((true, format!("cond {c}"))),
-                    None => Ok((false, format!("not under way; {:?}", w.quests.keys()))),
+                    None => Ok((false, format!("not under way; {:?}", world.quests.keys()))),
                 }
             }
             "npc" => {
-                let mut ids: Vec<i32> = w.npcs.values().filter(|n| !n.dead).map(|n| n.id).collect();
+                let mut ids: Vec<i32> = world
+                    .npcs
+                    .values()
+                    .filter(|n| !n.dead)
+                    .map(|n| n.id)
+                    .collect();
                 ids.sort_unstable();
                 ids.dedup();
                 Ok((
@@ -1231,20 +1238,23 @@ impl Runner {
             "near" => {
                 let to = [num(a, 0, "x")?, num(a, 1, "y")?, num(a, 2, "z")?];
                 let within: f64 = num(a, 3, "a distance").unwrap_or(100.0);
-                Ok((distance(w.pos, to) <= within, format!("at {:?}", w.pos)))
+                Ok((
+                    distance(world.pos, to) <= within,
+                    format!("at {:?}", world.pos),
+                ))
             }
             "target" => {
-                let have = w.npcs.get(&w.target).map_or(w.target, |n| n.id);
+                let have = world.npcs.get(&world.target).map_or(world.target, |n| n.id);
                 let met = match text.as_str() {
-                    "none" => w.target == 0,
-                    "self" => w.target == w.oid,
-                    t => other == Some(w.target) || have.to_string() == t,
+                    "none" => world.target == 0,
+                    "self" => world.target == world.oid,
+                    t => other == Some(world.target) || have.to_string() == t,
                 };
                 Ok((met, format!("target {have}")))
             }
             "party" => {
-                let met = other.map_or(!w.party.is_empty(), |o| w.party.contains_key(&o));
-                Ok((met, format!("{:?}", w.party.values())))
+                let met = other.map_or(!world.party.is_empty(), |o| world.party.contains_key(&o));
+                Ok((met, format!("{:?}", world.party.values())))
             }
             "html" => any(&|e| match e {
                 Event::Html(h) | Event::Tutorial(h) => {
@@ -1301,10 +1311,10 @@ impl Runner {
                 _ => None,
             }),
             "shop" => {
-                let have = w.shop.clone().unwrap_or_default();
+                let have = world.shop.clone().unwrap_or_default();
                 let met = match a.first() {
                     Some(_) => have.1.iter().any(|r| r.0.to_string() == text),
-                    None => w.shop.is_some(),
+                    None => world.shop.is_some(),
                 };
                 Ok((met, format!("{have:?}")))
             }

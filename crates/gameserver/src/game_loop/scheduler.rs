@@ -1395,11 +1395,10 @@ impl Scheduler {
     /// The caller runs each against `&mut World`.
     pub fn drain_due(&mut self, now: u64) -> Vec<ScheduledTask> {
         let mut due = Vec::new();
-        while let Some(entry) = self.heap.peek() {
-            if entry.fire_at > now {
-                break;
-            }
-            due.push(self.heap.pop().unwrap().task);
+        while self.heap.peek().is_some_and(|next| next.fire_at <= now)
+            && let Some(entry) = self.heap.pop()
+        {
+            due.push(entry.task);
         }
         due
     }

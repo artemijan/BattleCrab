@@ -10,6 +10,7 @@
 
 use crate::item_data::kinds::CrystalType;
 use crate::xml;
+use commons::unsigned::ToUnsigned;
 use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
 use tracing::info;
@@ -110,7 +111,7 @@ impl EnchantHpBonusData {
         if values.is_empty() {
             return 0.0;
         }
-        let index = (enchant.min(values.len() as i32) - 1) as usize;
+        let index = (enchant.min(values.len() as i32) - 1).to_usize();
         let bonus = f64::from(values[index]);
         if body_part == crate::item_data::SLOT_FULL_ARMOR {
             // Java truncates the product to `int`.

@@ -2,6 +2,7 @@
 //! starting the move and arriving or being blocked.
 
 use crate::game_loop::helpers;
+use commons::unsigned::ToUnsigned;
 use data::model::components;
 
 use data::model::Player;
@@ -375,7 +376,7 @@ pub(crate) fn start_move(
     };
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
     let total_ticks = if speed > 0.0 {
-        (10.0 * distance / speed) as u64
+        ((10.0 * distance / speed) as i64).to_u64()
     } else {
         0
     };
@@ -541,6 +542,7 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
     client_id: u32,
     body: &[u8],
 ) {
+    use data::model::boat::InVehicle;
     let mut r = commons::network::PacketReader::new(body);
     let Some([boat_id, x, y, z, heading]) = r.read_i32_array::<5>() else {
         return;
@@ -549,7 +551,6 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
         return;
     };
     // `player.isInBoat() && player.getBoat().getObjectId() == _boatId`.
-    use data::model::boat::InVehicle;
     let aboard = world
         .objects
         .get_component::<InVehicle>(&object_id)

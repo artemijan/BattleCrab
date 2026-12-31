@@ -77,7 +77,7 @@ impl QuestScript for Q00149PrimalMotherIstina {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        istina::talk(ctx)
+        Some(istina::talk(ctx))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

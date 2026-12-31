@@ -87,6 +87,10 @@ impl FromRequestParts<AppState> for SignedIn {
 /// The check runs per request against the *stored* level, so demoting an admin
 /// takes effect on their next call — there is no admin flag baked into the
 /// cookie to go stale.
+///
+/// # Errors
+///
+/// When there is no valid session, or `Forbidden` when its account is no admin.
 pub async fn require_admin(app: &AppState, headers: &HeaderMap) -> ApiResult<Account> {
     let account = current_account(app, headers).await?;
     if account.access_level < app.config.admin_access_level {
@@ -149,6 +153,10 @@ pub fn client_ip(headers: &HeaderMap, peer: &std::net::SocketAddr) -> String {
 
 /// Account names must survive the round trip into the game client's login box.
 /// Restricting to ASCII alphanumerics keeps us inside what the client accepts.
+///
+/// # Errors
+///
+/// `BadRequest` when the login is too short, too long or has other characters.
 pub fn validate_login(login: &str, max_length: usize) -> ApiResult<String> {
     let normalized = accounts::normalize_login(login);
 
@@ -175,6 +183,10 @@ pub fn validate_login(login: &str, max_length: usize) -> ApiResult<String> {
 ///
 /// Returns the password without the blanks around it, which is what gets
 /// hashed: the login server trims what the client sends.
+///
+/// # Errors
+///
+/// `BadRequest` when the password is too short, too long or not ASCII.
 pub fn validate_password(password: &str, length: RangeInclusive<usize>) -> ApiResult<&str> {
     let password = commons::crypt::trim_credential(password);
     if password.len() < *length.start() {
@@ -206,6 +218,10 @@ pub fn validate_password(password: &str, length: RangeInclusive<usize>) -> ApiRe
 ///
 /// Returns the normalized (trimmed, lowercased) address, which is what gets
 /// stored and compared.
+///
+/// # Errors
+///
+/// `BadRequest` when it does not look like an address.
 pub fn validate_email(email: &str) -> ApiResult<String> {
     let email = accounts::normalize_email(email);
 

@@ -24,6 +24,10 @@ pub struct TestPool {
 
 impl TestPool {
     /// A fresh database with the real schema, from the migrations.
+    ///
+    /// # Panics
+    ///
+    /// When the database cannot be made or opened.
     pub async fn migrated() -> Self {
         let scratch = migration::testing::migrated_db("dashboard").await;
         let db = commons::db::connect(&scratch.url, 2).await.unwrap();
@@ -55,6 +59,7 @@ pub fn scalar(sql: &str) -> Scalar {
 }
 
 impl Query {
+    #[must_use]
     pub fn bind(mut self, value: impl Into<Value>) -> Self {
         self.values.push(value.into());
         self
@@ -64,6 +69,11 @@ impl Query {
         dashboard_api::db::portable(&pool.db, &self.sql, self.values.clone())
     }
 
+    /// Runs it and returns the number of rows it changed.
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails.
     pub async fn execute(self, pool: &TestPool) -> Result<u64, DbErr> {
         Ok(pool
             .db
@@ -72,6 +82,11 @@ impl Query {
             .rows_affected())
     }
 
+    /// The first row.
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails, finds no row, or the row is not a `T`.
     pub async fn fetch_one<T: TryGetableMany>(self, pool: &TestPool) -> Result<T, DbErr> {
         let row = pool
             .db
@@ -81,6 +96,11 @@ impl Query {
         T::try_get_many_by_index(&row).map_err(Into::into)
     }
 
+    /// Every row.
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails or a row is not a `T`.
     pub async fn fetch_all<T: TryGetableMany>(self, pool: &TestPool) -> Result<Vec<T>, DbErr> {
         let rows = pool.db.query_all_raw(self.statement(pool)).await?;
         rows.iter()
@@ -92,6 +112,11 @@ impl Query {
 pub struct Scalar(Query);
 
 impl Scalar {
+    /// The value in the first row.
+    ///
+    /// # Errors
+    ///
+    /// When the statement fails, finds no row, or the value is not a `T`.
     pub async fn fetch_one<T: TryGetable>(self, pool: &TestPool) -> Result<T, DbErr> {
         let row = pool
             .db

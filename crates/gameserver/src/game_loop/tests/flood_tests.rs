@@ -131,9 +131,9 @@ fn the_ban_punishment_records_an_account_ban() {
     );
 
     let click = [vec![cop::ACTION], action_body(FOLK, 0)].concat();
-    on_packet(&mut world, 1, click.clone());
+    on_packet(&mut world, 1, &click.clone());
     let before = commons::util::now_millis();
-    on_packet(&mut world, 1, click);
+    on_packet(&mut world, 1, &click);
     let after = commons::util::now_millis();
 
     let ban = world
@@ -159,9 +159,9 @@ fn the_jail_punishment_jails_the_character() {
     let jailed = |world: &World| world.player(5001).jailed;
 
     let click = [vec![cop::ACTION], action_body(FOLK, 0)].concat();
-    on_packet(&mut world, 1, click.clone());
+    on_packet(&mut world, 1, &click.clone());
     assert!(!jailed(&world), "one click is no flood");
-    on_packet(&mut world, 1, click);
+    on_packet(&mut world, 1, &click);
     assert!(jailed(&world));
     assert!(world.clients.contains_key(&1), "still connected");
     let task = world
@@ -229,6 +229,7 @@ fn the_flood_budget_survives_a_state_transition() {
 /// budget.
 #[test]
 fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
+    use data::enums::ChatType::{General, Shout};
     let (mut world, ..) = test_world();
     set_flood_config(
         &mut world,
@@ -257,7 +258,6 @@ fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
         (heard, refused)
     };
 
-    use data::enums::ChatType::{General, Shout};
     assert_eq!(say(&mut world, General, 4), (4, 0), "a macro passes");
     assert_eq!(say(&mut world, General, 20), (0, 20), "the flood does not");
     assert_eq!(say(&mut world, Shout, 1), (0, 1), "nor on another channel");
@@ -290,7 +290,7 @@ fn a_flood_of_clan_searches_is_cut_off() {
     let mut answered = |world: &mut World| {
         drain(&mut rx);
         for _ in 0..50 {
-            on_packet(world, 1, search.clone());
+            on_packet(world, 1, &search.clone());
         }
         drain(&mut rx).iter().filter(|p| is_ex(p, 0x0146)).count()
     };

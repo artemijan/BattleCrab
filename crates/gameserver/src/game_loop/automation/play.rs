@@ -911,6 +911,7 @@ fn distance_2d(a: &Position, b: &Position) -> f64 {
 }
 
 /// What auto play does in the player's name.
+#[derive(Clone, Copy)]
 enum Act {
     Target(Option<i32>),
     Attack(i32),

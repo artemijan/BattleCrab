@@ -557,8 +557,12 @@ impl Inventory {
         let mut inv = Self::new();
         for r in rows {
             inv.items.push(ItemInstance::from_row(r));
-            if r.loc == "PAPERDOLL" && (r.loc_data as usize) < PAPERDOLL_TOTAL_SLOTS {
-                inv.paperdoll[r.loc_data as usize] = Some(r.object_id);
+            if r.loc == "PAPERDOLL"
+                && let Some(slot) = usize::try_from(r.loc_data)
+                    .ok()
+                    .and_then(|i| inv.paperdoll.get_mut(i))
+            {
+                *slot = Some(r.object_id);
             }
         }
         inv

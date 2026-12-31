@@ -3,6 +3,7 @@
 //! spectator may not do.
 
 use super::*;
+use commons::unsigned::ToUnsigned;
 
 use data::model::components::space::Movement;
 use data::model::components::stats::Speeds;
@@ -109,7 +110,7 @@ fn a_speed_change_mid_leg_moves_at_the_live_speed() {
                 dest_y: 0,
                 dest_z: 0,
                 start_tick: start,
-                total_ticks: (10.0 * 1000.0 / stored) as u64,
+                total_ticks: ((10.0 * 1000.0 / stored) as i64).to_u64(),
                 speed: stored,
                 geo_path: None,
                 progress: None,
@@ -335,7 +336,7 @@ mod clan_hall {
         drain(&mut gm);
 
         let line = |world: &mut World, gm: &mut UnboundedReceiver<bytes::Bytes>| {
-            on_packet(world, 1, build_admin("zone_check"));
+            on_packet(world, 1, &build_admin("zone_check"));
             texts(&drain(gm))
                 .into_iter()
                 .find(|l| l.starts_with("TeleToLocation (ClanHall)"))

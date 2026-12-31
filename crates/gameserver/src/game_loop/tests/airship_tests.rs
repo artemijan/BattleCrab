@@ -196,13 +196,13 @@ fn walking_on_deck() {
         }
         ex_packet(0x20, &w.into_bytes())
     };
-    on_packet(&mut f.world, 1, walk(f.ship));
+    on_packet(&mut f.world, 1, &walk(f.ship));
     let v = *f.world.comp::<InVehicle>(RIDER);
     assert_eq!((v.seat_x, v.seat_y, v.seat_z), (10, 20, 5));
     assert!(drain(&mut f.rider).iter().any(|p| is_ex(p, WALK_ON_DECK)));
 
     // Another ship id is refused.
-    on_packet(&mut f.world, 1, walk(f.ship + 1));
+    on_packet(&mut f.world, 1, &walk(f.ship + 1));
     let v = *f.world.comp::<InVehicle>(RIDER);
     assert_eq!((v.seat_x, v.seat_y), (10, 20));
     assert!(

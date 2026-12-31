@@ -8,6 +8,7 @@
 
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::player::UI_KEY_MAPPING;
 
 /// Java `RequestSaveKeyMapping`: `dataSize` then that many raw bytes, stored
@@ -17,7 +18,7 @@ pub(crate) fn handle_save_key_mapping(world: &mut World, client_id: u32, body: &
     let Some(size) = r.read_i32().filter(|&n| n > 0) else {
         return;
     };
-    let Some(bytes) = r.read_bytes(size as usize) else {
+    let Some(bytes) = r.read_bytes(size.to_usize()) else {
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
@@ -59,7 +60,7 @@ fn decode_key_mapping(stored: Option<&str>) -> Vec<u8> {
             .split('\t')
             .filter(|p| !p.is_empty())
             .filter_map(|p| p.parse::<i8>().ok())
-            .map(|b| b as u8)
+            .map(i8::cast_unsigned)
             .collect()
     })
 }

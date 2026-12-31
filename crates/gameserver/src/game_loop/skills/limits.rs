@@ -37,6 +37,7 @@
 
 use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -127,9 +128,9 @@ fn set_total_time(world: &mut World, object_id: i32, skill_id: i32, seconds: i32
         .map(|b| {
             let started = b
                 .expires_at_tick
-                .saturating_sub(b.abnormal_time as u64 * 10);
+                .saturating_sub(b.abnormal_time.to_u64() * 10);
             b.abnormal_time = seconds;
-            b.expires_at_tick = (started + seconds as u64 * 10).max(now);
+            b.expires_at_tick = (started + seconds.to_u64() * 10).max(now);
             (b.expires_at_tick, b.effector_oid)
         });
     let Some((expires_at_tick, effector_oid)) = expires else {

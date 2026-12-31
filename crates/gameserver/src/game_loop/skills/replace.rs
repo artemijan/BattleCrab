@@ -9,6 +9,7 @@
 
 use crate::game_loop::skills::known_level;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::skills::{Buffs, ReplacedSkills, SkillBook};
 use data::model::skill::effects::SkillEffect;
 
@@ -156,7 +157,7 @@ fn carry_abnormal_time(world: &mut World, object_id: i32, skill_id: i32, time: i
         .filter(|b| b.abnormal_time > 0)
         .map(|b| {
             b.abnormal_time = time;
-            b.expires_at_tick = now + time as u64 * 10;
+            b.expires_at_tick = now + time.to_u64() * 10;
             (b.expires_at_tick, b.effector_oid)
         });
     if let Some((expires_at_tick, effector_oid)) = expires {

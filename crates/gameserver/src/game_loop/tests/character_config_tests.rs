@@ -122,6 +122,7 @@ fn the_debuff_land_rate_clamp_follows_the_config_keys() {
 /// `MaxHpFinalizer`'s `HP_LIMIT` arm: the finalized total is capped at `MaxHP`.
 #[test]
 fn player_max_hp_is_capped_by_the_config_key() {
+    const DRAGON_WEAPON: i32 = 36500;
     let mut data = dist::game_data_owned();
     let t = data
         .player_templates
@@ -159,7 +160,6 @@ fn player_max_hp_is_capped_by_the_config_key() {
     );
 
     // An equipped dragon weapon lifts the ceiling (`shouldLiftLimit`).
-    const DRAGON_WEAPON: i32 = 36500;
     assert!(data.item_data.get(DRAGON_WEAPON).unwrap().is_dragon_weapon);
     let mut inventory = model::inventory::Inventory::default();
     inventory.add_item(&data.item_data, 0x5000_0001, DRAGON_WEAPON, 1);
@@ -327,7 +327,7 @@ fn an_enchant_request_for_a_blacklisted_item_is_refused() {
         w.write_u8(cop::REQUEST_ENCHANT_ITEM);
         w.write_i32(SWORD_OID);
         w.write_i32(0); // no support item
-        on_packet(world, 1, w.into_bytes());
+        on_packet(world, 1, &w.into_bytes());
     };
 
     world.cfg.character.enchant_black_list = vec![SWORD];
@@ -454,6 +454,7 @@ fn each_clan_delay_reads_its_own_day_key() {
 #[test]
 fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     use data::model::inventory::Inventory;
+    const SWORD: i32 = 2; // Long Sword
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     world.data.item_data = dist::items_owned();
@@ -463,7 +464,6 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     // enchant groups, so set the ceiling directly — the *derivation* from
     // `EnchantItemGroups.xml` is pinned by
     // `the_enchant_ceilings_derive_as_salvation_does`.
-    const SWORD: i32 = 2; // Long Sword
     let ceiling = 29;
     world.data.enchant.max_weapon_enchant = ceiling;
 
@@ -520,7 +520,7 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
 
     let (mut world, mut rx) = over_enchanted_owner(0);
     world.cfg.character.over_enchant_punishment = IllegalActionPunishment::Broadcast;
-    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    on_packet(&mut world, 1, &use_item_packet(9_000_001));
     let inv = world.bag(3001);
     assert!(inv.by_object_id(9_000_001).is_none(), "+31 is past 30");
     let pkts = drain(&mut rx);
@@ -536,7 +536,7 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
     );
 
     // At the ceiling the item is left alone.
-    on_packet(&mut world, 1, use_item_packet(9_000_002));
+    on_packet(&mut world, 1, &use_item_packet(9_000_002));
     let inv = world.bag(3001);
     assert!(inv.by_object_id(9_000_002).is_some(), "+30 is not past 30");
 }
@@ -547,7 +547,7 @@ fn a_gm_may_use_an_over_enchanted_item() {
     use crate::game_loop::scheduler::ScheduledTask;
 
     let (mut world, mut rx) = over_enchanted_owner(100);
-    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    on_packet(&mut world, 1, &use_item_packet(9_000_001));
     let inv = world.bag(3001);
     assert!(inv.by_object_id(9_000_001).is_some(), "the +31 sword stays");
     assert!(
@@ -578,14 +578,14 @@ fn an_over_enchanted_item_brings_the_configured_punishment() {
     world.cfg.general.default_punish = IllegalActionPunishment::Kick;
     world.cfg.general.default_punish_param = 60;
     world.cfg.character.over_enchant_punishment = IllegalActionPunishment::Jail;
-    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    on_packet(&mut world, 1, &use_item_packet(9_000_001));
     assert!(!jailed(&world), "five seconds later, not at once");
     advance_ticks(&mut world, 51);
     assert!(jailed(&world));
 
     let (mut world, mut rx) = over_enchanted_owner(0);
     world.cfg.character.over_enchant_punishment = IllegalActionPunishment::None;
-    on_packet(&mut world, 1, use_item_packet(9_000_001));
+    on_packet(&mut world, 1, &use_item_packet(9_000_001));
     let inv = world.bag(3001);
     assert!(
         inv.by_object_id(9_000_001).is_none(),

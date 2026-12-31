@@ -17,6 +17,7 @@ use crate::game_loop::npc::spawn_scripts;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::npc::Npc;
 use network::server_packets as sp;
 
@@ -347,12 +348,12 @@ impl QuestScript for HurnakMobMsg {
         let npc = ctx.npc;
         if !ctx.is_oid_dead(npc) && !ctx.has_timer("ATTACK", npc, 0) {
             let wait = 3 + ctx.roll(7);
-            ctx.add_timer("ATTACK", wait as u64 * 1000, npc, 0);
+            ctx.add_timer("ATTACK", wait.to_u64() * 1000, npc, 0);
         }
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let line = WHEN_FALLING[ctx.roll(2) as usize];
+        let line = *ctx.pick(&WHEN_FALLING);
         ctx.npc_say(line);
     }
 
@@ -360,7 +361,7 @@ impl QuestScript for HurnakMobMsg {
     /// killed while the timer ran says it from its corpse (the timer dies
     /// with the corpse's decay).
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
-        let line = WHEN_STRUCK[ctx.roll(3) as usize];
+        let line = *ctx.pick(&WHEN_STRUCK);
         ctx.npc_say(line);
     }
 }

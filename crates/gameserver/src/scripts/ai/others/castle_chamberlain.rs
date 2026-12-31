@@ -17,6 +17,7 @@ use crate::game_loop::siege::treasury::{
     trap_upgrade_level, treasury, update_castle_function,
 };
 use crate::scripts::ai::others::page_by;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::castle::{
@@ -126,7 +127,7 @@ impl QuestScript for CastleChamberlain {
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         // Java `onFirstTalk`: the owner console, or the "not your castle" page.
-        page_by(is_owner(ctx), FIRST_PAGES)
+        Some(page_by(is_owner(ctx), FIRST_PAGES))
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -138,23 +139,23 @@ impl QuestScript for CastleChamberlain {
         match tokens.next().unwrap_or("") {
             "manor" => manor(ctx),
             // The three vault pages differ only in file: all show the balance.
-            "manage_vault" => vault_page(ctx, "castlemanagevault.html"),
-            "manage_vault_deposit" => vault_page(ctx, "castlemanagevault_deposit.html"),
-            "manage_vault_withdraw" => vault_page(ctx, "castlemanagevault_withdraw.html"),
-            "deposit" => deposit(ctx, amount_token(&mut tokens)),
-            "withdraw" => withdraw(ctx, amount_token(&mut tokens)),
+            "manage_vault" => Some(vault_page(ctx, "castlemanagevault.html")),
+            "manage_vault_deposit" => Some(vault_page(ctx, "castlemanagevault_deposit.html")),
+            "manage_vault_withdraw" => Some(vault_page(ctx, "castlemanagevault_withdraw.html")),
+            "deposit" => Some(deposit(ctx, amount_token(&mut tokens))),
+            "withdraw" => Some(withdraw(ctx, amount_token(&mut tokens))),
             "fort_status" => fort_status(ctx),
-            "siege_functions" => siege_functions(ctx),
+            "siege_functions" => Some(siege_functions(ctx)),
             "receive_report" => receive_report(ctx),
-            "manage_functions" => manage_functions(ctx),
-            "banish_foreigner_show" => banish_show(ctx),
-            "banish_foreigner" => banish(ctx),
-            "doors" => doors_page(ctx),
+            "manage_functions" => Some(manage_functions(ctx)),
+            "banish_foreigner_show" => Some(banish_show(ctx)),
+            "banish_foreigner" => Some(banish(ctx)),
+            "doors" => Some(doors_page(ctx)),
             "operate_door" => operate_door(ctx, &mut tokens),
-            "manage_doors" => manage_doors(ctx, event),
+            "manage_doors" => Some(manage_doors(ctx, event)),
             "upgrade_doors" => upgrade_doors(ctx, event),
             "upgrade_doors_confirm" => upgrade_doors_confirm(ctx, &mut tokens),
-            "manage_trap" => manage_trap(ctx, &mut tokens),
+            "manage_trap" => Some(manage_trap(ctx, &mut tokens)),
             "upgrade_trap" => upgrade_trap(ctx, &mut tokens),
             "upgrade_trap_confirm" => upgrade_trap_confirm(ctx, &mut tokens),
             "additional_functions" => Some(
@@ -165,8 +166,8 @@ impl QuestScript for CastleChamberlain {
                 }
                 .to_string(),
             ),
-            "recovery" => recovery_page(ctx),
-            "other" => other_page(ctx),
+            "recovery" => Some(recovery_page(ctx)),
+            "other" => Some(other_page(ctx)),
             "HP" => func_confirm(ctx, FUNC_RESTORE_HP, amount_token(&mut tokens) as i32),
             "MP" => func_confirm(ctx, FUNC_RESTORE_MP, amount_token(&mut tokens) as i32),
             "XP" => func_confirm(ctx, FUNC_RESTORE_EXP, amount_token(&mut tokens) as i32),
@@ -179,7 +180,7 @@ impl QuestScript for CastleChamberlain {
             "buffer" => buffer_page(ctx),
             "cast_buff" => cast_buff(ctx, &mut tokens),
             "list_siege_clans" => list_siege_clans(ctx),
-            "products" => products(ctx),
+            "products" => Some(products(ctx)),
             "buy" => buy(ctx, &mut tokens),
             "give_cloak" => give_cloak(ctx),
             "give_crown" => give_crown(ctx),
@@ -199,21 +200,21 @@ fn amount_token<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> i64 {
 
 /// The three `manage_vault*` pages: `CS_TAXES` owners see the balance,
 /// everyone else the refusal page.
-fn vault_page(ctx: &mut QuestCtx, file: &str) -> Option<String> {
+fn vault_page(ctx: &mut QuestCtx, file: &str) -> String {
     if !vault_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
     let balance = format_amount(castle_treasury(ctx));
-    Some(ctx.get_htm(file).replace("%tax_income%", &balance))
+    ctx.get_htm(file).replace("%tax_income%", &balance)
 }
 
 /// Java `case "deposit"`: `0 < amount < MAX_ADENA`, the player must hold it,
 /// and it lands in the treasury untaxed. Java always returns the main page —
 /// including when the amount was out of range or unaffordable (the "not enough
 /// adena" system message is the only feedback).
-fn deposit(ctx: &mut QuestCtx, amount: i64) -> Option<String> {
+fn deposit(ctx: &mut QuestCtx, amount: i64) -> String {
     if !vault_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
     if amount > 0 && amount < ctx.world.cfg.character.max_adena {
         if ctx.quest_items_count(ADENA_ID) >= amount {
@@ -229,21 +230,21 @@ fn deposit(ctx: &mut QuestCtx, amount: i64) -> Option<String> {
             );
         }
     }
-    Some("chamberlain-01.html".to_string())
+    "chamberlain-01.html".to_string()
 }
 
 /// Java `case "withdraw"`: any amount up to the balance is paid out; asking for
 /// more opens `castlenotenoughbalance.html`. Note Java's gate is
 /// `amount <= treasury` with **no lower bound**, so a 0 (or malformed) amount
 /// takes the success branch and pays nothing — kept verbatim.
-fn withdraw(ctx: &mut QuestCtx, amount: i64) -> Option<String> {
+fn withdraw(ctx: &mut QuestCtx, amount: i64) -> String {
     if !vault_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
     // J, fixed: Java parses a negative amount and takes the success branch —
     // the treasury gains it and the player is "paid" nothing. Nothing moves.
     if amount < 0 {
-        return Some("chamberlain-01.html".to_string());
+        return "chamberlain-01.html".to_string();
     }
     let balance = castle_treasury(ctx);
     if amount > balance {
@@ -251,13 +252,13 @@ fn withdraw(ctx: &mut QuestCtx, amount: i64) -> Option<String> {
             .get_htm("castlenotenoughbalance.html")
             .replace("%tax_income%", &format_amount(balance))
             .replace("%withdraw_amount%", &format_amount(amount));
-        return Some(page);
+        return page;
     }
     if let Some(castle_id) = chamberlain_castle_id(ctx.npc_id) {
         add_to_treasury_no_tax(ctx.world, castle_id, -amount);
     }
     ctx.give_adena(amount, false);
-    Some("chamberlain-01.html".to_string())
+    "chamberlain-01.html".to_string()
 }
 
 /// Java's shared vault gate: `isOwner(player, npc) && hasClanPrivilege(CS_TAXES)`.
@@ -352,20 +353,17 @@ fn has_contracted_fort(ctx: &QuestCtx, castle_id: i32) -> bool {
         .any(|f| f.state == STATE_CONTRACTED)
 }
 
-fn siege_functions(ctx: &mut QuestCtx) -> Option<String> {
-    Some(
-        if !set_func_access(ctx) {
-            "chamberlain-21.html"
-        } else if siege_in_progress(ctx) {
-            "chamberlain-08.html"
-        } else if !chamberlain_castle_id(ctx.npc_id).is_some_and(|id| has_contracted_fort(ctx, id))
-        {
-            "chamberlain-27.html"
-        } else {
-            "chamberlain-12.html"
-        }
-        .to_string(),
-    )
+fn siege_functions(ctx: &mut QuestCtx) -> String {
+    if !set_func_access(ctx) {
+        "chamberlain-21.html"
+    } else if siege_in_progress(ctx) {
+        "chamberlain-08.html"
+    } else if !chamberlain_castle_id(ctx.npc_id).is_some_and(|id| has_contracted_fort(ctx, id)) {
+        "chamberlain-27.html"
+    } else {
+        "chamberlain-12.html"
+    }
+    .to_string()
 }
 
 /// `receive_report` (`chamberlain-02.html`): the lord's overview page.
@@ -391,54 +389,50 @@ fn receive_report(ctx: &mut QuestCtx) -> Option<String> {
     )
 }
 
-fn manage_functions(ctx: &mut QuestCtx) -> Option<String> {
-    Some(
-        if !is_owner(ctx) {
-            "chamberlain-21.html"
-        } else if siege_in_progress(ctx) {
-            "chamberlain-08.html"
-        } else {
-            "chamberlain-23.html"
-        }
-        .to_string(),
-    )
+fn manage_functions(ctx: &mut QuestCtx) -> String {
+    if !is_owner(ctx) {
+        "chamberlain-21.html"
+    } else if siege_in_progress(ctx) {
+        "chamberlain-08.html"
+    } else {
+        "chamberlain-23.html"
+    }
+    .to_string()
 }
 
-fn banish_show(ctx: &mut QuestCtx) -> Option<String> {
-    Some(
-        if !is_owner(ctx) || !ctx.has_clan_privilege(CS_DISMISS) {
-            "chamberlain-21.html"
-        } else if siege_in_progress(ctx) {
-            "chamberlain-08.html"
-        } else {
-            "chamberlain-10.html"
-        }
-        .to_string(),
-    )
+fn banish_show(ctx: &mut QuestCtx) -> String {
+    if !is_owner(ctx) || !ctx.has_clan_privilege(CS_DISMISS) {
+        "chamberlain-21.html"
+    } else if siege_in_progress(ctx) {
+        "chamberlain-08.html"
+    } else {
+        "chamberlain-10.html"
+    }
+    .to_string()
 }
 
-fn banish(ctx: &mut QuestCtx) -> Option<String> {
+fn banish(ctx: &mut QuestCtx) -> String {
     if !(is_owner(ctx) && ctx.has_clan_privilege(CS_DISMISS)) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
     if siege_in_progress(ctx) {
-        return Some("chamberlain-08.html".to_string());
+        return "chamberlain-08.html".to_string();
     }
     if let Some(castle_id) = chamberlain_castle_id(ctx.npc_id) {
         banish_foreigners(ctx.world, castle_id);
     }
-    Some("chamberlain-11.html".to_string())
+    "chamberlain-11.html".to_string()
 }
 
 /// `doors` — the castle's named door page (`<Name>-d.html`).
-fn doors_page(ctx: &mut QuestCtx) -> Option<String> {
-    Some(if !is_owner(ctx) || !ctx.has_clan_privilege(CS_OPEN_DOOR) {
+fn doors_page(ctx: &mut QuestCtx) -> String {
+    if !is_owner(ctx) || !ctx.has_clan_privilege(CS_OPEN_DOOR) {
         "chamberlain-21.html".to_string()
     } else if siege_in_progress(ctx) {
         "chamberlain-08.html".to_string()
     } else {
         format!("{}-d.html", castle_name(ctx))
-    })
+    }
 }
 
 /// `operate_door <1|0> <doorId>…` — open/close each named door.
@@ -472,19 +466,17 @@ fn operate_door<'a>(
 // ---------------------------------------------------------------------------
 
 /// `manage_doors [type doors…]` — the pick page, or the castle's `-du` menu.
-fn manage_doors(ctx: &mut QuestCtx, event: &str) -> Option<String> {
+fn manage_doors(ctx: &mut QuestCtx, event: &str) -> String {
     if !set_func_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
     let rest: Vec<&str> = event.split(' ').skip(1).collect();
     if rest.is_empty() {
-        return Some(format!("{}-du.html", castle_name(ctx)));
+        return format!("{}-du.html", castle_name(ctx));
     }
-    Some(
-        ctx.get_htm("chamberlain-13.html")
-            .replace("%type%", rest[0])
-            .replace("%doors%", &format!(" {}", rest[1..].join(" "))),
-    )
+    ctx.get_htm("chamberlain-13.html")
+        .replace("%type%", rest[0])
+        .replace("%doors%", &format!(" {}", rest[1..].join(" ")))
 }
 
 /// `upgrade_doors <type> <level> <doors…>` — the price-confirm page.
@@ -574,18 +566,15 @@ fn door_upgrade_price(ctx: &QuestCtx, ty: i32, level: i32) -> i64 {
         _ => return 0,
     };
     match ty {
-        1..=3 => ctx.world.cfg.feature.door_upgrade_price[(ty - 1) as usize][slot],
+        1..=3 => ctx.world.cfg.feature.door_upgrade_price[(ty - 1).to_usize()][slot],
         _ => 0,
     }
 }
 
 /// `manage_trap [index]` — the pick page (Aden's differs), or the `-tu` menu.
-fn manage_trap<'a>(
-    ctx: &mut QuestCtx,
-    tokens: &mut impl Iterator<Item = &'a str>,
-) -> Option<String> {
+fn manage_trap<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>) -> String {
     if !set_func_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
     match tokens.next() {
         Some(index) => {
@@ -594,9 +583,9 @@ fn manage_trap<'a>(
             } else {
                 "chamberlain-17.html"
             };
-            Some(ctx.get_htm(file).replace("%trapIndex%", index))
+            ctx.get_htm(file).replace("%trapIndex%", index)
         }
-        None => Some(format!("{}-tu.html", castle_name(ctx))),
+        None => format!("{}-tu.html", castle_name(ctx)),
     }
 }
 
@@ -646,7 +635,7 @@ fn upgrade_trap_confirm<'a>(
 
 fn trap_price(ctx: &QuestCtx, level: i32) -> i64 {
     match level {
-        1..=4 => ctx.world.cfg.feature.trap_upgrade_price[(level - 1) as usize],
+        1..=4 => ctx.world.cfg.feature.trap_upgrade_price[(level - 1).to_usize()],
         _ => 0,
     }
 }
@@ -683,7 +672,7 @@ fn function_ratio(ctx: &QuestCtx, func: i32) -> i64 {
 
 /// Java `funcReplace`: fill one function's Depth/Cost/Expire/Reset slots on
 /// the recovery/other pages.
-fn func_replace(ctx: &QuestCtx, html: String, func: i32, tag: &str) -> String {
+fn func_replace(ctx: &QuestCtx, html: &str, func: i32, tag: &str) -> String {
     let castle_id = chamberlain_castle_id(ctx.npc_id).unwrap_or(0);
     match castle_function(ctx.world, castle_id, func) {
         None => html
@@ -724,25 +713,30 @@ fn func_replace(ctx: &QuestCtx, html: String, func: i32, tag: &str) -> String {
     }
 }
 
-fn recovery_page(ctx: &mut QuestCtx) -> Option<String> {
-    if !set_func_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
-    }
-    let mut html = ctx.get_htm("castledeco-AR01.html");
-    html = func_replace(ctx, html, FUNC_RESTORE_HP, "HP");
-    html = func_replace(ctx, html, FUNC_RESTORE_MP, "MP");
-    html = func_replace(ctx, html, FUNC_RESTORE_EXP, "XP");
-    Some(html)
+fn recovery_page(ctx: &mut QuestCtx) -> String {
+    let functions = [
+        (FUNC_RESTORE_HP, "HP"),
+        (FUNC_RESTORE_MP, "MP"),
+        (FUNC_RESTORE_EXP, "XP"),
+    ];
+    deco_page(ctx, "castledeco-AR01.html", &functions)
 }
 
-fn other_page(ctx: &mut QuestCtx) -> Option<String> {
+fn other_page(ctx: &mut QuestCtx) -> String {
+    let functions = [(FUNC_TELEPORT, "TP"), (FUNC_SUPPORT, "BF")];
+    deco_page(ctx, "castledeco-AE01.html", &functions)
+}
+
+/// The page with the state of each castle function filled in under its tag.
+fn deco_page(ctx: &mut QuestCtx, page: &str, functions: &[(i32, &str)]) -> String {
     if !set_func_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
-    let mut html = ctx.get_htm("castledeco-AE01.html");
-    html = func_replace(ctx, html, FUNC_TELEPORT, "TP");
-    html = func_replace(ctx, html, FUNC_SUPPORT, "BF");
-    Some(html)
+    let mut html = ctx.get_htm(page);
+    for &(function, tag) in functions {
+        html = func_replace(ctx, &html, function, tag);
+    }
+    html
 }
 
 /// Java `funcConfirmHtml`: the reset page for level 0, the already-set page
@@ -952,14 +946,12 @@ fn list_siege_clans(ctx: &mut QuestCtx) -> Option<String> {
     None
 }
 
-fn products(ctx: &mut QuestCtx) -> Option<String> {
+fn products(ctx: &mut QuestCtx) -> String {
     if !use_func_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+        return "chamberlain-21.html".to_string();
     }
-    Some(
-        ctx.get_htm("chamberlain-22.html")
-            .replace("%npcId%", &ctx.npc_id.to_string()),
-    )
+    ctx.get_htm("chamberlain-22.html")
+        .replace("%npcId%", &ctx.npc_id.to_string())
 }
 
 /// `buy <listId>` — the chamberlain's merchant window.

@@ -10,13 +10,17 @@ pub(crate) fn broadcast_to_others(world: &World, from_object_id: i32, packet: &[
     // The packet is copied into `Bytes` once and refcounted from there, instead
     // of `to_vec()`-ing it per recipient — a crowded region turned one
     // broadcast into dozens of allocations on the game thread.
-    broadcast_to_others_shared(world, from_object_id, bytes::Bytes::copy_from_slice(packet));
+    broadcast_to_others_shared(
+        world,
+        from_object_id,
+        &bytes::Bytes::copy_from_slice(packet),
+    );
 }
 
 /// [`broadcast_to_others`] for a payload already in `Bytes` —
 /// `broadcast_including_self` shares one buffer between the self-send and the
 /// onlookers instead of copying the packet twice.
-fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: bytes::Bytes) {
+fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: &bytes::Bytes) {
     use data::model::components::space::RegionCell;
     let Some(from) = world.objects.get_component::<RegionCell>(&from_object_id) else {
         return;
@@ -84,7 +88,7 @@ pub(crate) fn broadcast_including_self(world: &World, object_id: i32, packet: &[
     {
         cs.send(shared.clone());
     }
-    broadcast_to_others_shared(world, object_id, shared);
+    broadcast_to_others_shared(world, object_id, &shared);
 }
 
 /// Broadcast to every player in the 3×3×3 region block around `object_id`, in

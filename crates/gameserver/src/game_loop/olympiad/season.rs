@@ -11,6 +11,7 @@ use super::save_all;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::rows::OlympiadEomRow;
 use db::DbCommand;
 use db::HeroRow;
@@ -70,7 +71,7 @@ fn strip_hero_items(world: &mut World, hero: i32) {
             })
             .collect();
         if !changes.is_empty() {
-            crate::game_loop::character::inventory::send_inventory_update(world, hero, changes);
+            crate::game_loop::character::inventory::send_inventory_update(world, hero, &changes);
         }
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, hero);
@@ -91,10 +92,11 @@ fn compute_noble_ranks(world: &World) -> rustc_hash::FxHashMap<i32, u8> {
     classified.sort_by_key(|&(id, key)| (std::cmp::Reverse(key), id));
 
     let total = classified.len() as f64;
-    let mut r1 = (total * 0.01).round() as usize;
-    let mut r2 = (total * 0.10).round() as usize;
-    let mut r3 = (total * 0.25).round() as usize;
-    let mut r4 = (total * 0.50).round() as usize;
+    let first = |part: f64| ((total * part).round() as i64).to_usize();
+    let mut r1 = first(0.01);
+    let mut r2 = first(0.10);
+    let mut r3 = first(0.25);
+    let mut r4 = first(0.50);
     if r1 == 0 {
         r1 = 1;
         r2 += 1;

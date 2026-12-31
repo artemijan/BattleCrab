@@ -189,9 +189,7 @@ fn add_offline_abnormal_effect(world: &mut World, object_id: i32) {
     if world.cfg.offline_trade.abnormal_effects.is_empty() {
         return;
     }
-    let n = world.cfg.offline_trade.abnormal_effects.len();
-    let idx = world.roll(n as i32) as usize;
-    let pick = world.cfg.offline_trade.abnormal_effects[idx];
+    let pick = *world.pick(&world.cfg.offline_trade.abnormal_effects);
     let mut visuals = world
         .objects
         .get_component::<data::model::components::player::AdminVisuals>(&object_id)
@@ -491,7 +489,7 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
         let store_type = if sell_buffs {
             STORE_PACKAGE_SELL
         } else {
-            row.store_type as u8
+            row.store_type.cast_unsigned() as u8
         };
         if store_type == STORE_NONE {
             continue; // Java: `type == NONE` → skip.

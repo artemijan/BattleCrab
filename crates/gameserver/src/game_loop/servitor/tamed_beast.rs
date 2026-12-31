@@ -108,7 +108,7 @@ pub(crate) fn handle_duration(world: &mut World, beast_oid: i32) {
         return;
     }
     let changes = crate::game_loop::items::destroy_item_by_id(world, t.owner, t.food_item, 1);
-    crate::game_loop::character::inventory::send_inventory_update(world, t.owner, changes);
+    crate::game_loop::character::inventory::send_inventory_update(world, t.owner, &changes);
     send_sm_to_player(
         world,
         t.owner,

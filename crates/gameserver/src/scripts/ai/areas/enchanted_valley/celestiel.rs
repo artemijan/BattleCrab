@@ -45,7 +45,7 @@ impl QuestScript for Celestiel {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let voice = VOICES[ctx.roll(2) as usize];
+        let voice = *ctx.pick(&VOICES);
         ctx.play_voice(voice);
         Some("34234.html".into())
     }

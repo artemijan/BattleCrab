@@ -277,7 +277,11 @@ pub struct NetEventTx(
 );
 
 impl NetEventTx {
-    /// An `Err` means the game thread is gone — callers treat it as shutdown.
+    /// Hands an event to the game thread.
+    ///
+    /// # Errors
+    ///
+    /// When the game thread is gone; callers treat it as shutdown.
     pub fn send(&self, event: NetEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
         self.0(event)
     }
@@ -353,12 +357,13 @@ mod outbound_tests {
     /// packets are discarded; state-bearing packets always queue.
     #[test]
     fn past_the_threshold_only_droppable_packets_are_discarded() {
-        let (out, mut rx) = outbound(true, 2);
         use server_packets::opcodes as op;
+
+        let (out, mut rx) = outbound(true, 2);
         // Depths 0, 1, 2 — none strictly over 2, all queue.
-        out.send(body(op::MOVE_TO_LOCATION));
-        out.send(body(op::MOVE_TO_LOCATION));
-        out.send(body(op::MOVE_TO_LOCATION));
+        for _ in 0..3 {
+            out.send(body(op::MOVE_TO_LOCATION));
+        }
         // Depth 3 > 2: the droppable is discarded, the state-bearing queues.
         out.send(body(op::STATUS_UPDATE));
         out.send(body(NOT_DROPPABLE));
@@ -382,8 +387,9 @@ mod outbound_tests {
     /// pressure is a state, not a latch.
     #[test]
     fn draining_the_queue_lets_droppable_packets_flow_again() {
-        let (out, mut rx) = outbound(true, 0);
         use server_packets::opcodes as op;
+
+        let (out, mut rx) = outbound(true, 0);
         out.send(body(op::MOVE_TO_LOCATION)); // depth 0 → queues
         out.send(body(op::MOVE_TO_LOCATION)); // depth 1 > 0 → dropped
         // The connection task dequeues (as its write loop does)…

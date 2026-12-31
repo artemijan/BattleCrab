@@ -100,7 +100,7 @@ pub fn cast_something(ctx: &mut QuestCtx, attacks: &[Attack]) {
         .map(|&(skill, ..)| skill)
         .collect();
     while !reaching.is_empty() {
-        let skill = reaching.swap_remove(ctx.roll(reaching.len() as i32) as usize);
+        let skill = reaching.swap_remove(ctx.world.roll_index(reaching.len()));
         if ctx.npc_do_cast(npc, target, (skill, 1)) {
             return;
         }

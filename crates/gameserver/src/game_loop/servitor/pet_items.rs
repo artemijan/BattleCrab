@@ -13,6 +13,10 @@ use network::server_packets::sm_ids;
 
 /// The handler's answer for a pet: `true` when a skill was used, which is
 /// what stamps the item's reuse and refreshes the pet window.
+#[expect(
+    clippy::match_same_arms,
+    reason = "each arm names the Java item handler it ports"
+)]
 pub(super) fn use_item(
     world: &mut World,
     owner: i32,

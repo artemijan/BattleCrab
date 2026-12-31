@@ -20,6 +20,6 @@ pub(in crate::scripts) const QUEST: SoulCloak = SoulCloak {
     html_dir: "quests/Q10502_FreyaEmbroideredSoulCloak",
     bosses: &BOSSES,
     soul_fragment: SOUL_FRAGMENT,
-    soul_cloak: SOUL_CLOAK,
+    reward: SOUL_CLOAK,
     min_level: MIN_LEVEL,
 };

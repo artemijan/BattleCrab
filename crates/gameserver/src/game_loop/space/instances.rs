@@ -9,6 +9,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::instance_data::{ExitType, ReenterType};
 use data::model::components::space::{
     InstanceDoorOpen, InstanceId, InstanceSpawn, Position, RegionCell,
@@ -146,7 +147,7 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
         respawn_secs
     };
     world.scheduler.schedule(
-        world.tick + delay as u64 * 10,
+        world.tick + delay.to_u64() * 10,
         ScheduledTask::InstanceNpcRespawn {
             instance_id,
             group_idx,
@@ -167,7 +168,7 @@ pub(crate) fn set_duration(world: &mut World, instance_id: i32, minutes: i32) {
         }
         return;
     }
-    end_in(world, instance_id, minutes as u64 * 600);
+    end_in(world, instance_id, minutes.to_u64() * 600);
 }
 
 /// `minutes` more than the time left: Java's
@@ -175,7 +176,7 @@ pub(crate) fn set_duration(world: &mut World, instance_id: i32, minutes: i32) {
 pub(crate) fn add_time(world: &mut World, instance_id: i32, minutes: i32) {
     if let Some(end) = world.instances.get(instance_id).and_then(|i| i.end_tick) {
         let left = end.saturating_sub(world.tick);
-        end_in(world, instance_id, left + minutes as u64 * 600);
+        end_in(world, instance_id, left + minutes.to_u64() * 600);
     }
 }
 
@@ -575,7 +576,7 @@ fn arm_empty_destroy(world: &mut World, instance_id: i32, template_id: i32) {
     let delay = if duration_min == 0 || empty_min == 0 {
         Some(0)
     } else if empty_min > 0 {
-        Some(empty_min as u64 * 600)
+        Some(empty_min.to_u64() * 600)
     } else {
         None
     };
@@ -752,7 +753,7 @@ pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     );
     world.instances.arm_eject_dead(instance_id, player);
     world.scheduler.schedule(
-        world.tick + (minutes as u64) * 600,
+        world.tick + minutes.to_u64() * 600,
         ScheduledTask::InstanceEjectDead {
             player_object_id: player,
         },
@@ -1388,8 +1389,9 @@ pub(crate) fn enter_instance(
     {
         return None;
     }
-    if template.max_worlds != -1
-        && world.instances.world_count(template_id) >= template.max_worlds as usize
+    // -1: no limit.
+    if usize::try_from(template.max_worlds)
+        .is_ok_and(|max| world.instances.world_count(template_id) >= max)
     {
         crate::game_loop::helpers::send_sm_to_player(
             world,

@@ -141,6 +141,7 @@ pub(crate) fn add_new_spawn(world: &World, spawn: &NewSpawn) {
 
 /// Where `deleteSpawn` looks: the spawn line's own file, or the `Others`
 /// tile file of the spawn's point.
+#[derive(Clone, Copy)]
 pub(crate) enum SpawnFile<'a> {
     /// A datapack line: its file, relative to `data/spawns/`.
     Datapack(&'a str),

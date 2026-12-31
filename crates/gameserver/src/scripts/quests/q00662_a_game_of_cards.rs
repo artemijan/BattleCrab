@@ -133,12 +133,12 @@ fn count_matches(hand: [i32; 5]) -> i32 {
 pub struct Q00662AGameOfCards;
 
 impl Q00662AGameOfCards {
-    fn chips(&self, ctx: &QuestCtx) -> i64 {
+    fn chips(ctx: &QuestCtx) -> i64 {
         ctx.quest_items_count(RED_GEM)
     }
 
     /// The five cards + reveal mask from the packed vars: `(i1..i5, i9)`.
-    fn hand(&self, ctx: &QuestCtx) -> (i32, i32, i32, i32, i32, i32) {
+    fn hand(ctx: &QuestCtx) -> (i32, i32, i32, i32, i32, i32) {
         let v1 = ctx.get_int("v1");
         let ex = ctx.get_int("ExMemoState");
         let i5 = ex % 100;
@@ -153,7 +153,7 @@ impl Q00662AGameOfCards {
     /// Java's per-cell `FontColor`/`Cell` templating: a face-down card is a
     /// yellow `?`, a face-up one its glyph in red. `i9`'s bit `2^(n-1)` marks
     /// card `n` face-up.
-    fn render_cards(&self, base: String, cards: [i32; 5], i9: i32) -> String {
+    fn render_cards(base: String, cards: [i32; 5], i9: i32) -> String {
         let mut html = base;
         for (idx, &card) in cards.iter().enumerate() {
             let n = idx + 1;
@@ -171,7 +171,7 @@ impl Q00662AGameOfCards {
     }
 
     /// Deal five distinct raw cards, fold to values, and pack the state.
-    fn deal(&self, ctx: &mut QuestCtx) {
+    fn deal(ctx: &mut QuestCtx) {
         let (mut r1, mut r2, mut r3, mut r4, mut r5) = (0, 0, 0, 0, 0);
         // Re-draw until all five raw values differ (folded values may collide —
         // that is how pairs form).
@@ -211,7 +211,7 @@ impl Q00662AGameOfCards {
     /// two decimal digits count the two largest match-groups (so 40 = four of a
     /// kind, 30 = trips, 21/12 = two pair, 20 = ..., 10 = one pair, 0 = high card).
     /// Returns the result html filename.
-    fn score(&self, ctx: &mut QuestCtx, hand: [i32; 5]) -> &'static str {
+    fn score(ctx: &mut QuestCtx, hand: [i32; 5]) -> &'static str {
         let i6 = count_matches(hand);
         ctx.set_var("ExMemoState", "0");
         ctx.set_var("v1", "0");
@@ -289,12 +289,12 @@ impl QuestScript for Q00662AGameOfCards {
         // A game in progress (ExMemoState set) resumes its board; otherwise the
         // chip-count prompt.
         if ctx.get_int("ExMemoState") != 0 {
-            let (i1, i2, i3, i4, i5, i9) = self.hand(ctx);
+            let (i1, i2, i3, i4, i5, i9) = Self::hand(ctx);
             let html = ctx.get_htm("30845-11a.html");
-            return Some(self.render_cards(html, [i1, i2, i3, i4, i5], i9));
+            return Some(Self::render_cards(html, [i1, i2, i3, i4, i5], i9));
         }
         Some(
-            if self.chips(ctx) < REQUIRED_CHIP_COUNT {
+            if Self::chips(ctx) < REQUIRED_CHIP_COUNT {
                 "30845-04.html"
             } else {
                 "30845-05.html"
@@ -324,7 +324,7 @@ impl QuestScript for Q00662AGameOfCards {
                 Some(event.to_string())
             }
             "return" => Some(
-                if self.chips(ctx) < REQUIRED_CHIP_COUNT {
+                if Self::chips(ctx) < REQUIRED_CHIP_COUNT {
                     "30845-04.html"
                 } else {
                     "30845-05.html"
@@ -332,14 +332,14 @@ impl QuestScript for Q00662AGameOfCards {
                 .to_string(),
             ),
             "30845-11.html" => {
-                if self.chips(ctx) >= REQUIRED_CHIP_COUNT {
-                    self.deal(ctx);
+                if Self::chips(ctx) >= REQUIRED_CHIP_COUNT {
+                    Self::deal(ctx);
                     return Some(event.to_string());
                 }
                 None
             }
             "turncard1" | "turncard2" | "turncard3" | "turncard4" | "turncard5" => {
-                let (i1, i2, i3, i4, i5, mut i9) = self.hand(ctx);
+                let (i1, i2, i3, i4, i5, mut i9) = Self::hand(ctx);
                 // Flip this card's bit if it is still face-down.
                 let n: i32 = event["turncard".len()..].parse().unwrap_or(1);
                 let bit = 1 << (n - 1);
@@ -353,13 +353,13 @@ impl QuestScript for Q00662AGameOfCards {
                     Some(ctx.get_htm("30845-12.html"))
                 } else {
                     // All five up: score, pay out, and show the result.
-                    let file = self.score(ctx, [i1, i2, i3, i4, i5]);
+                    let file = Self::score(ctx, [i1, i2, i3, i4, i5]);
                     Some(ctx.get_htm(file))
                 };
-                result.map(|html| self.render_cards(html, [i1, i2, i3, i4, i5], i9))
+                result.map(|html| Self::render_cards(html, [i1, i2, i3, i4, i5], i9))
             }
             "playagain" => Some(
-                if self.chips(ctx) < REQUIRED_CHIP_COUNT {
+                if Self::chips(ctx) < REQUIRED_CHIP_COUNT {
                     "30845-21.html"
                 } else {
                     "30845-20.html"
@@ -384,7 +384,7 @@ impl QuestScript for Q00662AGameOfCards {
                 .get_component::<data::model::components::social::Quests>(&m)
                 .is_some_and(|q| q.0.contains_key(self.name()))
         }));
-        let pick = candidates[ctx.roll(candidates.len() as i32) as usize];
+        let pick = *ctx.pick(&candidates);
         let range = f64::from(ctx.world.cfg.character.alt_party_range);
         if !crate::game_loop::space::distance::within_2d(ctx.world, ctx.npc, pick, range)
             || value >= ctx.roll(1000)

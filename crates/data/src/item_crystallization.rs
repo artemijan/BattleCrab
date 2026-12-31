@@ -28,6 +28,9 @@ pub struct ItemCrystallizationData {
 }
 
 impl ItemCrystallizationData {
+    /// # Panics
+    ///
+    /// When the file cannot be read.
     #[must_use]
     pub fn load_from(file_path: &str, item_data: &ItemData) -> Self {
         let full_path = format!("{file_path}{FILE}");
@@ -37,14 +40,15 @@ impl ItemCrystallizationData {
     }
 
     fn parse(content: &str, item_data: &ItemData) -> Self {
-        // `(grade, weapon?)` → the template rewards.
-        let mut templates: FxHashMap<(CrystalType, bool), Vec<ChanceItem>> = FxHashMap::default();
-        let mut items: FxHashMap<i32, Vec<ChanceItem>> = FxHashMap::default();
         enum Cur {
             None,
             Template(CrystalType, bool),
             Item(i32),
         }
+
+        // `(grade, weapon?)` → the template rewards.
+        let mut templates: FxHashMap<(CrystalType, bool), Vec<ChanceItem>> = FxHashMap::default();
+        let mut items: FxHashMap<i32, Vec<ChanceItem>> = FxHashMap::default();
         let mut cur = Cur::None;
         let mut list: Vec<ChanceItem> = Vec::new();
         for event in xml::events(content) {

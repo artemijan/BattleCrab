@@ -255,9 +255,10 @@ impl QuestScript for KimerianCommon {
             }
             _ => {
                 let trap = ctx.npc_param_int(npc, "trap", -1);
-                let (Some(ambush), Some((x, y, z, _))) =
-                    (TRAPS.get((trap - 1) as usize), ctx.npc_location(npc))
-                else {
+                let (Some(ambush), Some((x, y, z, _))) = (
+                    usize::try_from(trap - 1).ok().and_then(|i| TRAPS.get(i)),
+                    ctx.npc_location(npc),
+                ) else {
                     return;
                 };
                 show_image(ctx, world, GHOST, YOU_RE_STILL_TRYING);

@@ -4,6 +4,7 @@
 //! packets need a zero to write). Loaded once at boot (`DbEvent::
 //! ClansLoaded`), mutated only by `game_loop/clans.rs`.
 
+use commons::unsigned::ToUnsigned;
 use enum_ordinalize::Ordinalize;
 use std::str::FromStr;
 
@@ -318,7 +319,7 @@ impl Clan {
             // A pledge type off Java's switch keeps its initial 0.
             _ => 0,
         };
-        class as u8
+        class.to_u8()
     }
 }
 
@@ -691,7 +692,7 @@ mod pledge_class_tests {
         }
     }
 
-    fn clan_at(level: i32, leader: i32, members: Vec<(i32, i32)>) -> Clan {
+    fn clan_at(level: i32, leader: i32, members: &[(i32, i32)]) -> Clan {
         Clan {
             id: 1,
             name: "T".into(),
@@ -745,13 +746,13 @@ mod pledge_class_tests {
     fn matches_java_calculate_pledge_class_table() {
         // level 4: leader 3, member 0 (no sub-units possible).
         {
-            let c = clan_at(4, 1, vec![(1, 0), (2, 0)]);
+            let c = clan_at(4, 1, &[(1, 0), (2, 0)]);
             assert_eq!(c.pledge_class_of(1), 3);
             assert_eq!(c.pledge_class_of(2), 0);
         }
         // level 5: leader 4, member 2 (still no per-pledge-type split).
         {
-            let c = clan_at(5, 1, vec![(1, 0), (2, 0), (2, -1)]);
+            let c = clan_at(5, 1, &[(1, 0), (2, 0), (2, -1)]);
             assert_eq!(c.pledge_class_of(1), 4);
             assert_eq!(c.pledge_class_of(2), 2);
         }
@@ -783,7 +784,7 @@ mod pledge_class_tests {
                 (4, 100), // royal-unit member
                 (5, 0),   // the royal captain: main-pledge member who leads unit 100
             ];
-            let mut c = clan_at(level, 1, members.clone());
+            let mut c = clan_at(level, 1, &members);
             c.sub_pledges.insert(100, unit(100, "Royal", 5));
             assert_eq!(c.pledge_class_of(1), leader, "level {level} leader");
             assert_eq!(
@@ -806,7 +807,7 @@ mod pledge_class_tests {
             if let (Some(km), Some(kc)) = (knight_member, knight_captain) {
                 members.push((6, 1001)); // knight-unit member
                 members.push((7, 0)); // the knight captain
-                c = clan_at(level, 1, members.clone());
+                c = clan_at(level, 1, &members);
                 c.sub_pledges.insert(100, unit(100, "Royal", 5));
                 c.sub_pledges.insert(1001, unit(1001, "Knights", 7));
                 assert_eq!(c.pledge_class_of(6), km, "level {level} knight member");

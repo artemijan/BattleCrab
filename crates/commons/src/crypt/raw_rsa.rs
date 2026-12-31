@@ -16,6 +16,11 @@ pub struct RawRsaKeyPair {
 use crate::util::rnd;
 
 impl RawRsaKeyPair {
+    /// A new key pair.
+    ///
+    /// # Panics
+    ///
+    /// When no key of `bits` bits can be made.
     pub fn generate(bits: usize) -> Self {
         let key = RsaPrivateKey::new(&mut rnd::InternalRng, bits).expect("RSA keygen failed");
         Self {

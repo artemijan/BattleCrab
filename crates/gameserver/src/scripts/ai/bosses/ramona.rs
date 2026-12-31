@@ -26,6 +26,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;
 use network::enter_world;
@@ -129,7 +130,7 @@ fn light(world: &World, emitter: i32, on: bool) {
 pub(crate) fn start(world: &mut World) {
     let left = global_vars::get_i64(world, RESPAWN_VAR, 0) - commons::util::now_millis();
     if left > 0 {
-        timers::add(world, SCRIPT, UNLOCK, left as u64, 0, 0, false);
+        timers::add(world, SCRIPT, UNLOCK, left.to_u64(), 0, 0, false);
     } else {
         place_controller(world);
     }
@@ -213,7 +214,7 @@ fn appear(ctx: &mut QuestCtx) {
         }
         for (generator, from, to) in GENERATORS {
             let ms = from + ctx.roll(to - from + 1);
-            ctx.add_timer(generator, ms as u64, 0, 0);
+            ctx.add_timer(generator, ms.to_u64(), 0, 0);
         }
     } else {
         let players = raid(ctx.world);
@@ -255,7 +256,7 @@ fn bring_escort(ctx: &mut QuestCtx) {
     let mut players = raid(ctx.world);
     players.retain(|&p| !is_dead(ctx.world, p));
     for _ in 0..ESCORT_SIZE {
-        let npc_id = ESCORT[ctx.roll(ESCORT.len() as i32) as usize];
+        let npc_id = *ctx.pick(&ESCORT);
         let at = (x + ctx.roll(401) - 200, y + ctx.roll(401) - 200, z, heading);
         let Some(guard) = ctx.add_spawn(npc_id, at, false, ESCORT_MS, 0) else {
             continue;
@@ -263,8 +264,8 @@ fn bring_escort(ctx: &mut QuestCtx) {
         ctx.npc_set_running(guard);
         ctx.npc_set_raid_minion(guard);
         if !players.is_empty() {
-            let pick = ctx.roll(players.len() as i32) as usize;
-            ctx.npc_attack_player_desire(guard, players[pick]);
+            let foe = *ctx.pick(&players);
+            ctx.npc_attack_player_desire(guard, foe);
         }
     }
 }
@@ -301,7 +302,7 @@ fn manage_skills(ctx: &mut QuestCtx) {
         return;
     }
     if let Some(target) = boss_threat::take_top_threat(ctx.world, queen) {
-        let skill = BLOWS[ctx.roll(BLOWS_OF_FORM[form] as i32) as usize];
+        let skill = *ctx.pick(&BLOWS[..BLOWS_OF_FORM[form]]);
         ctx.npc_do_cast(queen, target, (skill, 1));
     }
 }
@@ -417,8 +418,12 @@ impl QuestScript for Ramona {
         }
         let window = ctx.world.cfg.grand_boss.ramona;
         let wait = window.delay_millis(|bound| ctx.roll(bound));
-        global_vars::set(ctx.world, RESPAWN_VAR, commons::util::now_millis() + wait);
-        ctx.add_timer(UNLOCK, wait as u64, 0, 0);
+        global_vars::set(
+            ctx.world,
+            RESPAWN_VAR,
+            &(commons::util::now_millis() + wait),
+        );
+        ctx.add_timer(UNLOCK, wait.to_u64(), 0, 0);
         ctx.cancel_timer(WATCH, 0, 0);
         ctx.add_timer(END, 90_000, 0, 0);
     }

@@ -6,10 +6,15 @@
 
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use network::server_packets;
 
 /// `AdminAdmin.showMainPage`: `mode = parseInt(command.substring(11))` (the
 /// digit after `admin_admin`), switch 1..7 → menu page, default `main`.
+#[expect(
+    clippy::match_same_arms,
+    reason = "one row per case of the Java switch, whose default is page 1 too"
+)]
 pub(super) fn admin_admin(world: &mut World, client_id: u32, command: &str) {
     // `command.substring(11)` — "admin_admin" is exactly 11 chars, so this is
     // the trailing digit ("" for the bare `admin_admin`, which falls through to
@@ -139,7 +144,7 @@ fn help_page(
     let current = page.clamp(0, (pages - 1).max(0));
     let list: String = rows
         .iter()
-        .skip(current as usize * per_page)
+        .skip(current.to_usize() * per_page)
         .take(per_page)
         .map(String::as_str)
         .collect();

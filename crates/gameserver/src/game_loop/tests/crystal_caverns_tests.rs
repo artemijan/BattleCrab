@@ -25,11 +25,11 @@ pub(super) fn seven(level: i32) -> (World, Vec<Rx>) {
     world.cfg.character.maximum_player_level = 110;
     let mut all = vec![rx];
     let mut ids = vec![PLAYER];
-    for n in 0..6 {
+    for n in 0..6_i32 {
         let id = MATE + n;
         all.push(ingame_player(
             &mut world,
-            2 + n as u32,
+            2 + n.cast_unsigned(),
             id,
             SPOT.0,
             SPOT.1,
@@ -296,9 +296,9 @@ const PORTALS: [((i32, i32, i32), (i32, i32)); 6] = [
 
 #[test]
 fn the_steam_corridor() {
+    const ROOMS: [usize; 6] = [3, 6, 9, 12, 15, 18];
     let (mut world, _all) = seven(99);
     let id = enter(&mut world, STEAM_CORRIDOR);
-    const ROOMS: [usize; 6] = [3, 6, 9, 12, 15, 18];
     let of_room = |world: &World, ids: &[i32], room: usize| -> Vec<i32> {
         ids.iter()
             .flat_map(|&n| alive(world, id, n))

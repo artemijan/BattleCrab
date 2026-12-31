@@ -2,6 +2,7 @@
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::{IniSection, PropertiesParser};
+use commons::unsigned::ToUnsigned;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CeremonyOfChaosConfig {
@@ -47,7 +48,7 @@ impl IniSection for CeremonyOfChaosConfig {
         let items = |key: &str, default: &str| -> Vec<(i32, i64)> {
             parse_tuples_separated_by_semicolon(&p.get_string(key, default))
         };
-        let count = |key: &str, default: usize| p.get_int(key, default as i32).max(1) as usize;
+        let count = |key: &str, default: usize| p.get_int(key, default as i32).max(1).to_usize();
         Self {
             competition_days: p
                 .get_list::<i64, Vec<_>>("CoCCompetitionDays", "3,4,5", ',')

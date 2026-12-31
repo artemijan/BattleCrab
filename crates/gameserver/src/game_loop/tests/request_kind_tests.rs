@@ -64,7 +64,7 @@ fn a_request_is_not_answered_by_the_packet_of_another_kind() {
             for response in [1, 0] {
                 let (mut world, [_a, mut b]) = asked(pending);
 
-                on_packet(&mut world, 1, answer(other, response));
+                on_packet(&mut world, 1, &answer(other, response));
 
                 let case = format!("{pending:?} answered as {other:?} with {response}");
                 assert!(drain(&mut b).is_empty(), "the asker hears nothing: {case}");
@@ -89,10 +89,10 @@ fn a_request_is_answered_by_its_own_packet() {
     for (i, pending) in KINDS.into_iter().enumerate() {
         let (mut world, [_a, mut b]) = asked(pending);
         // Not the neighbour: the two duel answers share a packet.
-        on_packet(&mut world, 1, answer(KINDS[(i + 2) % KINDS.len()], 1));
+        on_packet(&mut world, 1, &answer(KINDS[(i + 2) % KINDS.len()], 1));
         world.tick += 20;
 
-        on_packet(&mut world, 1, answer(pending, 0));
+        on_packet(&mut world, 1, &answer(pending, 0));
 
         assert_eq!(
             requests::active_requester(&mut world, ASKED),
@@ -108,9 +108,9 @@ fn a_request_is_answered_by_its_own_packet() {
 #[test]
 fn an_invite_is_still_accepted_after_a_wrong_answer() {
     let (mut world, _rx) = asked(TransactionKind::Friend);
-    on_packet(&mut world, 1, answer(TransactionKind::Trade, 1));
+    on_packet(&mut world, 1, &answer(TransactionKind::Trade, 1));
 
-    on_packet(&mut world, 1, answer(TransactionKind::Friend, 1));
+    on_packet(&mut world, 1, &answer(TransactionKind::Friend, 1));
 
     for (oid, friend) in [(ASKED, ASKING), (ASKING, ASKED)] {
         let friends = world.comp::<Friends>(oid);

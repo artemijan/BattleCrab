@@ -79,13 +79,8 @@ pub(in crate::game_loop::skills) fn hp_drain(
 }
 
 pub(in crate::game_loop::skills) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
-    restore_cp(world, ctx, |max_cp| {
-        if power == 100.0 {
-            max_cp
-        } else {
-            max_cp * power / 100.0
-        }
-    });
+    // Java's own branch for `power == 100` gives the same number.
+    restore_cp(world, ctx, |max_cp| max_cp * power / 100.0);
 }
 
 /// `CpHeal.instant` — a flat `power` of CP.
@@ -100,12 +95,12 @@ pub(in crate::game_loop::skills) fn cp_heal(world: &mut World, ctx: &CastCtx, po
 /// A potion or elixir adds `ADDITIONAL_POTION_CP` to the amount before the
 /// clamp.
 fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) {
+    use data::model::components::stats::PlayerVitals;
     let CastCtx {
         caster_oid,
         target_oid,
         ..
     } = *ctx;
-    use data::model::components::stats::PlayerVitals;
     if heal_refused(world, target_oid) {
         return;
     }
@@ -219,6 +214,7 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i
 /// it is a *player* (an NPC's or summon's heal reads as the plain count) and
 /// says `REJUVENATING_HP` for Cubic Heal (4051); `HealPercent` and `Hp` name
 /// any other effector.
+#[derive(Clone, Copy)]
 enum HealLine {
     Restored,
     RestoredBy,
@@ -547,6 +543,7 @@ pub(in crate::game_loop::skills) fn heal_percent(
     skill: &Skill,
     power: f64,
 ) {
+    use data::model::stats::Stat;
     let CastCtx {
         caster_oid,
         target_oid,
@@ -562,15 +559,11 @@ pub(in crate::game_loop::skills) fn heal_percent(
     else {
         return;
     };
-    // Java `full = power == 100.0`, else `maxHp * power / 100`; then a
-    // potion's `ADDITIONAL_POTION_HP`, and on a positive amount `HEAL_EFFECT`
-    // (only above 1) and `HEAL_EFFECT_ADD` (only above 0).
-    use data::model::stats::Stat;
-    let mut amount = if power == 100.0 {
-        max_hp
-    } else {
-        max_hp * power / 100.0
-    };
+    // Java `full = power == 100.0`, else `maxHp * power / 100`: the same
+    // number at 100, as the max is a whole one. Then a potion's
+    // `ADDITIONAL_POTION_HP`, and on a positive amount `HEAL_EFFECT` (only
+    // above 1) and `HEAL_EFFECT_ADD` (only above 0).
+    let mut amount = max_hp * power / 100.0;
     amount += effects::potion_bonus(
         world,
         target_oid,

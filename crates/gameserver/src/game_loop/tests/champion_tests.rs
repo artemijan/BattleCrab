@@ -594,9 +594,9 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
 fn npc_weapon_mastery_needs_the_template_weapon() {
     use data::model::skill::effects::{SkillEffect, StatModifierEffect};
     use data::model::stats::{Stat, StatModifierType};
+    const SWORD: i32 = 9990;
 
     let (mut world, ..) = cast_test_world();
-    const SWORD: i32 = 9990;
     world
         .data
         .item_data

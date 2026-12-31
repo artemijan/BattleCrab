@@ -1,6 +1,7 @@
 //! `UndergroundColiseum.ini`.
 
 use commons::config::{IniSection, PropertiesParser};
+use commons::unsigned::ToUnsigned;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UndergroundColiseumConfig {
@@ -37,10 +38,13 @@ impl IniSection for UndergroundColiseumConfig {
             start_time: p.get_string("BattleStartTime", &d.start_time),
             period_hours: i64::from(p.get_int("BattlePeriod", d.period_hours as i32)),
             announce: p.get_bool("AllowAnnouncements", d.announce),
-            party_size: p.get_int("PartySize", d.party_size as i32).max(1) as usize,
+            party_size: p
+                .get_int("PartySize", d.party_size as i32)
+                .max(1)
+                .to_usize(),
             resurrection_secs: p
                 .get_int("ResurrectionTime", d.resurrection_secs as i32)
-                .max(0) as u64,
+                .to_u64(),
         }
     }
 }

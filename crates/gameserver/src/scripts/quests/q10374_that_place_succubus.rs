@@ -102,8 +102,7 @@ impl QuestScript for Q10374ThatPlaceSuccubus {
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (ANDREI, _) if ctx.is_created() => "31292-01.htm",
-            (ANDREI, 1) if ctx.is_started() => "31292-04.html",
-            (ANDREI, 2) if ctx.is_started() => "31292-04.html",
+            (ANDREI, 1 | 2) if ctx.is_started() => "31292-04.html",
             (AGNES, 1) if ctx.is_started() => "31588-01.html",
             (AGNES, 2) if ctx.is_started() => "31588-03.html",
             (ZENYA, 2) if ctx.is_started() => "32140-01.html",

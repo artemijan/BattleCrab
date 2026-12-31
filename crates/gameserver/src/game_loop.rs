@@ -73,6 +73,7 @@ use std::time::{Duration, Instant};
 use crate::game_loop::channel::{GameEvent, GameEventRx};
 use crate::game_loop::world::World;
 use combat::death;
+use commons::unsigned::ToUnsigned;
 use data::GameData;
 use network::NetEvent;
 use network::loginlink::CommandTx;
@@ -94,7 +95,7 @@ pub const TICK: Duration = Duration::from_millis(100);
 /// treating it as "every tick".
 fn ground_item_store_period(world: &World) -> Option<u64> {
     let minutes = world.cfg.general.save_dropped_item_interval_minutes;
-    (minutes > 0).then(|| minutes as u64 * 60 * 10)
+    (minutes > 0).then(|| minutes.to_u64() * 60 * 10)
 }
 
 /// A tick that runs longer than this is the failure mode of the single-thread
@@ -209,6 +210,10 @@ pub struct GameThreadChannels {
 
 /// Spawn the game thread. Returns its join handle so `main` can wait for the
 /// final tick (drain + save) before exiting.
+///
+/// # Panics
+///
+/// When the thread cannot be started.
 #[must_use]
 pub fn spawn(shutdown: Shutdown, ch: GameThreadChannels) -> JoinHandle<()> {
     std::thread::Builder::new()
@@ -247,7 +252,8 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     );
     install_scripts(&mut world);
     world.geo = geo;
-    world.shutdown_signal = Some(shutdown.clone());
+    let stop = shutdown.clone();
+    world.shutdown_signal = Some(shutdown);
     world.path = path_tx;
     world.path_finding = path_finding;
     world.path_cfg = path_cfg;
@@ -307,7 +313,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     // every tick (two clock reads per step is noise against a 100 ms budget)
     // so an overrun warning can name its culprit instead of just its size.
     let mut timings: Vec<(&'static str, Duration)> = Vec::with_capacity(24);
-    while !shutdown.is_requested() {
+    while !stop.is_requested() {
         timings.clear();
 
         // 1. Events: connects, disconnects, inbound packets, and login-link /

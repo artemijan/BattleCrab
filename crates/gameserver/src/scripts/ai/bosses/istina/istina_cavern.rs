@@ -20,6 +20,7 @@ use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::instances;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Casting;
 use data::model::npc::AggroList;
 use network::server_packets;
@@ -519,7 +520,7 @@ fn istina_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
             }
             cast_in_turn(ctx, npc, REFRACTION);
             ctx.instance_play_music(world, "Npcdialog1.istina_voice_02");
-            let wait = 90_000 + ctx.roll(15_000) as u64;
+            let wait = 90_000 + ctx.roll(15_000).to_u64();
             ctx.add_timer(REFLECT_TIMER, wait, npc, 0);
         }
         REFLECT_CHECK => {
@@ -547,16 +548,16 @@ fn istina_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
         ERUPTION_TIMER => {
             cast_in_turn(ctx, npc, ISTINA_ERUPTION);
             banner(ctx, world, ACID_ERUPTS, TOP_CENTER, 6000, &[]);
-            let wait = 50_000 + ctx.roll(15_000) as u64;
+            let wait = 50_000 + ctx.roll(15_000).to_u64();
             ctx.add_timer(ERUPTION_TIMER, wait, npc, 0);
         }
         AUTHORITY_TIMER => {
             let colour = ctx.roll(3);
-            cast_in_turn(ctx, npc, AUTHORITY[colour as usize]);
+            cast_in_turn(ctx, npc, AUTHORITY[colour.to_usize()]);
             ctx.instance_play_music(world, "Npcdialog1.istina_voice_01");
             let text = SOUL_STONE_IN_RED + colour;
             banner(ctx, world, text, TOP_CENTER, 6000, &[]);
-            let wait = 70_000 + ctx.roll(25_000) as u64;
+            let wait = 70_000 + ctx.roll(25_000).to_u64();
             ctx.add_timer(AUTHORITY_TIMER, wait, npc, 0);
         }
         _ => {}

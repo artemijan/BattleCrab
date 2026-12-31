@@ -9,6 +9,7 @@
 use super::kills::{self, KillLog};
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestType};
+use commons::unsigned::ToUnsigned;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -74,24 +75,24 @@ impl SupplyMissions {
         self.offer.iter().any(shown).then(|| event.to_string())
     }
 
-    pub(in crate::scripts) fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+    pub(in crate::scripts) fn on_talk(&self, ctx: &mut QuestCtx) -> String {
         ctx.ensure_qs();
         if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
-            return Some(answer);
+            return answer;
         }
         let (cond, sizes) = (ctx.cond(), self.sizes());
-        Some(if ctx.is_created() {
+        if ctx.is_created() {
             self.page("01", 0)
         } else if !ctx.is_started() {
             ctx.no_quest_html()
         } else if cond == 1 {
             self.missions(ctx, self.choice[0])
         } else if (2..2 + sizes).contains(&cond) {
-            self.page("11", cond as usize - 2)
+            self.page("11", cond.to_usize() - 2)
         } else {
             let done = (cond - 2 - sizes).clamp(0, sizes - 1);
-            self.page("12", done as usize)
-        })
+            self.page("12", done.to_usize())
+        }
     }
 
     pub(in crate::scripts) fn on_menu_select(&self, ctx: &mut QuestCtx, ask: i32, reply: i32) {
@@ -138,7 +139,7 @@ impl SupplyMissions {
     }
 
     fn pay(&self, ctx: &mut QuestCtx, size: i32, doubled: bool) -> String {
-        let tier = size as usize - 1;
+        let tier = size.to_usize() - 1;
         if doubled && !ctx.take_items(FACTION_AMITY_TOKEN, 1) {
             return self.page("14", tier);
         }

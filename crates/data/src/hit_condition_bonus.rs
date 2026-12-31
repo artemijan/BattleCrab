@@ -46,9 +46,8 @@ impl HitConditionBonusData {
             std::fs::read_to_string(format!("{file_path}{HIT_CONDITION_BONUS_FILE}"))
         {
             for event in xml::events(&content) {
-                let e = match event {
-                    Event::Empty(e) | Event::Start(e) => e,
-                    _ => continue,
+                let (Event::Empty(e) | Event::Start(e)) = event else {
+                    continue;
                 };
                 let Some(val) = xml::attr_f64(&e, "val") else {
                     continue;

@@ -25,13 +25,10 @@ pub(in crate::scripts) fn passed(
 ///
 /// Callers: Exalted, One Who Overcomes the Limit (10817), Exalted, One Who
 /// Shatters the Limit (10823).
-pub(in crate::scripts) fn talk(
-    ctx: &mut QuestCtx,
-    passed: fn(&QuestCtx) -> bool,
-) -> Option<String> {
+pub(in crate::scripts) fn talk(ctx: &mut QuestCtx, passed: fn(&QuestCtx) -> bool) -> String {
     ctx.ensure_qs();
     if ctx.is_completed() {
-        return Some(ctx.already_completed_html());
+        return ctx.already_completed_html();
     }
     let page = if ctx.is_created() {
         "33907-01.htm"
@@ -40,9 +37,9 @@ pub(in crate::scripts) fn talk(
     } else if ctx.is_started() {
         "33907-06.html"
     } else {
-        return Some(ctx.no_quest_html());
+        return ctx.no_quest_html();
     };
-    Some(page.to_string())
+    page.to_string()
 }
 
 /// The Olympiad proof that For Glory (10813) and For Honor (10819), the

@@ -11,8 +11,8 @@ use crate::game_loop::testutils::story::give_quest;
 /// stance is still running (Java `talker.isInCombat()`).
 #[test]
 fn elroki_teleporter_refuses_combat_then_ferries() {
-    let (mut world, _db, _l) = combat_test_world();
     const ORAHOCHIN: i32 = 32111;
+    let (mut world, _db, _l) = combat_test_world();
     add_test_npc(&mut world, NPC_OID, ORAHOCHIN, "Folk", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
@@ -49,9 +49,9 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
 /// door, and the scripted 10 s timer shuts it again.
 #[test]
 fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
-    let (mut world, _db, _l) = combat_test_world();
     const GATEKEEPER_OUT: i32 = 32035;
     const OUTER_DOOR: i32 = 19_160_001;
+    let (mut world, _db, _l) = combat_test_world();
     crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(OUTER_DOOR, data::door_data::DoorOpenMethod::None),
@@ -90,10 +90,10 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
 /// does not get the door, one with a Visitor's Mark does.
 #[test]
 fn pagan_outer_gatekeeper_demands_a_mark() {
-    let (mut world, _db, _l) = combat_test_world();
     const GATEKEEPER_IN: i32 = 32034;
     const OUTER_DOOR: i32 = 19_160_001;
     const VISITORS_MARK: i32 = 8064;
+    let (mut world, _db, _l) = combat_test_world();
     add_quest_items(&mut world, &[(VISITORS_MARK, "Visitor's Mark", false)]);
     crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
@@ -116,9 +116,9 @@ fn pagan_outer_gatekeeper_demands_a_mark() {
 /// with one in the bag is refused too.
 #[test]
 fn tunatun_hands_out_one_whip_at_level_82() {
-    let (mut world, _db, _l) = combat_test_world();
     const TUNATUN: i32 = 31537;
     const WHIP: i32 = 15473;
+    let (mut world, _db, _l) = combat_test_world();
     // `give_items` refuses an id the datapack does not declare (Java
     // `ItemContainer.addItem` logs `Invalid ItemId`), so the fixture must
     // declare what the script hands out.
@@ -146,9 +146,9 @@ fn tunatun_hands_out_one_whip_at_level_82() {
 /// spirits; a magic one does not.
 #[test]
 fn frozen_labyrinth_shatters_on_physical_skill_only() {
-    let (mut world, _db, _l) = combat_test_world();
     const PRONGHORN: i32 = 22088;
     const SPIRIT: i32 = 22087;
+    let (mut world, _db, _l) = combat_test_world();
     for id in [PRONGHORN, SPIRIT] {
         world
             .data
@@ -179,9 +179,9 @@ fn frozen_labyrinth_shatters_on_physical_skill_only() {
 /// auto-loot off, straight to the bag with it on.
 #[test]
 fn pagan_keys_honor_auto_loot() {
-    let (mut world, _db, _l) = combat_test_world();
     const ZOMBIE_WORKER: i32 = 22140;
     const ANTEROOM_KEY: i32 = 8273;
+    let (mut world, _db, _l) = combat_test_world();
     add_quest_items(&mut world, &[(ANTEROOM_KEY, "Anteroom Key", true)]);
     world
         .data
@@ -220,8 +220,8 @@ fn pagan_keys_honor_auto_loot() {
 /// range onto the attacker — and only once per lizardman.
 #[test]
 fn plains_of_dion_calls_the_clan() {
-    let (mut world, _db, _l) = combat_test_world();
     const SUPPLIER: i32 = 21104;
+    let (mut world, _db, _l) = combat_test_world();
     let mut t = data::npc_data::default_template(SUPPLIER);
     t.clan_help_range = 1000;
     world.data.npc_data.insert_for_test(t);
@@ -252,8 +252,8 @@ fn plains_of_dion_calls_the_clan() {
 /// he is mid-fight, in which case the 30 s retry keeps checking.
 #[test]
 fn eilhalder_walks_at_night_and_vanishes_by_day() {
-    let (mut world, _db, _l) = combat_test_world();
     use crate::game_loop::npc::area::{self, EILHALDER};
+    let (mut world, _db, _l) = combat_test_world();
     world
         .data
         .npc_data
@@ -295,9 +295,9 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
 /// already carries.
 #[test]
 fn hot_springs_disease_escalates_with_the_victims_level() {
-    let (mut world, _db, _l) = combat_test_world();
     const ATROX: i32 = 21321;
     const MALARIA: i32 = 4554;
+    let (mut world, _db, _l) = combat_test_world();
     world
         .data
         .npc_data
@@ -345,8 +345,8 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
 /// one of Privates2/3 — never all three (the flattened-groups over-spawn).
 #[test]
 fn ragna_commander_picks_named_escort_groups() {
-    let (mut world, _db, _l) = combat_test_world();
     const COMMANDER: i32 = 22694;
+    let (mut world, _db, _l) = combat_test_world();
     let mut t = data::npc_data::default_template(COMMANDER);
     t.minions = vec![
         data::npc_data::MinionHolder {
@@ -385,8 +385,8 @@ fn ragna_commander_picks_named_escort_groups() {
 /// vanishes.
 #[test]
 fn frightened_orc_bribe_pays_out_and_he_vanishes() {
-    let (mut world, _db, _l) = combat_test_world();
     const ORC: i32 = 18807;
+    let (mut world, _db, _l) = combat_test_world();
     world
         .data
         .npc_data
@@ -769,8 +769,8 @@ fn trex_berserk_locks_the_ladder() {
 /// onto the striker.
 #[test]
 fn ancient_egg_wakes_the_jungle() {
-    let (mut world, _db, _l) = combat_test_world();
     const EGG: i32 = 18344;
+    let (mut world, _db, _l) = combat_test_world();
     // `forEachVisibleObjectInRange(npc, Attackable.class, 500)`: the
     // raptors must be monsters by template, not only by the spawn's label.
     for id in [EGG, 22198] {
@@ -797,8 +797,8 @@ fn ancient_egg_wakes_the_jungle() {
 /// ends with their death.
 #[test]
 fn sprigant_casts_its_trap() {
-    let (mut world, _db, _l) = combat_test_world();
     const SPRIGANT: i32 = 18345;
+    let (mut world, _db, _l) = combat_test_world();
     world
         .data
         .npc_data

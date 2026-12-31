@@ -8,6 +8,7 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use network::enter_world::event_trigger;
 
 pub const ENTRANCE: i32 = 33522;
@@ -43,7 +44,7 @@ pub const MIDDLE_CENTER: i32 = 5;
 pub fn open_cavern(now_millis: i64) -> i32 {
     let hours = now_millis.div_euclid(3_600_000);
     let day = (hours.div_euclid(24) + 3).rem_euclid(7);
-    WEEK[day as usize][usize::from(hours.rem_euclid(24) >= 18)]
+    WEEK[day.to_usize()][usize::from(hours.rem_euclid(24) >= 18)]
 }
 
 /// The boss as it comes: plain, wise, wealthy or armed.

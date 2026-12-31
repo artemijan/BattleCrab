@@ -37,7 +37,7 @@ pub fn auth_request(
     hosts: &[(String, String)], // (subnet, host)
 ) -> Vec<u8> {
     let mut w = 0x01_u8.writer();
-    w.write_u8(id as u8);
+    w.write_u8(id.cast_unsigned() as u8);
     w.write_u8(u8::from(accept_alternate));
     w.write_u8(u8::from(reserve_host));
     w.write_i16(port as i16);
@@ -167,7 +167,7 @@ impl InitLs {
     pub fn read(after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(after_opcode);
         let revision = r.read_i32()?;
-        let size = r.read_i32()? as usize;
+        let size = usize::try_from(r.read_i32()?).ok()?;
         let rsa_key = r.read_bytes(size)?.to_vec();
         Some(Self { revision, rsa_key })
     }

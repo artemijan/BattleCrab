@@ -9,6 +9,7 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
+use commons::unsigned::ToUnsigned;
 use data::model::formulas;
 use data::model::skill::Skill;
 use network::server_packets;
@@ -63,7 +64,7 @@ pub(crate) fn random_bystander(
     if candidates.is_empty() {
         return None;
     }
-    let idx = world.roll(candidates.len() as i32) as usize;
+    let idx = world.roll_index(candidates.len());
     candidates.get(idx).copied()
 }
 
@@ -92,7 +93,7 @@ pub(crate) fn distrust_start(world: &mut World, caster_oid: i32, target_oid: i32
     if candidates.is_empty() {
         return;
     }
-    let forced = candidates[world.roll(candidates.len() as i32) as usize];
+    let forced = *world.pick(&candidates);
     world.objects.add_components(
         &target_oid,
         data::model::components::combat::DistrustTarget(forced),
@@ -793,7 +794,7 @@ pub(crate) fn try_break_stun(world: &mut World, object_id: i32) {
                                     .expires_at_tick
                                     .saturating_sub(now)
                                     .div_ceil(data::model::ticks::ms_to_ticks(1000u64));
-                                left <= skill.abnormal_time.max(0) as u64
+                                left <= skill.abnormal_time.to_u64()
                             }))
             })
         });

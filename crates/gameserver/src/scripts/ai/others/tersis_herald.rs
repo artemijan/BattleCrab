@@ -94,7 +94,7 @@ impl QuestScript for TersisHerald {
             }
             "TEXT_SPAM" => {
                 for herald in heralds(ctx) {
-                    let line = SPAM_MSGS[ctx.roll(SPAM_MSGS.len() as i32) as usize];
+                    let line = *ctx.pick(&SPAM_MSGS);
                     ctx.npc_say_of(herald, line);
                 }
             }

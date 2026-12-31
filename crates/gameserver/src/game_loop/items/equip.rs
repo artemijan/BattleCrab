@@ -292,7 +292,7 @@ pub(crate) fn finish_equip_change(
     // …and finally Java's `sendInventoryUpdate` — the `InventoryUpdate` plus the
     // adena counter and weight bar it always drags along.
     let changes = inventory::modified_changes(world, object_id, &changed);
-    inventory::send_inventory_update(world, object_id, changes);
+    inventory::send_inventory_update(world, object_id, &changes);
     refresh_after_paperdoll_change(world, object_id);
     super::conditions::resend_availability(world, object_id, &unavailable_before);
     // NB: no shadow-item mana is spent here. Java burns a point in
@@ -728,7 +728,7 @@ pub(crate) fn destroy_with_message(
         );
         return None;
     };
-    crate::game_loop::character::inventory::send_inventory_update(world, player_oid, vec![change]);
+    crate::game_loop::character::inventory::send_inventory_update(world, player_oid, &[change]);
     crate::game_loop::character::inventory::send_disappeared(world, client_id, item_id, count);
     Some(change)
 }
@@ -1312,7 +1312,7 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
     send_equip_line(world, client_id, new_item_id, wpn.enchant_level, true);
     let mut changes = vec![removed];
     changes.extend(inventory::added_changes(world, target, &added));
-    inventory::send_inventory_update(world, target, changes);
+    inventory::send_inventory_update(world, target, &changes);
     // `broadcastUserInfo`, with the paperdoll change it reports.
     apply_paperdoll_change(world, client_id, target, &changed);
 }

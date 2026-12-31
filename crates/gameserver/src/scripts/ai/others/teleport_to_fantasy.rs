@@ -81,7 +81,7 @@ impl QuestScript for TeleportToFantasy {
                 ctx.teleport_to(x, y, z);
             }
         } else {
-            let (x, y, z) = ISLE_LOCATIONS[ctx.roll(ISLE_LOCATIONS.len() as i32) as usize];
+            let (x, y, z) = *ctx.pick(&ISLE_LOCATIONS);
             ctx.teleport_to(x, y, z);
             ctx.set_player_var_int(FANTASY_RETURN, ctx.npc_id);
         }

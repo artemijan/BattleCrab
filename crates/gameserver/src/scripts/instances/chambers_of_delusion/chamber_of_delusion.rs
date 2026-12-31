@@ -14,6 +14,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::earthquake;
 
 /// One of the six.
@@ -110,12 +111,12 @@ impl ChamberOfDelusion {
         template.map_or(Vec::new(), |t| t.enter_locations.clone())
     }
 
-    fn is_big(&self, ctx: &QuestCtx, world: i32) -> bool {
+    fn is_big(ctx: &QuestCtx, world: i32) -> bool {
         ctx.instance_template_str(world, "isBigRoom").as_deref() == Some("true")
     }
 
     /// The manager of the raid room: the chamber's clock hangs on them.
-    fn keeper(&self, ctx: &QuestCtx, world: i32) -> Option<i32> {
+    fn keeper(ctx: &QuestCtx, world: i32) -> Option<i32> {
         let id = ctx.instance_template_int(world, "raidGatekeeper");
         ctx.instance_npc(world, id)
     }
@@ -136,7 +137,7 @@ impl ChamberOfDelusion {
         let last = self.rooms(ctx).len() as i32 - 1;
         // Java's start, too, is "another than the first".
         let now = (ctx.instance_param(world, ROOM) as i32 - 1).max(0);
-        let big = self.is_big(ctx, world);
+        let big = Self::is_big(ctx, world);
         let next = if big && now == last {
             return false;
         } else if if big {
@@ -157,12 +158,12 @@ impl ChamberOfDelusion {
         if big && next == last {
             let minutes = (ctx.instance_remaining_ms(world) + 1_200_000) / 60_000;
             instances::set_duration(ctx.world, world, minutes as i32);
-            if let Some(keeper) = self.keeper(ctx, world) {
+            if let Some(keeper) = Self::keeper(ctx, world) {
                 ctx.npc_say_of(keeper, TWENTY_MINUTES_ARE_ADDED);
             }
         } else {
             let seconds = ROOM_CHANGE_INTERVAL + ctx.roll(ROOM_CHANGE_RANDOM_TIME);
-            self.schedule_change(ctx, world, i64::from(seconds) * 1000);
+            Self::schedule_change(ctx, world, i64::from(seconds) * 1000);
         }
         true
     }
@@ -176,19 +177,19 @@ impl ChamberOfDelusion {
     }
 
     /// `scheduleRoomChange`, in place of one that is under way.
-    fn schedule_change(&self, ctx: &mut QuestCtx, world: i32, ms: i64) {
-        let Some(keeper) = self.keeper(ctx, world) else {
+    fn schedule_change(ctx: &mut QuestCtx, world: i32, ms: i64) {
+        let Some(keeper) = Self::keeper(ctx, world) else {
             return;
         };
         ctx.cancel_timer("QUAKE", keeper, 0);
         ctx.cancel_timer("CHANGE_ROOM", keeper, 0);
         if ctx.instance_remaining_ms(world) > ms {
-            ctx.add_timer("QUAKE", (ms - QUAKE_MS) as u64, keeper, 0);
+            ctx.add_timer("QUAKE", (ms - QUAKE_MS).to_u64(), keeper, 0);
         }
     }
 
     /// `banishTask`: whoever has left their party ends it for all.
-    fn banish(&self, ctx: &mut QuestCtx, world: i32) {
+    fn banish(ctx: &mut QuestCtx, world: i32) {
         if ctx.instance_remaining_ms(world) < 60_000 {
             return;
         }
@@ -245,7 +246,7 @@ impl QuestScript for ChamberOfDelusion {
         if ctx.instance_param(instance_id, ROOM) == 0 {
             // `onInstanceCreated`.
             self.pick_room(ctx, instance_id);
-            if let Some(keeper) = self.keeper(ctx, instance_id) {
+            if let Some(keeper) = Self::keeper(ctx, instance_id) {
                 ctx.add_timer("BANISH", 60_000, keeper, 0);
             }
         }
@@ -294,7 +295,7 @@ impl QuestScript for ChamberOfDelusion {
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         let (keeper, world) = (ctx.npc, ctx.npc_instance());
         match event {
-            "BANISH" => self.banish(ctx, world),
+            "BANISH" => Self::banish(ctx, world),
             "QUAKE" => {
                 for player in ctx.instance_players(world) {
                     if let Some((x, y, z)) =
@@ -358,14 +359,14 @@ impl QuestScript for ChamberOfDelusion {
         if ctx.instance_template(world) != self.template[0] {
             return;
         }
-        if self.is_big(ctx, world) {
+        if Self::is_big(ctx, world) {
             ctx.instance_set_reenter_time(world);
             let minutes = ctx.world.cfg.general.instance_finish_time_min;
             if ctx.instance_remaining_ms(world) > i64::from(minutes) * 60_000 {
                 ctx.finish_instance(world, minutes);
             }
         } else {
-            self.schedule_change(ctx, world, 60_000);
+            Self::schedule_change(ctx, world, 60_000);
         }
         ctx.despawn_instance_group(world, "boxes");
         ctx.spawn_instance_group(world, "boxes");

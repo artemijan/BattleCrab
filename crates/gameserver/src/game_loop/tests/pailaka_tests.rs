@@ -156,8 +156,9 @@ fn adler_sends_the_finished_home() {
 
 #[test]
 fn a_hidden_npc_is_shown_to_a_gm_alone() {
-    let (mut world, mut rx) = hardy(50);
     const GM: i32 = 7_903;
+
+    let (mut world, mut rx) = hardy(50);
     let mut gm_rx = ingame_player(&mut world, 2, GM, SPOT.0, SPOT.1, SPOT.2);
     world.player_mut(GM).access_level = 100;
     let bloom = npc_here(&mut world, 18616);

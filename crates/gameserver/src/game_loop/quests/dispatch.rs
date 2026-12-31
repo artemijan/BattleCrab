@@ -221,7 +221,7 @@ fn show_quest_choose_window(
             // Java's `else if (getNoQuestMsg(player).equals(quest.onTalk(npc,
             // player, true))) continue;` sits ahead of both remaining arms: a
             // quest with nothing to say at this NPC gets no button at all.
-            _ if talk_shows_no_quest(world, client_id, player, npc_oid, q) => continue,
+            _ if talk_shows_no_quest(world, client_id, player, npc_oid, q) => {}
             Some((_, true, _)) => {
                 start_count += 1;
                 start_quest = Some(q.name());

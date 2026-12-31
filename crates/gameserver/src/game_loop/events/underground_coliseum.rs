@@ -36,6 +36,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::arena_events::ColiseumArena;
 use data::model::Player;
 use data::model::event::ColiseumTeam;
@@ -43,6 +44,7 @@ use data::model::event::{ColiseumEntry, ColiseumFighter, ColiseumState, Coliseum
 use data::model::ticks::ms_to_ticks;
 use db::DbCommand;
 use network::server_packets::{self, sm_ids};
+use std::fmt::Write as _;
 
 const START_VAR: &str = "UC_START_TIME";
 const STOP_VAR: &str = "UC_STOP_TIME";
@@ -143,8 +145,8 @@ fn generate_period(world: &mut World, now: i64) -> bool {
     };
     let from = now + delay;
     let until = from + world.cfg.underground_coliseum.period_hours * 3_600_000;
-    global_vars::set(world, START_VAR, from);
-    global_vars::set(world, STOP_VAR, until);
+    global_vars::set(world, START_VAR, &from);
+    global_vars::set(world, STOP_VAR, &until);
     true
 }
 
@@ -284,7 +286,7 @@ fn broadcast(world: &World, i: usize, packet: &[u8]) {
 
 /// `prepareStart`: the minute before a match.
 fn count_down(world: &mut World, i: usize, left: i32) {
-    let (line, number, time, wait) = match left {
+    let (line, number, time, wait): (_, _, _, i32) = match left {
         60 => (MATCH_BEGINS_IN_S1_MINUTES, 1, 5000, 30),
         30 => (S1_SECONDS_REMAINING, 30, 5000, 20),
         10 => (S1_SECONDS_REMAINING, 10, 3000, 5),
@@ -299,7 +301,7 @@ fn count_down(world: &mut World, i: usize, left: i32) {
     step_in(
         world,
         i,
-        wait as u64 * 1000,
+        wait.to_u64() * 1000,
         ColiseumStep::Countdown(left - wait),
     );
 }
@@ -520,13 +522,13 @@ fn check_wiped(world: &mut World, i: usize, team: usize) {
 }
 
 fn resurrect(world: &mut World, i: usize, player: i32) {
-    let Some(f) = fighter(world, player) else {
+    let Some(fallen) = fighter(world, player) else {
         return;
     };
-    if arena(world, i).teams[f.team].tower.is_none() || !helpers::is_dead(world, player) {
+    if arena(world, i).teams[fallen.team].tower.is_none() || !helpers::is_dead(world, player) {
         return;
     }
-    let Some(&(_, (x, y, z))) = template(world, i).towers.get(f.team) else {
+    let Some(&(_, (x, y, z))) = template(world, i).towers.get(fallen.team) else {
         return;
     };
     arena::raise(world, player);
@@ -660,10 +662,7 @@ fn release(world: &mut World, player: i32) -> Option<(i32, i32, i32)> {
 /// `computeReward`'s modifier by wins in a row.
 fn win_modifier(wins: i32) -> f64 {
     const BY_WINS: [f64; 10] = [1.0, 1.06, 1.12, 1.18, 1.25, 1.27, 1.3, 1.32, 1.35, 1.37];
-    BY_WINS
-        .get((wins - 1).max(0) as usize)
-        .copied()
-        .unwrap_or(1.4)
+    BY_WINS.get((wins - 1).to_usize()).copied().unwrap_or(1.4)
 }
 
 /// `increaseConsecutiveWins` and `computeReward`
@@ -747,7 +746,7 @@ pub(crate) fn helper_bypass(world: &mut World, player: i32, command: &str) -> bo
         .ok()
         .and_then(|n| HELPER_PLACES.get(n))
     {
-        let (x, y, z) = places[world.roll(2) as usize];
+        let (x, y, z) = *world.pick(places);
         death::teleport_player_scattered(world, player, x, y, z);
     }
     true
@@ -827,10 +826,11 @@ pub(crate) fn manager_bypass(
                     .into_iter()
                     .map(|m| helpers::player_name_or_empty(world, m) + ";")
                     .collect();
-                list += &if team.is_empty() {
-                    format!("{}. (Participating Team: Team)<br>", n + 1)
+                let _ = if team.is_empty() {
+                    write!(list, "{}. (Participating Team: Team)<br>", n + 1)
                 } else {
-                    format!(
+                    write!(
+                        list,
                         "{}. (Participating Team: <font color=00ffff>{team}</font>)<br>",
                         n + 1
                     )

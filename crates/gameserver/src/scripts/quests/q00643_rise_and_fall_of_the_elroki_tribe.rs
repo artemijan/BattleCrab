@@ -141,7 +141,7 @@ impl QuestScript for Q00643RiseAndFallOfTheElrokiTribe {
                 if ctx.quest_items_count(BONES) < 300 {
                     Some("32117-04.html".to_string())
                 } else {
-                    let idx = ctx.roll(PIECE.len() as i32) as usize;
+                    let idx = ctx.world.roll_index(PIECE.len());
                     ctx.reward_items(PIECE[idx], 5);
                     ctx.take_items(BONES, 300);
                     ctx.play_sound(quest_sounds::MIDDLE);

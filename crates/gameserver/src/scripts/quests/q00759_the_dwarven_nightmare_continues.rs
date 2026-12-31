@@ -80,7 +80,7 @@ impl QuestScript for Q00759TheDwarvenNightmareContinues {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());
                 }
-                let reward = REWARDS[ctx.roll(REWARDS.len() as i32) as usize];
+                let reward = *ctx.pick(&REWARDS);
                 ctx.exit_quest_type(QuestType::Daily, true);
                 ctx.give_items(reward, 1);
             }

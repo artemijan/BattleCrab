@@ -1889,7 +1889,7 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::ElementName(id) => {
                 w.write_u8(9);
-                w.write_u8(*id as u8);
+                w.write_u8(id.cast_unsigned() as u8);
             }
             SmParam::InstanceName(id) => {
                 w.write_u8(10);
@@ -1901,11 +1901,11 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::Byte(v) => {
                 w.write_u8(20);
-                w.write_u8(*v as u8);
+                w.write_u8(v.cast_unsigned() as u8);
             }
             SmParam::FactionName(id) => {
                 w.write_u8(24);
-                w.write_u8(*id as u8);
+                w.write_u8(id.cast_unsigned() as u8);
             }
             SmParam::Popup {
                 target,
@@ -2001,7 +2001,7 @@ pub fn confirm_dlg_with(
             }
             SmParam::ElementName(id) => {
                 w.write_i32(9);
-                w.write_u8(*id as u8);
+                w.write_u8(id.cast_unsigned() as u8);
             }
             SmParam::InstanceName(id) => {
                 w.write_i32(10);
@@ -2032,11 +2032,11 @@ pub fn confirm_dlg_with(
             }
             SmParam::Byte(v) => {
                 w.write_i32(20);
-                w.write_u8(*v as u8);
+                w.write_u8(v.cast_unsigned() as u8);
             }
             SmParam::FactionName(id) => {
                 w.write_i32(24);
-                w.write_u8(*id as u8);
+                w.write_u8(id.cast_unsigned() as u8);
             }
         }
     }

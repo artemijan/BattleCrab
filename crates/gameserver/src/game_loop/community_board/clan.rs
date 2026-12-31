@@ -6,6 +6,7 @@ use super::send_cb_html;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use std::fmt::Write as _;
 
 /// The `<a>` to a clan's home page that `RegionBoard` puts in its owning-clan
@@ -36,6 +37,9 @@ fn region_cells(world: &World, castle_id: i32) -> (String, String, i32) {
 /// castles — name fstring, owning clan (a link to its home page) + alliance,
 /// buy-tax — and `_bbsloc;<id>` the detail page of one region.
 pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i32, command: &str) {
+    // The region-name npcstring ids, castle 1..=9 (Java `REGIONS`).
+    const REGIONS: [i32; 9] = [1049, 1052, 1053, 1057, 1060, 1059, 1248, 1247, 1056];
+
     if let Some(id) = command.strip_prefix("_bbsloc;") {
         return show_region(world, client_id, object_id, command, id);
     }
@@ -45,8 +49,6 @@ pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i3
     world
         .cb_last_bypass
         .insert(object_id, ("Region".to_string(), command.to_string()));
-    // The region-name npcstring ids, castle 1..=9 (Java `REGIONS`).
-    const REGIONS: [i32; 9] = [1049, 1052, 1053, 1057, 1060, 1059, 1248, 1247, 1056];
     let Some(row_tpl) = read_html(
         world,
         client_id,
@@ -313,7 +315,7 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
          <td FIXWIDTH=100 align=center>CLAN LEVEL</td><td FIXWIDTH=100 align=center>CLAN MEMBERS</td>\
          <td FIXWIDTH=5></td></tr></table><img src=\"L2UI.Squareblank\" width=\"1\" height=\"5\">",
     );
-    let first = ((page - 1) * CLANS_PER_PAGE) as usize;
+    let first = (page - 1).to_usize() * CLANS_PER_PAGE as usize;
     for (id, name, leader, level, members) in clans.iter().skip(first).take(CLANS_PER_PAGE as usize)
     {
         let _ = write!(

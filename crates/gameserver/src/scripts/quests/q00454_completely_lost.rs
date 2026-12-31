@@ -26,6 +26,7 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use commons::unsigned::ToUnsigned;
 use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00454_CompletelyLost";
@@ -216,7 +217,11 @@ fn check(ctx: &mut QuestCtx) {
             }
         } else {
             let strikes = ctx.npc_var_int(LEFT_BEHIND);
-            whisper(ctx, leader, LEFT_BEHIND_LINES[strikes.clamp(0, 2) as usize]);
+            whisper(
+                ctx,
+                leader,
+                LEFT_BEHIND_LINES[strikes.clamp(0, 2).to_usize()],
+            );
             if strikes >= 2 {
                 lose(ctx);
                 return;
@@ -228,8 +233,8 @@ fn check(ctx: &mut QuestCtx) {
 }
 
 fn reward(ctx: &mut QuestCtx) {
-    let (recipes, pieces, step) = PRIZES[ctx.roll(3) as usize];
-    let pick = (ctx.roll(100) / step) as usize;
+    let (recipes, pieces, step) = *ctx.pick(&PRIZES);
+    let pick = (ctx.roll(100) / step).to_usize();
     let (list, count) = if ctx.roll(2) == 0 {
         (recipes, 1)
     } else {

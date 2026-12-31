@@ -9,6 +9,7 @@ use crate::game_loop::space::instances::instance_of_for_test as instance_of;
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, SPOT, complete, give_quest, kill, npc_here, raid, stand_at, strike, ti_world,
 };
+use commons::unsigned::ToUnsigned;
 
 const NOBLESSE: &str = "Q10369_NoblesseSoulTesting";
 const GOOD_TIME: &str = "Q10376_BloodyGoodTime";
@@ -220,9 +221,16 @@ fn the_corpses_give_their_essence_to_those_who_fought() {
     const QUEST: &str = "Q00456_DontKnowDontCare";
     let (mut world, _rx, _) = raid();
     let home = RAID.len() as u32 + 1;
-    for extra in 0..4 {
+    for extra in 0..4i32 {
         let oid = 7_950 + extra;
-        let _rx = ingame_player(&mut world, home + extra as u32, oid, SPOT.0, SPOT.1, SPOT.2);
+        let _rx = ingame_player(
+            &mut world,
+            home + extra.to_u32(),
+            oid,
+            SPOT.0,
+            SPOT.1,
+            SPOT.2,
+        );
         let party = game_loop::party::command_channel::party_id_of(&world, RAID[7]).unwrap();
         world.parties.get_mut(&party).unwrap().members.push(oid);
         world.objects.add_components(&oid, PartyRef(party));

@@ -173,10 +173,11 @@ fn a_talk_blocks_the_next_walk_while_the_key_is_set() {
 /// route traces match as well as their IP.
 #[test]
 fn strict_dualbox_splits_by_route_trace() {
+    use crate::game_loop::admin::moderation::dualbox_ips;
+
     let (mut world, ..) = test_world();
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    use crate::game_loop::admin::moderation::dualbox_ips;
     world.client_tracerts.insert(1, [[1, 2, 3, 4]; 5]);
     world.client_tracerts.insert(2, [[5, 6, 7, 8]; 5]);
     assert_eq!(dualbox_ips(&world, 2, false).len(), 1);

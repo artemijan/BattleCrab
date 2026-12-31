@@ -85,10 +85,10 @@ impl QuestScript for Q10330ToTheRuinsOfYeSagira {
             "32169-02.html" | "32153-02.htm" | "32153-03.htm" | "32147-02.htm" | "32147-03.htm"
             | "32150-02.htm" | "32150-03.htm" | "32160-02.htm" | "32160-03.htm"
             | "32157-02.htm" | "32157-03.htm" | "32146-02.htm" | "32146-03.htm"
-            | "32169-05.html" => Some(event.to_string()),
+            | "32169-05.html"
             // Mila's last button: the page ships with the quest, but Java's
             // event list leaves it out, so the click answered nothing.
-            "32169-06.html" => Some(event.to_string()),
+            | "32169-06.html" => Some(event.to_string()),
             "32153-04.htm" | "32147-04.htm" | "32150-04.htm" | "32160-04.htm" | "32157-04.htm"
             | "32146-04.htm" => {
                 ctx.accept_quest()?;

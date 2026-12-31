@@ -161,7 +161,7 @@ pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i3
                 server_packets::obtained_item_sm(item_id, amount)
             };
             helpers::send_to_client(world, client_id, sm);
-            inventory::send_inventory_update(world, target_oid, changes);
+            inventory::send_inventory_update(world, target_oid, &changes);
         }
     }
 }

@@ -16,6 +16,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::set_sayune_enabled;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::InstanceSpawn;
 
 pub const TEMPLATE_ID: i32 = 265;
@@ -198,7 +199,7 @@ fn bring_commander(ctx: &mut QuestCtx, world: i32) {
     if left.is_empty() {
         return;
     }
-    let n = left[ctx.roll(left.len() as i32) as usize];
+    let n = *ctx.pick(&left);
     ctx.set_instance_param(world, COME, come | (1 << n));
     let Some(boss) = ctx.add_spawn(FIRST_BOSS + n, at, true, 0, world) else {
         return;
@@ -206,7 +207,7 @@ fn bring_commander(ctx: &mut QuestCtx, world: i32) {
     ctx.set_npc_script_value_of(boss, stronghold as i32 + 1);
     let banner = FIRST_BANNER + n;
     ctx.instance_screen_message_npc_string(world, banner, TOP_CENTER, 5000, false, &[]);
-    ctx.npc_say_of(boss, TEXT + BOSSES[n as usize].0);
+    ctx.npc_say_of(boss, TEXT + BOSSES[n.to_usize()].0);
 }
 
 /// The way on from a stronghold, with two soldiers beside it.
@@ -314,7 +315,7 @@ impl QuestScript for MessiahOuter {
             return;
         }
         let skills: &[Skill] = if is_boss(ctx.npc_id) {
-            let (_, word, at_half, skills) = &BOSSES[(ctx.npc_id - FIRST_BOSS) as usize];
+            let (_, word, at_half, skills) = &BOSSES[(ctx.npc_id - FIRST_BOSS).to_usize()];
             if ctx.npc_hp_ratio() <= 0.5 && ctx.npc_var_int(HALF) == 0 {
                 ctx.set_npc_var_int(HALF, 1);
                 if *word != 0 {
@@ -343,7 +344,7 @@ impl QuestScript for MessiahOuter {
             &CANNON
         };
         if let Some(target) = ctx.npc_most_hated(npc) {
-            let skill = skills[ctx.roll(skills.len() as i32) as usize];
+            let skill = *ctx.pick(skills);
             ctx.npc_do_cast(npc, target, skill);
         }
     }
@@ -362,12 +363,12 @@ impl QuestScript for MessiahOuter {
                 ctx.delete_npc_of(npc);
             }
         }
-        if let Some(stronghold) = (ctx.npc_script_value() as usize).checked_sub(1) {
+        if let Some(stronghold) = ctx.npc_script_value().to_usize().checked_sub(1) {
             open_sayune(ctx, world, stronghold);
         }
         let beaten = ctx.instance_status(world) + 1;
         ctx.set_instance_status(world, beaten);
-        if beaten as usize == STRONGHOLDS.len() {
+        if beaten.to_usize() == STRONGHOLDS.len() {
             for player in ctx.instance_players(world) {
                 ctx.play_movie(player, SI_INZONE_FIN);
             }

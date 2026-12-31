@@ -63,7 +63,7 @@ fn a_packet_dropped_early_does_not_charge_its_flood_window() {
         set_flood_config(&mut world, &format!("FloodProtector{key}Interval = 6000\n"));
         world.cfg.general.allow_mail = false;
         let _rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
-        on_packet(&mut world, 1, packet);
+        on_packet(&mut world, 1, &packet);
         assert!(flood::gate(&mut world, 1, action), "{label} charged it");
         assert!(
             !flood::gate(&mut world, 1, action),

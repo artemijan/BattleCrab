@@ -5475,9 +5475,9 @@ pub const DO_NOT_FORGET_WOMAN_OF_DEVASTATION: SystemMessageId = SystemMessageId:
 pub const THIS_IS_GETTING_OUT_OF_HAND_YOU_MUST_FLEE: SystemMessageId = SystemMessageId::new(3243);
 /// `Take that`
 pub const TAKE_THAT: SystemMessageId = SystemMessageId::new(3244);
-/// ``
+/// (no text)
 pub const EMPTY_9: SystemMessageId = SystemMessageId::new(3245);
-/// ``
+/// (no text)
 pub const EMPTY_10: SystemMessageId = SystemMessageId::new(3246);
 /// `Argh... Ha ha ha, pretty impressive, as if you cut from the fabric of the gods.`
 pub const ARGH_HA_HA_HA_PRETTY_IMPRESSIVE_AS_IF_YOU_CUT_FROM_THE_FABRIC_OF_THE_GODS:
@@ -5503,9 +5503,9 @@ pub const AN_ERROR_HAS_OCCURRED_AT_THE_ARENA_AND_ALL_MATCHES_WILL_HANDLED_AT_NO_
 /// `MP became 0 and the Arcane Shield is disappearing.`
 pub const MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING: SystemMessageId =
     SystemMessageId::new(3256);
-/// ``
+/// (no text)
 pub const EMPTY_11: SystemMessageId = SystemMessageId::new(3257);
-/// ``
+/// (no text)
 pub const EMPTY_12: SystemMessageId = SystemMessageId::new(3258);
 /// `You cannot use the skill because the servitor has not been summoned.`
 pub const YOU_CANNOT_USE_THE_SKILL_BECAUSE_THE_SERVITOR_HAS_NOT_BEEN_SUMMONED: SystemMessageId =
@@ -7313,7 +7313,7 @@ pub const HOW_MUCH_LONGER_UNTIL_YOU_REALIZE_THIS: SystemMessageId = SystemMessag
 /// `Rise above the bounds of mortality and forge your own path.`
 pub const RISE_ABOVE_THE_BOUNDS_OF_MORTALITY_AND_FORGE_YOUR_OWN_PATH: SystemMessageId =
     SystemMessageId::new(4307);
-/// ``
+/// (no text)
 pub const EMPTY_14: SystemMessageId = SystemMessageId::new(4308);
 /// `To being ... Exalted!`
 pub const TO_BEING_EXALTED: SystemMessageId = SystemMessageId::new(4309);

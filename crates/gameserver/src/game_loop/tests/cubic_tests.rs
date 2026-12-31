@@ -337,7 +337,11 @@ fn char_info_carries_the_cubic_ids() {
         .zip(&without)
         .position(|(a, b)| a != b)
         .expect("the packets differ");
-    assert_eq!(with[at..at + 4], [1, 0, shown_id as u8, 0], "one id");
+    assert_eq!(
+        with[at..at + 4],
+        [1, 0, u8::try_from(shown_id).unwrap(), 0],
+        "one id"
+    );
     assert_eq!(without[at..at + 2], [0, 0], "an empty list");
     assert_eq!(with[at + 4..], without[at + 2..], "and nothing else");
 }

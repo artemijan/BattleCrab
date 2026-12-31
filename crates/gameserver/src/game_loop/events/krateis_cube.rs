@@ -257,7 +257,7 @@ fn players(world: &World, i: usize) -> Vec<i32> {
 }
 
 fn one_of(world: &World, places: &[(i32, i32, i32)]) -> Option<(i32, i32, i32)> {
-    (!places.is_empty()).then(|| places[world.roll(places.len() as i32) as usize])
+    (!places.is_empty()).then(|| *world.pick(places))
 }
 
 fn to_waiting_room(world: &mut World, i: usize, player: i32) {
@@ -484,13 +484,18 @@ fn add_points(world: &mut World, i: usize, player: i32, points: i32) {
 fn end_match(world: &mut World, i: usize) {
     let board = record(world, i, server_packets::PVP_MATCH_FINISH);
     remove_watchers(world, i);
-    let t = template(world, i);
-    let doors: Vec<i32> = t.doors_a.iter().chain(&t.doors_b).copied().collect();
+    let field = template(world, i);
+    let doors: Vec<i32> = field
+        .doors_a
+        .iter()
+        .chain(&field.doors_b)
+        .copied()
+        .collect();
     set_doors(world, &doors, false);
-    let a = state(world, i);
-    a.active = false;
-    a.game += 1;
-    let mut ranking = std::mem::take(&mut a.players);
+    let arena_state = state(world, i);
+    arena_state.active = false;
+    arena_state.game += 1;
+    let mut ranking = std::mem::take(&mut arena_state.players);
     ranking.sort_by_key(|&(_, points)| std::cmp::Reverse(points));
     for &(player, _) in &ranking {
         arena::set_registered(world, player, false);

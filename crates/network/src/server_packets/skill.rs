@@ -167,7 +167,7 @@ pub fn ex_acquirable_skill_list_by_class(
         w.write_i32(id);
         w.write_i16(level as i16);
         w.write_i16(level as i16);
-        w.write_u8(get_level as u8);
+        w.write_u8(get_level.cast_unsigned() as u8);
         w.write_i64(sp);
         w.write_u8(items);
     }

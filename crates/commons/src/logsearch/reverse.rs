@@ -54,6 +54,10 @@ impl<R: Read + Seek> ReverseLines<R> {
 
     /// The next-older line and the byte offset it starts at. The trailing
     /// `\n` is not included; empty lines are skipped.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be read.
     pub fn next_line(&mut self) -> std::io::Result<Option<(u64, Vec<u8>)>> {
         loop {
             if let Some(line) = self.pending.pop() {

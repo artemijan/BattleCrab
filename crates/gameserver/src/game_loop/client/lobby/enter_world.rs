@@ -23,6 +23,9 @@ const USM_ERTHEIA_INTRO_FOR_OTHERS: i32 = 148;
 /// send `UserInfo` so the character appears with correct stats. The long tail of
 /// enter-world packets (inventory, skills, shortcuts, quests, …) is deferred.
 pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
+    use network::enter_world as ew;
+    use network::user_info::user_info;
+
     let Some(ClientSession::Entering(s)) = world.clients.remove(&client_id) else {
         // Not in the entering state; ignore (Java gates by ENTERING).
         if let Some(cs) = world.clients.remove(&client_id) {
@@ -84,8 +87,6 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     let empty_variables = data::model::components::player::PlayerVariables::default();
     let variables = variables.unwrap_or(&empty_variables);
     let data = &world.data;
-    use network::enter_world as ew;
-    use network::user_info::user_info;
 
     // The enter-world packet burst (EnterWorld.runImpl). Inventory real as
     // of G5, skills G6, shortcuts/macros G9.6, friends G10, quest lists

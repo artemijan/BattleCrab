@@ -275,8 +275,7 @@ impl CubicData {
                     "skill" => in_skill = false,
                     _ => {}
                 },
-                Ok(Event::Eof) => break,
-                Err(_) => break,
+                Ok(Event::Eof) | Err(_) => break,
                 _ => {}
             }
             buf.clear();

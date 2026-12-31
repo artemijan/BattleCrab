@@ -16,6 +16,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::{Position, RegionCell};
 use data::model::components::stats::Vitals;
 
@@ -125,7 +126,7 @@ pub struct FsState {
 
 impl FsState {
     fn idx(sepulcher: i32) -> usize {
-        (sepulcher.clamp(1, 4) - 1) as usize
+        (sepulcher.clamp(1, 4) - 1).to_usize()
     }
 }
 
@@ -288,7 +289,7 @@ pub(crate) fn try_enter(
     // `SPAWN_MYSTERIOUS_CHEST` after `(60 - currentMinute)` whole minutes.
     // J, fixed: Java arms it before the members are checked, so a refused
     // party still had a chest on the hour.
-    let chest_ms = ((60 - minute) * 60_000) as u64;
+    let chest_ms = (60 - minute) * 60_000;
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(chest_ms),
         ScheduledTask::FsMysteriousChest { sepulcher },

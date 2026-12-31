@@ -342,7 +342,8 @@ impl QuestScript for Mission {
             ctx.give_items(ATTRIBUTE_STONE, 3);
             return Some(self.page("14.html"));
         }
-        let page = self.talk.get(ctx.cond() as usize - 1)?;
+        let step = usize::try_from(ctx.cond() - 1).ok()?;
+        let page = self.talk.get(step)?;
         Some(self.page(page))
     }
 

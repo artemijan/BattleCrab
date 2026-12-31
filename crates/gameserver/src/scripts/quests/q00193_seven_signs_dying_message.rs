@@ -19,6 +19,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::seven_signs::{self, alive, busy};
+use commons::unsigned::ToUnsigned;
 
 pub const QUEST_NAME: &str = "Q00193_SevenSignsDyingMessage";
 
@@ -40,7 +41,7 @@ const DONT_FALL_TOO_FAR_BEHIND: i32 = 1_800_846;
 
 /// Ten to thirty seconds to the next heal.
 fn heal_delay(ctx: &QuestCtx) -> u64 {
-    (30000 - ctx.roll(20000)) as u64
+    (30000 - ctx.roll(20000)).to_u64()
 }
 
 /// Who may take the quest.

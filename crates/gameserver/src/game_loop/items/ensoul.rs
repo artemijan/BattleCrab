@@ -15,6 +15,7 @@
 //! passive.
 
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory::{self, send_disappeared};
@@ -293,7 +294,7 @@ fn read_item_ensoul(body: &[u8]) -> Option<(i32, i32, Option<Vec<Option<EnsoulEn
     if !(1..=3).contains(&count) {
         return Some((item_oid, last_type, None));
     }
-    let mut entries = Vec::with_capacity(count as usize);
+    let mut entries = Vec::with_capacity(count.to_usize());
     for _ in 0..count {
         last_type = i32::from(r.read_u8()? as i8);
         let position = i32::from(r.read_u8()? as i8);
@@ -460,7 +461,7 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         let Some(entry) = entry else {
             return;
         };
-        let position = (entry.position - 1) as usize;
+        let position = (entry.position - 1).to_usize();
         let Some(crystal) = world
             .objects
             .get_component::<Inventory>(&player_oid)
@@ -571,7 +572,7 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         changes.extend(inventory::modified_changes(world, player_oid, &[item_oid]));
     }
 
-    inventory::send_inventory_update(world, player_oid, changes);
+    inventory::send_inventory_update(world, player_oid, &changes);
     let worn = world
         .objects
         .get_component::<Inventory>(&player_oid)
@@ -622,11 +623,11 @@ pub(crate) fn handle_request_try_ensoul_extraction(world: &mut World, client_id:
     };
     let (option, position) = match (slot_type, position) {
         (1, 0..=1) => {
-            let at = item.ensoul_options[position as usize];
+            let at = item.ensoul_options[position.to_usize()];
             if at == 0 && position == 0 && item.ensoul_options[1] != 0 {
                 (item.ensoul_options[1], 1)
             } else {
-                (at, position as usize)
+                (at, position.to_usize())
             }
         }
         (2, 0) => (item.ensoul_special_option, 0),
@@ -677,7 +678,7 @@ pub(crate) fn handle_request_try_ensoul_extraction(world: &mut World, client_id:
         send_to_client(world, client_id, sp::obtained_item_sm(rune_id, 1));
         changes.extend(added);
     }
-    inventory::send_inventory_update(world, player_oid, changes);
+    inventory::send_inventory_update(world, player_oid, &changes);
     inventory::send_inventory_item_list(world, player_oid);
     let (regular, special) = option_lists(world, player_oid, item_oid);
     send_to_client(

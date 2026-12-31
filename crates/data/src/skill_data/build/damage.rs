@@ -190,6 +190,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Java walks `WeaponType.values()` and keeps each name whose param
         // differs from 1.
         "PhysicalDamageWeaponBonus" => {
+            #[expect(
+                clippy::float_cmp,
+                reason = "1 as the XML gives it, compared as in Java"
+            )]
+            let differs = |bonus: &f64| *bonus != 1.0;
             vec![skill::effects::SkillEffect::PhysicalDamageWeaponBonus {
                 power: param("power").unwrap_or(0.0),
                 p_def_mod: param("pDefMod").unwrap_or(1.0),
@@ -216,7 +221,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .filter_map(|name| {
                     param(name)
-                        .filter(|&bonus| bonus != 1.0)
+                        .filter(differs)
                         .map(|bonus| (name.parse().unwrap_or_default(), bonus))
                 })
                 .collect(),

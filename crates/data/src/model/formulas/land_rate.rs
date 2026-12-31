@@ -15,6 +15,10 @@
 /// *further* flat +20, so high-WIT revivers jump rather than scale smoothly.
 /// Ported as written.
 #[must_use]
+#[expect(
+    clippy::float_cmp,
+    reason = "`power` as the skill XML gives it, compared as in Java"
+)]
 pub fn calc_resurrect_restore_percent(base: f64, wit_bonus: f64) -> f64 {
     if base == 0.0 || base == 100.0 {
         return base;

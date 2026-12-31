@@ -109,7 +109,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
 
     // The first Ctrl-click with no current target: selects only.
     let ctrl_click = [vec![cop::ATTACK], attack_request_body(npc_oid)].concat();
-    on_packet(&mut world, 1, ctrl_click.clone());
+    on_packet(&mut world, 1, &ctrl_click.clone());
     assert_eq!(
         world.comp::<TargetRef>(3001).0,
         Some(npc_oid),
@@ -127,7 +127,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
 
     // The second Ctrl-click on the selected target attacks.
     world.force_rolls([0, 99, 10]);
-    on_packet(&mut world, 1, ctrl_click);
+    on_packet(&mut world, 1, &ctrl_click);
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),

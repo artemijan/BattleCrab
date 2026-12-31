@@ -4,6 +4,7 @@
 //! for two minutes while his detractors set upon him.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 const DRAGON: i32 = 22267;
 const SHADES: [i32; 2] = [22268, 22269];
@@ -63,7 +64,7 @@ impl QuestScript for DarkWaterDragon {
         };
         let target = ctx.killing_playable();
         for (i, (dx, dy)) in AROUND.into_iter().chain([(-150, 150)]).enumerate() {
-            let shade = SHADES[(i + calls as usize) % 2];
+            let shade = SHADES[(i + calls.to_usize()) % 2];
             if let Some(oid) = ctx.add_spawn(shade, (x + dx, y + dy, z, 0), false, 0, 0) {
                 ctx.npc_set_running(oid);
                 ctx.npc_add_damage_hate(oid, target, 0.0, 999.0);

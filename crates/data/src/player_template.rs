@@ -10,6 +10,7 @@
 //! automatically" loop does.
 
 use crate::model::inventory::PaperdollSlot;
+use commons::unsigned::ToUnsigned;
 use commons::util::lookup;
 use rustc_hash::FxHashMap;
 
@@ -228,7 +229,7 @@ fn table_get(table: &[f64], level: i32) -> f64 {
     if table.is_empty() {
         return 0.0;
     }
-    let idx = (level.max(1) as usize).min(table.len() - 1);
+    let idx = level.max(1).to_usize().min(table.len() - 1);
     table[idx]
 }
 
@@ -258,6 +259,10 @@ impl PlayerTemplateData {
     }
 
     /// `max_level` is `ExperienceData.getMaxLevel()` (Java `MAX_LEVEL`).
+    ///
+    /// # Panics
+    ///
+    /// When the template directory cannot be read.
     pub fn load_from_with(file_path: &str, max_level: u8) -> Self {
         let mut templates = FxHashMap::default();
         // Deliberately **not** `xml::xml_files_in`: that helper answers an
@@ -268,7 +273,10 @@ impl PlayerTemplateData {
         let dir = format!("{file_path}{TEMPLATES_DIR}");
         if let Err(e) = std::fs::read_dir(&dir) {
             let cwd = std::env::current_dir().unwrap();
-            panic!("PlayerTemplateData: cannot read {TEMPLATES_DIR}: {e}, CWD: {cwd:?}")
+            panic!(
+                "PlayerTemplateData: cannot read {TEMPLATES_DIR}: {e}, CWD: {}",
+                cwd.display()
+            )
         }
         for path in crate::xml::xml_files_under(&dir) {
             if let Some(t) = parse_template(&path, max_level as usize) {
@@ -342,7 +350,7 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
 
     let mut cur_tag = String::new();
     let mut in_creation_points = false;
-    let mut cur_level: i32 = 0; // 0 = not inside a <level>
+    let mut cur_level: usize = 0; // 0 = not inside a <level>
     // Nested section we're inside, if any (for summed / grouped values).
     let mut section: Option<String> = None;
 
@@ -355,14 +363,19 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                     "basePDef" | "baseMDef" | "baseMoveSpd" | "collisionMale"
                     | "collisionFemale" => section = Some(name.clone()),
                     "level" if !gain_ended => {
-                        cur_level = crate::xml::attr_i32(&e, "val").unwrap_or(0);
-                        if cur_level as usize > max_level.saturating_sub(1) {
+                        let level = crate::xml::attr_i32(&e, "val").unwrap_or(0);
+                        match usize::try_from(level) {
+                            Ok(level) if level <= max_level.saturating_sub(1) => {
+                                cur_level = level;
+                                last_level = level;
+                            }
                             // `if (level > (maxLevel - 1)) return;` — the rest
                             // of the file, extrapolation included, is skipped.
-                            gain_ended = true;
-                            cur_level = 0;
-                        } else {
-                            last_level = cur_level.max(0) as usize;
+                            // So it is after a negative level.
+                            _ => {
+                                gain_ended = true;
+                                cur_level = 0;
+                            }
                         }
                     }
                     _ => {}
@@ -371,17 +384,17 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
             }
             Ok(Event::Empty(e)) => {
                 if in_creation_points && e.name().as_ref() == "node" {
-                    let (mut x, mut y, mut z) = (0, 0, 0);
+                    let mut point = (0, 0, 0);
                     for a in e.attributes().flatten() {
                         let v = a.value.parse::<i32>().unwrap_or(0);
                         match a.key.as_ref() {
-                            "x" => x = v,
-                            "y" => y = v,
-                            "z" => z = v,
+                            "x" => point.0 = v,
+                            "y" => point.1 = v,
+                            "z" => point.2 = v,
                             _ => {}
                         }
                     }
-                    t.creation_points.push((x, y, z));
+                    t.creation_points.push(point);
                 }
             }
             Ok(Event::Text(txt)) => {
@@ -393,14 +406,14 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                 let int = || text.parse::<i32>().unwrap_or(0);
                 let flt = || text.parse::<f64>().unwrap_or(0.0);
                 // Per-level HP/MP/CP tables.
-                if cur_level > 0 && (cur_level as usize) < t.hp_table.len() {
+                if cur_level > 0 && cur_level < t.hp_table.len() {
                     match cur_tag.as_str() {
-                        "hp" => t.hp_table[cur_level as usize] = as_float(flt()),
-                        "mp" => t.mp_table[cur_level as usize] = as_float(flt()),
-                        "cp" => t.cp_table[cur_level as usize] = as_float(flt()),
-                        "hpRegen" => t.hp_regen_table[cur_level as usize] = flt(),
-                        "mpRegen" => t.mp_regen_table[cur_level as usize] = flt(),
-                        "cpRegen" => t.cp_regen_table[cur_level as usize] = flt(),
+                        "hp" => t.hp_table[cur_level] = as_float(flt()),
+                        "mp" => t.mp_table[cur_level] = as_float(flt()),
+                        "cp" => t.cp_table[cur_level] = as_float(flt()),
+                        "hpRegen" => t.hp_regen_table[cur_level] = flt(),
+                        "mpRegen" => t.mp_regen_table[cur_level] = flt(),
+                        "cpRegen" => t.cp_regen_table[cur_level] = flt(),
                         _ => {}
                     }
                     continue;

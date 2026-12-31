@@ -172,19 +172,19 @@ impl DayOfDestiny {
 
     /// The guard `nextClassInfo` and `classTransfer` share: the player
     /// changed class since the start and is still of the level.
-    fn changed_class_page(&self, ctx: &QuestCtx) -> Option<String> {
+    fn changed_class_page(ctx: &QuestCtx) -> Option<String> {
         (ctx.get_int("STARTED_CLASS") != ctx.player_class_id() && ctx.player_level() >= MIN_LEVEL)
             .then(|| format!("{}-10.html", ctx.npc_id))
     }
 
-    fn collect_tag(&self, ctx: &mut QuestCtx) -> Option<String> {
+    fn collect_tag(ctx: &mut QuestCtx) -> Option<String> {
         if !ctx.is_cond(2) {
             return None;
         }
         let tag = race_tag(ctx.player_race())?;
         // Java's `1 << (VANGUARDS[0] - npc.getId())`: a shift by 0, -1, -2,
         // -3, which Java masks to 0, 31, 30, 29.
-        let bit = 1i32.wrapping_shl((VANGUARDS[0] - ctx.npc_id) as u32);
+        let bit = 1i32.wrapping_shl((VANGUARDS[0] - ctx.npc_id).cast_unsigned());
         let vanguard = ctx.get_int("vanguard");
         if vanguard & bit == bit {
             return Some("vanguard-03.html".to_string());
@@ -207,7 +207,7 @@ impl DayOfDestiny {
         if !ctx.is_cond(13) || ctx.npc_id != self.master() {
             return None;
         }
-        if let Some(html) = self.changed_class_page(ctx) {
+        if let Some(html) = Self::changed_class_page(ctx) {
             return Some(html);
         }
         let new_class = Self::next_class(ctx)?;
@@ -254,9 +254,9 @@ impl DayOfDestiny {
                 ctx.set_cond(5, true);
                 Some(event.to_string())
             }
-            "collectTag" => self.collect_tag(ctx),
+            "collectTag" => Self::collect_tag(ctx),
             "nextClassInfo" => {
-                if let Some(html) = self.changed_class_page(ctx) {
+                if let Some(html) = Self::changed_class_page(ctx) {
                     return Some(html);
                 }
                 let next = Self::next_class(ctx)?;
@@ -269,9 +269,9 @@ impl DayOfDestiny {
     }
 
     /// `ThirdClassTransferQuest.onTalk`.
-    fn base_talk(&self, ctx: &QuestCtx) -> Option<String> {
+    fn base_talk(ctx: &QuestCtx) -> String {
         if !ctx.is_started() {
-            return Some(ctx.no_quest_html());
+            return ctx.no_quest_html();
         }
         let cond = ctx.cond();
         let html = match ctx.npc_id {
@@ -280,13 +280,13 @@ impl DayOfDestiny {
                 2 => "33407-03.html",
                 3 => "33407-04.html",
                 4..=12 => "33407-05.html",
-                _ => return Some(ctx.no_quest_html()),
+                _ => return ctx.no_quest_html(),
             },
             VANGUARD_MEMBER if (4..=12).contains(&cond) => "33165-01.html",
             npc if cond == 2 && VANGUARDS.contains(&npc) => "vanguard-01.html",
-            _ => return Some(ctx.no_quest_html()),
+            _ => return ctx.no_quest_html(),
         };
-        Some(html.to_string())
+        html.to_string()
     }
 
     fn may_see_mark(&self, ctx: &QuestCtx) -> bool {
@@ -369,7 +369,7 @@ impl QuestScript for DayOfDestiny {
                 }
             }
         }
-        self.base_talk(ctx)
+        Some(Self::base_talk(ctx))
     }
 
     /// `ON_PLAYER_PRESS_TUTORIAL_MARK`: mark 101, shared by the six quests,

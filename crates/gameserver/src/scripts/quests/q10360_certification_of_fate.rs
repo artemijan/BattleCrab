@@ -186,43 +186,43 @@ impl Q10360CertificationOfFate {
         ))
     }
 
-    fn master_talk(ctx: &QuestCtx) -> Option<String> {
+    fn master_talk(ctx: &QuestCtx) -> String {
         let npc = ctx.npc_id;
         if ctx.is_created() {
-            return Some(if Self::is_right_master(ctx) {
+            return if Self::is_right_master(ctx) {
                 format!("{npc}-02.htm")
             } else {
                 format!("{npc}-01.html")
-            });
+            };
         }
         if ctx.is_completed() {
-            return Some(format!("{npc}-07.html"));
+            return format!("{npc}-07.html");
         }
         if ctx.is_cond(1) && Self::is_right_master(ctx) {
-            return Some(format!("{npc}-05.htm"));
+            return format!("{npc}-05.htm");
         }
         if (8..=15).contains(&ctx.cond()) {
-            return Some(if Self::is_right_master(ctx) {
+            return if Self::is_right_master(ctx) {
                 format!("class_select_{}.html", Self::class_file_name(ctx))
             } else {
                 format!("{npc}-06.html")
-            });
+            };
         }
-        Some(ctx.no_quest_html())
+        ctx.no_quest_html()
     }
 
     /// The Wastelands NPCs: `first` on cond `cond`, `second` on `cond + 1`.
-    fn step_talk(ctx: &QuestCtx, cond: i32, first: &str, second: &str) -> Option<String> {
+    fn step_talk(ctx: &QuestCtx, cond: i32, first: &str, second: &str) -> String {
         if !ctx.is_started() {
-            return Some(ctx.no_quest_html());
+            return ctx.no_quest_html();
         }
-        Some(if ctx.is_cond(cond) {
+        if ctx.is_cond(cond) {
             first.to_string()
         } else if ctx.is_cond(cond + 1) {
             second.to_string()
         } else {
             ctx.no_quest_html()
-        })
+        }
     }
 
     /// A step event: on `cond`, the quest-middle sound and `cond + 1`.
@@ -333,14 +333,14 @@ impl QuestScript for Q10360CertificationOfFate {
         if ctx.player_race() == ERTHEIA || ctx.player_level() < MIN_LEVEL {
             return Some(ctx.no_quest_html());
         }
-        match ctx.npc_id {
+        Some(match ctx.npc_id {
             npc if MASTERS.contains(&npc) => Self::master_talk(ctx),
             RENFAD => Self::step_talk(ctx, 1, "33524-01.htm", "33524-04.htm"),
             JOEL => Self::step_talk(ctx, 3, "33516-01.htm", "33516-04.htm"),
             SCHUAZEN => Self::step_talk(ctx, 5, "33517-01.htm", "33517-04.htm"),
             SELON => Self::step_talk(ctx, 6, "33518-01.htm", "33518-02.htm"),
-            _ => Some(ctx.no_quest_html()),
-        }
+            _ => ctx.no_quest_html(),
+        })
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

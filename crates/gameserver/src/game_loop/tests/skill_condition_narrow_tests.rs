@@ -333,9 +333,9 @@ fn not_affected_by_skill_refuses_while_the_buff_is_on() {
 }
 
 /// The message a condition sends on its own behalf, through the real
-/// `Skill.checkCondition` entry point: `None` = it passed, `Some(None)` = a
-/// silent refusal, `Some(Some(id))` = refused with that system message.
-fn refusal_sm(world: &World, target: i32, cond: C) -> Option<Option<i16>> {
+/// `Skill.checkCondition` entry point: `Err(None)` = a silent
+/// refusal, `Err(Some(id))` = refused with that system message.
+fn refusal_sm(world: &World, target: i32, cond: C) -> Result<(), Option<i16>> {
     use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
     let skill = Skill {
         id: 9400,
@@ -343,13 +343,10 @@ fn refusal_sm(world: &World, target: i32, cond: C) -> Option<Option<i16>> {
         conditions: vec![cond],
         ..Default::default()
     };
-    match check_cast(world, CASTER, &skill, target) {
-        Ok(()) => None,
-        Err(r) => Some(match r.0 {
-            Some(RefusalLine::Sm(id) | RefusalLine::SmPc(id, _)) => Some(id),
-            _ => None,
-        }),
-    }
+    check_cast(world, CASTER, &skill, target).map_err(|r| match r.0 {
+        Some(RefusalLine::Sm(id) | RefusalLine::SmPc(id, _)) => Some(id),
+        _ => None,
+    })
 }
 
 /// A servitor of `owner` standing next to the caster.
@@ -390,21 +387,21 @@ fn a_flying_form_transforms_only_in_gracia() {
 #[test]
 fn call_pc_follows_javas_ladder() {
     let mut world = world();
-    assert_eq!(refusal_sm(&world, OTHER, C::CallPc), None);
+    assert_eq!(refusal_sm(&world, OTHER, C::CallPc), Ok(()));
 
     mark_dead(&mut world, OTHER);
     assert_eq!(
         refusal_sm(&world, OTHER, C::CallPc),
-        Some(Some(
+        Err(Some(
             sm_ids::C1_IS_DEAD_AT_THE_MOMENT_AND_CANNOT_BE_SUMMONED_OR_TELEPORTED
         ))
     );
-    assert_eq!(refusal_sm(&world, CASTER, C::CallPc), None);
+    assert_eq!(refusal_sm(&world, CASTER, C::CallPc), Ok(()));
 
     world.player_mut(CASTER).on_event = true;
     assert_eq!(
         refusal_sm(&world, CASTER, C::CallPc),
-        Some(Some(
+        Err(Some(
             sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA
         ))
     );
@@ -413,7 +410,7 @@ fn call_pc_follows_javas_ladder() {
     world.player_mut(CASTER).transform_flying = true;
     assert_eq!(
         refusal_sm(&world, CASTER, C::CallPc),
-        Some(Some(
+        Err(Some(
             sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA
         ))
     );
@@ -425,7 +422,7 @@ fn call_pc_follows_javas_ladder() {
             return_pos: (0, 0, 0),
         },
     );
-    assert_eq!(refusal_sm(&world, CASTER, C::CallPc), Some(None));
+    assert_eq!(refusal_sm(&world, CASTER, C::CallPc), Err(None));
     assert!(
         !passes(&world, 0, C::CanSummonCubic),
         "the Broadcasting Tower is observer mode too"
@@ -485,7 +482,7 @@ fn siege_golem_refusals_name_the_target() {
     let mut world = world();
     assert_eq!(
         refusal_sm(&world, 0, C::CanSummonSiegeGolem),
-        Some(None),
+        Err(None),
         "no castle here"
     );
     declare_siege_of_giran(&mut world);
@@ -493,17 +490,17 @@ fn siege_golem_refusals_name_the_target() {
 
     assert_eq!(
         refusal_sm(&world, 0, C::CanSummonSiegeGolem),
-        Some(Some(sm_ids::INVALID_TARGET)),
+        Err(Some(sm_ids::INVALID_TARGET)),
         "not started"
     );
     world.sieges.get_mut(&3).unwrap().in_progress = true;
     assert_eq!(
         refusal_sm(&world, 0, C::CanSummonSiegeGolem),
-        Some(Some(sm_ids::INVALID_TARGET)),
+        Err(Some(sm_ids::INVALID_TARGET)),
         "not an attacker"
     );
     world.player_mut(CASTER).clan_id = 700;
-    assert_eq!(refusal_sm(&world, 0, C::CanSummonSiegeGolem), None);
+    assert_eq!(refusal_sm(&world, 0, C::CanSummonSiegeGolem), Ok(()));
 }
 
 /// `OpResurrection` passes a dead NPC (Java's fall-through) and a dead summon,

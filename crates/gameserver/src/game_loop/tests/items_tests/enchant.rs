@@ -119,9 +119,9 @@ fn do_enchant_packet(target_oid: i32, support_oid: i32) -> Vec<u8> {
 /// Everything a test does before pressing enchant: use the scroll to open the
 /// window, drop the scroll in, then the target item.
 fn arm_enchant(world: &mut World, scroll_oid: i32, target_oid: i32) {
-    on_packet(world, 1, use_item_packet(scroll_oid));
-    on_packet(world, 1, add_scroll_packet(scroll_oid, target_oid));
-    on_packet(world, 1, put_target_packet(target_oid));
+    on_packet(world, 1, &use_item_packet(scroll_oid));
+    on_packet(world, 1, &add_scroll_packet(scroll_oid, target_oid));
+    on_packet(world, 1, &put_target_packet(target_oid));
 }
 
 /// The full flow: use scroll → add scroll → put target → enchant. Success bumps
@@ -137,20 +137,20 @@ fn enchant_scroll_success_and_failure() {
     let sword_oid = item_oid(&world, PLAYER, BLADE);
 
     // Use the scroll → opens the enchant request.
-    on_packet(&mut world, 1, use_item_packet(scroll_oid));
+    on_packet(&mut world, 1, &use_item_packet(scroll_oid));
     assert!(
         world.objects.has_component::<EnchantRequest>(&PLAYER),
         "enchant window opened"
     );
 
-    on_packet(&mut world, 1, add_scroll_packet(scroll_oid, sword_oid));
-    on_packet(&mut world, 1, put_target_packet(sword_oid));
+    on_packet(&mut world, 1, &add_scroll_packet(scroll_oid, sword_oid));
+    on_packet(&mut world, 1, &put_target_packet(sword_oid));
 
     // Java's anti-autoenchant guard punishes an Enchant pressed within 2 s of
     // the last window interaction, so the window has to age before the press.
     world.tick += 20;
     world.force_roll(999_999); // 99.9999 < 100
-    on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+    on_packet(&mut world, 1, &do_enchant_packet(sword_oid, 0));
     assert_eq!(
         enchant_level(&world, PLAYER, sword_oid),
         Some(1),
@@ -161,11 +161,11 @@ fn enchant_scroll_success_and_failure() {
     // At +4 the chance is 40%, so a roll of 50% fails → weapon destroyed,
     // crystals returned.
     world.bag_mut(PLAYER).set_item_enchant(sword_oid, 4);
-    on_packet(&mut world, 1, add_scroll_packet(scroll_oid, sword_oid));
-    on_packet(&mut world, 1, put_target_packet(sword_oid));
+    on_packet(&mut world, 1, &add_scroll_packet(scroll_oid, sword_oid));
+    on_packet(&mut world, 1, &put_target_packet(sword_oid));
     world.tick += 20;
     world.force_rolls([500_000, 999_999]); // the enchant, then `tryLuck`
-    on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+    on_packet(&mut world, 1, &do_enchant_packet(sword_oid, 0));
     assert_eq!(
         item_count(&world, PLAYER, BLADE),
         0,
@@ -229,7 +229,7 @@ fn enchant_support_item_bonus_and_consume() {
     // Age the window past Java's 2 s anti-autoenchant guard first.
     world.tick += 20;
     world.force_rolls([500_000, 999_999]); // the enchant; `tryLuck` if it fails
-    on_packet(&mut world, 1, do_enchant_packet(sword, support));
+    on_packet(&mut world, 1, &do_enchant_packet(sword, support));
 
     assert_eq!(
         enchant_level(&world, 9850, sword),
@@ -270,7 +270,7 @@ fn a_scroll_with_a_random_range_rolls_its_enchant_step() {
         // The success check (`roll_f64`) consumes one forced value, then the
         // step roll consumes the next.
         world.force_rolls([0, index]);
-        on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+        on_packet(&mut world, 1, &do_enchant_packet(sword_oid, 0));
         assert_eq!(level(&world), enchanted, "{why}");
     }
 
@@ -305,7 +305,7 @@ fn pressing_enchant_within_two_seconds_is_punished_and_costs_nothing() {
     let scrolls_left = |w: &World| item_count(w, PLAYER, SCROLL);
 
     let arm = |world: &mut World| arm_enchant(world, scroll_oid, sword_oid);
-    let press = |world: &mut World| on_packet(world, 1, do_enchant_packet(sword_oid, 0));
+    let press = |world: &mut World| on_packet(world, 1, &do_enchant_packet(sword_oid, 0));
 
     // Straight from arming the window to pressing Enchant: 0 ticks elapsed.
     arm(&mut world);

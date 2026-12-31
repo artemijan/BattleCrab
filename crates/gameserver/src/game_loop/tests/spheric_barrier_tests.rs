@@ -19,12 +19,9 @@ fn barrier_world() -> (
     let near = ingame_caster(&mut world, 2, NEAR, 100, 0);
     let far = ingame_caster(&mut world, 3, FAR, 400, 0);
     let spallation = dist::skills().get(30515, 1).unwrap().clone();
-    assert!(
-        spallation
-            .effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::SphericBarrier { amount } if *amount == 150.0))
-    );
+    assert!(spallation.effects.iter().any(
+        |e| matches!(e, SkillEffect::SphericBarrier { amount } if (*amount - 150.0).abs() < 1e-9)
+    ));
     world.data.skill_data.insert_for_test(spallation);
     land_skill_on_target(&mut world, 30515, BEARER);
     (world, near, far)

@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use commons::db::Backend;
 use commons::db::backup::Folder;
+use commons::unsigned::ToUnsigned;
 use tracing::{info, warn};
 
 use crate::config::{LOGIN_ROOT, LoginConfig};
@@ -18,7 +19,7 @@ use crate::context::LoginContext;
 const RETRY: Duration = Duration::from_secs(3600);
 
 fn now_secs() -> u64 {
-    (commons::util::now_millis() / 1000).max(0) as u64
+    (commons::util::now_millis() / 1000).to_u64()
 }
 
 /// The configured folder; `None` for PostgreSQL, which has its own tools.
@@ -44,7 +45,7 @@ pub async fn run(config: &LoginConfig) -> bool {
     match folder.add(now).await {
         Ok(path) => {
             info!("Database backed up to {}", path.display());
-            folder.prune(config.backup_days.max(0) as u32, now);
+            folder.prune(config.backup_days.to_u32(), now);
             true
         }
         Err(e) => {
@@ -65,7 +66,7 @@ pub async fn schedule(ctx: Arc<LoginContext>) {
     if hours <= 0 {
         return;
     }
-    let every = Duration::from_secs(hours as u64 * 3600);
+    let every = Duration::from_secs(hours.to_u64() * 3600);
     loop {
         tokio::time::sleep(folder.due_in(every, now_secs())).await;
         if !run(&ctx.config).await {

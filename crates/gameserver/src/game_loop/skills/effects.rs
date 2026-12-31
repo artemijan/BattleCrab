@@ -231,6 +231,10 @@ pub(crate) fn apply_skill_effects(
 /// `applyEffectScope(…, instant = true, addContinuousEffects = false)`: only
 /// the skill's instant effects (damage, heal, dispel, teleport, …). The
 /// reflection branch of `activateSkill` runs this half alone on the target.
+#[expect(
+    clippy::match_same_arms,
+    reason = "each empty arm says where its effects are handled instead"
+)]
 pub(crate) fn apply_instant_effects(
     world: &mut World,
     caster_oid: i32,

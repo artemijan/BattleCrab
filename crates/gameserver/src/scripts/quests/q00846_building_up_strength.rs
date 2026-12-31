@@ -107,7 +107,7 @@ impl QuestScript for Q00846BuildingUpStrength {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        MISSIONS.on_talk(ctx)
+        Some(MISSIONS.on_talk(ctx))
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

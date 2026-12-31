@@ -6,6 +6,7 @@ use super::buffs_snapshot;
 use super::handle_buff_expire;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::skill::BuffSlot;
 use data::model::skill::Skill;
 use data::model::skill::effects::DispelSlot;
@@ -153,7 +154,7 @@ pub(crate) fn cancel_steal_effects(
                     };
                     if hit {
                         to_dispel.push(sid);
-                        if to_dispel.len() >= max as usize {
+                        if to_dispel.len() >= max.to_usize() {
                             break 'slots;
                         }
                     }
@@ -170,7 +171,7 @@ pub(crate) fn cancel_steal_effects(
                 }
                 if world.roll(100) <= rate {
                     to_dispel.push(sid);
-                    if to_dispel.len() >= max as usize {
+                    if to_dispel.len() >= max.to_usize() {
                         break;
                     }
                 }
@@ -305,7 +306,7 @@ pub(super) fn abnormal_time_change(
                 // `getTime()`: whole seconds left.
                 let left = (b.expires_at_tick.saturating_sub(now) / 10) as i32;
                 b.abnormal_time = if debuff { b.abnormal_time } else { left + time };
-                b.expires_at_tick = now + b.abnormal_time.max(0) as u64 * 10;
+                b.expires_at_tick = now + b.abnormal_time.to_u64() * 10;
                 b.expires_at_tick
             })
         else {

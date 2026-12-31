@@ -179,6 +179,12 @@ pub(in crate::game_loop::skills) fn target_cancel(
     skill: &Skill,
     chance: i32,
 ) {
+    /// The abnormal types of a target that is never shaken off its mark.
+    const INVINCIBLE: [&str; 3] = [
+        "ABNORMAL_INVINCIBILITY",
+        "INVINCIBILITY_SPECIAL",
+        "INVINCIBILITY",
+    ];
     let CastCtx {
         caster_oid,
         target_oid,
@@ -188,11 +194,6 @@ pub(in crate::game_loop::skills) fn target_cancel(
     // mark. Java names the three abnormal types directly rather
     // than going through an effect flag, so this reads the live
     // buffs' `abnormalType` the same way.
-    const INVINCIBLE: [&str; 3] = [
-        "ABNORMAL_INVINCIBILITY",
-        "INVINCIBILITY_SPECIAL",
-        "INVINCIBILITY",
-    ];
     if world
         .objects
         .get_component::<Buffs>(&target_oid)

@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{CERIEL, Missions, NERUPA};
+use commons::unsigned::ToUnsigned;
 use data::enums::Faction;
 
 const MONSTERS: [i32; 5] = [24118, 24120, 24122, 24124, 24126];
@@ -46,7 +47,7 @@ const MISSIONS: Missions = Missions {
     bonus: |ctx, size| {
         // Java's three sums: the largest is not three times the
         // smallest (7,486,977) but one adena more.
-        let adena = [2_495_659, 4_991_318, 7_486_978][size as usize - 1];
+        let adena = [2_495_659, 4_991_318, 7_486_978][(size - 1).to_usize()];
         ctx.give_adena(adena, true);
     },
 };

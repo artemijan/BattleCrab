@@ -263,7 +263,9 @@ mod java {
                 let mut group_roll: Option<f64> = None;
                 for drop_item in &group.items {
                     let rate_chance = rate(&cfg.by_id_chance, drop_item.item_id, cfg.death_chance);
-                    if rate_chance == 1.0 {
+                    #[expect(clippy::float_cmp, reason = "Java asks for exactly 1, no rate")]
+                    let unrated = rate_chance == 1.0;
+                    if unrated {
                         total_chance += drop_item.chance;
                     } else {
                         total_chance = drop_item.chance;
@@ -275,7 +277,7 @@ mod java {
                         && !random_drops.is_empty()
                         && !calculated_drops.is_empty()
                     {
-                        if rate_chance == 1.0 && !random_drops.is_empty() {
+                        if unrated && !random_drops.is_empty() {
                             cached_item = Some(evict(&mut random_drops, &mut calculated_drops));
                         }
                         drop_occurrence_counter = 1;
@@ -285,7 +287,7 @@ mod java {
                     if rolls.next_f64() * 100.0 > gap {
                         continue;
                     }
-                    let roll = if rate_chance == 1.0 {
+                    let roll = if unrated {
                         *group_roll.get_or_insert_with(|| rolls.next_f64() * 100.0)
                     } else {
                         rolls.next_f64() * 100.0
@@ -300,12 +302,12 @@ mod java {
                     let under_100 = group_item_chance < 100.0;
                     if under_100 {
                         drop_occurrence_counter -= 1;
-                        if rate_chance == 1.0 {
+                        if unrated {
                             random_drops.push(drop);
                         }
                     }
                     calculated_drops.push(drop);
-                    if rate_chance == 1.0 {
+                    if unrated {
                         break;
                     }
                 }

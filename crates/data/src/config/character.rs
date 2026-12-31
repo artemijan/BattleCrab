@@ -21,6 +21,7 @@ use rustc_hash::FxHashMap;
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use crate::model::MAX_VITALITY_POINTS;
 use commons::config::PropertiesParser;
+use commons::unsigned::ToUnsigned;
 
 /// `HardinRemovedSkills`: `classId,skillId,…;classId,…`. Java's
 /// `Integer.parseInt` fails the whole load on a bad number; a bad row is
@@ -40,6 +41,10 @@ fn parse_hardin_removed_skills(raw: &str) -> FxHashMap<i32, Vec<i32>> {
 pub const CHARACTER_CONFIG_FILE: &str = "config/Player.ini";
 
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of Player.ini"
+)]
 pub struct CharacterConfig {
     /// `CastleZoneFameTaskFrequency` (seconds) — how often a registered
     /// participant standing in a castle siege zone is paid fame.
@@ -1075,7 +1080,7 @@ impl CharacterConfig {
             auto_loot: p.get_bool("AutoLoot", d.auto_loot),
             auto_loot_raids: p.get_bool("AutoLootRaids", d.auto_loot_raids),
             disable_tutorial: p.get_bool("DisableTutorial", d.disable_tutorial),
-            raid_loot_rights_interval: p.get_int("RaidLootRightsInterval", 900) as u64,
+            raid_loot_rights_interval: p.get_int("RaidLootRightsInterval", 900).to_u64(),
             raid_loot_rights_cc_size: p.get_int("RaidLootRightsCCSize", 45),
             respawn_restore_cp: f64::from(p.get_float("RespawnRestoreCP", 0.0)),
             respawn_restore_hp: f64::from(p.get_float("RespawnRestoreHP", 65.0)),
@@ -1094,7 +1099,7 @@ impl CharacterConfig {
             delevel_minimum: p.get_int("DelevelMinimum", d.delevel_minimum),
             random_respawn_in_town: p
                 .get_bool("RandomRespawnInTownEnabled", d.random_respawn_in_town),
-            alt_party_max_members: p.get_int("AltPartyMaxMembers", 7).max(2) as usize,
+            alt_party_max_members: p.get_int("AltPartyMaxMembers", 7).max(2).to_usize(),
             party_invite_timeout_secs: p
                 .get_int("PartyInviteTimeout", d.party_invite_timeout_secs)
                 .clamp(1, 600),
@@ -1174,7 +1179,8 @@ impl CharacterConfig {
             decrease_skill_level: p.get_bool("DecreaseSkillOnDelevel", d.decrease_skill_level),
             character_data_store_interval_ticks: general
                 .get_int("CharacterDataStoreInterval", 15)
-                .max(1) as u64
+                .max(1)
+                .to_u64()
                 * 600,
             run_spd_boost: f64::from(p.get_float("RunSpeedBoost", 35.0)),
             max_p_atk: f64::from(p.get_float("MaxPAtk", 999_999.0)),
@@ -1198,8 +1204,8 @@ impl CharacterConfig {
             ),
             warehouse_slots_dwarf: p.get_int("MaximumWarehouseSlotsForDwarf", 120),
             warehouse_slots_no_dwarf: p.get_int("MaximumWarehouseSlotsForNoDwarf", 100),
-            max_num_of_clans_in_ally: p.get_int("AltMaxNumOfClansInAlly", 3).max(0) as usize,
-            clan_members_for_war: p.get_int("AltClanMembersForWar", 15).max(0) as usize,
+            max_num_of_clans_in_ally: p.get_int("AltMaxNumOfClansInAlly", 3).to_usize(),
+            clan_members_for_war: p.get_int("AltClanMembersForWar", 15).to_usize(),
             max_buff_count: p.get_int("MaxBuffAmount", 24),
             max_subclass: p.get_int("MaxSubclass", 3).min(3),
             max_dance_count: p.get_int("MaxDanceAmount", 12),
@@ -1383,9 +1389,8 @@ impl CharacterConfig {
             unstuck_interval: p.get_int("UnstuckInterval", d.unstuck_interval),
             // Java: `characterConfig.getInt("TeleportWatchdogTimeout", 0)`,
             // scheduled as `timeout * 1000` ms — here 10 ticks per second.
-            // Negatives would wrap the `as u64`, so clamp at 0 = disabled.
-            teleport_watchdog_timeout_ticks: p.get_int("TeleportWatchdogTimeout", 0).max(0) as u64
-                * 10,
+            // A negative one becomes 0 = disabled.
+            teleport_watchdog_timeout_ticks: p.get_int("TeleportWatchdogTimeout", 0).to_u64() * 10,
             calculate_magic_success_by_skill_magic_level: p.get_bool(
                 "CalculateMagicSuccessBySkillMagicLevel",
                 d.calculate_magic_success_by_skill_magic_level,

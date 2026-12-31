@@ -44,7 +44,7 @@ pub(crate) fn remove(world: &mut World, name: &str) {
 }
 
 /// `set(name, value)` — update the in-memory map and persist.
-pub(crate) fn set(world: &mut World, name: &str, value: impl ToString) {
+pub(crate) fn set(world: &mut World, name: &str, value: &impl ToString) {
     let value = value.to_string();
     world.global_vars.insert(name.to_string(), value.clone());
     let _ = world.db.send(DbCommand::SaveGlobalVariable {

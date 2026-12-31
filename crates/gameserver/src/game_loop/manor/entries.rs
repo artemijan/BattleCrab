@@ -31,7 +31,11 @@ impl Setup for CropSetting {
 
     fn set_by_owner(world: &World, castle_id: i32, id: i32, next: bool) -> Option<Self> {
         let set = world.manor.crop_procure_for(castle_id, id, next)?;
-        Some((set.start_amount, set.price, set.reward_type as u8))
+        Some((
+            set.start_amount,
+            set.price,
+            set.reward_type.cast_unsigned() as u8,
+        ))
     }
 }
 
@@ -117,7 +121,7 @@ pub(super) fn crop_info_entries(
                 amount: cp.amount,
                 start_amount: cp.start_amount,
                 price: cp.price,
-                reward: cp.reward_type as u8,
+                reward: cp.reward_type.cast_unsigned() as u8,
                 seed_level: seed.map_or(0, |s| s.level),
                 reward1_item_id: seed.map_or(0, |s| s.reward1),
                 reward2_item_id: seed.map_or(0, |s| s.reward2),

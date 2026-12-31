@@ -40,6 +40,7 @@ pub(crate) use ai::{
 #[cfg(test)]
 pub(crate) use ai::{summon_attack_order, summon_toggle_follow, use_servitor_skill};
 use commons::network::PacketWriter;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::{Collision, Position};
 use data::model::components::stats::{CombatStats, Speeds, Vitals};
 use data::model::components::summons::ServitorOf;
@@ -283,7 +284,7 @@ fn spawn_servitor(
     // `lifeTime <= 0` → Java's `Integer.MAX_VALUE` ("Classic hack. Resummon
     // upon entering game."), i.e. no expiry while the session lasts.
     let expires_at_tick = if life_time > 0 {
-        world.tick + (life_time as u64) * TICKS_PER_SECOND
+        world.tick + life_time.to_u64() * TICKS_PER_SECOND
     } else {
         u64::MAX
     };
@@ -982,7 +983,7 @@ fn build_pet_info(
     );
     let (this_level, next_level) = exp_bar_ends(world, template.id, pet.is_some(), level);
     w.write_i64(sp);
-    w.write_u8(level as u8);
+    w.write_u8(level.cast_unsigned() as u8);
     w.write_i64(exp);
     w.write_i64(if this_level > exp { exp } else { this_level });
     w.write_i64(next_level);
@@ -1018,12 +1019,12 @@ fn build_pet_info(
     w.write_u8(0); // ride status
     w.write_u8(owner_team); // `Summon.getTeam()`: the owner's
     // `getSoulShotsPerHit()` / `getSpiritShotsPerHit()`.
-    w.write_u8(shots_per_hit(world, servitor_oid, true) as u8);
-    w.write_u8(shots_per_hit(world, servitor_oid, false) as u8);
+    w.write_u8(shots_per_hit(world, servitor_oid, true).cast_unsigned() as u8);
+    w.write_u8(shots_per_hit(world, servitor_oid, false).cast_unsigned() as u8);
     w.write_i32(0);
     w.write_i32(0); // transformation id
-    w.write_u8(summon_points_used(world, owner_oid) as u8);
-    w.write_u8(max_summon_points(world, owner_oid) as u8);
+    w.write_u8(summon_points_used(world, owner_oid).cast_unsigned() as u8);
+    w.write_u8(max_summon_points(world, owner_oid).cast_unsigned() as u8);
     let aves = crate::game_loop::skills::abnormal::visual_effects(world, servitor_oid);
     w.write_i16(aves.len() as i16);
     for id in aves {

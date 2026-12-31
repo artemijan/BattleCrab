@@ -243,7 +243,7 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
     else {
         return;
     };
-    inventory::send_inventory_update(world, player, vec![removed]);
+    inventory::send_inventory_update(world, player, &[removed]);
     for reward in rewards {
         if world.roll_f64() * 100.0 >= reward.chance {
             continue;
@@ -254,7 +254,7 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
             continue;
         };
         let changes: Vec<ItemChange> = inventory::added_changes(world, player, &added);
-        inventory::send_inventory_update(world, player, changes);
+        inventory::send_inventory_update(world, player, &changes);
         send_sm_to_client(
             world,
             client_id,

@@ -70,6 +70,11 @@ impl QuestScript for Q00551OlympiadStarter {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        olympiad_daily::talk(ctx, &[CERT_3, CERT_5, CERT_10], 's', |_| true)
+        Some(olympiad_daily::talk(
+            ctx,
+            &[CERT_3, CERT_5, CERT_10],
+            's',
+            |_| true,
+        ))
     }
 }

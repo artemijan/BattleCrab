@@ -21,6 +21,7 @@ use super::ticks::{FinishType, buff_message_rows, handle_buff_finish, notify_buf
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::skills::{Buffs, SuppressedBuff, SuppressedBuffs};
 use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::target::{OperateType, TargetType};
@@ -49,7 +50,7 @@ pub(crate) fn suppress(world: &mut World, target_oid: i32, skill_ids: &[i32]) {
 /// only the hold on its kind is left.
 pub(super) fn resume(world: &mut World, target_oid: i32, skill_id: i32, secs: i32, ran_out: bool) {
     let now = world.tick;
-    let until_tick = now + secs.max(0) as u64 * TICKS_PER_SECOND;
+    let until_tick = now + secs.to_u64() * TICKS_PER_SECOND;
     hold(world, target_oid, &[skill_id], until_tick);
     if ran_out
         && let Some(s) = world

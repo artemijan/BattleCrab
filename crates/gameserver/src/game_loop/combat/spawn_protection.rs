@@ -25,6 +25,7 @@
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use network::server_packets::sm_ids;
 
@@ -34,7 +35,7 @@ pub(crate) fn arm(world: &mut World, player_oid: i32) {
     if secs <= 0 {
         return;
     }
-    let until = world.tick + secs as u64 * crate::game_loop::time::TICKS_PER_SECOND;
+    let until = world.tick + secs.to_u64() * crate::game_loop::time::TICKS_PER_SECOND;
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.spawn_protect_end_tick = until;
     }
@@ -47,7 +48,7 @@ pub(crate) fn arm_teleport(world: &mut World, player_oid: i32) {
     if secs <= 0 || world.olympiad.is_in_mode(player_oid) {
         return;
     }
-    let until = world.tick + secs as u64 * crate::game_loop::time::TICKS_PER_SECOND;
+    let until = world.tick + secs.to_u64() * crate::game_loop::time::TICKS_PER_SECOND;
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.teleport_protect_end_tick = until;
     }

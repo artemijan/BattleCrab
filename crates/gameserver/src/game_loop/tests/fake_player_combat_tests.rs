@@ -45,8 +45,8 @@ fn fake_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// (`attacker.isFakePlayer()`); a fake Folk is never open.
 #[test]
 fn who_may_attack_a_fake_player() {
-    let (mut world, _rx) = fake_world();
     use crate::game_loop::combat::target::attackable::is_auto_attackable;
+    let (mut world, _rx) = fake_world();
     assert!(fake_player::is_fake(&world, FPC));
     assert!(
         !is_auto_attackable(&world, ME, FPC),

@@ -2,6 +2,7 @@
 //! Each base stat (STR/DEX/CON/INT/WIT/MEN) maps a stat value to a multiplier;
 //! HP uses CON, MP uses MEN (see `MaxHpFinalizer`/`MaxMpFinalizer`).
 
+use commons::unsigned::ToUnsigned;
 use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
@@ -23,6 +24,9 @@ impl StatBonus {
     pub fn load() -> Self {
         Self::load_from("")
     }
+    /// # Panics
+    ///
+    /// When the file cannot be read or is not well-formed XML.
     pub fn load_from(file_path: &str) -> Self {
         let content = std::fs::read_to_string(format!("{file_path}{STAT_BONUS_FILE}"))
             .unwrap_or_else(|e| panic!("StatBonus: cannot read {STAT_BONUS_FILE}: {e}"));
@@ -70,7 +74,7 @@ impl StatBonus {
         }
         self.bonus
             .get(stat)
-            .and_then(|a| a.get(value as usize))
+            .and_then(|a| a.get(value.to_usize()))
             .copied()
             .unwrap_or(1.0)
     }

@@ -919,7 +919,7 @@ fn the_next_period_is_gated_on_the_treasury() {
 /// periods.
 #[test]
 fn the_rollover_persists_the_manor() {
-    let (mut world, _db, _link) = quest_test_world();
+    let (mut world, mut db, _link) = quest_test_world();
     world.cfg.general.allow_manor = true;
     add_test_npc(&mut world, 701, 35100, "Merchant", 75, 0, 0, 0);
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
@@ -932,7 +932,6 @@ fn the_rollover_persists_the_manor() {
     world.manor.set_next_seed_production(1, vec![SEEDS]);
     add_to_treasury_no_tax(&mut world, 1, 10_000_000);
     world.manor.set_mode(ManorMode::Approved);
-    let mut db = _db;
     drain_db(&mut db);
 
     advance_manor_mode(&mut world);
@@ -1132,7 +1131,7 @@ fn a_refused_seed_purchase_changes_nothing() {
             "one line past the packet limit",
             0,
             |world| {
-                let limit = world.cfg.character.max_item_in_packet() as usize;
+                let limit = usize::try_from(world.cfg.character.max_item_in_packet()).unwrap();
                 vec![(5016, 1); limit + 1]
             },
             None,
@@ -1651,7 +1650,7 @@ fn the_manor_list_names_every_castle_even_with_the_manor_off() {
     on_packet(
         &mut world,
         1,
-        ex_packet(network::client_packets::ex_opcodes::REQUEST_MANOR_LIST, &[]),
+        &ex_packet(network::client_packets::ex_opcodes::REQUEST_MANOR_LIST, &[]),
     );
 
     let out = drain(&mut rx);

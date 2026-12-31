@@ -11,6 +11,7 @@ use crate::game_loop::npc::doors::{close_door, door_open_state, open_door};
 use crate::game_loop::npc::{introduce_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::door::Door;
 use network::server_packets::ex_show_screen_message_npc_string;
 
@@ -216,7 +217,7 @@ impl QuestScript for Kaysen {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        let wait = 10_000 + ctx.roll(6) as u64 * 1000;
+        let wait = 10_000 + ctx.roll(6).to_u64() * 1000;
         ctx.add_timer("CALL", wait, ctx.npc, 0);
     }
 
@@ -252,7 +253,7 @@ impl QuestScript for Kaysen {
             if shut {
                 ctx.npc_say(GET_ME_OUT_OF_HERE);
             }
-            let wait = 10_000 + ctx.roll(6) as u64 * 1000;
+            let wait = 10_000 + ctx.roll(6).to_u64() * 1000;
             return ctx.add_timer("CALL", wait, ctx.npc, 0);
         }
         let Some(place) = ctx.npc_location(ctx.npc) else {

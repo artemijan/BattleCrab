@@ -392,6 +392,9 @@ async fn auth_login(
     }
 }
 
+/// # Errors
+///
+/// When the socket fails, or the peer does not take the packet in time.
 pub async fn send(write: &mut Writer, body: Vec<u8>) -> std::io::Result<()> {
     crate::metrics::note_outbound_frame(body.len());
     write_frame_within(write, &body, SEND_TIMEOUT).await

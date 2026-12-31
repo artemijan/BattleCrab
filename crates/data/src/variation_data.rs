@@ -23,8 +23,8 @@
 use rustc_hash::FxHashMap;
 
 use crate::xml;
-use crate::xml::attr_str as attr;
-use quick_xml::events::Event;
+use crate::xml::{attr_i32_trimmed as attr_i32, attr_str as attr};
+use quick_xml::events::{BytesStart, Event};
 use tracing::info;
 
 pub const VARIATIONS_FILE: &str = "data/stats/augmentation/Variations.xml";
@@ -266,7 +266,8 @@ impl VariationData {
         let mut cur_variation = Variation::default();
         let mut cur_mineral: Option<i32> = None;
         let mut cur_kind = WeaponKind::Warrior;
-        let mut cur_order = 0usize;
+        // `order` 0 is the first group, any other the second.
+        let mut cur_slot = 0usize;
         let mut cur_group = OptionGroup::default();
         let mut cur_category = OptionCategory::default();
 
@@ -280,34 +281,33 @@ impl VariationData {
         for event in xml::events(content) {
             match event {
                 Event::Start(e) | Event::Empty(e) => match e.name().as_ref() {
-                    "variation" => cur_mineral = attr(&e, "mineralId").and_then(parse_i32),
+                    "variation" => cur_mineral = attr_i32(&e, "mineralId"),
                     "optionGroup" => {
                         cur_kind = match attr(&e, "weaponType").as_deref() {
                             Some("mage") => WeaponKind::Mage,
                             _ => WeaponKind::Warrior,
                         };
-                        cur_order = attr(&e, "order").and_then(parse_i32).unwrap_or(0) as usize;
+                        cur_slot = usize::from(attr_i32(&e, "order").unwrap_or(0) != 0);
                         cur_group = OptionGroup::default();
                     }
                     "optionCategory" => {
                         cur_category = OptionCategory {
-                            chance: attr(&e, "chance").and_then(parse_f64).unwrap_or(0.0),
+                            chance: attr_f64(&e, "chance").unwrap_or(0.0),
                             options: Vec::new(),
                         };
                     }
                     "option" => {
-                        if let (Some(id), chance) = (
-                            attr(&e, "id").and_then(parse_i32),
-                            attr(&e, "chance").and_then(parse_f64).unwrap_or(0.0),
-                        ) {
+                        if let (Some(id), chance) =
+                            (attr_i32(&e, "id"), attr_f64(&e, "chance").unwrap_or(0.0))
+                        {
                             cur_category.options.push((id, chance));
                         }
                     }
                     "optionRange" => {
                         if let (Some(from), Some(to), chance) = (
-                            attr(&e, "from").and_then(parse_i32),
-                            attr(&e, "to").and_then(parse_i32),
-                            attr(&e, "chance").and_then(parse_f64).unwrap_or(0.0),
+                            attr_i32(&e, "from"),
+                            attr_i32(&e, "to"),
+                            attr_f64(&e, "chance").unwrap_or(0.0),
                         ) {
                             for id in from..=to {
                                 cur_category.options.push((id, chance));
@@ -315,38 +315,31 @@ impl VariationData {
                         }
                     }
                     "itemGroup" => {
-                        cur_group_id = attr(&e, "id").and_then(parse_i32);
+                        cur_group_id = attr_i32(&e, "id");
                         cur_items = Vec::new();
                     }
                     "item" => {
-                        if let Some(id) = attr(&e, "id").and_then(parse_i32) {
+                        if let Some(id) = attr_i32(&e, "id") {
                             cur_items.push(id);
                         }
                     }
                     "fee" => {
-                        let group_id = attr(&e, "itemGroup").and_then(parse_i32).unwrap_or(0);
+                        let group_id = attr_i32(&e, "itemGroup").unwrap_or(0);
                         let fee = VariationFee {
-                            item_id: attr(&e, "itemId").and_then(parse_i32).unwrap_or(0),
-                            item_count: i64::from(
-                                attr(&e, "itemCount").and_then(parse_i32).unwrap_or(0),
-                            ),
-                            cancel_fee: i64::from(
-                                attr(&e, "cancelFee").and_then(parse_i32).unwrap_or(0),
-                            ),
+                            item_id: attr_i32(&e, "itemId").unwrap_or(0),
+                            item_count: i64::from(attr_i32(&e, "itemCount").unwrap_or(0)),
+                            cancel_fee: i64::from(attr_i32(&e, "cancelFee").unwrap_or(0)),
                         };
                         cur_fee = Some((group_id, fee));
                         cur_fee_minerals = Vec::new();
                     }
                     "mineral" => {
-                        if let Some(id) = attr(&e, "id").and_then(parse_i32) {
+                        if let Some(id) = attr_i32(&e, "id") {
                             cur_fee_minerals.push(id);
                         }
                     }
                     "mineralRange" => {
-                        if let (Some(from), Some(to)) = (
-                            attr(&e, "from").and_then(parse_i32),
-                            attr(&e, "to").and_then(parse_i32),
-                        ) {
+                        if let (Some(from), Some(to)) = (attr_i32(&e, "from"), attr_i32(&e, "to")) {
                             cur_fee_minerals.extend(from..=to);
                         }
                     }
@@ -358,11 +351,10 @@ impl VariationData {
                         cur_group.categories.push(std::mem::take(&mut cur_category));
                     }
                     "optionGroup" => {
-                        let slot = cur_order.min(1);
                         let group = std::mem::take(&mut cur_group);
                         match cur_kind {
-                            WeaponKind::Warrior => cur_variation.warrior[slot] = Some(group),
-                            WeaponKind::Mage => cur_variation.mage[slot] = Some(group),
+                            WeaponKind::Warrior => cur_variation.warrior[cur_slot] = Some(group),
+                            WeaponKind::Mage => cur_variation.mage[cur_slot] = Some(group),
                         }
                     }
                     "variation" => {
@@ -396,12 +388,8 @@ impl VariationData {
     }
 }
 
-fn parse_i32(s: String) -> Option<i32> {
-    s.trim().parse().ok()
-}
-
-fn parse_f64(s: String) -> Option<f64> {
-    s.trim().parse().ok()
+fn attr_f64(e: &BytesStart, key: &str) -> Option<f64> {
+    attr(e, key)?.trim().parse().ok()
 }
 
 #[cfg(test)]

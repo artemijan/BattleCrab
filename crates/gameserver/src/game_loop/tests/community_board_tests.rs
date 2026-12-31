@@ -343,7 +343,7 @@ fn homepage_link_serves_homepage() {
         "the homepage is sent as three chunks"
     );
     assert!(
-        filter_show_board_html_from_bytes(pkts).contains("bbs_Webfolder"),
+        filter_show_board_html_from_bytes(&pkts).contains("bbs_Webfolder"),
         "homepage.html body rendered"
     );
 }
@@ -1050,6 +1050,7 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     const CLAN: i32 = 4242;
 
     let build = |rep: i32, in_clan: bool, leader: bool| {
+        const TRADER_OID: i32 = 0x7100_2000;
         let (mut world, ..) = test_world();
         insert_adena_template(&mut world);
         add_quest_items(&mut world, &[(HELM, "Clan Helm", false)]);
@@ -1080,7 +1081,6 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         }
         // The list names its trader and no `-1` sentinel, so it has to be
         // opened from them.
-        const TRADER_OID: i32 = 0x7100_2000;
         add_test_npc(&mut world, TRADER_OID, TRADER, "Merchant", 70, 0, 0, 0);
         // Open the window through the real path so the prepared rows — which
         // the entry id indexes — are built the way the client saw them.
@@ -1157,9 +1157,9 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
 }
 
 fn filter_show_board_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
-    filter_show_board_html_from_bytes(drain(rx))
+    filter_show_board_html_from_bytes(&drain(rx))
 }
-fn filter_show_board_html_from_bytes(data: Vec<Vec<u8>>) -> String {
+fn filter_show_board_html_from_bytes(data: &[Vec<u8>]) -> String {
     data.iter()
         .filter(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
         .map(|p| cb_content(p))

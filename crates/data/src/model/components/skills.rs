@@ -3,6 +3,7 @@
 
 use crate::model::skill::active_buff::ActiveBuff;
 use bevy_ecs::component::Component;
+use commons::unsigned::ToUnsigned;
 use rustc_hash::FxHashMap;
 
 /// Known skills (`skill_id` → level), loaded from `character_skills` (or the
@@ -295,12 +296,12 @@ impl HennaSlots {
                 continue;
             };
             if henna.duration > 0 {
-                let expiry = variables.get_long(&Self::duration_var(slot as usize), now_ms);
+                let expiry = variables.get_long(&Self::duration_var(slot.to_usize()), now_ms);
                 if expiry - now_ms < 0 {
                     continue;
                 }
             }
-            slots[(slot - 1) as usize] = Some(dye_id);
+            slots[(slot - 1).to_usize()] = Some(dye_id);
         }
         slots
     }

@@ -308,7 +308,7 @@ mod tests {
     #[tokio::test]
     async fn an_oversized_request_is_cut_at_the_limit_and_refused() {
         let mut huge = b"since ".to_vec();
-        huge.extend([b'9'; 3 * MAX_REQUEST_BYTES as usize]);
+        huge.resize(huge.len() + 3 * MAX_REQUEST_BYTES as usize, b'9');
         let line = read_request(huge.as_slice()).await.unwrap();
         assert_eq!(line.len() as u64, MAX_REQUEST_BYTES);
         assert_eq!(parse_request(&line), None);

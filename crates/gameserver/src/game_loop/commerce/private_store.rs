@@ -13,6 +13,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{is_alike_dead, player_of};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::commerce::{PrivateStore, StoreItem};
 use data::model::inventory::{Inventory, ItemInstance};
 use network::server_packets::{self as sp};
@@ -244,7 +245,7 @@ fn store_request_opening(
     lines: Option<usize>,
     flood_text: &str,
 ) -> bool {
-    if lines.is_none_or(|n| n > world.cfg.character.max_item_in_packet().max(0) as usize) {
+    if lines.is_none_or(|n| n > world.cfg.character.max_item_in_packet().to_usize()) {
         send_to_client(world, client_id, sp::action_failed());
         return false;
     }

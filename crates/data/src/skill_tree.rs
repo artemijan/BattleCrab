@@ -131,6 +131,10 @@ impl Learner<'_> {
 /// `includeAutoGet`, `includeRequiredItems`), plus Divine Inspiration's
 /// `!AUTO_LEARN_DIVINE_INSPIRATION && includeAutoGet && !isGM`.
 #[derive(Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the switches of Java's private `getAvailableSkills`"
+)]
 struct AvailableFlags {
     include_by_fs: bool,
     include_auto_get: bool,
@@ -143,6 +147,10 @@ pub type Skill = (i32, i32);
 
 /// One `<skill>` entry from a skill tree (Java `SkillLearn`).
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per boolean of a `<skill>` in the skill trees"
+)]
 pub struct SkillLearn {
     pub skill_id: i32,
     pub skill_level: i32,

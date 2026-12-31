@@ -319,5 +319,5 @@ pub(crate) fn go(world: &mut World, oid: i32, id: i32) {
 /// One of `item_id` out of the bag, with its `InventoryUpdate`.
 fn take_one(world: &mut World, oid: i32, item_id: i32) {
     let changes = crate::game_loop::items::destroy_item_by_id(world, oid, item_id, 1);
-    inventory::send_inventory_update(world, oid, changes);
+    inventory::send_inventory_update(world, oid, &changes);
 }

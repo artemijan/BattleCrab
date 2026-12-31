@@ -153,7 +153,7 @@ fn aggro_room(world: &mut World, instance_id: i32, room: &[i32], center: (i32, i
             crate::game_loop::ai::move_npc_to(world, mob, center.0, center.1, center.2);
             continue;
         }
-        let target = players[world.roll(players.len() as i32) as usize];
+        let target = *world.pick(&players);
         crate::game_loop::npc::minions::add_hate(world, mob, target, 500.0);
         crate::game_loop::ai::set_attack_intention(world, mob);
         crate::game_loop::ai::set_running(world, mob);

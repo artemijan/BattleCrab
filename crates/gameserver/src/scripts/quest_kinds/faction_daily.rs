@@ -8,6 +8,7 @@
 use super::kills;
 use crate::game_loop::quests::tables::{Cond, DONE_FOR_TODAY, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestType};
+use commons::unsigned::ToUnsigned;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -161,7 +162,7 @@ impl Missions {
         } else if running < 0 {
             self.choice(ctx)
         } else {
-            format!("{}-08{}.html", self.npc, TIERS[running as usize])
+            format!("{}-08{}.html", self.npc, TIERS[running.to_usize()])
         })
     }
 

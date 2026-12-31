@@ -240,11 +240,12 @@ pub(crate) fn skill_list_rows(
 /// `sendPacket(new EtcStatusUpdate(this))` which reads it all off the player.
 /// This is what redraws the grade-penalty and chat-block icons.
 pub(crate) fn send_etc_status_update(world: &World, object_id: i32) {
+    use data::model::components::player::AdminFlags;
+    use data::model::components::stats::ExpertisePenalty;
+
     let Some(client_id) = client_for_player(world, object_id) else {
         return;
     };
-    use data::model::components::player::AdminFlags;
-    use data::model::components::stats::ExpertisePenalty;
     let ep = world
         .objects
         .get_component::<ExpertisePenalty>(&object_id)

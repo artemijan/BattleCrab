@@ -24,6 +24,7 @@ use crate::game_loop::space::distance::within_2d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use data::model::components::player::AdminFlags;
 use data::model::skill::effects::SkillEffect;
@@ -94,6 +95,7 @@ const END: i32 = 31;
 type Shot = (i32, [i32; 10]);
 
 /// Each step's shots and how long until the next one.
+#[expect(clippy::match_same_arms, reason = "one row per step of the scene")]
 fn step(number: i32) -> (&'static [Shot], u64) {
     match number {
         1 => (
@@ -443,7 +445,7 @@ fn wave(ctx: &mut QuestCtx) {
         }
     }
     if !there.is_empty() {
-        let right = there[ctx.roll(there.len() as i32) as usize];
+        let right = *ctx.pick(&there);
         ctx.world.beleth.right = right;
     }
 }
@@ -456,7 +458,7 @@ fn call_off(ctx: &mut QuestCtx) {
     release(ctx.world);
     remove(ctx.world, &FIGHT);
     for player in inside(ctx.world) {
-        let pick = ctx.world.roll(i32::MAX) as usize;
+        let pick = ctx.world.roll(i32::MAX).to_usize();
         crate::game_loop::combat::death::teleport_to_town(ctx.world, player, pick);
     }
     reset(ctx.world);
@@ -480,7 +482,7 @@ fn set_heir(world: &mut World, heir: i32) {
     if heir == 0 {
         crate::game_loop::upkeep::global_vars::remove(world, HEIR_VAR);
     } else {
-        crate::game_loop::upkeep::global_vars::set(world, HEIR_VAR, heir);
+        crate::game_loop::upkeep::global_vars::set(world, HEIR_VAR, &heir);
     }
 }
 
@@ -545,7 +547,7 @@ fn go_on(ctx: &mut QuestCtx) {
                 .get_component::<data::model::components::stats::Speeds>(&npc)
                 .map_or(160.0, data::model::components::stats::Speeds::move_speed)
                 .max(1.0);
-            let ms = (away.max(0.0) / speed * 1000.0) as u64;
+            let ms = ((away / speed * 1000.0) as i64).to_u64();
             ctx.add_timer(CHASED, ms.max(100), npc, player);
         }
         return;
@@ -654,7 +656,7 @@ impl QuestScript for Beleth {
         remove(ctx.world, &[PRIESTESS, STONE_COFFIN]);
         set_heir(ctx.world, 0);
         grand_boss::set_status(ctx.world, BELETH, WAITING);
-        let minutes = ctx.world.cfg.grand_boss.beleth_wait_minutes.max(0) as u64;
+        let minutes = ctx.world.cfg.grand_boss.beleth_wait_minutes.to_u64();
         ctx.add_timer(SCENE, (minutes * 60_000).max(100), 0, 0);
     }
 

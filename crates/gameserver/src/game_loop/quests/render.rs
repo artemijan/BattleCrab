@@ -21,7 +21,12 @@ pub(super) fn show_result(
     if res.is_empty() {
         return;
     }
-    if res.ends_with(".htm") || res.ends_with(".html") {
+    #[expect(
+        clippy::case_sensitive_file_extension_comparisons,
+        reason = "our own page names are lower case"
+    )]
+    let is_page = res.ends_with(".htm") || res.ends_with(".html");
+    if is_page {
         show_html_file(world, client_id, npc_oid, script, &res);
     } else if res.starts_with("<html>") {
         let player_name = player_name_of_client(world, client_id);
@@ -54,6 +59,10 @@ pub(super) fn show_html_file(
     script: &Arc<dyn QuestScript>,
     filename: &str,
 ) {
+    #[expect(
+        clippy::case_sensitive_file_extension_comparisons,
+        reason = "our own page names are lower case"
+    )]
     let quest_window = !filename.ends_with(".html");
     let viewer = world.player_oid(client_id).unwrap_or(0);
     let Some(content) = load_quest_html(world, viewer, script, filename) else {

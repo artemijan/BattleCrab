@@ -16,6 +16,7 @@
 
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use data::model::components::stats::Vitals;
 
 pub const TEMPLATE_ID: i32 = 200;
@@ -376,7 +377,7 @@ impl QuestScript for MemoryOfDisaster {
             }
             "ROGIN_TALK" => {
                 let line = ctx.npc_var_int(TALK);
-                ctx.npc_say(ROGIN_REPORTS[line.clamp(0, 3) as usize]);
+                ctx.npc_say(ROGIN_REPORTS[line.clamp(0, 3).to_usize()]);
                 if line == 1 {
                     for (who, says) in [(TOROCCO, ROGIN_IM_HERE), (BRONK, MM_I_SEE)] {
                         if let Some(who) = ctx.instance_npc(world, who) {
@@ -393,7 +394,7 @@ impl QuestScript for MemoryOfDisaster {
             }
             "BRONK_TALK" => {
                 let line = ctx.npc_var_int(TALK);
-                if let Some(&says) = BRONK_SPEAKS.get(line as usize) {
+                if let Some(&says) = BRONK_SPEAKS.get(line.to_usize()) {
                     ctx.npc_say(says);
                     ctx.set_npc_var_int(TALK, line + 1);
                     ctx.add_timer("BRONK_TALK", 2000, npc, 0);
@@ -425,7 +426,7 @@ impl QuestScript for MemoryOfDisaster {
                     return;
                 }
                 for dwarf in dwarves(ctx, world) {
-                    let killer = killers[ctx.roll(killers.len() as i32) as usize];
+                    let killer = *ctx.pick(&killers);
                     ctx.npc_attack_desire(dwarf, killer);
                 }
             }
@@ -512,7 +513,7 @@ impl QuestScript for MemoryOfDisaster {
             "TIMER_ID_OP_SCEN_END" => {
                 for id in SACRIFICED_DARK_ELVES {
                     for elf in ctx.instance_alive_npcs(world, id) {
-                        let after = ctx.roll(60_000) as u64 + 5000;
+                        let after = ctx.roll(60_000).to_u64() + 5000;
                         ctx.add_timer("TIMER_ID_DIE", after, elf, 0);
                     }
                 }
@@ -627,7 +628,7 @@ impl QuestScript for MemoryOfDisaster {
                 match next_on_the_way(ctx) {
                     Some(next) if next < DWARVES_GO => ctx.npc_move_to(npc, GUIDE_WAY[next]),
                     Some(DWARVES_GO) => {
-                        let to = DWARVES_SCATTER[ctx.roll(3) as usize];
+                        let to = *ctx.pick(&DWARVES_SCATTER);
                         ctx.npc_move_to(npc, to);
                     }
                     _ => {}

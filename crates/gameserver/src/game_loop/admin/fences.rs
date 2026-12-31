@@ -10,6 +10,7 @@ use crate::game_loop::helpers::{instance_of, nth_arg, send_message};
 use crate::game_loop::space::fences::{self, Fence};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::fence_data::{FenceState, FenceTemplate};
 use std::fmt::Write as _;
 
@@ -117,7 +118,7 @@ pub(super) fn admin_fence(
             Some(at) => super::death::teleport_player(world, gm, at.x, at.y, at.z),
             None => send_message(world, client_id, "Target is not a fence."),
         },
-        _ => list(world, client_id, arg(0).unwrap_or(0).max(0) as usize),
+        _ => list(world, client_id, arg(0).unwrap_or(0).to_usize()),
     }
 }
 

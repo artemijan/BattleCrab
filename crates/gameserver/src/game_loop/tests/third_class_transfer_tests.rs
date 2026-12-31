@@ -95,6 +95,9 @@ fn ready_for_the_incubator() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// (`-11`), and offers the quest to a level-76 Gladiator.
 #[test]
 fn orven_gates_on_level_race_and_class_group() {
+    const ELF: i32 = 1;
+    const TEMPLE_KNIGHT: i32 = 20;
+
     let (mut world, mut rx) = destiny_world();
     let orven = npc_here(&mut world, ORVEN);
     set_level_class(&mut world, PLAYER, 76, WARRIOR);
@@ -106,8 +109,6 @@ fn orven_gates_on_level_race_and_class_group() {
     talk_beside(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-11.html", orven));
 
-    const ELF: i32 = 1;
-    const TEMPLE_KNIGHT: i32 = 20;
     set_level_race_class(&mut world, PLAYER, 76, ELF, TEMPLE_KNIGHT);
     talk_beside(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-11.html", orven));

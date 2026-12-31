@@ -12,6 +12,7 @@
 //! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00136_MoreThanMeetsTheEye";
@@ -138,7 +139,7 @@ impl QuestScript for Q00136MoreThanMeetsTheEye {
             } else {
                 1
             };
-            let chance = CHANCES[(npc - GHOST1) as usize];
+            let chance = CHANCES[(npc - GHOST1).to_usize()];
             if ctx.roll(1000) < chance && have + count < ECTOPLASM_COUNT {
                 ctx.give_items(ECTOPLASM, 1);
             }

@@ -137,7 +137,7 @@ impl Contract {
         Some(page.to_string())
     }
 
-    pub(in crate::scripts) fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+    pub(in crate::scripts) fn on_talk(&self, ctx: &mut QuestCtx) -> String {
         ctx.ensure_qs();
         let memo = ctx.memo_state();
         let npc = ctx.npc_id;
@@ -177,10 +177,10 @@ impl Contract {
                 _ => None,
             }
         } else if npc == MAESTRO_NIKOLA {
-            return Some(ctx.already_completed_html());
+            return ctx.already_completed_html();
         } else {
             None
         };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+        page.map_or_else(|| ctx.no_quest_html(), str::to_string)
     }
 }

@@ -11,6 +11,7 @@
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 const JOEL: i32 = 33516;
 const SCHUAZEN: i32 = 33517;
@@ -192,10 +193,10 @@ impl QuestScript for Wastelands {
         match event {
             SOCIAL_SHOW => {
                 ctx.npc_social_action(npc, SALUTE);
-                let shout = GUARD_SHOUT[ctx.roll(2) as usize];
+                let shout = *ctx.pick(&GUARD_SHOUT);
                 crate::game_loop::npc::say::npc_say_within(ctx.world, npc, shout, SHOUT_RADIUS);
                 for guard in near(ctx, npc, GUARD, 500) {
-                    let delay = 2500 + ctx.roll(1001) as u64;
+                    let delay = 2500 + ctx.roll(1001).to_u64();
                     ctx.add_timer(SOCIAL_ACTION, delay, guard, 0);
                 }
             }

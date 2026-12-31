@@ -32,6 +32,8 @@
 //!   are refused, so a typo is a logged error rather than a schedule that
 //!   silently never fires.
 
+use crate::unsigned::ToUnsigned;
+
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
@@ -234,10 +236,10 @@ impl Expression {
         let t = millis - self.shift;
         let (year, month, day, hour, minute, _) = crate::util::civil_from_millis(t);
         let is_last_day = day == days_in_month(year, month);
-        self.minute.matches(minute as u32, false)
-            && self.hour.matches(hour as u32, false)
-            && self.day_of_month.matches(day as u32, is_last_day)
-            && self.month.matches(month as u32, false)
+        self.minute.matches(minute.to_u32(), false)
+            && self.hour.matches(hour.to_u32(), false)
+            && self.day_of_month.matches(day.to_u32(), is_last_day)
+            && self.month.matches(month.to_u32(), false)
             && self.day_of_week.matches(day_of_week(t), false)
     }
 
@@ -304,7 +306,7 @@ impl SchedulingPattern {
     /// random modifiers rolled with Java's `Rnd`.
     #[must_use]
     pub fn delay_from(&self, now_millis: i64) -> Option<i64> {
-        let mut rnd = |n: u32| crate::util::rnd::get(n as i32) as u32;
+        let mut rnd = |n: u32| crate::util::rnd::get(n as i32).to_u32();
         self.next_after(now_millis, &mut rnd)
             .map(|t| t - now_millis)
     }

@@ -23,6 +23,10 @@ pub fn ids_in(text: &str, needle: &str, out: &mut BTreeSet<i32>) {
 }
 
 /// [`ids_in`] over every `.xml` under `DIST/dir`, optionally recursing.
+///
+/// # Panics
+///
+/// When the datapack has no such folder.
 pub fn scan(dir: &str, recursive: bool, needles: &[&str], out: &mut BTreeSet<i32>) {
     let Ok(entries) = std::fs::read_dir(format!("{DIST}{dir}")) else {
         panic!("coverage census: missing datapack dir {dir}");

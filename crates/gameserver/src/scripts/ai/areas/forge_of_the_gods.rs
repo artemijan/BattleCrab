@@ -204,7 +204,7 @@ const ROONEY_WELCOME: i32 = 1_800_886;
 /// The script's constructor: `addSpawn(ROONEY, getRandomEntry(LOCATIONS),
 /// false, 0)` once at boot.
 pub(crate) fn spawn_rooney(world: &mut crate::game_loop::world::World) {
-    let (x, y, z) = ROONEY_LOCATIONS[world.roll(ROONEY_LOCATIONS.len() as i32) as usize];
+    let (x, y, z) = *world.pick(&ROONEY_LOCATIONS);
     if let Some(oid) = crate::game_loop::npc::spawn::spawn_npc_at(world, ROONEY, x, y, z, 0) {
         crate::game_loop::npc::introduce_npc(world, oid);
     }
@@ -264,7 +264,7 @@ impl QuestScript for Rooney {
             ctx.set_npc_script_value(value + 1);
             ctx.add_timer(TELEPORT, TELEPORT_MS, npc, 0);
         } else {
-            let to = ROONEY_LOCATIONS[ctx.roll(ROONEY_LOCATIONS.len() as i32) as usize];
+            let to = *ctx.pick(&ROONEY_LOCATIONS);
             ctx.npc_teleport(npc, to);
             // The teleport's `decayMe`/`spawnMe` forgets everyone he had
             // seen, near the new spot or not.

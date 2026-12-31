@@ -10,6 +10,8 @@
 #[cfg(unix)]
 #[must_use]
 pub fn cpu_micros() -> u64 {
+    use crate::unsigned::ToUnsigned;
+
     let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
     // SAFETY: `usage` is a valid, writable `rusage`; RUSAGE_SELF is always a
     // valid `who`, so the call cannot fail on the arguments we pass.
@@ -19,7 +21,7 @@ pub fn cpu_micros() -> u64 {
     }
     // SAFETY: `getrusage` returned 0, so it filled the struct.
     let usage = unsafe { usage.assume_init() };
-    let micros = |t: libc::timeval| t.tv_sec as u64 * 1_000_000 + t.tv_usec as u64;
+    let micros = |t: libc::timeval| t.tv_sec.to_u64() * 1_000_000 + t.tv_usec.to_u64();
     micros(usage.ru_utime) + micros(usage.ru_stime)
 }
 
@@ -58,11 +60,13 @@ pub fn cpu_micros() -> u64 {
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn rss_bytes() -> Option<u64> {
+    use crate::unsigned::ToUnsigned;
+
     let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
     let pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
     // SAFETY: `sysconf` has no memory-safety preconditions.
     let page_size = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
-    (page_size > 0).then(|| pages * page_size as u64)
+    (page_size > 0).then(|| pages * page_size.to_u64())
 }
 
 /// No procfs off Linux. `None` is stored as SQL `NULL`, so local macOS dev

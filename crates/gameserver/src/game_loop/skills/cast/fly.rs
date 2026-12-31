@@ -23,10 +23,10 @@ pub(super) fn handle_skill_fly(
     skill: &Skill,
     fly: SkillFly,
 ) {
+    use std::f64::consts::PI;
     let Some(from) = maybe_position(world, caster_oid) else {
         return;
     };
-    use std::f64::consts::PI;
     let offset = position::heading_offset;
     let mut fly_type = data::enums::FlyType::Charge;
     let (x, y, z) = match fly {

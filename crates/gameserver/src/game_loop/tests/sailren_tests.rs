@@ -206,7 +206,7 @@ fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
     );
 
     // The hour has passed.
-    crate::game_loop::upkeep::global_vars::set(&mut world, sailren::RESPAWN_VAR, 0);
+    crate::game_loop::upkeep::global_vars::set(&mut world, sailren::RESPAWN_VAR, &0);
     assert_eq!(sailren::entry_refusal(&mut world, 100), None);
 }
 

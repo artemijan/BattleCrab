@@ -78,7 +78,7 @@ impl QuestScript for Q10303CrossroadsBetweenLightAndDarkness {
                     PRIESTS_CIRCLETS
                 };
                 ctx.give_adena(465_855, true);
-                ctx.give_items(hats[ctx.roll(4) as usize], 1);
+                ctx.give_items(*ctx.pick(&hats), 1);
                 ctx.add_exp_and_sp(6_730_155, 2_847_330);
                 ctx.exit_quest(false, true);
             }

@@ -499,7 +499,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
         return;
     };
     super::pet::put_in_pet_bag(world, owner, next_oid, &item, amount);
-    inventory::send_inventory_update(world, owner, vec![change]);
+    inventory::send_inventory_update(world, owner, &[change]);
     send_pet_item_list(world, owner);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
@@ -561,7 +561,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
         .collect::<Vec<_>>();
     // `transferItem` sends the pet's update ahead of the owner's.
     send_pet_inventory_update(world, owner, pet_change.as_slice());
-    inventory::send_inventory_update(world, owner, changes);
+    inventory::send_inventory_update(world, owner, &changes);
     send_pet_item_list(world, owner);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
@@ -570,6 +570,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
 /// Only the `PetFood` handler is ported; anything else is ignored rather than
 /// silently consumed.
 pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]) {
+    use data::item_data::kinds::ItemHandler;
     use network::server_packets::sm_ids;
     if body.len() < 4 {
         return;
@@ -678,7 +679,6 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     // The handler, as Java's `useItem` dispatches it for a pet: food, the
     // item-skill family, and the player-only shot handlers, which answer
     // "cannot carry". An item with no handler "cannot use".
-    use data::item_data::kinds::ItemHandler;
     match template.as_ref().map(|t| t.handler) {
         Some(ItemHandler::PetFood) => {}
         Some(

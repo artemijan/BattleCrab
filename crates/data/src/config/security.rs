@@ -26,6 +26,7 @@
 //! any legitimate client.
 
 use commons::config::{IniSection, PropertiesParser};
+use commons::unsigned::ToUnsigned;
 
 #[derive(Debug, Clone)]
 pub struct SecurityConfig {
@@ -107,25 +108,25 @@ impl IniSection for SecurityConfig {
                 .get_bool("EnablePacketRateLimit", d.enable_packet_rate_limit),
             max_packets_per_second: p
                 .get_int("MaxPacketsPerSecond", d.max_packets_per_second as i32)
-                .max(0) as u32,
+                .to_u32(),
             unauthenticated_timeout_ms: p
                 .get_long(
                     "UnauthenticatedTimeout",
                     d.unauthenticated_timeout_ms as i64,
                 )
-                .max(0) as u64,
+                .to_u64(),
             unauthenticated_strikes_before_ban: p
                 .get_int(
                     "UnauthenticatedStrikesBeforeBan",
                     d.unauthenticated_strikes_before_ban as i32,
                 )
-                .max(0) as u32,
+                .to_u32(),
             unauthenticated_strike_window_ms: p
                 .get_long(
                     "UnauthenticatedStrikeWindow",
                     d.unauthenticated_strike_window_ms as i64,
                 )
-                .max(0) as u64,
+                .to_u64(),
             unauthenticated_ban_minutes: p
                 .get_long("UnauthenticatedBanMinutes", d.unauthenticated_ban_minutes)
                 .max(0),

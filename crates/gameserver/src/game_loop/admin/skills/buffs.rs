@@ -7,6 +7,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::skills::Buffs;
 use network::server_packets::sm_ids;
@@ -97,7 +98,7 @@ fn buff_page(page: i32, total: usize) -> (i32, i32, usize) {
     let pages = total.div_ceil(BUFF_PAGE_SIZE) as i32;
     // Java's clamp tests `>`, not `>=` (see `flags::show_ave_menu`).
     let current = if page > pages { pages - 1 } else { page.max(0) };
-    let start = (BUFF_PAGE_SIZE as i32 * current).max(0) as usize;
+    let start = (BUFF_PAGE_SIZE as i32 * current).to_usize();
     (current, pages, start)
 }
 

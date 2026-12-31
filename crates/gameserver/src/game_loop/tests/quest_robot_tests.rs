@@ -367,8 +367,7 @@ impl Robot {
     fn find_body(&mut self) -> bool {
         let starts = self.script.start_npcs().to_vec();
         let own = match self.script.id() {
-            177 => Some((0, 88)),
-            10369 => Some((0, 88)),
+            177 | 10369 => Some((0, 88)),
             10556 => Some((0, 139)),
             10557 => Some((6, 190)),
             _ => None,

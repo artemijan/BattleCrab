@@ -16,6 +16,7 @@ use crate::game_loop::clans::hall_auction::{self, BidOutcome, bid_count, highest
 use crate::game_loop::clans::{clan_name_or_empty, clan_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::clan::CH_AUCTION;
 use data::model::clan_hall::ClanHallType;
@@ -62,11 +63,11 @@ impl QuestScript for ClanHallAuctioneer {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         match event {
             "ClanHallAuctioneer.html" => return Some(event.to_string()),
-            "map" => return Some(self.on_map(ctx)),
-            "cancelBid" => return self.on_cancel_page(ctx),
-            "cancel" => return self.on_cancel(ctx),
-            "rebid" => return self.on_rebid(ctx),
-            "my_auction" => return self.on_my_auction(ctx),
+            "map" => return Some(Self::on_map(ctx)),
+            "cancelBid" => return Self::on_cancel_page(ctx),
+            "cancel" => return Self::on_cancel(ctx),
+            "rebid" => return Self::on_rebid(ctx),
+            "my_auction" => return Self::on_my_auction(ctx),
             _ => {}
         }
         // The dist bid form posts `bid id=%id% bid=' $bidprice '` (quotes and
@@ -78,9 +79,9 @@ impl QuestScript for ClanHallAuctioneer {
         let bid = field(&toks, "bid=");
 
         if event.starts_with("auctionList") {
-            self.on_auction_list(ctx, hall_id, page)
+            Self::on_auction_list(ctx, hall_id, page)
         } else if event.starts_with("bid") {
-            self.on_bid(ctx, hall_id, bid)
+            Self::on_bid(ctx, hall_id, bid)
         } else if event.starts_with("listBidder") {
             if hall_id > 0 {
                 render_bidder_list(ctx.world, hall_id, ctx.player, page)
@@ -97,7 +98,7 @@ impl QuestScript for ClanHallAuctioneer {
 impl ClanHallAuctioneer {
     /// `processClanHallBypass`: one hall's info page, or the paged list of
     /// free halls (a system message when there is none).
-    fn on_auction_list(&self, ctx: &mut QuestCtx, hall_id: i32, page: i32) -> Option<String> {
+    fn on_auction_list(ctx: &mut QuestCtx, hall_id: i32, page: i32) -> Option<String> {
         if hall_id > 0 {
             return render_hall_info(ctx.world, hall_id, ctx.player);
         }
@@ -109,7 +110,7 @@ impl ClanHallAuctioneer {
     }
 
     /// `processBidBypass`.
-    fn on_bid(&self, ctx: &mut QuestCtx, hall_id: i32, bid: i64) -> Option<String> {
+    fn on_bid(ctx: &mut QuestCtx, hall_id: i32, bid: i64) -> Option<String> {
         if hall_id <= 0 || !ctx.world.clan_halls.contains_key(&hall_id) {
             return None;
         }
@@ -143,7 +144,7 @@ impl ClanHallAuctioneer {
     /// The gate `cancelBid`, `cancel` and `my_auction` share in Java: a clan,
     /// its leader, level 4, and a standing bid. Returns `(clan id, hall id)`,
     /// or sends the refusal and returns `None`.
-    fn own_auction(&self, ctx: &QuestCtx) -> Option<(i32, i32)> {
+    fn own_auction(ctx: &QuestCtx) -> Option<(i32, i32)> {
         let Some(clan_id) = clan_of(ctx.world, ctx.player) else {
             ctx.send_sm(sm_ids::YOU_DO_NOT_MEET_THE_REQUIREMENTS_TO_PARTICIPATE_IN_AN_AUCTION);
             return None;
@@ -161,8 +162,8 @@ impl ClanHallAuctioneer {
 
     /// The cancel-confirmation page (`cancelBid` verb): shows the clan's own bid
     /// and the non-refundable tax note.
-    fn on_cancel_page(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let (clan_id, hall_id) = self.own_auction(ctx)?;
+    fn on_cancel_page(ctx: &mut QuestCtx) -> Option<String> {
+        let (clan_id, hall_id) = Self::own_auction(ctx)?;
         let my_bid = clan_bid(ctx.world, hall_id, clan_id);
         // `%myBidRemain%`: what cancelling pays back (Java writes nine times
         // the bid — see `cancel_refund`).
@@ -176,15 +177,15 @@ impl ClanHallAuctioneer {
         )
     }
 
-    fn on_cancel(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let (clan_id, hall_id) = self.own_auction(ctx)?;
+    fn on_cancel(ctx: &mut QuestCtx) -> Option<String> {
+        let (clan_id, hall_id) = Self::own_auction(ctx)?;
         hall_auction::cancel_bid(ctx.world, hall_id, clan_id);
         ctx.send_sm(sm_ids::YOU_HAVE_CANCELED_YOUR_BID);
         None
     }
 
     /// `rebid`: the raise-my-bid page, for whoever holds the auction right.
-    fn on_rebid(&self, ctx: &mut QuestCtx) -> Option<String> {
+    fn on_rebid(ctx: &mut QuestCtx) -> Option<String> {
         if !ctx.has_clan_privilege(CH_AUCTION) {
             ctx.send_sm(
                 sm_ids::YOU_MUST_HAVE_RIGHTS_TO_A_CLAN_HALL_AUCTION_IN_ORDER_TO_MAKE_A_BID_FOR_PROVISIONAL_CLAN_HALL,
@@ -204,8 +205,8 @@ impl ClanHallAuctioneer {
     }
 
     /// `my_auction`: the hall the clan is bidding on, with its own bid.
-    fn on_my_auction(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let (clan_id, hall_id) = self.own_auction(ctx)?;
+    fn on_my_auction(ctx: &mut QuestCtx) -> Option<String> {
+        let (clan_id, hall_id) = Self::own_auction(ctx)?;
         let world = &*ctx.world;
         let hall = world.clan_halls.get(&hall_id)?;
         let (owner, leader) = owner_names(world, hall.owner_id);
@@ -227,7 +228,7 @@ impl ClanHallAuctioneer {
     }
 
     /// `map`: the town's clan-hall map, picked by the NPC's `fnAgitMap`.
-    fn on_map(&self, ctx: &mut QuestCtx) -> String {
+    fn on_map(ctx: &mut QuestCtx) -> String {
         let map = ctx
             .npc_param(ctx.npc, "fnAgitMap")
             .unwrap_or_else(|| "gludio".to_string());
@@ -267,7 +268,7 @@ fn clan_bid(world: &World, hall_id: i32, clan_id: i32) -> i64 {
 fn page_window(len: usize, per_page: usize, page: i32) -> (i32, i32, usize) {
     let pages = len.div_ceil(per_page) as i32;
     let page = page.clamp(0, (pages - 1).max(0));
-    (pages, page, page as usize * per_page)
+    (pages, page, page.to_usize() * per_page)
 }
 
 /// The list of free auctionable halls (`ClanHallAuctioneer-list.html`), eight to

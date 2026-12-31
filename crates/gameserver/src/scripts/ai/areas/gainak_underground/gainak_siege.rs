@@ -38,6 +38,7 @@ use crate::game_loop::space::zones::{
     broadcast_to_zone, dismount_for_siege, players_in_zone, revalidate_zone,
 };
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::zone_data::ZoneKind;
 use network::enter_world::event_trigger;
@@ -68,7 +69,7 @@ const TOP_CENTER: i32 = 2;
 
 /// `getRandom(120, 180)` minutes.
 fn time_between_sieges_ms(world: &World) -> u64 {
-    (120 + world.roll(61)) as u64 * 60_000
+    (120 + world.roll(61)).to_u64() * 60_000
 }
 
 /// The constructor's first timer.
@@ -127,7 +128,7 @@ fn enter_battlefield(world: &mut World, player: i32) {
 }
 
 fn spawn_assassin(ctx: &mut QuestCtx, loc: (i32, i32, i32, i32)) {
-    let id = ASSASSIN_IDS[ctx.roll(ASSASSIN_IDS.len() as i32) as usize];
+    let id = *ctx.pick(&ASSASSIN_IDS);
     ctx.add_spawn(id, loc, true, ASSASSIN_STAYS_MS, 0);
 }
 

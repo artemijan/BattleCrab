@@ -7,6 +7,7 @@ use crate::game_loop::quests::dispatch::notify_attack;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, strike, ti_world};
+use commons::unsigned::ToUnsigned;
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
 use network::server_packets::sm_ids;
@@ -195,7 +196,7 @@ const CHAMBERS: [(i32, i32, &str, i32, i32, [i32; 2]); 6] = [
 /// The room's number, from 1, with both players standing in it.
 fn room(world: &World, id: i32) -> usize {
     let inst = world.instances.get(id).unwrap();
-    let room = inst.vars["currentRoom"] as usize;
+    let room = inst.vars["currentRoom"].to_usize();
     let template = world.data.instance_templates.get(inst.template_id).unwrap();
     let at = template.enter_locations[room - 1];
     for player in [PLAYER, MATE] {
@@ -218,7 +219,7 @@ fn every_chamber_of_delusion_answers_its_buttons() {
             let data = &world.data.instance_templates;
             data.get(template).unwrap().enter_locations.len()
         };
-        assert_eq!((last - first) as usize + 1, rooms, "{script}");
+        assert_eq!((last - first).to_usize() + 1, rooms, "{script}");
         for manager in first..=last {
             assert_eq!(alive(&world, id, manager).len(), 1, "{manager}");
         }

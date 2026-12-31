@@ -27,6 +27,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::community_board;
 use crate::game_loop::helpers::{format_amount, send_to_client};
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::npc_data::{DropHolder, NpcTemplate};
 use network::server_packets;
 use std::fmt::Write as _;
@@ -370,8 +371,12 @@ fn send_npc_drop_list(
     // nothing.
     let page = page_value.min(pages as i32 - 1);
     let per_page = DROP_LIST_ITEMS_PER_PAGE as i32;
-    let start = if page > 0 { page * per_page } else { 0 } as usize;
-    let end = (page * per_page + per_page).clamp(0, drop_list.len() as i32) as usize;
+    let first = page.saturating_mul(per_page);
+    let start = first.to_usize();
+    let end = first
+        .saturating_add(per_page)
+        .clamp(0, drop_list.len() as i32)
+        .to_usize();
 
     // Two balanced columns, like Java (`leftHeight`/`rightHeight`).
     let mut left_sb = String::new();
@@ -482,18 +487,19 @@ fn capitalize_first(s: &str) -> String {
 /// respawns, else the delay in the coarsest whole time unit (Java's
 /// `TimeUnit` sweep), with a `min-max` range when randomised.
 fn respawn_text(npc: &data::model::npc::Npc) -> String {
-    if npc.respawn_secs == 0 {
-        return "None".to_string();
-    }
-    // Match `death.rs`'s in-repo convention for the randomised window.
-    let min_s = i64::from((npc.respawn_secs - npc.respawn_random_secs).max(0));
-    let max_s = i64::from(npc.respawn_secs + npc.respawn_random_secs);
     const UNITS: [(i64, &str); 4] = [
         (86400, "Days"),
         (3600, "Hours"),
         (60, "Minutes"),
         (1, "Seconds"),
     ];
+
+    if npc.respawn_secs == 0 {
+        return "None".to_string();
+    }
+    // Match `death.rs`'s in-repo convention for the randomised window.
+    let min_s = i64::from((npc.respawn_secs - npc.respawn_random_secs).max(0));
+    let max_s = i64::from(npc.respawn_secs + npc.respawn_random_secs);
     let (div, unit) = UNITS
         .into_iter()
         .find(|(u, _)| min_s % u == 0 && max_s % u == 0)
@@ -505,6 +511,7 @@ fn respawn_text(npc: &data::model::npc::Npc) -> String {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(crate) enum GaugeKind {
     Hp,
     Mp,

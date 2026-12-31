@@ -221,12 +221,12 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
 /// silence.
 #[test]
 fn a_book_opens_its_help_page_and_survives() {
+    const BOOK: i32 = 7100; // "Importance of Strain"
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.root = data::DIST_GAME.to_string();
     world.id_pool = 0x4400_0000..0x4400_0200;
     let mut rx = ingame_player(&mut world, 1, 8801, 0, 0, 0);
-    const BOOK: i32 = 7100; // "Importance of Strain"
     inventory::add_inventory_item(&mut world, 8801, BOOK, 1).unwrap();
     let obj = item_oid(&world, 8801, BOOK);
     drain(&mut rx);
@@ -257,12 +257,12 @@ fn a_book_opens_its_help_page_and_survives() {
 /// and everyone nearby sees the number.
 #[test]
 fn rolling_a_die_broadcasts_the_result() {
+    const DIE: i32 = 4625; // Dice (Heart)
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4500_0000..0x4500_0200;
     let mut rx = ingame_player(&mut world, 1, 8802, 0, 0, 0);
     let mut bystander = ingame_player(&mut world, 2, 8803, 60, 0, 0);
-    const DIE: i32 = 4625; // Dice (Heart)
     inventory::add_inventory_item(&mut world, 8802, DIE, 1).unwrap();
     let obj = item_oid(&world, 8802, DIE);
     drain(&mut rx);

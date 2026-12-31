@@ -60,6 +60,10 @@ pub enum ReduceDropKind {
 
 /// `dist/game/data/stats/skills/*.xml` → `Skill.java`, scoped to G6.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one field per boolean of the skill XML"
+)]
 pub struct Skill {
     pub id: i32,
     pub level: i32,
@@ -832,9 +836,9 @@ impl Skill {
                 // Java splits these into BLOCK_ACTIONS vs
                 // CONDITIONAL_BLOCK_ACTIONS, but `hasBlockActions()` ORs them,
                 // so a single bit is behaviourally identical here.
-                SkillEffect::BlockActions { .. } => effect_flag::BLOCK_ACTIONS,
                 // `KnockBack.getEffectFlags()`: `_knockDown ? BLOCK_ACTIONS : 0`.
-                SkillEffect::KnockBack {
+                SkillEffect::BlockActions { .. }
+                | SkillEffect::KnockBack {
                     knock_down: true, ..
                 } => effect_flag::BLOCK_ACTIONS,
                 SkillEffect::Root => effect_flag::ROOTED,
@@ -856,14 +860,15 @@ impl Skill {
                 SkillEffect::HpCpHealCritical => effect_flag::HPCPHEAL_CRITICAL,
                 SkillEffect::ProtectDeathPenalty => effect_flag::PROTECT_DEATH_PENALTY,
                 SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
-                SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
                 // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
                 // RELAXING. The stealth half is what the skill is for — resting
                 // under it hides you from a monster's pre-emptive aggro — and
                 // it is the half with a consumer here; `RELAXING` is read in
                 // Java only by `Player.standUp`, which this port expresses
                 // through `sit_stand::stop_relaxing` instead.
-                SkillEffect::ChameleonRest { .. } => effect_flag::SILENT_MOVE,
+                SkillEffect::SilentMove | SkillEffect::ChameleonRest { .. } => {
+                    effect_flag::SILENT_MOVE
+                }
                 SkillEffect::FakeDeath { .. } => effect_flag::FAKE_DEATH,
                 SkillEffect::NoblesseBless => effect_flag::NOBLESS_BLESSING,
                 // G34 S3 — flag-only effects: the whole mechanic is the bit,

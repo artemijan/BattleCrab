@@ -164,15 +164,14 @@ impl QuestScript for Q10294SevenSignsToTheMonastery {
             "32792-02.html" if cond == 1 => {}
             "32792-03.html" if cond == 1 && ctx.npc_id == ERIS => ctx.set_cond(2, true),
             "32792-04.html" | "32792-05.html" | "32792-06.html" | "32803-02.html"
-            | "32803-03.html" | "32822-02.html"
-                if cond == 2 => {}
-            "32804-02.html" | "32804-04.html" | "32804-06.html" | "32804-07.html"
-            | "32804-08.html" | "32804-09.html" | "32804-10.html" | "32805-02.html"
-            | "32805-04.html" | "32805-06.html" | "32805-07.html" | "32805-08.html"
-            | "32805-09.html" | "32805-10.html" | "32806-02.html" | "32806-04.html"
-            | "32806-06.html" | "32806-07.html" | "32806-08.html" | "32806-09.html"
-            | "32806-10.html" | "32807-02.html" | "32807-04.html" | "32807-06.html"
-            | "32807-07.html" | "32807-08.html" | "32807-09.html" | "32807-10.html"
+            | "32803-03.html" | "32822-02.html" | "32804-02.html" | "32804-04.html"
+            | "32804-06.html" | "32804-07.html" | "32804-08.html" | "32804-09.html"
+            | "32804-10.html" | "32805-02.html" | "32805-04.html" | "32805-06.html"
+            | "32805-07.html" | "32805-08.html" | "32805-09.html" | "32805-10.html"
+            | "32806-02.html" | "32806-04.html" | "32806-06.html" | "32806-07.html"
+            | "32806-08.html" | "32806-09.html" | "32806-10.html" | "32807-02.html"
+            | "32807-04.html" | "32807-06.html" | "32807-07.html" | "32807-08.html"
+            | "32807-09.html" | "32807-10.html"
                 if cond == 2 => {}
             "32792-08.html" if cond == 3 && ctx.npc_id == ERIS => {
                 if ctx.is_subclass_active() {

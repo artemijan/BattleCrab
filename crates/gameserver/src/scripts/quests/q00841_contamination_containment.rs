@@ -92,7 +92,7 @@ impl QuestScript for Q00841ContaminationContainment {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        MISSIONS.on_talk(ctx)
+        Some(MISSIONS.on_talk(ctx))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

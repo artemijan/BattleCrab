@@ -12,6 +12,7 @@ use crate::game_loop::npc::{death::delete_me, introduce_npc, spawn::spawn_npc_at
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 
 pub const SHYEED: i32 = 25671;
 const PLACE: (i32, i32, i32, i32) = (79_634, -55_428, -6104, 0);
@@ -54,7 +55,7 @@ pub fn start(world: &mut World) {
     if back > 0 {
         let killed = global_vars::get_bool(world, KILLED, false);
         set_zone(world, BLESSING_ZONE, killed);
-        timers::add(world, SCRIPT, COMES, back as u64, 0, 0, false);
+        timers::add(world, SCRIPT, COMES, back.to_u64(), 0, 0, false);
         return;
     }
     let (x, y, z, heading) = PLACE;
@@ -71,10 +72,10 @@ pub fn start(world: &mut World) {
 fn gone(world: &mut World, killed: bool) {
     let back = RESPAWN_MS - world.roll(RANDOM_RESPAWN_MS);
     let at = commons::util::now_millis() + i64::from(back);
-    global_vars::set(world, RETURN, at);
-    global_vars::set(world, KILLED, killed);
+    global_vars::set(world, RETURN, &at);
+    global_vars::set(world, KILLED, &killed);
     world.script_timers.cancel(SCRIPT, LEAVES);
-    timers::add(world, SCRIPT, COMES, back as u64, 0, 0, false);
+    timers::add(world, SCRIPT, COMES, back.to_u64(), 0, 0, false);
     set_zone(world, CRY_ZONE, false);
     set_zone(world, BLESSING_ZONE, killed);
 }

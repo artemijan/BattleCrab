@@ -22,8 +22,10 @@
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 use data::model::class_names;
 use network::server_packets::{self, SmParam, sm_ids};
+use std::fmt::Write as _;
 
 const RAINA: i32 = 33491;
 
@@ -695,7 +697,9 @@ fn reawaken_price(ctx: &QuestCtx) -> i64 {
     let index = if level > 94 {
         REAWAKEN_PRICE.len() - 1
     } else {
-        (level - 85).clamp(0, REAWAKEN_PRICE.len() as i32 - 1) as usize
+        (level - 85)
+            .clamp(0, REAWAKEN_PRICE.len() as i32 - 1)
+            .to_usize()
     };
     REAWAKEN_PRICE[index]
 }
@@ -893,15 +897,11 @@ fn power_item_id(ctx: &QuestCtx) -> i32 {
 
 /// `<fstring p1="ask" p2="classId">11170000+classId</fstring>` per class.
 fn class_rows(classes: &[i32], ask: i32) -> String {
-    classes
-        .iter()
-        .map(|&c| {
-            format!(
-                "<fstring p1=\"{ask}\" p2=\"{c}\">{}</fstring>",
-                CLASS_NAME_NPC_STRING + c
-            )
-        })
-        .collect()
+    classes.iter().fold(String::new(), |mut rows, &c| {
+        let name = CLASS_NAME_NPC_STRING + c;
+        let _ = write!(rows, "<fstring p1=\"{ask}\" p2=\"{c}\">{name}</fstring>");
+        rows
+    })
 }
 
 /// One row per held ordinary subclass slot, keyed by its index (F92).
@@ -913,14 +913,15 @@ fn slot_rows(ctx: &QuestCtx, ask: i32) -> String {
             p.subclasses
                 .iter()
                 .filter(|s| !s.dual)
-                .map(|s| {
-                    format!(
+                .fold(String::new(), |mut rows, s| {
+                    let _ = write!(
+                        rows,
                         "<fstring p1=\"{ask}\" p2=\"{}\">{}</fstring>",
                         s.class_index,
                         CLASS_NAME_NPC_STRING + s.class_id
-                    )
+                    );
+                    rows
                 })
-                .collect()
         })
 }
 
@@ -933,17 +934,16 @@ fn dual_class_rows(ctx: &QuestCtx, group: Option<&str>, ask: i32) -> String {
 
 /// One awakened-look button per class, each with its own bypass.
 fn class_name_rows(ctx: &QuestCtx, classes: Vec<i32>, bypass: impl Fn(i32) -> String) -> String {
-    classes
-        .into_iter()
-        .map(|c| {
-            let name = ctx.world.data.class_list.class_name(c).unwrap_or_default();
-            format!(
-                "<button value=\"{name}\" action=\"bypass -h {}\" width=\"200\" height=\"31\" \
+    classes.into_iter().fold(String::new(), |mut rows, c| {
+        let name = ctx.world.data.class_list.class_name(c).unwrap_or_default();
+        let _ = write!(
+            rows,
+            "<button value=\"{name}\" action=\"bypass -h {}\" width=\"200\" height=\"31\" \
                  back=\"L2UI_CT1.HtmlWnd_DF_Awake_Down\" fore=\"L2UI_CT1.HtmlWnd_DF_Awake\"><br>",
-                bypass(c)
-            )
-        })
-        .collect()
+            bypass(c)
+        );
+        rows
+    })
 }
 
 /// `getNpcHtmlMessage(…)` with its replacements, sent.

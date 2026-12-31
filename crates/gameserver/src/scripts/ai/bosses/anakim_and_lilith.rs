@@ -26,6 +26,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;
@@ -143,7 +144,7 @@ fn end(world: &mut World, lair: &Lair) {
     };
     for player in world.in_game_player_oids().collect::<Vec<_>>() {
         if is_within(world, player, lair.chamber) || is_within(world, player, lair.halls) {
-            let pick = world.roll(i32::MAX) as usize;
+            let pick = world.roll(i32::MAX).to_usize();
             teleport_to_town(world, player, pick);
         }
     }
@@ -231,7 +232,7 @@ impl Necropolis {
                 .extend(ctx.add_spawn(guard, place, false, 0, 0));
         }
         for _ in 0..2 {
-            let (_, place) = lair.guards[ctx.roll(lair.guards.len() as i32) as usize];
+            let (_, place) = *ctx.pick(lair.guards);
             raid.remnants
                 .extend(ctx.add_spawn(REMNANT, place, true, 0, 0));
         }
@@ -290,7 +291,7 @@ impl QuestScript for Necropolis {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event == "exist" && ctx.npc_id == self.0.cubics[1] {
-            let pick = ctx.world.roll(i32::MAX) as usize;
+            let pick = ctx.world.roll(i32::MAX).to_usize();
             teleport_to_town(ctx.world, ctx.player, pick);
         }
         None
@@ -392,7 +393,7 @@ impl QuestScript for Necropolis {
             return;
         }
         let guards = self.0.guards;
-        let (_, (x, y, z, _)) = guards[ctx.roll(guards.len() as i32) as usize];
+        let (_, (x, y, z, _)) = *ctx.pick(guards);
         // That is its place now, or it would be drawn back to its pursuers.
         if let Some(n) = ctx
             .world

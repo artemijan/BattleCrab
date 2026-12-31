@@ -44,13 +44,14 @@ pub(super) fn do_multisell(
 /// dist (as it is in the Java datapack — the command is unreachable from the
 /// shipped htmls), so the window is skipped with a warn rather than NPE'ing.
 pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command: &str) {
+    const CB_SELL_BUYLIST: i32 = 423;
+
     if !world.cfg.community_board.enable_multisells {
         return;
     }
     let page = command.strip_prefix("_bbssell;").map(str::trim);
     render_merchant_page(world, client_id, object_id, page);
 
-    const CB_SELL_BUYLIST: i32 = 423;
     if world.data.buy_lists.get(CB_SELL_BUYLIST).is_none() {
         warn!("CommunityBoard: sell buylist {CB_SELL_BUYLIST} not found.");
     }
@@ -80,6 +81,6 @@ pub(super) fn render_merchant_page(
     let Some(html) = read_html(world, client_id, &rel) else {
         return;
     };
-    let html = finalize_custom(world, object_id, html, "");
+    let html = finalize_custom(world, object_id, &html, "");
     send_cb_html(world, client_id, &html);
 }

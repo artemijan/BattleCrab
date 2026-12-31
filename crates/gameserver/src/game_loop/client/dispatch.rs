@@ -31,7 +31,7 @@ use plain::{
 /// Dispatch one decrypted client packet body (opcode + payload) on the game
 /// thread, gated by the client's session state (Java's per-`ConnectionState`
 /// validity).
-pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
+pub(crate) fn on_packet(world: &mut World, client_id: u32, data: &[u8]) {
     dispatch_packet(world, client_id, data);
     // Java drops a request the moment an item it holds leaves the bag; the
     // bag notes the ids and the requests go once the packet is handled.
@@ -40,7 +40,11 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
     }
 }
 
-fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
+#[expect(
+    clippy::match_same_arms,
+    reason = "each empty arm carries its own note on what Java does with the packet"
+)]
+fn dispatch_packet(world: &mut World, client_id: u32, data: &[u8]) {
     let Some(&opcode) = data.first() else { return };
     let body = &data[1..];
     trace!(
@@ -307,6 +311,10 @@ fn ex_opcode_is_pre_game(sub: u16) -> bool {
 }
 
 /// Dispatch an extended (`0xD0`) client packet by its 2-byte sub-opcode.
+#[expect(
+    clippy::match_same_arms,
+    reason = "each empty arm carries its own note on what Java does with the packet"
+)]
 pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((sub, ex_body)) = cp::session::read_ex_opcode(body) else {
         return;

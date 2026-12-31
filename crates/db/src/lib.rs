@@ -131,7 +131,11 @@ pub struct EventTx(
 );
 
 impl EventTx {
-    /// An `Err` means the game thread is gone — callers treat it as shutdown.
+    /// Hands `event` to the game thread; callers treat an `Err` as shutdown.
+    ///
+    /// # Errors
+    ///
+    /// When the game thread is gone.
     pub fn send(&self, event: DbEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
         self.0(event)
     }
@@ -149,6 +153,10 @@ pub fn spawn_with_defaults(url: String, event_tx: EventTx) -> (CmdTx, JoinHandle
 }
 
 /// Spawn the DB thread. It creates and owns the pool on its own runtime.
+///
+/// # Panics
+///
+/// When the thread cannot be started.
 #[must_use]
 pub fn spawn(
     url: String,

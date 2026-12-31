@@ -24,6 +24,10 @@ pub(crate) const SILENT_REFUSAL: i16 = 0;
 /// invalid target, SM 181 when geodata blocks line of sight.
 /// `Err(SILENT_REFUSAL)` is a handler returning null without a message: the
 /// caller sends the bare `ActionFailed` (`Player.useMagic`'s null-target arm).
+#[expect(
+    clippy::match_same_arms,
+    reason = "each arm names the Java target handler it ports"
+)]
 pub(crate) fn resolve_cast_target(
     world: &World,
     caster: &Player,
@@ -391,6 +395,10 @@ pub(crate) fn selection_fits(
 /// [`resolve_cast_target`] and takes a `&Player`. `target_type` is passed
 /// apart from the skill because a trigger resolves its *own* `targetType`
 /// param, not the triggered skill's.
+#[expect(
+    clippy::match_same_arms,
+    reason = "each arm names the Java target handler it ports"
+)]
 pub(crate) fn resolve_handler_target(
     world: &World,
     caster_oid: i32,

@@ -3,6 +3,7 @@
 //! every few seconds, and what they say at the end.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 struct Succubus {
     npc: i32,
@@ -49,7 +50,7 @@ const IDS: [i32; 5] = [23185, 23191, 23192, 23197, 23198];
 fn say(ctx: &mut QuestCtx, which: fn(&Succubus) -> &'static [i32]) {
     let npc_id = ctx.npc_id;
     if let Some(lines) = SUCCUBI.iter().find(|s| s.npc == npc_id).map(which) {
-        let line = lines[ctx.roll(lines.len() as i32) as usize];
+        let line = *ctx.pick(lines);
         ctx.npc_say(line);
     }
 }
@@ -91,7 +92,7 @@ impl QuestScript for BloodySuccubus {
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
         if !ctx.has_timer("say", ctx.npc, 0) {
-            let period = (ctx.roll(5) as u64 + 3) * 1000;
+            let period = (ctx.roll(5).to_u64() + 3) * 1000;
             ctx.add_repeating_timer("say", period, ctx.npc, 0);
         }
     }

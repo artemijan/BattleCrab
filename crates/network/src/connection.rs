@@ -16,6 +16,7 @@ use commons::monitor::clients::ConnectionStats;
 use commons::network::traffic::note_inbound_frame;
 use commons::network::{FrameReader, HEADER_SIZE, write_frame};
 use commons::tls::{self, TlsAcceptor};
+use commons::unsigned::ToUnsigned;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tracing::{debug, info, warn};
@@ -210,8 +211,8 @@ fn refuse_connection(
     entry.connection_number += 1;
     let since_last = now.duration_since(entry.last_connection);
     let too_many_too_fast = entry.connection_number > cfg.fast_connection_limit
-        && since_last < Duration::from_millis(cfg.normal_connection_time.max(0) as u64);
-    let too_fast = since_last < Duration::from_millis(cfg.fast_connection_time.max(0) as u64);
+        && since_last < Duration::from_millis(cfg.normal_connection_time.to_u64());
+    let too_fast = since_last < Duration::from_millis(cfg.fast_connection_time.to_u64());
     let too_many = entry.connection_number > cfg.max_connections_per_ip;
 
     if too_many_too_fast || too_fast || too_many {
@@ -794,7 +795,11 @@ mod tests {
         let longest = vec![9; MAX_FRAME_PAYLOAD];
         let mut batch = Vec::new();
         assert!(append_packet(1, &mut batch, &[1, 2, 3]));
-        assert!(!append_packet(1, &mut batch, &[9; MAX_FRAME_PAYLOAD + 1]));
+        assert!(!append_packet(
+            1,
+            &mut batch,
+            &vec![9; MAX_FRAME_PAYLOAD + 1]
+        ));
         assert!(append_packet(1, &mut batch, &longest));
         assert!(append_packet(1, &mut batch, &[4, 5, 6]));
 

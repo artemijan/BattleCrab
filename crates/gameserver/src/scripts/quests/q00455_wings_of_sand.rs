@@ -48,10 +48,7 @@ fn reward(ctx: &mut QuestCtx) {
             c if c < 50 => (between(ctx, 15815, 15825), 1), // weapon recipes
             c if c < 100 => (between(ctx, 15792, 15808), parts), // armor recipes
             c if c < 150 => (between(ctx, 15809, 15811), parts), // jewelry recipes
-            c if c < 250 => (
-                ARMOR_PARTS[ctx.roll(ARMOR_PARTS.len() as i32) as usize],
-                parts,
-            ),
+            c if c < 250 => (*ctx.pick(&ARMOR_PARTS), parts),
             c if c < 500 => (between(ctx, 15634, 15644), parts), // weapon parts
             c if c < 750 => (between(ctx, 15769, 15771), parts), // jewelry parts
             c if c < 900 => (between(ctx, 9552, 9557), 1),       // crystals

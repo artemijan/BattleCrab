@@ -13,6 +13,7 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
 use data::model::components::stats::Speeds;
 use data::zone_data::ZoneKind;
@@ -73,6 +74,15 @@ pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) 
     revalidate_npc_script_zones(world, npc_oid);
 }
 
+/// Whether `swamp` is another multiplier than the one the creature has.
+#[expect(clippy::float_cmp, reason = "any change at all counts")]
+fn swamp_changed(world: &World, object_id: i32, swamp: f64) -> bool {
+    world
+        .objects
+        .get_component::<Speeds>(&object_id)
+        .is_some_and(|s| s.swamp_multiplier != swamp)
+}
+
 /// `SwampZone.onEnter`/`onExit` for a summon: `setInsideZone(SWAMP)` takes
 /// any creature, and `SpeedFinalizer` slows every playable inside, so a pet or
 /// servitor walking into a swamp is slowed like its owner (round 25; the
@@ -81,11 +91,7 @@ pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) 
 /// `creature.asPlayer()`, the owner for a summon (inside `swamp_at`).
 fn revalidate_summon_swamp(world: &mut World, summon_oid: i32) {
     let (swamp, _) = super::effect_zones::swamp_at(world, summon_oid);
-    let changed = world
-        .objects
-        .get_component::<Speeds>(&summon_oid)
-        .is_some_and(|s| s.swamp_multiplier != swamp);
-    if !changed {
+    if !swamp_changed(world, summon_oid, swamp) {
         return;
     }
     if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&summon_oid) {
@@ -271,11 +277,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
             );
         }
     }
-    let swamp_changed = world
-        .objects
-        .get_component::<Speeds>(&object_id)
-        .is_some_and(|s| s.swamp_multiplier != swamp);
-    if swamp_changed {
+    if swamp_changed(world, object_id, swamp) {
         if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&object_id) {
             speeds.swamp_multiplier = swamp;
         }
@@ -465,12 +467,12 @@ fn revalidate_script_zones(world: &mut World, object_id: i32, pos: (i32, i32, i3
         .map(|z| z.id)
         .filter(|&id| registry.has_zone_listener(id))
         .collect();
-    set_script_zones(world, object_id, now);
+    set_script_zones(world, object_id, &now);
 }
 
 /// Stores the script zones the object now stands in, and tells the scripts of
 /// each one left, then of each one entered.
-fn set_script_zones(world: &mut World, object_id: i32, now: Vec<i32>) {
+fn set_script_zones(world: &mut World, object_id: i32, now: &[i32]) {
     let before = world
         .objects
         .get_component::<ScriptZones>(&object_id)
@@ -480,7 +482,7 @@ fn set_script_zones(world: &mut World, object_id: i32, now: Vec<i32>) {
     }
     world
         .objects
-        .add_components(&object_id, ScriptZones(now.clone()));
+        .add_components(&object_id, ScriptZones(now.to_vec()));
     for &zone in before.iter().filter(|z| !now.contains(z)) {
         crate::game_loop::quests::dispatch::notify_exit_zone(world, object_id, zone);
     }
@@ -510,7 +512,7 @@ pub(crate) fn revalidate_npc_script_zones(world: &mut World, object_id: i32) {
         .filter(|z| is_affected(world, object_id, z))
         .map(|z| z.id)
         .collect();
-    set_script_zones(world, object_id, now);
+    set_script_zones(world, object_id, &now);
 }
 
 /// `ZoneRegion.removeFromZones` on `Player.deleteMe`: exit every script
@@ -1118,7 +1120,7 @@ pub(crate) fn on_player_login_inside(world: &mut World, object_id: i32, last_acc
 /// random with `RandomRespawnInTownEnabled`, else the first.
 fn town_pick(world: &World) -> usize {
     if world.cfg.character.random_respawn_in_town {
-        world.roll(i32::MAX) as usize
+        world.roll(i32::MAX).to_usize()
     } else {
         0
     }

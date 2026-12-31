@@ -164,7 +164,7 @@ pub(crate) fn store_linked_players(world: &mut World, object_id: i32) {
 /// only mutates these components (never the DB directly), one flush captures
 /// everything the player did since the last one.
 pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::PlayerSaveData> {
-    use data::model::components::player::{Macros, Shortcuts};
+    use data::model::components::player::{Macros, Observing, OlympiadObserver, Shortcuts};
     use data::model::components::skills::SkillBook;
     use data::model::components::social::Quests;
     use data::model::components::space::Position;
@@ -190,7 +190,6 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     // `enterOlympiadObserverMode` call `setLastLocation()`) where it sat down
     // to watch, not at the camera's spot; an Olympiad fighter where it was
     // before the arena.
-    use data::model::components::player::{Observing, OlympiadObserver};
     let observing = world.objects.get_component::<Observing>(&object_id);
     let watching_olympiad = world.objects.get_component::<OlympiadObserver>(&object_id);
     let last_loc = crate::game_loop::character::training_camp::saved_position(world, object_id)

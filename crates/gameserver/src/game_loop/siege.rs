@@ -40,6 +40,7 @@ use capture::{
     increase_blood_alliance, record_castle_taken_for_nobles, reset_castle_ticket_count,
     teleport_all_to_town,
 };
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::siege::SiegeClanType;
 use db::DbCommand;
@@ -363,7 +364,7 @@ pub(crate) fn arm_fame_task(world: &mut World, player_oid: i32) {
     }
     let seq = world.next_decay_task_seq();
     world.siege_fame_armed.insert(player_oid, seq);
-    let delay = frequency as u64 * 10;
+    let delay = frequency.to_u64() * 10;
     world.scheduler.schedule(
         world.tick + delay,
         ScheduledTask::SiegeFame { player_oid, seq },
@@ -423,7 +424,7 @@ pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32, seq: u64) {
         crate::game_loop::character::player_info::send_user_info(world, player_oid);
     }
     // Still in the zone, so it keeps ticking either way.
-    let delay = frequency.max(1) as u64 * 10;
+    let delay = frequency.max(1).to_u64() * 10;
     world.scheduler.schedule(
         world.tick + delay,
         ScheduledTask::SiegeFame { player_oid, seq },

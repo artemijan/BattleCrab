@@ -68,10 +68,9 @@ fn seven_commands() -> data::AdminData {
         r#"<list><access level="100" name="Master" isGM="true"/></list>"#,
     )
     .unwrap();
-    let rows: String = ["zeta", "commands", "mid", "alpha", "kappa", "help", "beta"]
-        .iter()
+    let rows = ["zeta", "commands", "mid", "alpha", "kappa", "help", "beta"]
         .map(|c| format!(r#"<admin command="{c}" accessLevel="100" description="About {c}."/>"#))
-        .collect();
+        .concat();
     std::fs::write(
         root.join(data::admin_data::ADMIN_COMMANDS_FILE),
         format!("<list>{rows}</list>"),

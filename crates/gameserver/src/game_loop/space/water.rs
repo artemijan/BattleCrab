@@ -17,6 +17,7 @@
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::space::WaterTask;
 use data::model::components::stats::Vitals;
@@ -61,7 +62,7 @@ pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
         .map_or(base_breath, |mods| {
             data::model::stat_finalize::finalize(mods, Stat::Breath, base_breath)
         });
-    ((BREATH_BASE_MS as f64 * percent / 100.0) as i32).max(0) as u64
+    ((BREATH_BASE_MS as f64 * percent / 100.0) as i32).to_u64()
 }
 
 /// The 1 s period of `scheduleAtFixedRate(…, timeinwater, 1000)`, in game ticks.

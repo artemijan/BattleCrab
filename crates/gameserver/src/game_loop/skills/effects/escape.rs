@@ -47,7 +47,7 @@ pub(super) fn escape_to(
         return;
     }
     let pick = if world.cfg.character.random_respawn_in_town {
-        world.roll(64) as usize
+        world.roll_index(64)
     } else {
         0
     };

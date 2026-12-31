@@ -237,6 +237,10 @@ impl QuestScript for Q00125TheNameOfEvil1 {
                 Some(event.to_string())
             }
             // Navigation htmls (including wrong letter picks) just load.
+            #[expect(
+                clippy::case_sensitive_file_extension_comparisons,
+                reason = "our own page names are lower case"
+            )]
             _ if event.ends_with(".html") || event.ends_with(".htm") => Some(event.to_string()),
             _ => None,
         }

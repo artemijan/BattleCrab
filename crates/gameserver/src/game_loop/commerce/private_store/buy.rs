@@ -14,6 +14,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::components::commerce::{PrivateBuyStore, WantedItem};
 use data::model::inventory::Inventory;
@@ -102,7 +103,7 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
         return;
     };
     let lines = cp::commerce::PrivateStoreItemList::read_set_list_buy(body).filter(|l| {
-        l.len() <= world.cfg.character.max_item_in_packet().max(0) as usize
+        l.len() <= world.cfg.character.max_item_in_packet().to_usize()
             && l.iter()
                 .all(|w| world.data.item_data.get(w.item_id).is_some())
     });
@@ -393,10 +394,10 @@ fn private_store_sell(
         }
         // The packet's object id is the 1-based slot in the wanted list.
         let slot = item.object_id;
-        if slot < 1 || slot as usize > store.items.len() {
+        if slot < 1 || slot.to_usize() > store.items.len() {
             continue;
         }
-        if store.items[slot as usize - 1].item_id != item.item_id {
+        if store.items[slot.to_usize() - 1].item_id != item.item_id {
             continue;
         }
         // Java tries the wanted line's object id first; a buy list holds item

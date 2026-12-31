@@ -328,12 +328,11 @@ fn path_worker_round_trip_walks_around_wall() {
     assert!(world.objects.has_component::<PathWait>(&4001));
 
     // The reply normally lands via the unified event channel.
-    let ev = match ev_rx
+    let crate::game_loop::channel::GameEvent::Path(ev) = ev_rx
         .recv_timeout(Duration::from_secs(10))
         .expect("worker reply")
-    {
-        crate::game_loop::channel::GameEvent::Path(ev) => ev,
-        _ => unreachable!("the path worker only sends path events"),
+    else {
+        unreachable!("the path worker only sends path events")
     };
     handle_path_result(&mut world, ev);
     assert!(!world.objects.has_component::<PathWait>(&4001));
@@ -879,13 +878,13 @@ fn sitting_down_and_standing_up_each_take_an_animation() {
 /// included — the sitter gets it twice, onlookers once.
 #[test]
 fn sitting_with_a_throne_targeted_sends_chair_sit() {
+    const THRONE_OID: i32 = 50_010;
+    const THRONE_ID: i32 = 19_210_010;
     let (mut world, ..) = cast_test_world();
     world
         .data
         .action_data
         .insert_row_for_test(actions::action::SIT_STAND, "SitStand", 0);
-    const THRONE_OID: i32 = 50_010;
-    const THRONE_ID: i32 = 19_210_010;
     world
         .data
         .static_object_data

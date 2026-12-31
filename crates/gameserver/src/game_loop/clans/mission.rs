@@ -268,7 +268,7 @@ fn give_rewards(world: &mut World, oid: i32, m: &DailyMission) {
                     )
                 {
                     crate::game_loop::character::inventory::send_inventory_update(
-                        world, oid, changes,
+                        world, oid, &changes,
                     );
                 }
             }
@@ -340,6 +340,8 @@ fn request_reward(world: &mut World, oid: i32, m: &DailyMission) -> bool {
 /// every displayable, unclaimed mission filed under `id`, answering each with
 /// its info row; then the claim count.
 pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
+    use data::model::components::social::RewardRequest;
+
     let Some(id) = PacketReader::new(body).read_i32() else {
         return;
     };
@@ -355,7 +357,6 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     }
     // `hasRequest(RewardRequest.class)` → return; else `addRequest`, dropped
     // 300 ms later whatever the claim found.
-    use data::model::components::social::RewardRequest;
     if world
         .objects
         .get_component::<RewardRequest>(&oid)

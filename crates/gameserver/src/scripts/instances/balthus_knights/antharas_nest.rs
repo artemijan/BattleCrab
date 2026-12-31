@@ -253,7 +253,7 @@ pub fn cast_at(ctx: &mut QuestCtx, npc: i32, target: i32, spell: i32) {
 /// One time in three a spell, else a blow.
 fn fight(ctx: &mut QuestCtx, npc: i32, target: i32, spells: &[i32]) {
     if !spells.is_empty() && ctx.roll(1000) <= 333 {
-        let spell = spells[ctx.roll(spells.len() as i32) as usize];
+        let spell = *ctx.pick(spells);
         if spell == STEEL_MIND {
             ctx.npc_do_cast(npc, npc, (spell, 1));
         } else {
@@ -395,7 +395,7 @@ fn send_gem_dragon(ctx: &mut QuestCtx, world: i32) {
     let Some(stig) = ctx.instance_npc(world, STIG) else {
         return;
     };
-    let at = GEM_DRAGONS_AT[ctx.roll(2) as usize];
+    let at = *ctx.pick(&GEM_DRAGONS_AT);
     if let Some(dragon) = ctx.add_spawn(GEM_DRAGON, at, false, 0, world) {
         ctx.npc_set_running(dragon);
         ctx.npc_add_damage_hate(dragon, stig, 1.0, 99999.0);
@@ -669,7 +669,7 @@ fn scene(ctx: &mut QuestCtx, event: &str, world: i32) {
                 if targets.is_empty() {
                     break;
                 }
-                let target = targets[ctx.roll(targets.len() as i32) as usize];
+                let target = *ctx.pick(&targets);
                 if let Some((x, y, z, _)) = ctx.npc_location(target) {
                     ctx.npc_set_running(bomber);
                     ctx.npc_move_to(bomber, (x, y, z));

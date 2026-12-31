@@ -408,7 +408,7 @@ fn party_withdrawal_two_members_disbands() {
     let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 100]);
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
 
-    on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
+    on_packet(&mut world, 2, &[cop::REQUEST_WITH_DRAWAL_PARTY]);
     for rx in [&mut a_rx, &mut b_rx] {
         let pkts = drain(rx);
         assert!(has_sm(
@@ -573,7 +573,7 @@ fn party_vitals_piggyback_on_damage() {
     let mut r = commons::network::PacketReader::new(&upd[1..]);
     assert_eq!(r.read_i32().unwrap(), 3002, "the damaged member's entry");
     assert_eq!(
-        r.read_i16().unwrap() as u16,
+        r.read_i16().unwrap().cast_unsigned(),
         server_packets::party_window_flags::VITALS
     );
     assert!(
@@ -615,7 +615,7 @@ fn party_position_broadcast_ticks() {
     );
 
     // Disband kills the task.
-    on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
+    on_packet(&mut world, 2, &[cop::REQUEST_WITH_DRAWAL_PARTY]);
     drain(&mut a_rx);
     advance_ticks(&mut world, 240);
     assert!(
@@ -914,7 +914,7 @@ fn friend_login_logout_notifications() {
         class_id: 0,
     }];
     let mut b_rx = entering_char(&mut world, 2, &chr);
-    on_packet(&mut world, 2, vec![cop::ENTER_WORLD]);
+    on_packet(&mut world, 2, &[cop::ENTER_WORLD]);
 
     let b_pkts = drain(&mut b_rx);
     let list = b_pkts
@@ -936,7 +936,7 @@ fn friend_login_logout_notifications() {
     assert_eq!(i32_at(status, 1), 1, "MODE_ONLINE");
 
     // B logs out → A gets the offline ping.
-    on_packet(&mut world, 2, vec![cop::LOGOUT]);
+    on_packet(&mut world, 2, &[cop::LOGOUT]);
     let a_pkts = drain(&mut a_rx);
     let status = packet_of(&a_pkts, server_packets::opcodes::FRIEND_STATUS);
     assert_eq!(i32_at(status, 1), 0, "MODE_OFFLINE");

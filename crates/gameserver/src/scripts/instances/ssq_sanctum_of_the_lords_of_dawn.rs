@@ -14,6 +14,7 @@
 use crate::game_loop::npc::ai::notices_target;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q00195_seven_signs_secret_ritual_of_the_priests as q00195;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 111;
@@ -141,7 +142,7 @@ impl QuestScript for SsqSanctumOfTheLordsOfDawn {
                     GUARDS_OF_THE_DAWN_2 => HOW_DARE_YOU_INTRUDE_WITH_THAT_TRANSFORMATION,
                     _ => A_NEW_FACE_LIKE_YOU_CANT_APPROACH_THIS_PLACE,
                 });
-                let (x, y, z) = SAVE_POINT[ctx.npc_script_value().clamp(0, 3) as usize];
+                let (x, y, z) = SAVE_POINT[ctx.npc_script_value().clamp(0, 3).to_usize()];
                 ctx.teleport_to(x, y, z);
             }
             _ => {}

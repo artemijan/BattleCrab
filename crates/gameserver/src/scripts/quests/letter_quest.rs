@@ -154,7 +154,7 @@ impl Letter {
     }
 
     /// `onQuestAborted`: the quest starts again.
-    pub(in crate::scripts) fn on_quest_aborted(&self, ctx: &mut QuestCtx) {
+    pub(in crate::scripts) fn on_quest_aborted(ctx: &mut QuestCtx) {
         ctx.ensure_qs();
         ctx.start_quest();
         ctx.send_sm(sm_ids::THIS_QUEST_CANNOT_BE_DELETED);
@@ -167,16 +167,16 @@ pub(in crate::scripts) fn talk_on_the_way(
     ctx: &QuestCtx,
     [first, second]: [i32; 2],
     offer: &str,
-) -> Option<String> {
+) -> String {
     if !ctx.is_started() {
-        return Some(ctx.no_quest_html());
+        return ctx.no_quest_html();
     }
-    Some(if ctx.npc_id == first {
+    if ctx.npc_id == first {
         let page = if ctx.is_cond(2) { offer } else { "04.html" };
         format!("{first}-{page}")
     } else if ctx.is_cond(3) {
         format!("{second}-01.html")
     } else {
         ctx.no_quest_html()
-    })
+    }
 }

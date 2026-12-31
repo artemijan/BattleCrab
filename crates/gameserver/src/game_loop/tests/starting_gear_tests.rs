@@ -13,6 +13,18 @@ use data::model::inventory::PaperdollSlot as Slot;
 /// class has its own list.
 #[test]
 fn equipped_lines_are_worn_and_the_rest_is_carried() {
+    const GEAR: &str = r#"<list>
+            <equipment classId="7">
+                <item id="50001" count="1" equipped="true" />
+                <item id="50002" count="1" equipped="true" />
+                <item id="50003" count="1" equipped="false" />
+                <item id="50004" count="1" equipped="true" />
+                <item id="50004" count="1" equipped="true" />
+                <item id="50005" count="300" />
+            </equipment>
+            <equipment classId="8"><item id="50003" equipped="true" /></equipment>
+        </list>"#;
+
     const TUNIC: i32 = 50001;
     const BLADE: i32 = 50002;
     const SPARE_BLADE: i32 = 50003;
@@ -39,17 +51,6 @@ fn equipped_lines_are_worn_and_the_rest_is_carried() {
             ..ItemTemplate::for_test()
         });
     }
-    const GEAR: &str = r#"<list>
-            <equipment classId="7">
-                <item id="50001" count="1" equipped="true" />
-                <item id="50002" count="1" equipped="true" />
-                <item id="50003" count="1" equipped="false" />
-                <item id="50004" count="1" equipped="true" />
-                <item id="50004" count="1" equipped="true" />
-                <item id="50005" count="300" />
-            </equipment>
-            <equipment classId="8"><item id="50003" equipped="true" /></equipment>
-        </list>"#;
     world.data.initial_equipment = data::dist::with_datapack_files(
         &[(INITIAL_EQUIPMENT_FILE, GEAR)],
         InitialEquipmentData::load_from,

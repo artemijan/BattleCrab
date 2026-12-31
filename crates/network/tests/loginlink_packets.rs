@@ -90,7 +90,7 @@ fn blowfish_key_rsa_roundtrips_to_ls() {
     // Decode the wire layout: opcode 0x00, int length, encrypted block.
     let mut r = PacketReader::new(&packet);
     assert_eq!(r.read_u8().unwrap(), 0x00);
-    let len = r.read_i32().unwrap() as usize;
+    let len = usize::try_from(r.read_i32().unwrap()).unwrap();
     let block = r.read_bytes(len).unwrap();
 
     // LS decrypts with its private key and strips leading zeros (as it does live).
@@ -116,7 +116,7 @@ fn auth_request_layout() {
     assert_eq!(r.read_u8().unwrap(), 0); // reserve host
     assert_eq!(r.read_i16().unwrap(), 7777); // port
     assert_eq!(r.read_i32().unwrap(), 2000); // max players
-    assert_eq!(r.read_i32().unwrap() as usize, hexid.len());
+    assert_eq!(usize::try_from(r.read_i32().unwrap()), Ok(hexid.len()));
     assert_eq!(r.read_bytes(hexid.len()).unwrap(), &hexid[..]);
     assert_eq!(r.read_i32().unwrap(), 1); // host pair count
     assert_eq!(r.read_string().unwrap(), "127.0.0.0/8");

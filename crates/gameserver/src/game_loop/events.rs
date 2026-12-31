@@ -147,7 +147,7 @@ pub(crate) fn arm_schedule(world: &mut World, index: usize, pattern: &str) {
 
 /// A schedule slot fired: start the event and re-arm for the next occurrence
 /// (Java re-adds the timer with `getDelayToNextFromNow() + 1000`).
-pub(crate) fn on_schedule_fired(world: &mut World, index: usize, pattern: String) {
+pub(crate) fn on_schedule_fired(world: &mut World, index: usize, pattern: &str) {
     tvt::event_start(world);
-    arm_schedule(world, index, &pattern);
+    arm_schedule(world, index, pattern);
 }

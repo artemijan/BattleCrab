@@ -217,7 +217,7 @@ impl QuestScript for ClanHallManager {
                 if !ctx.has_clan_privilege(CH_OTHER_RIGHTS) {
                     return Some(NO_AUTHORITY.to_string());
                 }
-                self.use_functions(ctx, hall_id, &mut parts)
+                Self::use_functions(ctx, hall_id, &mut parts)
             }
             // The clan-warehouse page: the weekly rent and when it is next due.
             "warehouse" => {
@@ -237,7 +237,7 @@ impl QuestScript for ClanHallManager {
                 if !ctx.has_clan_privilege(CH_SET_FUNCTIONS) {
                     return Some(NO_AUTHORITY.to_string());
                 }
-                self.manage_functions(ctx, hall_id, &mut parts)
+                Self::manage_functions(ctx, hall_id, &mut parts)
             }
             _ => None,
         }
@@ -262,7 +262,6 @@ impl ClanHallManager {
     /// `useFunctions` — the benefits the hall has bought: the summary page,
     /// `teleport`, `buffs` and `items`.
     fn use_functions(
-        &self,
         ctx: &mut QuestCtx,
         hall_id: i32,
         parts: &mut std::str::SplitWhitespace,
@@ -337,9 +336,10 @@ impl ClanHallManager {
                 }
                 match parts.next() {
                     // No skill picked: the buff menu for this function level.
-                    None => Some(
-                        self.buff_html(ctx, &format!("ClanHallManager-funcBuffs_{level}.html")),
-                    ),
+                    None => Some(Self::buff_html(
+                        ctx,
+                        &format!("ClanHallManager-funcBuffs_{level}.html"),
+                    )),
                     // `<skillId>_<skillLevel>` from a menu button.
                     Some(token) => {
                         let page = match hall_function::cast_hall_buff(
@@ -357,7 +357,7 @@ impl ClanHallManager {
                                 "ClanHallManager-funcBuffsDone.html"
                             }
                         };
-                        Some(self.buff_html(ctx, page))
+                        Some(Self::buff_html(ctx, page))
                     }
                 }
             }
@@ -392,7 +392,7 @@ impl ClanHallManager {
 
     /// Read one of the buff pages and fill in `%manaLeft%` with the manager
     /// NPC's current MP (Java replaces it on every buff page).
-    fn buff_html(&self, ctx: &QuestCtx, file: &str) -> String {
+    fn buff_html(ctx: &QuestCtx, file: &str) -> String {
         let mana = ctx
             .world
             .objects
@@ -404,7 +404,6 @@ impl ClanHallManager {
     /// `manageFunctions` — the function shop: the menu, the three category
     /// pages, and `selectFunction` / `setFunction` / `removeFunction`.
     fn manage_functions(
-        &self,
         ctx: &mut QuestCtx,
         hall_id: i32,
         parts: &mut std::str::SplitWhitespace,
@@ -430,22 +429,22 @@ impl ClanHallManager {
                 } else {
                     "ClanHallManager-manageFuncRecoveryBGrade.html"
                 });
-                html = function_info(ctx.world, hall_id, html, "HP_REGEN", "HP");
-                html = function_info(ctx.world, hall_id, html, "MP_REGEN", "MP");
-                html = function_info(ctx.world, hall_id, html, "EXP_RESTORE", "XP");
+                html = function_info(ctx.world, hall_id, &html, "HP_REGEN", "HP");
+                html = function_info(ctx.world, hall_id, &html, "MP_REGEN", "MP");
+                html = function_info(ctx.world, hall_id, &html, "EXP_RESTORE", "XP");
                 Some(html)
             }
             "other" => {
                 let mut html = ctx.get_htm("ClanHallManager-manageFuncOther.html");
-                html = function_info(ctx.world, hall_id, html, "TELEPORT", "TP");
-                html = function_info(ctx.world, hall_id, html, "BUFF", "BUFF");
-                html = function_info(ctx.world, hall_id, html, "ITEM", "ITEM");
+                html = function_info(ctx.world, hall_id, &html, "TELEPORT", "TP");
+                html = function_info(ctx.world, hall_id, &html, "BUFF", "BUFF");
+                html = function_info(ctx.world, hall_id, &html, "ITEM", "ITEM");
                 Some(html)
             }
             "decor" => {
                 let mut html = ctx.get_htm("ClanHallManager-manageFuncDecor.html");
-                html = function_info(ctx.world, hall_id, html, "CURTAIN", "CURTAIN");
-                html = function_info(ctx.world, hall_id, html, "PLATFORM", "PODIUM");
+                html = function_info(ctx.world, hall_id, &html, "CURTAIN", "CURTAIN");
+                html = function_info(ctx.world, hall_id, &html, "PLATFORM", "PODIUM");
                 Some(html)
             }
             // `selectFunction <funcId> <funcLv>` — the confirmation page with
@@ -584,7 +583,7 @@ fn price_fstring(template: &data::residence_function_data::FunctionLevel) -> Str
 /// `%<name>price%`, `%<name>expire%` and `%<name>deactive%` on a category
 /// page — its effect, price, next fee date and Deactivate link when the hall
 /// has it, "none" and three blanks when it has not.
-fn function_info(world: &World, hall_id: i32, html: String, type_name: &str, name: &str) -> String {
+fn function_info(world: &World, hall_id: i32, html: &str, type_name: &str, name: &str) -> String {
     let active = world
         .data
         .residence_functions

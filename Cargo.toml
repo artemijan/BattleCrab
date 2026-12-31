@@ -222,37 +222,3 @@ cast_possible_wrap = "allow" # 725
 cast_possible_truncation = "allow" # 1851
 similar_names = "allow" # 190
 
-# Pedantic lints with findings left on 2026-12-31, and how many. The list only
-# gets shorter: fix a lint's findings, then delete its line.
-unused_async = "allow" # 1
-format_push_string = "allow" # 1
-comparison_chain = "allow" # 1
-fn_params_excessive_bools = "allow" # 1
-naive_bytecount = "allow" # 1
-used_underscore_binding = "allow" # 1
-unnecessary_debug_formatting = "allow" # 2
-map_unwrap_or = "allow" # 2
-struct_field_names = "allow" # 2
-match_wild_err_arm = "allow" # 2
-large_stack_arrays = "allow" # 3
-option_option = "allow" # 3
-return_self_not_must_use = "allow" # 4
-enum_glob_use = "allow" # 4
-needless_continue = "allow" # 4
-implicit_hasher = "allow" # 5
-manual_let_else = "allow" # 6
-same_functions_in_if_condition = "allow" # 7
-doc_markdown = "allow" # 9
-many_single_char_names = "allow" # 17
-format_collect = "allow" # 19
-case_sensitive_file_extension_comparisons = "allow" # 21
-unused_self = "allow" # 28
-unnecessary_wraps = "allow" # 34
-float_cmp = "allow" # 35
-needless_pass_by_value = "allow" # 54
-struct_excessive_bools = "allow" # 56
-missing_panics_doc = "allow" # 61
-match_same_arms = "allow" # 67
-missing_errors_doc = "allow" # 94
-items_after_statements = "allow" # 166
-cast_sign_loss = "allow" # 764

@@ -54,7 +54,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
     super::global_vars::set(
         world,
         super::global_vars::DAILY_TASK_RESET,
-        commons::util::now_millis(),
+        &commons::util::now_millis(),
     );
     if weekly {
         clan_leader_apply(world);

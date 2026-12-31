@@ -121,8 +121,8 @@ fn a_gate_broken_in_a_siege_stays_shut_and_lets_everyone_through() {
 /// circlet from the database, as Java's offline branch does.
 #[test]
 fn an_offline_members_circlet_is_deleted_from_the_database() {
-    let (mut world, _tx, mut db, _l) = test_world();
     const OFFLINE: i32 = 0x1000_0042;
+    let (mut world, _tx, mut db, _l) = test_world();
     treasury::remove_circlet(&mut world, OFFLINE, 1);
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,

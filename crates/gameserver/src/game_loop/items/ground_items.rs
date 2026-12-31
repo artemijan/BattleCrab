@@ -19,6 +19,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
 use crate::game_loop::{items, quests};
+use commons::unsigned::ToUnsigned;
 use data::item_data::kinds::ActionType;
 use data::model::components::commerce::GroundItem;
 use data::model::components::social::PartyRef;
@@ -198,7 +199,7 @@ fn auto_destroy_delay(world: &World, item_id: i32, source: DropSource) -> Option
         } else {
             g.autodestroy_item_after
         },
-        |ms| ms as u64 / 1000,
+        |ms| ms.to_u64() / 1000,
     ))
 }
 
@@ -1286,7 +1287,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     else {
         return;
     };
-    inventory::send_inventory_update(world, player_oid, vec![change]);
+    inventory::send_inventory_update(world, player_oid, &[change]);
     // `Item.dropMe` → `GeoEngine.getValidLocation(dropper, x, y, z)`, inside
     // `spawn_ground_item_carrying`: the item lands short of a wall/closed door
     // rather than on the far side of it.

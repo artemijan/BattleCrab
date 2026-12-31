@@ -109,6 +109,6 @@ impl QuestScript for Q10817ExaltedOneWhoOvercomesTheLimit {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        exalted::talk(ctx, passed)
+        Some(exalted::talk(ctx, passed))
     }
 }

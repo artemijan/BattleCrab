@@ -39,6 +39,7 @@ const KILL_NPCS: [i32; 20] = [
 
 /// `MOBS_DROP_CHANCES`: npc → (item, chance 0..1, count). `count` is the
 /// `memoState` at which the item drops (4 = diary stage, 11 = trophy stage).
+#[expect(clippy::match_same_arms, reason = "one row per monster")]
 fn drop_for(npc_id: i32) -> Option<(i32, f64, i32)> {
     let v = match npc_id {
         22196 => (DIARY_FRAGMENT, 0.51, 4),

@@ -19,6 +19,7 @@
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::{IniSection, PropertiesParser};
+use commons::unsigned::ToUnsigned;
 
 /// `OlympiadPeriod` — the calendar unit `Olympiad.setNewOlympiadEnd` adds
 /// `OlympiadPeriodMultiplier` of (`DAY_OF_MONTH`, `WEEK_OF_MONTH`, `MONTH`).
@@ -37,6 +38,10 @@ pub enum OlympiadPeriod {
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of Olympiad.ini"
+)]
 pub struct OlympiadConfig {
     /// `OlympiadEnabled` — whether the season clock runs at all.
     pub enabled: bool,
@@ -205,13 +210,13 @@ impl IniSection for OlympiadConfig {
             max_points: p.get_int("OlympiadMaxPoints", d.max_points),
             classed_participants: p
                 .get_int("OlympiadClassedParticipants", d.classed_participants as i32)
-                .max(0) as usize,
+                .to_usize(),
             nonclassed_participants: p
                 .get_int(
                     "OlympiadNonClassedParticipants",
                     d.nonclassed_participants as i32,
                 )
-                .max(0) as usize,
+                .to_usize(),
             comp_reward_item: p.get_int("OlympiadCompRewItem", d.comp_reward_item),
             mark_per_point: i64::from(p.get_int("OlympiadMarkPerPoint", d.mark_per_point as i32)),
             min_matches_for_points: p

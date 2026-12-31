@@ -16,6 +16,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::unsigned::ToUnsigned;
 
 pub const QUEST_NAME: &str = "Q00198_SevenSignsEmbryo";
 
@@ -64,7 +65,7 @@ fn say_to_name(ctx: &mut QuestCtx, npc: i32, line: i32) {
 
 fn heal_later(ctx: &mut QuestCtx) {
     let (npc, player) = (ctx.npc, ctx.player);
-    let delay = 30_000 - ctx.roll(20_000) as u64;
+    let delay = 30_000 - ctx.roll(20_000).to_u64();
     ctx.add_timer("heal", delay, npc, player);
 }
 

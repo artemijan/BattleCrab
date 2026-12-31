@@ -68,8 +68,8 @@ fn start_running(world: &mut World, oid: i32) {
 /// closed.
 #[test]
 fn a_guard_is_open_to_a_monster() {
-    let (world, _rx) = npc_world();
     use crate::game_loop::combat::target::attackable::is_auto_attackable;
+    let (world, _rx) = npc_world();
     assert!(is_auto_attackable(&world, MOB, GUARD), "a monster may");
     assert!(!is_auto_attackable(&world, ME, GUARD), "a player may not");
     assert!(
@@ -103,12 +103,12 @@ fn a_dying_npc_walks_unless_a_fake_player() {
 /// monster summoned and a quest-summoned Folk (no `asPlayer`) do not.
 #[test]
 fn only_a_player_caster_carries_the_skill_consequences() {
+    use data::model::components::summons::SummonerRef;
     let (mut world, _rx) = npc_world();
     register_npc(&mut world, TOTEM_ID, "EffectPoint", 80);
     add_test_npc(&mut world, TOTEM, TOTEM_ID, "EffectPoint", 80, 0, 50, 0);
     register_npc(&mut world, FOLK_ID, "Folk", 80);
     add_test_npc(&mut world, FOLK, FOLK_ID, "Folk", 80, 0, 60, 0);
-    use data::model::components::summons::SummonerRef;
     assert!(caster_has_player(&world, ME));
     assert!(!caster_has_player(&world, MOB), "a monster");
     world.objects.add_components(&TOTEM, SummonerRef(MOB));

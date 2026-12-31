@@ -9,6 +9,10 @@ use rustc_hash::FxHashSet;
 use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of AutoPlay.ini"
+)]
 pub struct AutoPlayConfig {
     /// `EnableAutoPlay` (True here) — the master gate; Java registers the
     /// voiced command only when it is on.

@@ -371,7 +371,7 @@ fn aoe_nuke_damages_the_whole_cluster() {
         .into_iter()
         .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_LAUNCHED)
         .expect("MagicSkillLaunched broadcast");
-    let count = i32::from_le_bytes(launched[17..21].try_into().unwrap()) as usize;
+    let count = usize::try_from(i32::from_le_bytes(launched[17..21].try_into().unwrap())).unwrap();
     let named: Vec<i32> = (0..count)
         .map(|i| i32::from_le_bytes(launched[21 + 4 * i..25 + 4 * i].try_into().unwrap()))
         .collect();

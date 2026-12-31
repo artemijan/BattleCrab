@@ -108,7 +108,7 @@ impl QuestScript for Q00483IntendedTactic {
         // offers the quest at once, through the start conditions as the
         // dispatcher reads them for a new quest.
         let pages = ["33357-01.htm", "33357-09.html", "33357-10.html"];
-        talk::daily_by_cond(ctx, "33357-03.html", pages)
+        Some(talk::daily_by_cond(ctx, "33357-03.html", pages))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

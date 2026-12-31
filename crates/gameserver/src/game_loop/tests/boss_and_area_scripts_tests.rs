@@ -19,7 +19,7 @@ const GATEKEEPER: i32 = 35506;
 fn venoms_gatekeeper_stays_away_until_venom_lives() {
     let (mut world, _rx) = ti_world(80);
     world.sieges.insert(8, data::model::siege::Siege::new(8));
-    global_vars::set(&mut world, "VenomStatus", 1);
+    global_vars::set(&mut world, "VenomStatus", &1);
     let line = world
         .data
         .spawn_data

@@ -3,6 +3,7 @@
 //! title for a player who comes into view.
 
 use super::*;
+use commons::unsigned::ToUnsigned;
 use data::model::components::commerce::PrivateStore;
 use data::model::components::skills::{SkillBook, TransformGrantedSkills};
 use network::server_packets::opcodes;
@@ -13,10 +14,11 @@ const SECOND_GM: i32 = 3203;
 
 /// The skill ids a `SkillList` packet carries.
 fn listed_ids(packet: &[u8]) -> Vec<i32> {
-    assert_eq!(packet[0], 0x5F);
-    let count = i32::from_le_bytes(packet[1..5].try_into().unwrap()) as usize;
     // passive i32, level i16, sub-level i16, id i32, reuse group i32, two bytes.
     const ENTRY: usize = 4 + 2 + 2 + 4 + 4 + 1 + 1;
+
+    assert_eq!(packet[0], 0x5F);
+    let count = i32::from_le_bytes(packet[1..5].try_into().unwrap()).to_usize();
     (0..count)
         .map(|i| {
             let at = 5 + i * ENTRY + 8;

@@ -22,6 +22,10 @@ use commons::config::{IniSection, PropertiesParser};
 pub type ItemHolder = (i32, i64);
 
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of ChampionMonsters.ini"
+)]
 pub struct ChampionConfig {
     /// `ChampionEnable` — the master gate. Every other field is inert without
     /// it, and Java re-checks it at each consumer rather than at the roll only.

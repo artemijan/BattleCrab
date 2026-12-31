@@ -79,6 +79,10 @@ pub const CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID: [PaperdollSlot; 9] = [
 /// gap only showed to onlookers (worst on someone who walks up afterwards and
 /// gets nothing but this packet).
 #[derive(Default, Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a byte of the packet"
+)]
 pub struct CharInfoState {
     /// Java `isInCombat()` — `AttackStanceTaskManager.hasAttackStanceTask`.
     pub in_combat: bool,
@@ -128,6 +132,8 @@ pub fn char_info(
     cubics: &[i32],
     state: &CharInfoState,
 ) -> Vec<u8> {
+    use data::model::skill::abnormal::STEALTH_CLIENT_ID;
+
     let data::model::PlayerView {
         p,
         pos,
@@ -240,7 +246,9 @@ pub fn char_info(
     w.write_u8(if p.is_mounted() {
         0
     } else {
-        inventory.paperdoll_enchant_level(PaperdollSlot::RHand) as u8
+        inventory
+            .paperdoll_enchant_level(PaperdollSlot::RHand)
+            .cast_unsigned() as u8
     });
     w.write_u8(v.p.team); // team aura (`//setteam`)
     w.write_i32(if p.hides_clan() {
@@ -276,12 +284,11 @@ pub fn char_info(
     // character — the stun swirl, poison tint, silence mark — plus STEALTH
     // appended when a GM sees through invisibility (`_gmSeeInvis`). As on
     // `ExUserInfoAbnormalVisualEffect`, it is not written twice.
-    use data::model::skill::abnormal::STEALTH_CLIENT_ID;
     let stealth = state.gm_see_invis && !visuals.contains(&STEALTH_CLIENT_ID);
     crate::user_info::write_abnormal_visuals(&mut w, visuals, stealth);
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
     w.write_u8(u8::from(crate::user_info::hair_accessory_enabled(v)));
-    w.write_u8(v.ability_points_used() as u8); // used ability points
+    w.write_u8(v.ability_points_used().cast_unsigned() as u8); // used ability points
     w.into_bytes()
 }
 
@@ -367,11 +374,11 @@ pub fn fake_player_info(
         w.write_i32(0);
         w.write_i32(0);
     }
-    w.write_u8(fpc.armor_enchant_level as u8);
+    w.write_u8(fpc.armor_enchant_level.cast_unsigned() as u8);
     for _ in CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID {
         w.write_i32(0);
     }
-    w.write_u8(npc.script_value as u8); // getPvpFlag()
+    w.write_u8(npc.script_value.cast_unsigned() as u8); // getPvpFlag()
     w.write_i32(npc.reputation); // getReputation()
     let (p_atk_spd, m_atk_spd) = combat.map_or((t.base_p_atk_spd as i32, t.base_m_atk_spd), |c| {
         (c.p_atk_spd, c.m_atk_spd)
@@ -401,7 +408,7 @@ pub fn fake_player_info(
     w.write_u8(u8::from(vitals.dead)); // isAlikeDead()
     w.write_u8(u8::from(*invisible));
     w.write_u8(0); // mount type
-    w.write_u8(fpc.private_store_type as u8);
+    w.write_u8(fpc.private_store_type.cast_unsigned() as u8);
     w.write_i16(0); // cubics
     w.write_u8(0); // isInMatchingRoom
     w.write_u8(u8::from(*in_water));
@@ -409,10 +416,10 @@ pub fn fake_player_info(
     w.write_i32(0); // mount npc id
     w.write_i32(fpc.class_id);
     w.write_i32(0);
-    w.write_u8(fpc.weapon_enchant_level as u8);
+    w.write_u8(fpc.weapon_enchant_level.cast_unsigned() as u8);
     w.write_u8(*team);
     w.write_i32(field(|c| c.crest_large_id));
-    w.write_u8(fpc.noble_level as u8);
+    w.write_u8(fpc.noble_level.cast_unsigned() as u8);
     w.write_u8(u8::from(fpc.hero));
     w.write_u8(u8::from(fpc.fishing));
     w.write_i32(fpc.bait_location.0);
@@ -420,7 +427,7 @@ pub fn fake_player_info(
     w.write_i32(fpc.bait_location.2);
     w.write_i32(fpc.name_color);
     w.write_i32(pos.heading);
-    w.write_u8(fpc.pledge_status as u8);
+    w.write_u8(fpc.pledge_status.cast_unsigned() as u8);
     w.write_i16(0); // pledge type
     w.write_i32(fpc.title_color);
     w.write_u8(0); // cursed weapon

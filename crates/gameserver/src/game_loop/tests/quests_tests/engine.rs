@@ -13,7 +13,7 @@ fn request_show_mini_map_opens_world_map() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     drain(&mut a_rx);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_SHOW_MINI_MAP]);
+    on_packet(&mut world, 1, &[cop::REQUEST_SHOW_MINI_MAP]);
     let pkt = a_rx.try_recv().unwrap();
     assert_eq!(pkt[0], server_packets::opcodes::SHOW_MINI_MAP);
     assert_eq!(
@@ -44,7 +44,7 @@ fn map_castle_and_fortress_info_requests_answered() {
     drain(&mut a_rx);
     world.forts = (101..=120).map(|id| (id, Fort::default())).collect();
 
-    on_packet(&mut world, 1, vec![cop::EX_PACKET, 0x39, 0x00]);
+    on_packet(&mut world, 1, &[cop::EX_PACKET, 0x39, 0x00]);
     let pkt = a_rx.try_recv().unwrap();
     assert_eq!(pkt[0], server_packets::opcodes::EX);
     assert_eq!(
@@ -58,7 +58,7 @@ fn map_castle_and_fortress_info_requests_answered() {
     );
     assert!(a_rx.try_recv().is_err(), "no PartyMemberPosition when solo");
 
-    on_packet(&mut world, 1, vec![cop::EX_PACKET, 0x3A, 0x00]);
+    on_packet(&mut world, 1, &[cop::EX_PACKET, 0x3A, 0x00]);
     let pkt = a_rx.try_recv().unwrap();
     assert_eq!(pkt[0], server_packets::opcodes::EX);
     assert_eq!(
@@ -81,7 +81,7 @@ fn request_skill_list_resends_skill_list() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // 4 known skills
     drain(&mut a_rx);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_SKILL_LIST]);
+    on_packet(&mut world, 1, &[cop::REQUEST_SKILL_LIST]);
     let pkt = a_rx.try_recv().unwrap();
     assert_eq!(pkt[0], 0x5F, "SkillList opcode");
     assert_eq!(
@@ -390,7 +390,7 @@ fn request_quest_list_resends_the_journal() {
         .add_components(&5001, model::components::social::Quests(HashMap::default()));
     drain(&mut rx);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_QUEST_LIST]);
+    on_packet(&mut world, 1, &[cop::REQUEST_QUEST_LIST]);
 
     assert!(
         drain(&mut rx)

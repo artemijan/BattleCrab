@@ -16,6 +16,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::world::World;
 use commons::network::{PacketReader, ReadField};
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::clan::CS_MANOR_ADMIN;
@@ -77,7 +78,7 @@ fn read_batch<T: ReadField>(world: &World, body: &[u8], batch: usize) -> Option<
 fn read_batch_count(world: &World, r: &mut PacketReader, batch: usize) -> Option<i32> {
     let max_lines = world.cfg.character.max_item_in_packet();
     let count = r.read_i32()?;
-    (count > 0 && count <= max_lines && r.remaining() == count as usize * batch).then_some(count)
+    (count > 0 && count <= max_lines && r.remaining() == count.to_usize() * batch).then_some(count)
 }
 
 /// Port of `clientpackets/RequestSetSeed` — the owner submits the next-period
@@ -370,7 +371,7 @@ fn give_with_obtained_message(
     );
     if let Some(changes) = inventory::add_inventory_item_changes(world, player_oid, item_id, count)
     {
-        inventory::send_inventory_update(world, player_oid, changes);
+        inventory::send_inventory_update(world, player_oid, &changes);
     }
 }
 
@@ -387,7 +388,7 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
     let Some(count) = read_batch_count(world, &mut r, BATCH) else {
         return;
     };
-    let mut items = Vec::with_capacity(count as usize);
+    let mut items = Vec::with_capacity(count.to_usize());
     for _ in 0..count {
         let (Some(obj_id), Some(crop_id), Some(item_manor), Some(cnt)) =
             (r.read_i32(), r.read_i32(), r.read_i32(), r.read_i64())
@@ -524,7 +525,7 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         else {
             continue;
         };
-        inventory::send_inventory_update(world, player_oid, vec![change]);
+        inventory::send_inventory_update(world, player_oid, &[change]);
         inventory::send_disappeared(world, client_id, crop_id, cnt);
         give_with_obtained_message(world, client_id, player_oid, reward_id, reward_count);
         if !sold_at.contains(&item_manor) {

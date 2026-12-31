@@ -3,6 +3,7 @@
 
 use super::items::{read_item_line, read_item_lines};
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 
 /// The `count` lines a packet ends with, `line_length` bytes each. `None` is
 /// Java's `_items == null`: a count under 1, lines that do not fill the rest
@@ -13,10 +14,10 @@ fn read_lines<'a, T>(
     line_length: usize,
     read_line: impl Fn(&mut PacketReader<'a>) -> Option<T>,
 ) -> Option<Vec<T>> {
-    if count <= 0 || count as usize * line_length != r.remaining() {
+    if count <= 0 || count.to_usize() * line_length != r.remaining() {
         return None;
     }
-    let mut lines = Vec::with_capacity(count as usize);
+    let mut lines = Vec::with_capacity(count.to_usize());
     for _ in 0..count {
         lines.push(read_line(r)?);
     }
@@ -93,7 +94,7 @@ impl WarehouseItemList {
         const BATCH_LENGTH: usize = 12;
         let mut r = PacketReader::new(body_after_opcode);
         let count = r.read_i32()?;
-        if count <= 0 || count as usize * BATCH_LENGTH != r.remaining() {
+        if count <= 0 || count.to_usize() * BATCH_LENGTH != r.remaining() {
             return None;
         }
         let items = read_item_lines(&mut r, count)?;
@@ -217,7 +218,7 @@ impl PrivateStoreItemList {
         if count < 1 {
             return None;
         }
-        let mut items = Vec::with_capacity(count.min(500) as usize);
+        let mut items = Vec::with_capacity(count.min(500).to_usize());
         for _ in 0..count {
             let line = WantedLine::read(&mut r)?;
             let _option1 = r.read_i32()?;
@@ -256,10 +257,10 @@ impl PrivateStoreItemList {
             store_player,
             items: None,
         });
-        if count <= 0 || count as usize > r.remaining() / MIN_LINE_LENGTH {
+        if count <= 0 || count.to_usize() > r.remaining() / MIN_LINE_LENGTH {
             return refused;
         }
-        let mut items = Vec::with_capacity(count as usize);
+        let mut items = Vec::with_capacity(count.to_usize());
         for _ in 0..count {
             let object_id = r.read_i32()?;
             let line = WantedLine::read(&mut r)?;

@@ -30,6 +30,7 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::CL_DISMISS;
@@ -798,7 +799,7 @@ pub(crate) fn handle_recover_clan(world: &mut World, client_id: u32, player_oid:
 /// bypass and re-armed at boot for persisted stamps (`ClanTable`'s constructor
 /// schedules past-due dissolutions to fire immediately).
 pub(crate) fn schedule_clan_dissolve(world: &mut World, clan_id: i32, due: i64) {
-    let delay_ticks = ((due - now_millis()).max(0) / MS_PER_TICK) as u64;
+    let delay_ticks = ((due - now_millis()) / MS_PER_TICK).to_u64();
     world.scheduler.schedule(
         world.tick + delay_ticks,
         crate::game_loop::scheduler::ScheduledTask::ClanDissolve { clan_id },

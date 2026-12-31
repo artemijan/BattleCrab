@@ -121,7 +121,9 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    if world.petitions.pending_count() >= world.cfg.character.max_petitions_pending as usize {
+    // Java asks for `pending == limit`, so a negative limit is never reached.
+    let limit = usize::try_from(world.cfg.character.max_petitions_pending);
+    if limit.is_ok_and(|limit| world.petitions.pending_count() >= limit) {
         send_sm(
             world,
             sender,

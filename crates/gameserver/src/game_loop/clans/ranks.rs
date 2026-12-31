@@ -756,7 +756,7 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
 
     // "Noblesse can bestow a title to themselves".
     if is_noble && target.eq_ignore_ascii_case(&own_name) {
-        set_title_and_broadcast(world, player, title);
+        set_title_and_broadcast(world, player, &title);
         return;
     }
 
@@ -796,14 +796,14 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THAT_PLAYER_IS_NOT_ONLINE);
         return;
     }
-    set_title_and_broadcast(world, member_id, title);
+    set_title_and_broadcast(world, member_id, &title);
 }
 
 /// `member.setTitle(t)` + `broadcastTitleInfo()` — a `UserInfo` to the wearer
 /// and a `NicknameChanged` to everyone who can see them.
-fn set_title_and_broadcast(world: &mut World, oid: i32, title: String) {
+fn set_title_and_broadcast(world: &mut World, oid: i32, title: &str) {
     // `setTitle`: over 21 characters keeps the first 20.
-    let title = data::model::player_title(&title);
+    let title = data::model::player_title(title);
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
         p.title.clone_from(&title);
     }

@@ -54,7 +54,7 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
         w.write_i32(1);
         w.write_i32(STACK);
         w.write_i64(200);
-        on_packet(world, 2, w.into_bytes());
+        on_packet(world, 2, &w.into_bytes());
         (
             has_sm(&drain(&mut member_rx), LEADER_ONLY),
             world.clans[&CLAN].warehouse.0.count_of(57),

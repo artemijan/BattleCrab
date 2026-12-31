@@ -150,7 +150,7 @@ fn convert(
                 inventory::add_inventory_item_tracked(world, oid, item, count * tries)
         {
             let changes = added_changes(world, oid, &added);
-            send_inventory_update(world, oid, changes);
+            send_inventory_update(world, oid, &changes);
             crate::game_loop::quests::notify_item_create(world, client_id, oid, item);
         }
     }
@@ -311,7 +311,7 @@ fn mix(
             world, oid, item_oid, count,
         ));
     }
-    send_inventory_update(world, oid, changes);
+    send_inventory_update(world, oid, &changes);
 
     let mut shares = Vec::new();
     if elcyum > 0 && world.roll(100) < 50 {

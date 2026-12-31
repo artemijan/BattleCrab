@@ -25,6 +25,10 @@ const DEFAULT_COLOR: i32 = 0xFF_FFFF;
 
 /// Port of `model/AccessLevel`. One GM (or user/banned) tier.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the yes/no attributes of an access level in the XML"
+)]
 pub struct AccessLevel {
     pub level: i32,
     pub name: String,

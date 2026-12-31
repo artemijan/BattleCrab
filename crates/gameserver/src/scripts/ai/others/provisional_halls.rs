@@ -8,6 +8,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 
 const KERRY: i32 = 33359;
 const MAID: i32 = 33360;
@@ -68,15 +69,7 @@ fn leased_at(world: &World, hall: i32) -> i64 {
 
 fn arm_reset(world: &mut World, hall: i32, delay_ms: i64) {
     let event = format!("{HALL_RESET_VAR}{hall}");
-    crate::game_loop::quests::timers::add(
-        world,
-        SCRIPT,
-        &event,
-        delay_ms.max(0) as u64,
-        0,
-        0,
-        false,
-    );
+    crate::game_loop::quests::timers::add(world, SCRIPT, &event, delay_ms.to_u64(), 0, 0, false);
 }
 
 /// The constructor's half: every lease still running gets its expiry back
@@ -136,8 +129,8 @@ impl ProvisionalHalls {
             return None;
         };
         ctx.take_items(ADENA, HALL_PRICE);
-        global_vars::set(ctx.world, &format!("{HALL_OWNER_VAR}{hall}"), clan_id);
-        global_vars::set(ctx.world, &format!("{HALL_TIME_VAR}{hall}"), start);
+        global_vars::set(ctx.world, &format!("{HALL_OWNER_VAR}{hall}"), &clan_id);
+        global_vars::set(ctx.world, &format!("{HALL_TIME_VAR}{hall}"), &start);
         if ctx.world.clan_halls.contains_key(&hall) {
             crate::game_loop::clans::hall_auction::set_hall_owner(ctx.world, hall, clan_id);
         }

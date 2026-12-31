@@ -62,10 +62,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
     loop {
         tokio::select! {
             frame = frames.next(&mut read, MAX_PAYLOAD) => {
-                let mut payload = match frame {
-                    Ok(Some(payload)) => payload,
-                    _ => break,
-                };
+                let Ok(Some(mut payload)) = frame else { break };
                 if !packets::gs_decrypt(&crypt, &mut payload) {
                     warn!("Incorrect packet checksum, closing connection (LS)");
                     break;
@@ -77,7 +74,8 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                     // BlowFishKey
                     (GameServerState::Connected, 0x00) => {
                         let Some(size) = r.read_i32() else { break };
-                        let Some(block) = r.read_bytes(size as usize) else { break };
+                        let Ok(size) = usize::try_from(size) else { break };
+                        let Some(block) = r.read_bytes(size) else { break };
                         let decrypted = keypair.decrypt_raw(block);
                         let first = decrypted.iter().position(|&b| b != 0).unwrap_or(decrypted.len());
                         let Some(session_crypt) = NewCrypt::try_new(&decrypted[first..]) else {
@@ -286,7 +284,10 @@ async fn handle_game_server_auth(
     let desired_id = i32::from(r.read_u8().ok_or(login_server_fail::NOT_AUTHED)?);
     let accept_alternative = r.read_u8().ok_or(login_server_fail::NOT_AUTHED)? != 0;
     let _host_reserved = r.read_u8().ok_or(login_server_fail::NOT_AUTHED)?;
-    let port = r.read_i16().ok_or(login_server_fail::NOT_AUTHED)? as u16;
+    let port = r
+        .read_i16()
+        .ok_or(login_server_fail::NOT_AUTHED)?
+        .cast_unsigned();
     let max_players = r.read_i32().ok_or(login_server_fail::NOT_AUTHED)?;
     let hex_size = r.read_i32().ok_or(login_server_fail::NOT_AUTHED)?;
     let hex_size = line_count(r, hex_size, 1)

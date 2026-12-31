@@ -67,6 +67,22 @@ pub(crate) fn dummy_char(object_id: i32, name: &str) -> CharData {
     CharData::for_test(object_id, name, "bob", (1, 2, 3))
 }
 
+/// The database's answer with bob's one character puts client 1 in the lobby and
+/// shows the character list.
+pub(crate) fn assert_list_opens_lobby(
+    world: &mut World,
+    out_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    listed: CharData,
+) {
+    on_characters_loaded(world, 1, "bob", vec![listed], true);
+    assert!(matches!(
+        world.clients.get(&1),
+        Some(ClientSession::InLobby(_))
+    ));
+    let list = out_rx.try_recv().unwrap();
+    assert_eq!(list[0], server_packets::opcodes::CHARACTER_SELECTION_INFO);
+}
+
 pub(crate) fn character_create_body(name: &str, class_id: i32) -> Vec<u8> {
     // readImpl: name, race, isFemale, classId, 6 stat ints, hairStyle, hairColor, face.
     let mut w = PacketWriter::new();

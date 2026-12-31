@@ -744,7 +744,7 @@ fn pay_for_ride(world: &mut World, boat_oid: i32, fare: boat::Fare) {
             );
             oust_rider(world, player, boat_oid, fare);
         } else {
-            send_inventory_update(world, player, changes);
+            send_inventory_update(world, player, &changes);
         }
     }
 }
@@ -799,7 +799,7 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
     };
     // Travel time: distance / speed (units per second → ms).
     let dist = distance_2d_xy(target.x, target.y, cur.x, cur.y);
-    let travel_ms = (dist / f64::from(target.move_speed.max(1)) * 1000.0).max(100.0) as u64;
+    let travel_ms = (dist / f64::from(target.move_speed.max(1)) * 1000.0).max(100.0) as i64;
     let travel_ticks = ms_to_ticks(travel_ms);
     let tick = world.tick;
     let mut leg = 0;

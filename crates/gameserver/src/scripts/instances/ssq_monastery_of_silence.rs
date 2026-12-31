@@ -163,10 +163,10 @@ impl QuestScript for SsqMonasteryOfSilence {
         ctx.npc_start_follow(elcadia, player);
         if ctx.has_attack_stance() {
             ctx.npc_say(FIGHT_LINE);
-            let buff = ctx.roll(BUFFS.len() as i32) as usize;
+            let buff = ctx.world.roll_index(BUFFS.len());
             ctx.npc_trigger_cast_on_player(BUFFS[buff], 1);
         } else if !ctx.has_other_quest_state(q10295::QUEST_NAME) {
-            let line = ctx.roll(BOOK_LINES.len() as i32) as usize;
+            let line = ctx.world.roll_index(BOOK_LINES.len());
             ctx.npc_say(BOOK_LINES[line]);
         } else if ctx.other_quest_cond(q10295::QUEST_NAME) < 2
             && !ctx.other_quest_completed(q10295::QUEST_NAME)

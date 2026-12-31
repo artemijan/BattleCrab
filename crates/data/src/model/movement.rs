@@ -10,6 +10,8 @@
 //! sweep that advances every mover is
 //! `game_loop::space::movement::tick`.
 
+use commons::unsigned::ToUnsigned;
+
 /// The geodata route attached to a pathfound move — Java `MoveData.geoPath` +
 /// `onGeodataPathIndex`/`geoPathAccurateTx`/`geoPathAccurateTy`/`geoPathGtx`/
 /// `geoPathGty` flattened into one struct (present ⇔ the Java index != -1).
@@ -104,9 +106,9 @@ pub enum Position {
 pub fn get_position(from_x: i32, from_y: i32, to_x: i32, to_y: i32, to_heading: i32) -> Position {
     let heading_to = calculate_heading(f64::from(to_x - from_x), f64::from(to_y - from_y));
     let diff = (to_heading - heading_to).abs();
-    if (0x2000..=0x6000).contains(&diff) || u64::from((diff - 0xA000) as u32) <= 0x4000 {
+    if (0x2000..=0x6000).contains(&diff) || u64::from((diff - 0xA000).cast_unsigned()) <= 0x4000 {
         Position::Side
-    } else if u64::from((diff - 0x2000) as u32) <= 0xC000 {
+    } else if u64::from((diff - 0x2000).cast_unsigned()) <= 0xC000 {
         Position::Front
     } else {
         Position::Back
@@ -155,7 +157,7 @@ pub fn advance_route(
     let dx = f64::from(dest_x - pos.x);
     let dy = f64::from(dest_y - pos.y);
     let distance = (dx * dx + dy * dy).sqrt();
-    m.total_ticks = (10.0 * distance / speed) as u64;
+    m.total_ticks = ((10.0 * distance / speed) as i64).to_u64();
     m.speed = speed;
     if distance != 0.0 {
         pos.heading = calculate_heading(dx, dy);

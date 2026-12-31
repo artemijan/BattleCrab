@@ -103,7 +103,7 @@ fn a_confirmed_trade_takes_no_more_items() {
     assert!(out.iter().any(|p| p == &[opcodes::TRADE_PRESS_OTHER_OK]));
 
     let crystal = item_oid(&world, B, 1459);
-    on_packet(&mut world, 2, add(crystal, 1));
+    on_packet(&mut world, 2, &add(crystal, 1));
     assert!(has_sm(
         &drain(&mut b),
         sm_ids::YOU_MAY_NO_LONGER_ADJUST_ITEMS_IN_THE_TRADE_BECAUSE_THE_TRADE_HAS_BEEN_CONFIRMED
@@ -129,8 +129,8 @@ fn a_full_bag_fails_the_exchange_for_both() {
     let (mut world, [mut a, mut b, _c]) = traders();
     open_trade(&mut world);
     let (a_crystal, b_crystal) = (item_oid(&world, A, 1458), item_oid(&world, B, 1459));
-    on_packet(&mut world, 1, add(a_crystal, 4));
-    on_packet(&mut world, 2, add(b_crystal, 3));
+    on_packet(&mut world, 1, &add(a_crystal, 4));
+    on_packet(&mut world, 2, &add(b_crystal, 3));
     world.cfg.character.inventory_max_no_dwarf = 0;
     for out in both_confirm(&mut world, &mut a, &mut b) {
         assert!(has_sm(&out, sm_ids::YOUR_INVENTORY_IS_FULL));
@@ -154,7 +154,7 @@ fn a_successful_exchange_says_so_to_both() {
     let (mut world, [mut a, mut b, _c]) = traders();
     open_trade(&mut world);
     let crystal = item_oid(&world, A, 1458);
-    on_packet(&mut world, 1, add(crystal, 4));
+    on_packet(&mut world, 1, &add(crystal, 4));
     for out in both_confirm(&mut world, &mut a, &mut b) {
         assert!(has_sm(&out, sm_ids::YOUR_TRADE_WAS_SUCCESSFUL));
         assert!(trade_done_sent(&out, true));
@@ -213,8 +213,8 @@ fn a_second_trade_does_not_replace_the_open_one() {
     let (mut world, _rx) = traders();
     open_trade(&mut world);
     let (a_crystal, b_crystal) = (item_oid(&world, A, 1458), item_oid(&world, B, 1459));
-    on_packet(&mut world, 1, add(a_crystal, 4));
-    on_packet(&mut world, 2, add(b_crystal, 3));
+    on_packet(&mut world, 1, &add(a_crystal, 4));
+    on_packet(&mut world, 2, &add(b_crystal, 3));
     // Even a real trade request that slipped past `TradeRequest`'s checks.
     requests::on_transaction_request(&mut world, C, B, TransactionKind::Trade);
 
@@ -254,7 +254,7 @@ fn a_partner_who_trades_with_somebody_else_gets_nothing() {
     let (mut world, _rx) = traders();
     open_trade(&mut world);
     let crystal = item_oid(&world, A, 1458);
-    on_packet(&mut world, 1, add(crystal, 4));
+    on_packet(&mut world, 1, &add(crystal, 4));
     for (oid, partner) in [(B, C), (C, B)] {
         world.objects.add_components(
             &oid,

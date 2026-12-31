@@ -155,7 +155,7 @@ impl Board {
 fn deal_board(ctx: &mut QuestCtx) {
     let mut numbers: Vec<i32> = (1..=9).collect();
     for i in (1..numbers.len()).rev() {
-        let j = ctx.roll(i as i32 + 1) as usize;
+        let j = ctx.world.roll_index(i + 1);
         numbers.swap(i, j);
     }
     let numbers: Vec<String> = numbers.iter().map(i32::to_string).collect();
@@ -208,7 +208,7 @@ fn before_reward(ctx: &mut QuestCtx, mut board: Board, num: i32) -> String {
 }
 
 fn reward(ctx: &mut QuestCtx, count: i64) {
-    let item = REWARDS[ctx.roll(REWARDS.len() as i32) as usize];
+    let item = *ctx.pick(&REWARDS);
     ctx.give_items(item, count);
 }
 
@@ -328,7 +328,7 @@ impl QuestScript for Q00386StolenDignity {
         if candidates.is_empty() {
             return;
         }
-        let pick = candidates[ctx.roll(candidates.len() as i32) as usize];
+        let pick = *ctx.pick(&candidates);
         ctx.retarget(pick);
         if ctx.roll(1000) < chance {
             ctx.give_item_randomly(Q_STOLEN_INF_ORE, 1, 0, 1.0, true);

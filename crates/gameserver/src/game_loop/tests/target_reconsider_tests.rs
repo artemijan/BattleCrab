@@ -123,6 +123,9 @@ fn cast_target(world: &World) -> Option<i32> {
 /// player fighting it. Here that player is the worst off in every row.
 #[test]
 fn a_healer_heals_the_worst_off_of_its_faction() {
+    const ORC: &[&str] = &["ORC"];
+    const NO_CLAN: &[&str] = &[];
+
     /// A clan member of the healer's, or a LIZARDMAN.
     struct Mate {
         npc_id: i32,
@@ -130,8 +133,6 @@ fn a_healer_heals_the_worst_off_of_its_faction() {
         hp: f64,
     }
     let mate = |npc_id, x, hp| Mate { npc_id, x, hp };
-    const ORC: &[&str] = &["ORC"];
-    const NO_CLAN: &[&str] = &[];
     // Out of 1000 HP: at 5 % the heal chance is 142 %, certain.
     for (what, clans, healer_hp, mates, want) in [
         (

@@ -503,9 +503,12 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     world.sieges.insert(1, siege);
 
     // The defender is offered the castle even though their clan owns none.
-    let d = die_options(&world, DEF);
-    assert!(d.to_castle, "a registered defender restarts at the castle");
-    assert!(!d.to_outpost);
+    let defender = die_options(&world, DEF);
+    assert!(
+        defender.to_castle,
+        "a registered defender restarts at the castle"
+    );
+    assert!(!defender.to_outpost);
 
     // The attacker gets the HQ button **only while a flag stands** — Java reads
     // `!siegeClan.getFlag().isEmpty()`, so a razed base camp removes it rather
@@ -515,9 +518,15 @@ fn the_death_window_offers_the_siege_restart_buttons() {
         "no base camp, no button"
     );
     world.sieges.get_mut(&1).unwrap().flags.push((700, 90_001));
-    let a = die_options(&world, ATK);
-    assert!(a.to_outpost, "with a flag planted, the HQ button appears");
-    assert!(!a.to_castle, "and an attacker is not offered the castle");
+    let attacker = die_options(&world, ATK);
+    assert!(
+        attacker.to_outpost,
+        "with a flag planted, the HQ button appears"
+    );
+    assert!(
+        !attacker.to_castle,
+        "and an attacker is not offered the castle"
+    );
 }
 
 /// The non-siege flags: `to_village` also while a resurrection is proposed
@@ -818,6 +827,13 @@ fn the_headquarters_cast_is_refused_up_front() {
     const MEMBER: i32 = 8821;
     const CLAN: i32 = 700;
 
+    enum Verdict {
+        Ok,
+        Generic,
+        NotHere,
+        Other,
+    }
+
     let (mut world, _tx, _db, _l) = test_world();
     start_siege_with_hq_ground(&mut world, CLAN);
     let _l_rx = ingame_player(&mut world, 1, LEADER, 0, 0, 0);
@@ -833,12 +849,6 @@ fn the_headquarters_cast_is_refused_up_front() {
         conditions: vec![SkillCondition::BuildCamp],
         ..Default::default()
     };
-    enum Verdict {
-        Ok,
-        Generic,
-        NotHere,
-        Other,
-    }
     let verdict = |world: &World, caster: i32| match check_cast(world, caster, &skill, caster) {
         Ok(()) => Verdict::Ok,
         Err(r) => match r.0 {

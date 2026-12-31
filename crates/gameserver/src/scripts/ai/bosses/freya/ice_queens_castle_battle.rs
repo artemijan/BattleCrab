@@ -24,6 +24,7 @@
 use crate::game_loop::npc::ai;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10286_reunion_with_sirra as q10286;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;
 use data::model::npc::Npc;
@@ -195,7 +196,7 @@ fn is_hard(ctx: &QuestCtx, world: i32) -> bool {
 
 /// `getRandom(min, max) * 1000`.
 fn seconds(ctx: &QuestCtx, min: i32, max: i32) -> u64 {
-    (min + ctx.roll(max - min + 1)) as u64 * 1000
+    (min + ctx.roll(max - min + 1)).to_u64() * 1000
 }
 
 /// `manageMovie`: `playMovie(getVisibleObjectsInRange(controller, Player,
@@ -242,7 +243,7 @@ fn attack_random(ctx: &mut QuestCtx, world: i32, mob: i32) {
         ctx.add_timer("FIND_TARGET", 10_000, mob, 0);
         return;
     }
-    let target = players[ctx.roll(players.len() as i32) as usize];
+    let target = *ctx.pick(&players);
     attack(ctx, mob, target);
 }
 
@@ -454,6 +455,10 @@ fn freya_fights(ctx: &mut QuestCtx, elemental_chance: i32, reflects: bool) {
 }
 
 /// Glakias' answer to a hit, five seconds after he has appeared.
+#[expect(
+    clippy::same_functions_in_if_condition,
+    reason = "every `ctx.roll` is a new roll"
+)]
 fn glakias_fights(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     if ctx.npc_hp_ratio() < 0.02 {
@@ -887,12 +892,12 @@ impl QuestScript for IceQueensCastleBattle {
                     world,
                     THE_SPACE_FEELS_LIKE_ITS_GRADUALLY_STARTING_TO_SHAKE,
                 );
-                let line = [
+                let line = *ctx.pick(&[
                     ARCHER_GIVE_YOUR_BREATH_FOR_THE_INTRUDER,
                     MY_KNIGHTS_SHOW_YOUR_LOYALTY,
                     I_CAN_TAKE_IT_NO_LONGER,
                     ARCHER_HEED_MY_CALL,
-                ][ctx.roll(4) as usize];
+                ]);
                 ctx.npc_say_typed(npc, SHOUT, line);
                 let (Some(at), Some(hated)) = (ctx.npc_location(npc), ctx.npc_most_hated(npc))
                 else {

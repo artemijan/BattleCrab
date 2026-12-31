@@ -559,7 +559,7 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
     }
 
     changes.extend(inventory::modified_changes(world, player, &[target_oid]));
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
     remove_request(world, player);
     send_to_client(
         world,
@@ -624,7 +624,7 @@ fn end_modification(world: &mut World, player: i32, oid: i32) {
         player,
         &[data::enums::UserInfoType::Appearance],
     );
-    inventory::send_inventory_update(world, player, vec![ItemChange::Modified(it)]);
+    inventory::send_inventory_update(world, player, &[ItemChange::Modified(it)]);
     send_restored(world, player, it.item_id, it.enchant_level);
 }
 

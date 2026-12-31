@@ -97,8 +97,7 @@ impl QuestScript for Q10553WhatMattersMoreThanAbility {
             (STIG, _) if ctx.is_created() => "stig_q10553_01.htm",
             (STIG, _) if ctx.is_started() => "stig_q10553_05.htm",
             (MCCOY, 1) if ctx.is_started() => "mccoy_q10553_01.htm",
-            (MCCOY, 2) if ctx.is_started() => "mccoy_q10553_04.htm",
-            (MCCOY, 3) if ctx.is_started() => "mccoy_q10553_04.htm",
+            (MCCOY, 2 | 3) if ctx.is_started() => "mccoy_q10553_04.htm",
             (MCCOY, 4) if ctx.is_started() => {
                 ctx.exit_quest(false, true);
                 ctx.send_screen_message_npc_string(TALK_TO_HATCHLING_MANAGER_MCCOY_AGAIN, 2, 10000);

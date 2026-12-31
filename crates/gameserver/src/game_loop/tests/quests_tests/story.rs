@@ -363,7 +363,7 @@ const HELP_QUESTS: [HelpQuest; 3] = [
 /// Drive one "Help the …" quest end to end: level gate, weapon hand-in, 30
 /// kill-drops assembling the artifact, the second NPC reading it, and the Pet
 /// Ticket reward.
-fn run_help_quest(p: HelpQuest) {
+fn run_help_quest(p: &HelpQuest) {
     let (mut world, _db, _l) = quest_test_world();
     add_quest_items(
         &mut world,
@@ -486,7 +486,7 @@ fn run_help_quest(p: HelpQuest) {
 
 #[test]
 fn the_help_quests_end_with_a_pet_ticket() {
-    HELP_QUESTS.into_iter().for_each(run_help_quest);
+    HELP_QUESTS.iter().for_each(run_help_quest);
 }
 
 // ---------------------------------------------------------------------------

@@ -105,7 +105,7 @@ pub(crate) fn summon(
                 Doppelganger {
                     owner: caster,
                     target: Some(target),
-                    expires_tick: world.tick + ms_to_ticks(despawn_ms.max(0) as u64),
+                    expires_tick: world.tick + ms_to_ticks(despawn_ms),
                     hunting: None,
                 },
                 SummonerRef(caster),

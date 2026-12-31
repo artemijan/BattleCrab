@@ -10,6 +10,7 @@ use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 pub(super) fn save_after_action(world: &World, castle_id: i32) {
     if world.cfg.general.alt_manor_save_all_actions {
         store_manor(world, castle_id);
@@ -46,7 +47,7 @@ pub(crate) fn arm_autosave(world: &mut World) {
     if world.cfg.general.alt_manor_save_all_actions {
         return;
     }
-    let hours = world.cfg.general.alt_manor_save_period_rate.max(1) as u64;
+    let hours = world.cfg.general.alt_manor_save_period_rate.max(1).to_u64();
     let delay = hours * 3600 * TICKS_PER_SECOND;
     world
         .scheduler

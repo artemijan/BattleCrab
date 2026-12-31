@@ -21,7 +21,7 @@ macro_rules! impl_millis {
     (signed: $($t:ty),*) => { $(
         impl Millis for $t {
             fn to_millis(self) -> u64 {
-                self.max(0) as u64
+                u64::try_from(self).unwrap_or(0)
             }
         }
     )* };

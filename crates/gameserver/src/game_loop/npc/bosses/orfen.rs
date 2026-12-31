@@ -171,7 +171,7 @@ pub(crate) fn handle_check(world: &mut World, orfen_oid: i32) {
         .is_some_and(|v| v.cur_hp > f64::from(v.max_hp) * RETURN_HP_FRACTION);
     let in_zone = super::common::in_boss_zone(world, ZONE, orfen_oid);
     if (teleported && healed) || (!in_zone && !teleported) {
-        let index = world.roll(3) as usize + 1;
+        let index = world.roll_index(3) + 1;
         set_spawn_point(world, orfen_oid, index);
         if let Some(s) = world.objects.get_component_mut::<OrfenState>(&orfen_oid) {
             s.teleported = false;
@@ -271,7 +271,7 @@ pub(crate) fn on_skill_seen(
     if !distance_2d(world, orfen_oid, pulled).is_some_and(|d| d <= DRAG_MAX) {
         return;
     }
-    let line = MESSAGES[world.roll(4) as usize];
+    let line = *world.pick(&MESSAGES);
     if !is_summon {
         pull_and_paralyse(world, orfen_oid, caster_oid, line);
         return;
@@ -388,7 +388,7 @@ fn try_drag(world: &mut World, orfen_oid: i32, attacker_oid: i32) {
     if world.roll(DRAG_CHANCE) != 0 {
         return;
     }
-    let line = MESSAGES[world.roll(3) as usize];
+    let line = MESSAGES[world.roll_index(3)];
     pull_and_paralyse(world, orfen_oid, player, line);
 }
 

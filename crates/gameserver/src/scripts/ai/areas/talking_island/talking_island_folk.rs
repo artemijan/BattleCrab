@@ -12,6 +12,7 @@
 //! and put it away, every 83 minutes. The guards of the Ruins of Ye Sagira
 //! were set on a monster by a blow of its own that they are proof against.
 
+use commons::unsigned::ToUnsigned;
 use std::sync::LazyLock;
 
 use crate::game_loop::combat::{combatant, has_attack_stance};
@@ -24,6 +25,10 @@ use network::server_packets::npc_say_typed;
 
 const NPC_GENERAL: i32 = 22;
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "a table row: each one is a trait of its own"
+)]
 struct Folk {
     npc: i32,
     lines: &'static [i32],
@@ -399,9 +404,9 @@ const THEORN: i32 = 33897;
 /// others' by the table.
 fn say_wait(ctx: &mut QuestCtx, folk: &Folk) -> u64 {
     if folk.npc == THEORN {
-        return (60 + ctx.roll(10)) as u64 * 3000;
+        return (60 + ctx.roll(10)).to_u64() * 3000;
     }
-    (folk.every.0 + ctx.roll(folk.every.1.max(1))) as u64 * 1000
+    (folk.every.0 + ctx.roll(folk.every.1.max(1))).to_u64() * 1000
 }
 
 const BOY: i32 = 33224;
@@ -557,7 +562,7 @@ impl QuestScript for TalkingIslandFolk {
             }
             if folk.strolls {
                 let wait = 10 + ctx.roll(5);
-                ctx.add_timer("STROLL", wait as u64 * 1000, npc, 0);
+                ctx.add_timer("STROLL", wait.to_u64() * 1000, npc, 0);
             }
             if folk.still {
                 ctx.npc_no_random_animation(npc);
@@ -582,11 +587,11 @@ impl QuestScript for TalkingIslandFolk {
                 ctx.npc_set_running(npc);
                 ctx.add_timer("RUN_ABOUT", 100, npc, 0);
                 let wait = 15 + ctx.roll(5);
-                ctx.add_timer("PARASOL", wait as u64 * 1000, npc, 0);
+                ctx.add_timer("PARASOL", wait.to_u64() * 1000, npc, 0);
             }
             RINNE => {
                 let wait = 5 + ctx.roll(5);
-                ctx.add_timer("PARASOL", wait as u64 * 1000, npc, 0);
+                ctx.add_timer("PARASOL", wait.to_u64() * 1000, npc, 0);
             }
             HANDERMONKEY => {
                 ctx.npc_set_running(npc);
@@ -636,7 +641,7 @@ impl QuestScript for TalkingIslandFolk {
                 if folk.gesture != 0 {
                     ctx.npc_social_action(npc, folk.gesture);
                 }
-                if let Some(&line) = folk.lines.get(roll as usize) {
+                if let Some(&line) = folk.lines.get(roll.to_usize()) {
                     if folk.near {
                         say_nearby(ctx, line);
                     } else if folk.known {
@@ -654,7 +659,7 @@ impl QuestScript for TalkingIslandFolk {
                     stroll(ctx, 0, 500);
                 }
                 let wait = 10 + ctx.roll(5);
-                ctx.add_timer("STROLL", wait as u64 * 1000, npc, 0);
+                ctx.add_timer("STROLL", wait.to_u64() * 1000, npc, 0);
             }
             "RUN_ABOUT" => stroll(ctx, 200, 600),
             "PARASOL" => {
@@ -667,7 +672,7 @@ impl QuestScript for TalkingIslandFolk {
                 ctx.npc_set_rhand(npc, if out { 0 } else { parasol });
                 ctx.set_npc_var_int(PARASOL_OUT, i32::from(!out));
                 let wait = base + ctx.roll(5);
-                ctx.add_timer("PARASOL", wait as u64 * 1000, npc, 0);
+                ctx.add_timer("PARASOL", wait.to_u64() * 1000, npc, 0);
             }
             "COMPANION" => {
                 let Some(&(_, companion, _, _, above)) = COUPLES.iter().find(|c| c.0 == id) else {
@@ -694,10 +699,10 @@ impl QuestScript for TalkingIslandFolk {
                 }
             }
             "DRILL" => {
-                let action = [9, 10, 11, 1][ctx.roll(4) as usize];
+                let action = *ctx.pick(&[9, 10, 11, 1]);
                 ctx.npc_social_action(npc, action);
                 for guard in ctx.npcs_near(DRILL_GUARD, 500) {
-                    let late = 500 + ctx.roll(1001) as u64;
+                    let late = 500 + ctx.roll(1001).to_u64();
                     ctx.add_timer(&format!("GESTURE {action}"), late, guard, 0);
                 }
             }
@@ -715,7 +720,7 @@ impl QuestScript for TalkingIslandFolk {
                 if !has_attack_stance(ctx.world, npc) {
                     let monsters = ctx.visible_monsters(npc, 1000);
                     if !monsters.is_empty() {
-                        let one = monsters[ctx.roll(monsters.len() as i32) as usize];
+                        let one = *ctx.pick(&monsters);
                         if !is_dead(ctx.world, one) && !has_attack_stance(ctx.world, one) {
                             ctx.npc_attack_desire(npc, one);
                         }

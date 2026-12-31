@@ -29,6 +29,8 @@ fn named_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
 /// the pairing rather than a fixed hour.
 #[test]
 fn time_reports_the_game_clock() {
+    const IG_DAY_MS: i64 = 14_400_000;
+
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
@@ -45,7 +47,6 @@ fn time_reports_the_game_clock() {
 
     // The day/night split and the clock math, on fixed instants: an in-game day
     // is 4 real hours from the epoch, and night is in-game 00:00–06:00.
-    const IG_DAY_MS: i64 = 14_400_000;
     let (day_id, hour, minute) = user_commands::time_message(IG_DAY_MS / 2 + 610_000);
     assert_eq!(day_id, server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2);
     assert_eq!((hour.as_str(), minute.as_str()), ("13", "01"));

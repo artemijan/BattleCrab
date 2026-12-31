@@ -21,6 +21,7 @@
 //! re-deriving it, while prose keeps the unread count honest. Prefer prose.)
 
 use commons::config::PropertiesParser;
+use commons::unsigned::ToUnsigned;
 
 /// `GlobalChat` / `TradeChat` — Java compares the raw string case-insensitively
 /// at every use, so an unrecognised value simply matches no branch and the
@@ -68,6 +69,10 @@ pub const ID_MANAGER_CONFIG_FILE: &str = "config/IdManager.ini";
 /// The GM login-state settings applied in `EnterWorld.runImpl` plus the hero
 /// aura toggle read by CharInfo/UserInfo (`Config.GM_*`).
 #[derive(Debug, Clone, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of General.ini"
+)]
 pub struct GeneralConfig {
     /// `GMHeroAura`: give GMs the Hero glow on login (CharInfo/UserInfo hero
     /// byte = `isHero() || (isGM() && GMHeroAura)`).
@@ -713,8 +718,8 @@ impl GeneralConfig {
             gm_give_special_skills: p.get_bool("GMGiveSpecialSkills", d.gm_give_special_skills),
             gm_give_special_aura_skills: p
                 .get_bool("GMGiveSpecialAuraSkills", d.gm_give_special_aura_skills),
-            autodestroy_item_after: p.get_int("AutoDestroyDroppedItemAfter", 0).max(0) as u64,
-            herb_auto_destroy_time: p.get_int("AutoDestroyHerbTime", 60).max(0) as u64,
+            autodestroy_item_after: p.get_int("AutoDestroyDroppedItemAfter", 0).to_u64(),
+            herb_auto_destroy_time: p.get_int("AutoDestroyHerbTime", 60).to_u64(),
             destroy_dropped_player_item: p
                 .get_bool("DestroyPlayerDroppedItem", d.destroy_dropped_player_item),
             destroy_equipable_player_item: p
@@ -797,7 +802,7 @@ impl GeneralConfig {
             bookmark_consume_item_id: p.get_int("BookmarkConsumeItemId", -1),
             enable_block_checker_event: p.get_bool("EnableBlockCheckerEvent", false),
             min_block_checker_team_members: p.get_int("BlockCheckerMinTeamMembers", 2).clamp(1, 6)
-                as usize,
+                .to_usize(),
             hbce_fair_play: p.get_bool("HBCEFairPlay", false),
             database_clean_up: true,
             first_object_id: 268_435_456,

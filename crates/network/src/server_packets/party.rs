@@ -56,7 +56,7 @@ fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
         w.write_i32(s.max_hp);
         w.write_i32(s.mp);
         w.write_i32(s.max_mp);
-        w.write_u8(s.level as u8);
+        w.write_u8(s.level.cast_unsigned() as u8);
     }
 }
 
@@ -86,7 +86,7 @@ fn write_party_member(w: &mut PacketWriter, m: &PartyMemberView) {
     w.write_i32(m.mp);
     w.write_i32(m.max_mp);
     w.write_i32(m.vitality);
-    w.write_u8(m.level as u8);
+    w.write_u8(m.level.cast_unsigned() as u8);
     w.write_i16(m.class_id as i16);
 }
 
@@ -100,7 +100,7 @@ pub fn party_small_window_all(
 ) -> Vec<u8> {
     let mut w = opcodes::PARTY_SMALL_WINDOW_ALL.writer();
     w.write_i32(leader_object_id);
-    w.write_u8(loot_rule_id as u8);
+    w.write_u8(loot_rule_id.cast_unsigned() as u8);
     w.write_u8(others.len() as u8);
     for m in others {
         write_party_member(&mut w, m);
@@ -180,7 +180,7 @@ pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
         }
     }
     if flags & f::LEVEL != 0 {
-        w.write_u8(m.level as u8);
+        w.write_u8(m.level.cast_unsigned() as u8);
     }
     if flags & f::CLASS_ID != 0 {
         w.write_i16(m.class_id as i16);

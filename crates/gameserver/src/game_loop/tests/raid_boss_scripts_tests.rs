@@ -139,9 +139,9 @@ fn energy_seeds_an_expired_open_seed_starts_closed() {
     use crate::game_loop::upkeep::global_vars;
     use crate::scripts::ai::others::energy_seeds;
     let (mut world, _rx) = crate::game_loop::testutils::story::ti_world(95);
-    global_vars::set(&mut world, "SoDState", 2);
-    global_vars::set(&mut world, "SoDLSCDate", 0);
-    global_vars::set(&mut world, energy_seeds::TIAT_KILLS_VAR, 10);
+    global_vars::set(&mut world, "SoDState", &2);
+    global_vars::set(&mut world, "SoDLSCDate", &0);
+    global_vars::set(&mut world, energy_seeds::TIAT_KILLS_VAR, &10);
     energy_seeds::start(&mut world);
     assert_eq!(energy_seeds::sod_state(&world), 1);
     commons::assert_empty!(world.npcs_with_id(32602));

@@ -51,6 +51,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer, fmt};
 
 use crate::config::{IniSection, PropertiesParser};
+use crate::unsigned::ToUnsigned;
 
 /// Datapack-relative location of the logging config, alongside every other
 /// `.ini` the servers read.
@@ -60,6 +61,10 @@ pub const LOGGING_CONFIG_FILE: &str = "config/Logging.ini";
 /// file is absent entirely, so a deployment that never ships one still gets
 /// rotation and retention rather than an unbounded file.
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the on/off keys of Logging.ini"
+)]
 pub struct LoggingConfig {
     /// `EnvFilter` directives for the file layer, e.g.
     /// `info,gameserver::game_loop::net=warn`. `RUST_LOG` overrides it.
@@ -116,12 +121,15 @@ impl IniSection for LoggingConfig {
                 .get_string("FileFormat", if d.json { "json" } else { "plain" })
                 .eq_ignore_ascii_case("json"),
             rotation: p.get_string("Rotation", &d.rotation),
-            retention: p.get_int("Retention", d.retention as i32).max(0) as usize,
-            buffered_lines: p.get_int("BufferedLines", d.buffered_lines as i32).max(1) as usize,
+            retention: p.get_int("Retention", d.retention as i32).to_usize(),
+            buffered_lines: p
+                .get_int("BufferedLines", d.buffered_lines as i32)
+                .max(1)
+                .to_usize(),
             error_file_enable: p.get_bool("ErrorFileEnable", d.error_file_enable),
             drop_report_seconds: p
                 .get_int("DropReportSeconds", d.drop_report_seconds as i32)
-                .max(0) as u64,
+                .to_u64(),
         }
     }
 }
@@ -142,9 +150,9 @@ fn is_unsafe_in_a_line(c: char) -> bool {
     match c {
         '\t' => false,
         // Line and paragraph separator, direction overrides.
-        '\u{2028}'..='\u{202E}' => true,
+        '\u{2028}'..='\u{202E}'
         // The other direction marks.
-        '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2066}'..='\u{2069}' => true,
+        | '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2066}'..='\u{2069}' => true,
         _ => c.is_control(),
     }
 }

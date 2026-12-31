@@ -304,6 +304,10 @@ impl QuestCtx<'_> {
     }
 
     /// `onEvent` by the rows of `buttons`, for a player who spoke of the quest.
+    #[expect(
+        clippy::match_same_arms,
+        reason = "one row per kind of button, in the order of `Press`"
+    )]
     pub fn press(&mut self, buttons: &[Button], event: &str) -> Option<String> {
         if !self.has_qs() {
             return None;

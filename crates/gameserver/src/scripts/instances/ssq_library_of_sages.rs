@@ -130,7 +130,7 @@ impl QuestScript for SsqLibraryOfSages {
         let (elcadia, player) = (ctx.npc, ctx.player);
         ctx.npc_set_running(elcadia);
         ctx.npc_start_follow(elcadia, player);
-        let line = ctx.roll(ELCADIA_LINES.len() as i32) as usize;
+        let line = ctx.world.roll_index(ELCADIA_LINES.len());
         ctx.npc_say(ELCADIA_LINES[line]);
         ctx.add_timer(FOLLOW, LINE_MS, elcadia, player);
     }

@@ -35,7 +35,7 @@ use db::{DbCommand, NpcRespawnRow};
 ///   left at 12 % comes back at 12 %.
 /// - **no row** (fresh DB, or a boss newly flagged `dbSave`) → spawn full and
 ///   insert a row, matching Java's `addNewSpawn(..., storeInDb = true)`.
-pub(crate) fn resolve_boot(world: &mut World, rows: Vec<NpcRespawnRow>) {
+pub(crate) fn resolve_boot(world: &mut World, rows: &[NpcRespawnRow]) {
     let pending = std::mem::take(&mut world.pending_boss_spawns);
     let now = commons::util::now_millis();
     let mut spawned = 0usize;

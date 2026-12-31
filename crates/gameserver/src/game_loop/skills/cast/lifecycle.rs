@@ -393,7 +393,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             stop_casting(world, player_object_id);
             return;
         };
-        inventory::send_inventory_update(world, player_object_id, vec![change]);
+        inventory::send_inventory_update(world, player_object_id, &[change]);
     }
 
     // `Skill.forEachTargetAffected` — expand the primary target through the

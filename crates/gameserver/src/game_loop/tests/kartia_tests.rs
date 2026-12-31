@@ -402,6 +402,7 @@ fn party_labyrinth() {
 /// each refusal.
 #[test]
 fn entry_conditions() {
+    use server_packets::sm_ids;
     let (mut world, mut rx) = ti_world(84);
     let researcher = npc_here(&mut world, RESEARCHER);
     let mut refused = |world: &mut World, request: &str, page: &str, sm: i16| {
@@ -416,7 +417,6 @@ fn entry_conditions() {
         assert!(html.contains(page), "{request}: {page}");
         assert_eq!(instances::instance_of_for_test(world, PLAYER), 0);
     };
-    use server_packets::sm_ids;
     let level = sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY;
     let overstep = "overstep your abilities";
     refused(&mut world, "request_zellaka_solo", overstep, level);

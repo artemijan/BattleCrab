@@ -112,7 +112,7 @@ impl QuestState {
             return 0;
         }
         let mut val = self.get_int(COND_VAR);
-        if (val as u32 & 0x8000_0000) != 0 {
+        if (val.cast_unsigned() & 0x8000_0000) != 0 {
             val &= 0x7fff_ffff;
             for i in 1..32 {
                 val >>= 1;
@@ -148,8 +148,8 @@ pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i3
         // contiguously completed steps, bit cond-1 the current one.
         if cond > old + 1 {
             flags = 0x8000_0001u32 as i32
-                | 1i32.wrapping_shl(old as u32).wrapping_sub(1)
-                | 1i32.wrapping_shl((cond - 1) as u32);
+                | 1i32.wrapping_shl(old.cast_unsigned()).wrapping_sub(1)
+                | 1i32.wrapping_shl((cond - 1).cast_unsigned());
             Some(flags)
         } else if out_of_range {
             None
@@ -159,15 +159,15 @@ pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i3
     } else if cond < old {
         // Case 2, pushed back to an earlier step: clear everything ahead;
         // if that leaves a contiguous prefix there are no skips any more.
-        flags &= 1i32.wrapping_shl(cond as u32).wrapping_sub(1);
-        if flags == 1i32.wrapping_shl(cond as u32).wrapping_sub(1) {
+        flags &= 1i32.wrapping_shl(cond.cast_unsigned()).wrapping_sub(1);
+        if flags == 1i32.wrapping_shl(cond.cast_unsigned()).wrapping_sub(1) {
             None
         } else {
             Some(flags | 0x8000_0001u32 as i32)
         }
     } else {
         // Case 3, forward with existing skips: just mark this step.
-        Some(flags | 1i32.wrapping_shl((cond - 1) as u32))
+        Some(flags | 1i32.wrapping_shl((cond - 1).cast_unsigned()))
     }
 }
 

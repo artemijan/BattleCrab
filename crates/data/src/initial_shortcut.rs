@@ -168,8 +168,7 @@ impl InitialShortcutData {
                     }
                     _ => {}
                 },
-                Ok(Event::Eof) => break,
-                Err(_) => break,
+                Ok(Event::Eof) | Err(_) => break,
                 _ => {}
             }
         }

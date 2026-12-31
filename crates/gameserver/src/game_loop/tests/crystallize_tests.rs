@@ -42,7 +42,7 @@ fn estimate(world: &mut World, oid: i32) {
 fn crystallize(world: &mut World, oid: i32) {
     let mut p = vec![network::client_packets::opcodes::REQUEST_CRYSTALLIZE_ITEM];
     p.extend_from_slice(&body(oid));
-    on_packet(world, 1, p);
+    on_packet(world, 1, &p);
 }
 
 /// An A-grade weapon the file does not list, so it gets the A template.

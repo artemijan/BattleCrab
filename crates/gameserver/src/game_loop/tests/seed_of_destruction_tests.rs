@@ -12,6 +12,7 @@ use crate::game_loop::testutils::story::{
 };
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::ai::others::energy_seeds;
+use commons::unsigned::ToUnsigned;
 use data::seed_of_destruction::SodPlace;
 
 const ALLENOS: i32 = 32526;
@@ -87,7 +88,7 @@ fn called(world: &World, flag: i32) -> usize {
         .filter(|spawn| spawn.must_kill)
         .map(|spawn| match spawn.place {
             SodPlace::At(..) => 1,
-            SodPlace::InZone { count, .. } => count as usize,
+            SodPlace::InZone { count, .. } => count.to_usize(),
         })
         .sum()
 }

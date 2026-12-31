@@ -380,16 +380,16 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         // `_CAMERA_4`: the shot turns to face Scarlet; where she stands is
         // kept for her final form.
         s if s == MORPH_CAMERA + 4 => {
-            let (x, y, z, h) = world
+            let (x, y, z, scarlet_heading) = world
                 .objects
                 .get_component::<Position>(&scarlet)
                 .map_or(SCARLET_POS, |p| (p.x, p.y, p.z, p.heading));
-            let heading = facing_heading(h);
+            let heading = facing_heading(scarlet_heading);
             for (key, value) in [
                 ("scarletX", x),
                 ("scarletY", y),
                 ("scarletZ", z),
-                ("scarletH", h),
+                ("scarletH", scarlet_heading),
                 ("newHeading", heading),
             ] {
                 world.instances.set_var(instance_id, key, i64::from(value));
@@ -457,13 +457,15 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         // `_CAMERA_7`: the final form rises where the first one fell.
         s if s == MORPH_CAMERA + 7 => {
             let at = |key: &str| world.instances.get_var(instance_id, key) as i32;
-            let (x, y, z, h) = (
+            let (x, y, z, scarlet_heading) = (
                 at("scarletX"),
                 at("scarletY"),
                 at("scarletZ"),
                 at("scarletH"),
             );
-            if let Some(scarlet2) = spawn_frozen(world, instance_id, SCARLET2, x, y, z, h, true) {
+            if let Some(scarlet2) =
+                spawn_frozen(world, instance_id, SCARLET2, x, y, z, scarlet_heading, true)
+            {
                 world
                     .instances
                     .set_var(instance_id, "activeScarlet", i64::from(scarlet2));
@@ -598,7 +600,7 @@ pub(crate) fn handle_song(world: &mut World, instance_id: i32) {
 /// else ever sets it, so the check only ever sees `false`.
 pub(super) fn play_song(world: &mut World, instance_id: i32) {
     let frintezza = var_oid(world, instance_id, "frintezza");
-    let n = world.roll(SONG_MSGS.len() as i32) as usize;
+    let n = world.roll_index(SONG_MSGS.len());
     instances::broadcast_to_instance(
         world,
         instance_id,

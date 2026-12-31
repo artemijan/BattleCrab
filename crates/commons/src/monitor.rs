@@ -25,6 +25,7 @@ use tracing::{info, warn};
 
 use crate::config::PropertiesParser;
 use crate::metrics::{Kind, Reading};
+use crate::unsigned::ToUnsigned;
 use crate::util::lock;
 
 /// Datapack-relative location of the monitor config.
@@ -70,10 +71,11 @@ impl MonitorConfig {
             bind_address: p.get_string("InternalMonitorBindAddress", "127.0.0.1"),
             port: p
                 .get_int("InternalMonitorPort", i32::from(default_port))
-                .clamp(0, 65535) as u16,
-            sample_seconds: p.get_int("SampleSeconds", 5).max(1) as u64,
+                .clamp(0, 65535)
+                .to_u32() as u16,
+            sample_seconds: p.get_int("SampleSeconds", 5).max(1).to_u64(),
             // 720 × 5 s = one hour: enough to cover a dashboard deploy.
-            ring_samples: p.get_int("RingSamples", 720).max(1) as usize,
+            ring_samples: p.get_int("RingSamples", 720).max(1).to_usize(),
         }
     }
 }
@@ -201,7 +203,7 @@ fn until_next_boundary(now_ms: u64, period_ms: u64) -> u64 {
 }
 
 fn epoch_ms() -> u64 {
-    crate::util::now_millis() as u64
+    crate::util::now_millis().to_u64()
 }
 
 /// The sampler's state between ticks.
@@ -249,7 +251,7 @@ impl Sampler {
 
     /// Runs forever on its own thread — a plain `std::thread`, so a busy
     /// tokio runtime cannot delay a sample.
-    fn run(mut self, ring: Arc<Ring>) {
+    fn run(mut self, ring: &Ring) {
         loop {
             std::thread::sleep(Duration::from_millis(until_next_boundary(
                 epoch_ms(),
@@ -304,7 +306,7 @@ pub async fn spawn(
     let sampler_ring = ring.clone();
     if let Err(e) = std::thread::Builder::new()
         .name("monitor-sampler".to_string())
-        .spawn(move || sampler.run(sampler_ring))
+        .spawn(move || sampler.run(&sampler_ring))
     {
         warn!("Monitor channel: could not start the sampler thread: {e} — monitoring unavailable.");
         return;

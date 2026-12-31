@@ -162,7 +162,7 @@ pub struct PailakaInjuredDragon;
 
 /// One of the two skills in the Varka's parameters, at the attacker.
 fn cast_own_skill(world: &mut World, varka: i32, target: i32) {
-    let name = ["Skill01_ID", "Skill02_ID"][world.roll(2) as usize];
+    let name = *world.pick(&["Skill01_ID", "Skill02_ID"]);
     let skill = crate::game_loop::npc::npc_template(world, varka)
         .and_then(|t| t.ai_skill_params.get(name))
         .copied();
@@ -502,7 +502,7 @@ impl QuestScript for PailakaInjuredDragon {
             return;
         }
         if ctx.npc_id != LATANA {
-            let item = [SHIELD, HEALING_POTION][ctx.roll(2) as usize];
+            let item = *ctx.pick(&[SHIELD, HEALING_POTION]);
             let count = i64::from(ctx.roll(10) + 1);
             ctx.drop_item_from_npc(item, count);
             return;

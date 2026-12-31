@@ -21,6 +21,7 @@ use crate::game_loop::helpers::{get_others_in_matching_room, send_to_client};
 use crate::game_loop::helpers::{send_to_each, send_to_player};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::command_channel::CommandChannel;
 use data::model::components::social::{PartyRef, TransactionKind};
@@ -320,13 +321,14 @@ pub(crate) fn add_party_to_channel(world: &mut World, cc_id: u32, party_id: u32)
 }
 
 pub(crate) fn handle_request_ex_accept_join_mpcc(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::character::requests;
+
     let Some(pkt) = cp::party::RequestExAcceptJoinMpcc::read(body) else {
         return;
     };
     let Some(answerer) = world.player_oid(client_id) else {
         return;
     };
-    use crate::game_loop::character::requests;
     let Some(requestor) = requests::requester_for(world, answerer, TransactionKind::CommandChannel)
     else {
         return;
@@ -822,7 +824,7 @@ pub(crate) fn cc_room_remove_member(world: &mut World, room_id: i32, player: i32
 fn cc_room_disband(world: &mut World, room_id: i32) {
     let line = sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CANCELLED;
     let close = server_packets::ex_dissmiss_mpcc_room();
-    super::rooms::disband_room(world, room_id, line, close);
+    super::rooms::disband_room(world, room_id, line, &close);
 }
 
 /// The CC room a player leads.
@@ -855,7 +857,7 @@ pub(crate) fn handle_request_ex_list_mpcc_waiting(world: &mut World, client_id: 
             super::rooms::location_of(world, leader)
         });
     let total = ids.len();
-    let start = (page.max(1) as usize - 1) * ROOMS_PER_PAGE;
+    let start = (page.max(1).to_usize() - 1) * ROOMS_PER_PAGE;
     let rows: Vec<MpccRoomListView> = ids
         .into_iter()
         .skip(start)

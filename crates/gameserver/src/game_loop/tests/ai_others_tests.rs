@@ -576,7 +576,7 @@ fn a_provisional_hall_is_entered_and_left() {
     assert!(!any_html(&mut rx).is_empty(), "33359-02.html");
     assert!(near(&world, SPOT, 100), "no hall, no entry");
 
-    crate::game_loop::upkeep::global_vars::set(&mut world, "PCH_OWNER_188", 77);
+    crate::game_loop::upkeep::global_vars::set(&mut world, "PCH_OWNER_188", &77);
     event(&mut world, kerry, "ProvisionalHalls", "enter");
     assert!(near(&world, (-121_864, -111_240, 0), 50));
 
@@ -589,7 +589,7 @@ fn a_provisional_hall_is_entered_and_left() {
 #[test]
 fn a_provisional_lease_runs_out() {
     let (mut world, _rx) = rune_world();
-    let gv = |w: &mut World, k: &str, v: i64| crate::game_loop::upkeep::global_vars::set(w, k, v);
+    let gv = |w: &mut World, k: &str, v: i64| crate::game_loop::upkeep::global_vars::set(w, k, &v);
     gv(&mut world, "PCH_OWNER_190", 77);
     gv(&mut world, "PCH_TIME_190", 1);
     // A lease still running is left alone.
@@ -874,7 +874,7 @@ fn furnace_room(world: &mut World) -> (i32, Vec<i32>) {
 fn order_of(world: &World, sumiel: i32) -> Vec<usize> {
     let vars = &world.comp::<data::model::npc::Npc>(sumiel).vars;
     (0..9)
-        .map(|i| vars.get(&format!("order{i}")).copied().unwrap_or(0) as usize)
+        .map(|i| usize::try_from(vars.get(&format!("order{i}")).copied().unwrap_or(0)).unwrap())
         .collect()
 }
 
@@ -977,12 +977,12 @@ fn a_miss_costs_one_attempt_and_play_goes_on() {
 /// F150: the teleport sends no chat line.
 #[test]
 fn sumiels_teleport_says_nothing() {
+    use network::server_packets::opcodes::{NPC_SAY, SAY2};
     let (mut world, mut rx) = rune_world();
     let (sumiel, _) = furnace_room(&mut world);
     drain(&mut rx);
     event(&mut world, sumiel, "Minigame", "teleport1");
     assert!(near(&world, (113_187, -85388, -3424), 100));
-    use network::server_packets::opcodes::{NPC_SAY, SAY2};
     let out = drain(&mut rx);
     assert!(!out.is_empty(), "he was told of the teleport");
     assert!(!out.iter().any(|p| [NPC_SAY, SAY2].contains(&p[0])));

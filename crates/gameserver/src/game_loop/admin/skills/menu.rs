@@ -3,6 +3,7 @@
 
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::skill::Skill;
 use network::server_packets::sm_ids;
@@ -55,7 +56,7 @@ pub(in crate::game_loop::admin) fn admin_skill_menu(
     match command {
         "admin_remove_skills" => {
             if let Some(page) = args.first().and_then(|p| p.parse::<i64>().ok()) {
-                remove_skills_page(world, client_id, page.max(0) as usize);
+                remove_skills_page(world, client_id, page.to_usize());
             }
         }
         "admin_skill_index" => {
@@ -121,7 +122,7 @@ fn skill_list_page(world: &World, client_id: u32) {
     }
     let mut sb = String::new();
     for race in races {
-        let Some(name) = PLAYER_RACES.get(race as usize) else {
+        let Some(name) = PLAYER_RACES.get(race.to_usize()) else {
             continue;
         };
         let _ = write!(
@@ -162,7 +163,12 @@ fn skill_race_page(world: &World, client_id: u32, race: i32) {
             crate::game_loop::admin::editchar::find::class_name(world, class_id)
         );
     }
-    let race_name = enum_to_string(PLAYER_RACES.get(race as usize).copied().unwrap_or_default());
+    let race_name = enum_to_string(
+        PLAYER_RACES
+            .get(race.to_usize())
+            .copied()
+            .unwrap_or_default(),
+    );
     crate::game_loop::admin::menu::show_admin_html_replace(
         world,
         client_id,
@@ -183,7 +189,7 @@ fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
     let n = rows.len();
     let pages = n.div_ceil(SKILL_PAGE_LIMIT) as i32;
     let current = if page > pages { pages - 1 } else { page.max(0) };
-    let start = (SKILL_PAGE_LIMIT as i32 * current).max(0) as usize;
+    let start = (SKILL_PAGE_LIMIT as i32 * current).to_usize();
     let mut body = String::new();
     for (i, row) in rows.iter().skip(start).take(SKILL_PAGE_LIMIT).enumerate() {
         body.push_str(if i % 2 == 0 {
@@ -308,6 +314,8 @@ fn skill_add_list_page(world: &World, client_id: u32, class_id: i32, skill_id: i
 /// The GM's target must be a player (`THAT_IS_AN_INCORRECT_TARGET` otherwise —
 /// a different message from the `INVALID_TARGET` the sibling pages use).
 pub(super) fn remove_skills_page(world: &mut World, client_id: u32, page: usize) {
+    const PER_PAGE: usize = 30;
+
     let gm = world.player_oid(client_id).unwrap_or(0);
     let Some(target) = target::current_player(world, gm) else {
         send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
@@ -321,7 +329,6 @@ pub(super) fn remove_skills_page(world: &mut World, client_id: u32, page: usize)
     // GM sees a stable list between refreshes rather than hash order.
     let skills = crate::game_loop::skills::known_skills(world, target);
 
-    const PER_PAGE: usize = 30;
     let mut max_pages = skills.len() / PER_PAGE;
     if skills.len() > (PER_PAGE * max_pages) {
         max_pages += 1;

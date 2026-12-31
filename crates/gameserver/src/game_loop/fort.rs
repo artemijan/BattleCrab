@@ -141,7 +141,7 @@ pub(crate) fn handle_timer(world: &mut World, fort_id: i32, timer: FortTimer) {
 
 /// `FortManager.loadInstances`: what the fortresses have at boot, with their
 /// owners, sieges and NPCs.
-pub(crate) fn load(world: &mut World, forts: Vec<Fort>, clans: Vec<(i32, i32)>) {
+pub(crate) fn load(world: &mut World, forts: Vec<Fort>, clans: &[(i32, i32)]) {
     for mut fort in forts {
         let fort_id = fort.id;
         if !world.clans.contains_key(&fort.owner_id) {

@@ -22,6 +22,7 @@ use crate::game_loop::npc::{death::despawn_npc_by_oid, minions};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::space::position::pos_of;
+use commons::unsigned::ToUnsigned;
 
 const NPC_SHOUT: i32 = 23;
 const TOP_CENTER: i32 = 2;
@@ -455,7 +456,7 @@ impl QuestScript for AreaMonsters {
         let place = (coordinate(), coordinate(), coordinate(), 0);
         match event {
             "BLOOM" => {
-                let flower = FLOWERS[ctx.roll(4) as usize];
+                let flower = *ctx.pick(&FLOWERS);
                 if let Some(flower) = ctx.add_spawn(flower, place, false, 120_000, 0) {
                     ctx.npc_attack_player_desire(flower, ctx.player);
                 }
@@ -539,19 +540,19 @@ impl QuestScript for AreaMonsters {
             "SET_TRAP" => {
                 if !has_attack_stance(ctx.world, npc) {
                     ctx.npc_do_cast(npc, npc, TRAP_SETUP);
-                    let trap = GENESIS_TRAPS[ctx.roll(2) as usize];
+                    let trap = *ctx.pick(&GENESIS_TRAPS);
                     let place = (x, y, z, heading);
                     if let Some(trap) = ctx.add_spawn(trap, place, true, 90_000, 0) {
                         ctx.npc_set_display_effect(trap, 1);
                     }
                 }
-                let wait = 50_000 + ctx.roll(50_001) as u64;
+                let wait = 50_000 + ctx.roll(50_001).to_u64();
                 ctx.add_timer("SET_TRAP", wait, npc, 0);
             }
             "SPRING" => {
                 let near = ctx.visible_players(npc, 100);
                 if let Some(&prey) = near.iter().find(|&&p| ctx.can_see(npc, p)) {
-                    let skill = HARMFUL_TRAPS[ctx.roll(2) as usize];
+                    let skill = *ctx.pick(&HARMFUL_TRAPS);
                     ctx.npc_trigger_cast(prey, skill, 1);
                     ctx.cancel_timer("SPRING", npc, 0);
                     ctx.add_timer("GONE", 500, npc, 0);
@@ -570,7 +571,7 @@ impl QuestScript for AreaMonsters {
                 despawn_npc_by_oid(ctx.world, npc);
             }
             "FADE" => {
-                let wait = 60_000 + ctx.roll(60_001) as u64;
+                let wait = 60_000 + ctx.roll(60_001).to_u64();
                 ctx.add_timer(&at("WISP", (x, y, z), npc), wait, 0, 0);
                 despawn_npc_by_oid(ctx.world, npc);
             }

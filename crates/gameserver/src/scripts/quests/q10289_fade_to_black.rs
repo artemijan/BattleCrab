@@ -178,12 +178,12 @@ impl QuestScript for Q10289FadeToBlack {
         if pool.is_empty() {
             return;
         }
-        let pick = pool[ctx.roll(pool.len() as i32) as usize];
+        let pick = *ctx.pick(&pool);
         let range = ctx.world.cfg.character.alt_party_range;
         if !ctx.in_range_of_npc(pick, range, true) {
             return;
         }
-        let lucky = ctx.roll(members.len() as i32) as usize;
+        let lucky = ctx.world.roll_index(members.len());
         for (i, &member) in members.iter().enumerate() {
             ctx.with_player_quest(member, QUEST_NAME, |qs| give_mark(qs, i == lucky));
         }

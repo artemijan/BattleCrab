@@ -501,10 +501,10 @@ fn a_dissolved_clan_leaves_the_recruitment_board() {
 #[test]
 fn a_refused_accept_keeps_the_application() {
     use server_packets::sm_ids as sm;
-    type SetUp = fn(&mut World);
-    let nothing: SetUp = |_| {};
     // The clan applied to (0: none), the client that answers, its answer.
     type Case = (&'static str, i32, u32, i32, SetUp, Option<i16>);
+    type SetUp = fn(&mut World);
+    let nothing: SetUp = |_| {};
     let cases: [Case; 7] = [
         (
             "accept without the invite privilege",

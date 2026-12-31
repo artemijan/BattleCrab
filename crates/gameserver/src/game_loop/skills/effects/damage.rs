@@ -8,6 +8,7 @@ use super::roll_physical_skill_crit;
 use super::rolls::skill_power_add;
 use super::rolls::skill_power_mul;
 use crate::game_loop::{helpers, npc, skills};
+use commons::unsigned::ToUnsigned;
 use data::model::components;
 use data::model::components::stats::{CombatStats, Vitals};
 
@@ -375,7 +376,11 @@ pub(crate) fn calc_counter_attack(
 /// reads `true, true, skill.over_hit, false` — impossible to
 /// check by eye and easy to transpose. Naming them costs nothing, and
 /// `..Default::default()` lets each site mention only what it actually varies.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts of one hit, named so that call sites cannot transpose them"
+)]
 pub(crate) struct SkillHit {
     /// Damage before the receiver's own reductions.
     pub damage: f64,
@@ -777,7 +782,7 @@ pub(crate) fn dot_interval_ticks(ticks: i32, ratio_ms: i64) -> u64 {
     if ticks <= 0 || ratio_ms <= 0 {
         return 0;
     }
-    (ticks as u64 * ratio_ms as u64) / crate::game_loop::TICK.as_millis() as u64
+    (ticks.to_u64() * ratio_ms.to_u64()) / crate::game_loop::TICK.as_millis() as u64
 }
 
 /// Damage per `DoT` tick: `power * getTicksMultiplier()`, where
@@ -982,6 +987,7 @@ pub(crate) fn broadcast_vitals(world: &mut World, target_oid: i32) {
 /// Which of the three physical-skill handlers [`physical_attack`] is running —
 /// they share Java's `77·((pAtk·pAtkMod)·levelMod + power + rangedBonus) /
 /// defence` core and differ only in the terms around it.
+#[derive(Clone, Copy)]
 pub(crate) enum PhysicalSkill<'a> {
     /// `PhysicalDamage`: the abnormal power/damage mods, the guarded
     /// `generalTraitMod`, the race mod, then `+critPSkillAdd` and `max(1, …)`.

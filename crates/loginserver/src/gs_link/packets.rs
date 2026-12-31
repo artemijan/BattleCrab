@@ -30,7 +30,7 @@ pub fn login_server_fail(reason: u8) -> Vec<u8> {
 /// `AuthResponse`: assigned id + server name.
 #[must_use]
 pub fn auth_response(server_id: i32, server_name: &str) -> Vec<u8> {
-    0x02_u8.packet(&[U8(server_id as u8), Str(server_name)])
+    0x02_u8.packet(&[U8(server_id.cast_unsigned() as u8), Str(server_name)])
 }
 
 /// `PlayerAuthResponse`, with the session key the question was about behind

@@ -14,6 +14,7 @@ use super::rolls::calc_skill_mastery;
 use super::schedule_dam_over_time;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::{helpers, skills};
+use commons::unsigned::ToUnsigned;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -136,7 +137,7 @@ pub(crate) fn apply_continuous_effects(
     let expires_at_tick = if permanent {
         u64::MAX
     } else {
-        world.tick + abnormal_time as u64 * 10
+        world.tick + abnormal_time.to_u64() * 10
     };
     let buff = ActiveBuff {
         skill_id: skill.id,

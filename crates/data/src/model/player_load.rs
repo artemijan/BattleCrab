@@ -328,7 +328,8 @@ impl Player {
             .unwrap_or(&t);
         let (radius, height) = base_template.collision(c.sex != 0);
         let collision = Collision { radius, height };
-        let p = Self::player_from_char(data, c, access_level, active, level, original_class_id);
+        let player =
+            Self::player_from_char(data, c, access_level, active, level, original_class_id);
         // Filled in by `recalculate_stats` (incl. atk_range/random_dmg, which it
         // sets from the equipped weapon or the class template).
         let mut combat = CombatStats::default();
@@ -337,7 +338,7 @@ impl Player {
             ..StatModifiers::default()
         };
         let mut buffs = Buffs::default();
-        p.recalculate_stats(
+        player.recalculate_stats(
             data,
             &base_stats,
             &mods,
@@ -383,7 +384,7 @@ impl Player {
                 super::equip_conditions::passive_equipment_gate(skill, &inventory, &data.item_data)
             },
         ) {
-            p.apply_buff(
+            player.apply_buff(
                 data,
                 &mut base_stats,
                 &mut mods,
@@ -410,7 +411,7 @@ impl Player {
         let shortcuts = Self::restored_shortcuts(data, c);
 
         PlayerData {
-            player: p,
+            player,
             position: Position {
                 x,
                 y,

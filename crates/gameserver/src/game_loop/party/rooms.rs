@@ -15,6 +15,7 @@ use crate::game_loop::helpers::{
     get_others_in_matching_room, player_and_fields, send_sm_to_player as send_sm,
     send_to_player as send,
 };
+use commons::unsigned::ToUnsigned;
 use data::model::components;
 use data::model::components::social::{PartyRef, TransactionKind};
 // Called on every room membership change, because Java's
@@ -212,7 +213,7 @@ fn send_room_list(world: &World, player: i32, filter: RoomLevelFilter, location:
         .matching_rooms
         .find_rooms(location, filter, level, |leader| location_of(world, leader));
     let total = ids.len();
-    let start = (page.max(1) as usize - 1) * ROOMS_PER_PAGE;
+    let start = (page.max(1).to_usize() - 1) * ROOMS_PER_PAGE;
     let rows: Vec<RoomListView> = ids
         .into_iter()
         .skip(start)
@@ -384,7 +385,7 @@ pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: 
         .collect();
 
     let total = matches.len();
-    let start = (pkt.page.max(1) as usize - 1) * ROOMS_PER_PAGE;
+    let start = (pkt.page.max(1).to_usize() - 1) * ROOMS_PER_PAGE;
     let rows: Vec<WaitingPlayerView> = matches
         .into_iter()
         .skip(start)
@@ -579,19 +580,19 @@ fn disband(world: &mut World, room_id: i32) {
         world,
         room_id,
         sm_ids::THE_PARTY_ROOM_HAS_BEEN_DISBANDED,
-        close,
+        &close,
     );
 }
 
 /// `disbandRoom` of both kinds of matching room: everyone in it reads `line`,
 /// has the window shut by `close`, and goes back on the waiting list.
-pub(super) fn disband_room(world: &mut World, room_id: i32, line: i16, close: Vec<u8>) {
+pub(super) fn disband_room(world: &mut World, room_id: i32, line: i16, close: &[u8]) {
     let Some(room) = world.matching_rooms.remove_room(room_id) else {
         return;
     };
     for oid in room.all_members() {
         send_sm(world, oid, line, &[]);
-        send(world, oid, close.clone());
+        send(world, oid, close.to_vec());
         set_in_room_flag(world, oid, false);
         player_info::broadcast_user_info_of(world, oid, &[data::enums::UserInfoType::Clan]);
         world.matching_rooms.add_to_waiting_list(oid);
@@ -766,11 +767,12 @@ pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body
 }
 
 pub(crate) fn handle_answer_join_party_room(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::character::requests;
+
     let Some((player, answer)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
 
-    use crate::game_loop::character::requests;
     let Some(partner) = requests::requester_for(world, player, TransactionKind::PartyRoom) else {
         send_sm(world, player, sm_ids::THAT_PLAYER_IS_NOT_ONLINE, &[]);
         return;

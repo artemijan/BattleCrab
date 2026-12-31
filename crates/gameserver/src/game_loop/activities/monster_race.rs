@@ -7,6 +7,7 @@
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::TICKS_PER_SECOND;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use rustc_hash::FxHashMap;
 use std::fmt::Write as _;
@@ -262,7 +263,7 @@ fn finish_race(world: &mut World) {
     let odd_rate = world
         .monster_race
         .odds
-        .get((first_lane - 1).max(0) as usize)
+        .get((first_lane - 1).to_usize())
         .copied()
         .unwrap_or(0.0);
     let race_id = if let Some(h) = world.monster_race.history.last_mut() {
@@ -416,7 +417,7 @@ fn buy_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, comm
             t[0] = val;
         }
         set_ticket(world, player, t);
-        finalize(world, client_id, npc_oid, html);
+        finalize(world, client_id, npc_oid, &html);
     } else if val < 20 {
         // Pick a price tier (page 3).
         if t[0] == 0 {
@@ -428,30 +429,30 @@ fn buy_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, comm
         if val == 10 {
             html = html.replace("0adena", "");
         } else {
-            html = html.replace("0adena", &TICKET_PRICES[(val - 11) as usize].to_string());
+            html = html.replace("0adena", &TICKET_PRICES[(val - 11).to_usize()].to_string());
             t[1] = val - 10;
         }
         set_ticket(world, player, t);
-        finalize(world, client_id, npc_oid, html);
+        finalize(world, client_id, npc_oid, &html);
     } else if val == 20 {
         // Confirm page (4).
         if t[0] == 0 || t[1] == 0 {
             return;
         }
-        let price = TICKET_PRICES[(t[1] - 1) as usize];
+        let price = TICKET_PRICES[(t[1] - 1).to_usize()];
         let html = page(world, player, npc_oid, 4)
             .replace("0place", &t[0].to_string())
             .replace("Mob1", &mob_name(world, t[0]))
             .replace("0adena", &price.to_string())
             .replace("0tax", "0")
             .replace("0total", &price.to_string());
-        finalize(world, client_id, npc_oid, html);
+        finalize(world, client_id, npc_oid, &html);
     } else {
         // Execute the purchase.
         if t[0] == 0 || t[1] == 0 {
             return;
         }
-        let (lane, price) = (t[0], TICKET_PRICES[(t[1] - 1) as usize]);
+        let (lane, price) = (t[0], TICKET_PRICES[(t[1] - 1).to_usize()]);
         // `reduceAdena(FEE, price, this, true)`: refused when short, else
         // taken with "$s1 adena disappeared." (the port took it silently).
         if !inventory::reduce_adena(world, client_id, player, price) {
@@ -487,7 +488,7 @@ fn buy_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, comm
                 ],
             ),
         );
-        inventory::send_inventory_update(world, player, changes);
+        inventory::send_inventory_update(world, player, &changes);
         chat0(world, client_id, npc_oid);
     }
 }
@@ -509,7 +510,7 @@ fn show_odds(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
         let odd = world
             .monster_race
             .odds
-            .get((lane - 1) as usize)
+            .get((lane - 1).to_usize())
             .copied()
             .unwrap_or(0.0);
         let shown = if odd > 0.0 {
@@ -519,7 +520,7 @@ fn show_odds(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
         };
         html = html.replace(&format!("Odd{lane}"), &shown);
     }
-    finalize(world, client_id, npc_oid, html);
+    finalize(world, client_id, npc_oid, &html);
 }
 
 /// Java `ShowInfo` (page 6): the racer names.
@@ -528,7 +529,7 @@ fn show_info(world: &World, client_id: u32, npc_oid: i32) {
         return;
     }
     let html = mob_names(page_for_client(world, client_id, npc_oid, 6), world);
-    finalize(world, client_id, npc_oid, html);
+    finalize(world, client_id, npc_oid, &html);
 }
 
 /// Java `ShowTickets` (page 7): the player's past-race tickets as claim links.
@@ -555,7 +556,7 @@ fn show_tickets(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
         }
     }
     let html = page(world, player, npc_oid, 7).replace("%tickets%", &rows);
-    finalize(world, client_id, npc_oid, html);
+    finalize(world, client_id, npc_oid, &html);
 }
 
 /// Java `ShowTicket <oid>` (page 8): one past ticket's result + a cash-out link.
@@ -595,7 +596,7 @@ fn show_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, com
         .replace("%firstLane%", &info.first.to_string())
         .replace("%odd%", &odd)
         .replace("%ticketObjectId%", &oid.to_string());
-    finalize(world, client_id, npc_oid, html);
+    finalize(world, client_id, npc_oid, &html);
 }
 
 /// Java `CalculateWin <oid>`: destroy the ticket and pay its winnings —
@@ -676,7 +677,7 @@ fn cash_ticket(world: &mut World, client_id: u32, player: i32, oid: i32) {
     {
         changes.push(ItemChange::Modified(*it));
     }
-    inventory::send_inventory_update(world, player, changes);
+    inventory::send_inventory_update(world, player, &changes);
 }
 
 /// Java `ViewHistory` (page 9): the last seven finished races.
@@ -702,7 +703,7 @@ fn view_history(world: &mut World, client_id: u32, npc_oid: i32) {
         );
     }
     let html = page_for_client(world, client_id, npc_oid, 9).replace("%infos%", &rows);
-    finalize(world, client_id, npc_oid, html);
+    finalize(world, client_id, npc_oid, &html);
 }
 
 // --- dialog helpers ---
@@ -751,7 +752,7 @@ fn mob_name(world: &World, lane: i32) -> String {
     let template = world
         .monster_race
         .monster_templates
-        .get((lane - 1).max(0) as usize)
+        .get((lane - 1).to_usize())
         .copied()
         .unwrap_or(0);
     world
@@ -793,7 +794,7 @@ fn page(world: &World, viewer_oid: i32, npc_oid: i32, page: i32) -> String {
     .unwrap_or_default()
 }
 
-fn finalize(world: &World, client_id: u32, npc_oid: i32, html: String) {
+fn finalize(world: &World, client_id: u32, npc_oid: i32, html: &str) {
     let content = html
         .replace("1race", &world.monster_race.race_number.to_string())
         .replace("%objectId%", &npc_oid.to_string());

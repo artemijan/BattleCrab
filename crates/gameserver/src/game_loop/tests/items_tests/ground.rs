@@ -46,7 +46,7 @@ fn give(world: &mut World, item_id: i32, count: i64) -> i32 {
 fn drop_here(world: &mut World, bag_oid: i32, count: i64) -> i32 {
     let ground_oid = world.next_npc_object_id;
     let (x, y, z) = DROP_AT;
-    on_packet(world, 1, drop_packet_for(bag_oid, count, x, y, z));
+    on_packet(world, 1, &drop_packet_for(bag_oid, count, x, y, z));
     ground_oid
 }
 
@@ -338,7 +338,7 @@ fn a_refused_drop_keeps_the_item() {
         drain(&mut rx);
 
         let (x, y, z) = case.spot;
-        on_packet(&mut world, 1, drop_packet_for(oid, case.count, x, y, z));
+        on_packet(&mut world, 1, &drop_packet_for(oid, case.count, x, y, z));
 
         assert_eq!(
             item_count(&world, PLAYER, case.item_id),

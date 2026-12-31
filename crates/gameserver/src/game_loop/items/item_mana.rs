@@ -194,7 +194,7 @@ pub(crate) fn decrease_mana(
         // Java's `_loc != WAREHOUSE` guard: only an inventory item refreshes
         // the client. Ours only ever ticks inventory items.
         let changes = inventory::modified_changes(world, player_oid, &[item_oid]);
-        inventory::send_inventory_update(world, player_oid, changes);
+        inventory::send_inventory_update(world, player_oid, &changes);
         return;
     }
 
@@ -217,7 +217,7 @@ pub(crate) fn decrease_mana(
         warn!("item_mana: {item_oid} vanished before its mana-0 destroy.");
         return;
     };
-    inventory::send_inventory_update(world, player_oid, vec![change]);
+    inventory::send_inventory_update(world, player_oid, &[change]);
 }
 
 /// Java `Player.useEquipableItem`'s equip branch: "Consume mana - will start a

@@ -21,6 +21,7 @@ use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use network::server_packets as sp;
 
 const SINISTRA: i32 = 26126;
@@ -80,7 +81,7 @@ fn begin(ctx: &mut QuestCtx) {
     cancel(ctx.world);
     ctx.world.kelbim = Some(KelbimFight::default());
     grand_boss::set_status(ctx.world, KELBIM, WAITING);
-    let minutes = ctx.world.cfg.grand_boss.kelbim_wait_minutes.max(0) as u64;
+    let minutes = ctx.world.cfg.grand_boss.kelbim_wait_minutes.to_u64();
     ctx.add_timer(BEGINS, minutes * 60_000, 0, 0);
 }
 
@@ -121,7 +122,7 @@ fn call_guards(ctx: &mut QuestCtx, stage: i32) {
         let npc_id = if i < guards {
             GUARD
         } else {
-            [SINISTRA, DESTRA][ctx.roll(2) as usize]
+            *ctx.pick(&[SINISTRA, DESTRA])
         };
         if let Some(guard) = ctx.add_spawn(npc_id, at, true, 0, 0) {
             ctx.npc_set_running(guard);
@@ -134,7 +135,7 @@ fn call_guards(ctx: &mut QuestCtx, stage: i32) {
 fn shake(ctx: &mut QuestCtx) {
     let boss = ctx.world.kelbim.as_ref().map_or(0, |f| f.boss);
     if crate::game_loop::npc::area::npc_in_combat(ctx.world, boss) {
-        let spell = AREA_SPELLS[ctx.roll(AREA_SPELLS.len() as i32) as usize];
+        let spell = *ctx.pick(&AREA_SPELLS);
         for player in raid(ctx.world) {
             if is_dead(ctx.world, player) || ctx.roll(100) <= 40 {
                 continue;
@@ -148,7 +149,7 @@ fn shake(ctx: &mut QuestCtx) {
             }
         }
     }
-    let minutes = 1 + ctx.roll(2) as u64;
+    let minutes = 1 + ctx.roll(2).to_u64();
     ctx.add_timer(SHAKE, minutes * 60_000, 0, 0);
 }
 
@@ -272,7 +273,7 @@ impl QuestScript for Kelbim {
                     fight.boss = boss;
                 }
                 ctx.add_repeating_timer(WATCH, WATCH_SECONDS * 1000, 0, 0);
-                let minutes = 2 + ctx.roll(2) as u64;
+                let minutes = 2 + ctx.roll(2).to_u64();
                 ctx.add_timer(SHAKE, minutes * 60_000, 0, 0);
             }
             SHAKE => shake(ctx),

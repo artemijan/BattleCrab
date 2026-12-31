@@ -8,6 +8,7 @@ use crate::game_loop::helpers::{is_dead, send_any_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::enums::UserInfoType;
 use data::model::Player;
 use data::model::components::social::PartyRef;
@@ -131,7 +132,7 @@ pub(crate) fn player_view(world: &World, object_id: i32) -> Option<data::model::
             .cursed_weapons
             .iter()
             .find(|c| c.item_id == equipped)
-            .map_or(0, |c| c.level() as u8);
+            .map_or(0, |c| c.level().to_u8());
     }
     v.in_water = crate::game_loop::space::position::move_to::is_in_water(world, object_id);
     v.clan_crest_large_id = clan_crest_large_id(world, v.p.clan_id);
@@ -372,6 +373,10 @@ fn modified_stat_moves_weight(stat: data::model::stats::Stat) -> bool {
 ///
 /// The `isMoving() && getMoveSpeed() <= 0` stop runs in the port's stat
 /// recompute (`recalculate_player_stats`), ahead of this.
+#[expect(
+    clippy::float_cmp,
+    reason = "whether a stat changed at all, by however little"
+)]
 pub(crate) fn broadcast_modified_stats(
     world: &mut World,
     object_id: i32,
@@ -612,13 +617,13 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
                     .iter()
                     .find(|w| w.item_id == p.cursed_weapon_equipped_id)
             })
-            .map_or(0, |w| w.level() as u8),
+            .map_or(0, |w| w.level().to_u8()),
         clan_crest_large_id: p.map_or(0, |p| clan_crest_large_id(world, p.clan_id)),
         clan_reputation: clan.map_or(0, |c| c.reputation_score),
         is_fishing: fishing.is_some_and(|f| f.is_fishing),
         fishing_bait: fishing.map_or((0, 0, 0), |f| (f.bait_x, f.bait_y, f.bait_z)),
         armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
-            .clamp(0, i32::from(u8::MAX)) as u8,
+            .to_u8(),
         visual_ids: world
             .objects
             .get_component::<data::model::inventory::Inventory>(&object_id)

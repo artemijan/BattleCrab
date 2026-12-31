@@ -47,7 +47,7 @@ fn item_list_rows(out: &[Vec<u8>]) -> Vec<(i32, u8)> {
     let list = item_list_phase_2(out);
     let mut r = PacketReader::new(&list[1..]);
     assert_eq!(r.read_u8(), Some(2));
-    let n = r.read_i32().unwrap() as usize;
+    let n = usize::try_from(r.read_i32().unwrap()).unwrap();
     r.read_i32();
     rows(&mut r, n, 0)
 }
@@ -55,7 +55,7 @@ fn item_list_rows(out: &[Vec<u8>]) -> Vec<(i32, u8)> {
 fn inventory_update_rows(pkt: &[u8]) -> Vec<(i32, u8)> {
     let mut r = PacketReader::new(&pkt[1..]);
     r.read_bytes(1 + 4);
-    let n = r.read_i32().unwrap() as usize;
+    let n = usize::try_from(r.read_i32().unwrap()).unwrap();
     rows(&mut r, n, 2)
 }
 
@@ -83,7 +83,7 @@ fn an_item_whose_conditions_fail_is_written_unavailable() {
     assert!(shown.contains(&(sword, 1)), "no conditions: available");
     assert!(shown.contains(&(circlet, 0)), "race gate fails: red");
     let changes = inventory::modified_changes(&world, PLAYER, &[circlet]);
-    inventory::send_inventory_update(&world, PLAYER, changes);
+    inventory::send_inventory_update(&world, PLAYER, &changes);
     assert_red_row_sent(&mut rx, circlet);
 
     world.player_mut(PLAYER).race = data::enums::Race::Kamael.ordinal();

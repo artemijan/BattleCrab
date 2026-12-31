@@ -9,6 +9,10 @@ use commons::network::{
 /// One rolled hit inside an `Attack` packet (Java `model/Hit`): flag bits
 /// from `enums/AttackType` (miss 0x01 within flags... see `hit_flags`).
 #[derive(Debug, Clone, Copy)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a flag bit of the packet"
+)]
 pub struct AttackHit {
     pub target_object_id: i32,
     pub damage: i32,
@@ -96,6 +100,10 @@ pub fn attack(
 /// of `death::handle_request_restart_point` unreachable — which is exactly what
 /// had happened to the siege ones.
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a button of the death window"
+)]
 pub struct DieOptions {
     /// `canRevive() && !isPendingRevive()`.
     pub to_village: bool,

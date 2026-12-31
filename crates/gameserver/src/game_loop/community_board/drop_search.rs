@@ -5,6 +5,7 @@ use super::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use network::server_packets as sp;
 use std::fmt::Write as _;
 use tracing::warn;
@@ -134,7 +135,7 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     // that the next page repeats — two Java bugs, fixed: the count rounds up
     // and a page is exactly its own 14 rows.
     let pages = list.len().div_ceil(14).max(1);
-    let start = (page.max(1) as usize - 1) * 14;
+    let start = (page.max(1).to_usize() - 1) * 14;
     let mut result = String::new();
     if !list.is_empty() {
         for d in list.iter().skip(start).take(14) {
@@ -253,10 +254,10 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
         );
         return;
     }
-    let (t, g, n) = lines[world.roll(lines.len() as i32) as usize];
-    let template = &world.data.spawn_data.spawns[t];
-    let group = &template.groups[g];
-    let line = &group.npcs[n];
+    let (template_at, group_at, line_at) = *world.pick(&lines);
+    let template = &world.data.spawn_data.spawns[template_at];
+    let group = &template.groups[group_at];
+    let line = &group.npcs[line_at];
     // `NpcSpawnTemplate.getSpawnLocation`: a chance location list first, then
     // a random point of one of the territories, then the fixed point. Where
     // no chance location matches Java returns null and the trace dies on it;
@@ -284,7 +285,7 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
         if territories.is_empty() {
             None
         } else {
-            let territory = &territories[world.roll(territories.len() as i32) as usize];
+            let territory = world.pick(territories);
             Some(territory_point(world, territory))
         }
     };

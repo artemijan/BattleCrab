@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use std::fmt::Write as _;
 
 const GALLADUCCI: i32 = 30097;
 const REPLICA_TIARA: i32 = 37804;
@@ -36,7 +37,14 @@ fn item_list(ctx: &QuestCtx) -> String {
     for (slot, &item) in given.iter().enumerate() {
         page = page.replace(&format!("%slot{}%", slot + 1), &ctx.item_name(item));
     }
-    let buttons: String = HATS.iter().filter(|hat| !given.contains(hat)).map(|&hat| format!("<Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass -h Script Q10814_BefittingOfTheStatus insertItem_{hat}\">{}</Button>", ctx.item_name(hat))).collect();
+    let mut buttons = String::new();
+    for &hat in HATS.iter().filter(|hat| !given.contains(hat)) {
+        let _ = write!(
+            buttons,
+            "<Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass -h Script Q10814_BefittingOfTheStatus insertItem_{hat}\">{}</Button>",
+            ctx.item_name(hat)
+        );
+    }
     page.replace("%itemList%", &buttons)
 }
 

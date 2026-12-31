@@ -107,7 +107,7 @@ fn write_operand(w: &mut PacketWriter, ty: char, value: &str) -> bool {
     match ty.to_ascii_lowercase() {
         'c' => match decode_int(value) {
             Some(v) => {
-                w.write_u8(v as u8);
+                w.write_u8(v.cast_unsigned() as u8);
                 true
             }
             None => false,

@@ -138,7 +138,7 @@ fn the_empty_requests_answer_nothing() {
     ] {
         let mut p = vec![op];
         p.extend_from_slice(&[0; 8]);
-        on_packet(&mut world, 1, p);
+        on_packet(&mut world, 1, &p);
     }
     commons::assert_empty!(drain(&mut rx));
 }

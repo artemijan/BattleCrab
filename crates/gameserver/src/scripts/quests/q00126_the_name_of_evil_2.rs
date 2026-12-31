@@ -117,15 +117,12 @@ impl QuestScript for Q00126TheNameOfEvil2 {
             CHUTA_KAIMU if ctx.is_started() => brother_page(CHUTA_KAIMU, cond, 8, 'e'),
             WARRIORS_GRAVE if ctx.is_started() => grave_talk(ctx, cond),
             SHILENS_STONE_STATUE if ctx.is_started() => statue_talk(ctx, cond),
-            MUSHIKA if ctx.is_started() => {
-                if cond < 22 {
-                    "32114-4.html".to_string()
-                } else if cond == 22 {
-                    "32114-1.html".to_string()
-                } else {
-                    "32114-2.html".to_string()
-                }
+            MUSHIKA if ctx.is_started() => match cond {
+                ..22 => "32114-4.html",
+                22 => "32114-1.html",
+                _ => "32114-2.html",
             }
+            .to_string(),
             _ => ctx.no_quest_html(),
         };
         // Java broadcasts the flourish from each of the three Kaimu brothers
@@ -332,6 +329,10 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 ctx.exit_quest(false, true);
                 Some(event.to_string())
             }
+            #[expect(
+                clippy::case_sensitive_file_extension_comparisons,
+                reason = "our own page names are lower case"
+            )]
             _ if event.ends_with(".html") || event.ends_with(".htm") => Some(event.to_string()),
             _ => None,
         }

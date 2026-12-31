@@ -64,7 +64,11 @@ pub struct PathEventTx(
 );
 
 impl PathEventTx {
-    /// An `Err` means the game thread is gone — the worker exits on it.
+    /// Hands an answer to the game thread.
+    ///
+    /// # Errors
+    ///
+    /// When the game thread is gone; the worker exits on it.
     pub fn send(&self, event: PathEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
         self.0(event)
     }
@@ -115,6 +119,10 @@ fn attackable_grid_search(
 /// Spawn the path-worker thread. It exits when every request sender is gone
 /// (the game thread dropping `World` on shutdown closes the channel); replies
 /// to an already-stopped game thread are silently dropped.
+///
+/// # Panics
+///
+/// When the system gives no thread for it.
 pub fn spawn(
     geo: Arc<GeoEngine>,
     cfg: PathConfig,

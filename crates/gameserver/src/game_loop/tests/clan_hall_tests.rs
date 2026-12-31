@@ -651,6 +651,7 @@ fn function_world() -> (World, db::CmdRx) {
 /// Manager's `removeFunction` names a type, not an id.
 #[test]
 fn the_function_catalogue_reads_each_functions_levels() {
+    const DAY: i64 = 86_400_000;
     let data = data::dist::with_datapack_files(
         &[(
             "data/ResidenceFunctions.xml",
@@ -670,7 +671,6 @@ fn the_function_catalogue_reads_each_functions_levels() {
         data.level(func_id, level)
             .map(|l| (l.cost_id, l.cost_count, l.duration_ms, l.value))
     };
-    const DAY: i64 = 86_400_000;
     assert_eq!(level(1, 1), Some((57, 500, DAY, 1.5)));
     assert_eq!(level(1, 2), Some((58, 900, 2 * DAY, 3.0)));
     assert_eq!(level(1, 3), None);

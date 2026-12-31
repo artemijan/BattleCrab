@@ -289,6 +289,8 @@ pub fn npc_info(
     // castle-owner crest; `None` for the overwhelming case of no crest).
     clan_block: Option<[i32; 5]>,
 ) -> Vec<u8> {
+    use NpcInfoType as T;
+
     let data::model::npc::NpcView {
         npc,
         pos,
@@ -302,7 +304,6 @@ pub fn npc_info(
         pacified,
         combat,
     } = v;
-    use NpcInfoType as T;
 
     // `Config.CHAMPION_ENABLE && isChampion()` — every champion consumer in
     // Java repeats the master gate rather than trusting the stored flag.
@@ -459,7 +460,7 @@ pub fn npc_info(
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
-    w.write_u8(b.init_size as u8);
+    w.write_u8(b.init_size.cast_unsigned() as u8);
     w.write_u8(u8::from(t.is_attackable_class() && t.type_name != "Guard"));
     if b.contains(T::Title) {
         w.write_string(&title);
@@ -602,6 +603,10 @@ pub(super) fn set_html(html: &str) -> std::borrow::Cow<'_, str> {
 /// sees it** — Java builds the packet per recipient (`new SummonInfo(this,
 /// player, value)`), because attackability and the relation are the viewer's.
 /// Gathered by `game_loop::servitor::summon_info_packet`.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a field of the packet"
+)]
 pub struct SummonInfoView<'a> {
     pub object_id: i32,
     pub t: &'a NpcTemplate,
@@ -781,7 +786,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
-    w.write_u8(b.init_size as u8);
+    w.write_u8(b.init_size.cast_unsigned() as u8);
     w.write_u8(u8::from(auto_attackable));
     w.write_i32(relation);
     w.write_string(owner_name);
@@ -1036,6 +1041,10 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
 /// second weapon slot would go. Neither is a transcription slip; the client
 /// reads a fixed 19 and this is the order it reads them in.
 #[must_use]
+#[expect(
+    clippy::implicit_hasher,
+    reason = "its caller collects into this map, which a free hasher would leave open"
+)]
 pub fn shop_preview_info(slots: &rustc_hash::FxHashMap<PaperdollSlot, i32>) -> Vec<u8> {
     use PaperdollSlot as P;
     let mut w = opcodes::SHOP_PREVIEW_INFO.writer();

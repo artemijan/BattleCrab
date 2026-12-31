@@ -463,14 +463,14 @@ fn the_second_morph_restarts_the_song_clock() {
     frintezza::fight::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
     frintezza::fight::handle_fight_step(&mut world, iid, 2);
     assert_eq!(world.instances.get_var(iid, "songAt"), first_due + 100);
-    world.tick = first_due as u64;
+    world.tick = u64::try_from(first_due).unwrap();
     drain(&mut arena_rx);
     frintezza::fight::handle_song(&mut world, iid);
     assert!(
         !cast_ids(&drain(&mut arena_rx)).contains(&5007),
         "the old timer is stale"
     );
-    world.tick = (first_due + 100) as u64;
+    world.tick = u64::try_from(first_due + 100).unwrap();
     world.force_rolls([1]); // the second song: Rondo of Solitude
     frintezza::fight::handle_song(&mut world, iid);
     let pkts = drain(&mut arena_rx);

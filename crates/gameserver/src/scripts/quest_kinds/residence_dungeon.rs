@@ -10,6 +10,7 @@ use crate::game_loop::helpers::is_gm;
 use crate::game_loop::quests::QuestCtx;
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::game_loop::upkeep::global_vars;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::quest_sounds;
 
 /// How long after a leader falls the next gang comes.
@@ -51,7 +52,7 @@ impl ResidenceDungeon {
         }
         let world = ctx.enter_instance(template)?;
         if !inside {
-            global_vars::set(ctx.world, &open_again, now + MILLIS_PER_DAY);
+            global_vars::set(ctx.world, &open_again, &(now + MILLIS_PER_DAY));
             ctx.add_timer(&world.to_string(), GANG_COMES_MS, 0, 0);
         }
         None
@@ -63,8 +64,8 @@ impl ResidenceDungeon {
         if !self.templates.contains(&ctx.instance_template(world)) {
             return;
         }
-        let gang = self.gangs[ctx.instance_status(world).clamp(0, 2) as usize];
-        let leader = gang[ctx.roll(gang.len() as i32) as usize];
+        let gang = self.gangs[ctx.instance_status(world).clamp(0, 2).to_usize()];
+        let leader = *ctx.pick(gang);
         ctx.spawn_in_instance(world, leader, self.gang_at);
     }
 

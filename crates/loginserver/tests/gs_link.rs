@@ -203,7 +203,7 @@ async fn forged_sizes_in_the_registration_are_refused() {
         let mut gs = link_with_key(server.gs_addr, &[0x11; 16]).await;
         let mut w = game_server_auth(1, false, 7777, 100);
         w.write_i32(hex_size);
-        w.write_bytes(&vec![1; hex_size.clamp(0, 65) as usize]);
+        w.write_bytes(&vec![1; usize::try_from(hex_size.clamp(0, 65)).unwrap()]);
         w.write_i32(pair_count);
         gs.send(w.into_bytes()).await;
         assert_not_authed(

@@ -18,6 +18,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::{earthquake, ex_send_ui_event_of_type};
 
 pub const TEMPLATE_ID: i32 = 194;
@@ -325,7 +326,7 @@ impl QuestScript for AltarOfShilen {
         let status = ctx.instance_status(world);
         match (ctx.npc_id, event, status) {
             (LOGART_VAN_DYKE, "open_door", 1 | 3 | 5) => {
-                let door = FLOOR_DOORS[status as usize / 2];
+                let door = FLOOR_DOORS[status.to_usize() / 2];
                 ctx.open_close_instance_door(world, door, true);
                 ctx.set_instance_status(world, status + 1);
                 if status < 5 {

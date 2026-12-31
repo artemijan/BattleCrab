@@ -451,7 +451,7 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
                 world, client_id, body,
             );
         }
-        cop::REQUEST_PRIVATE_STORE_QUIT_SELL => {
+        cop::REQUEST_PRIVATE_STORE_QUIT_SELL | cop::REQUEST_PRIVATE_STORE_QUIT_BUY => {
             crate::game_loop::commerce::private_store::handle_quit(world, client_id);
         }
         cop::REQUEST_PRIVATE_STORE_BUY => {
@@ -466,9 +466,6 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
             crate::game_loop::commerce::private_store::buy::handle_set_list_buy(
                 world, client_id, body,
             );
-        }
-        cop::REQUEST_PRIVATE_STORE_QUIT_BUY => {
-            crate::game_loop::commerce::private_store::handle_quit(world, client_id);
         }
         cop::REQUEST_PRIVATE_STORE_SELL => {
             crate::game_loop::commerce::private_store::buy::handle_store_sell(

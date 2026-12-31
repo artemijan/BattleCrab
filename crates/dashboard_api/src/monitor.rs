@@ -21,6 +21,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use commons::logsearch::{SearchRequest, StreamInfo};
 use commons::monitor::clients::ClientRecord;
+use commons::unsigned::ToUnsigned;
 use commons::util::lock;
 
 use crate::alerts::{Rules, Webhook};
@@ -64,6 +65,10 @@ pub struct Target {
 
 /// Parses `MonitorTargets`. Malformed entries are an error, not skipped: a
 /// typo should fail loudly at boot rather than silently monitor one server.
+///
+/// # Errors
+///
+/// When an entry is not `service=host:port` or names a service twice.
 pub fn parse_targets(raw: &str) -> Result<Vec<Target>, String> {
     let mut out: Vec<Target> = Vec::new();
     for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
@@ -160,6 +165,7 @@ impl Monitor {
     }
 
     /// Send alerts to `webhook`; `None` sends none.
+    #[must_use]
     pub fn with_alerts(mut self, webhook: Option<Webhook>) -> Self {
         self.alerts = webhook.map(|w| (w, Mutex::new(Rules::default())));
         self
@@ -367,7 +373,7 @@ impl Monitor {
         let period_ms = self.poll_seconds * 1000;
         let mut last_prune: Option<Instant> = None;
         loop {
-            let now = commons::util::now_millis() as u64;
+            let now = commons::util::now_millis().to_u64();
             let wait = (period_ms - now % period_ms + POLL_OFFSET_MS) % period_ms;
             tokio::time::sleep(Duration::from_millis(wait.max(1))).await;
 

@@ -16,6 +16,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
 use crate::scripts::instances::nightmare_kamaloka::may_enter;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 259;
@@ -150,7 +151,7 @@ fn check_status(ctx: &mut QuestCtx, world: i32) {
         }
         // The cell that is open, 0 to 3.
         4..=7 => {
-            let cell = status as usize - 4;
+            let cell = status.to_usize() - 4;
             if ctx.instance_group_lives(world, CELLS[cell].0) {
                 return;
             }

@@ -32,7 +32,8 @@ use std::cell::RefCell;
 
 use commons::util::lookup;
 use rustc_hash::FxHashMap;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::BuildHasher;
 use std::str::FromStr;
 
 use tracing::info;
@@ -67,9 +68,9 @@ pub(crate) const FEAR_TICKS: i32 = 5;
 /// a stat modifier. The loader keeps both (round 17: the trait options used to
 /// be dropped here).
 #[must_use]
-pub fn option_effects(
+pub fn option_effects<S: BuildHasher>(
     name: &str,
-    params: &FxHashMap<String, String>,
+    params: &HashMap<String, String, S>,
 ) -> Vec<crate::model::skill::effects::SkillEffect> {
     let effect = ParsedEffect {
         scope: EffectScope::General,
@@ -368,10 +369,7 @@ impl SkillData {
     /// The enchant routes available to `(id, level)` as `(first, last)`
     /// sub-level bounds — empty for a non-enchantable skill.
     pub fn enchant_routes(&self, id: i32, level: i32) -> &[(i32, i32)] {
-        self.routes
-            .get(&(id, level))
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        self.routes.get(&(id, level)).map_or(&[], Vec::as_slice)
     }
 
     /// Java `SkillData.getMaxLevel(id)` — the highest loaded level for a skill

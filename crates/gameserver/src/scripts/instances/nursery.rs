@@ -13,6 +13,7 @@
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
+use commons::unsigned::ToUnsigned;
 use network::server_packets::ex_send_ui_event_of_type;
 
 const NAME: &str = "Nursery";
@@ -310,7 +311,7 @@ impl QuestScript for Nursery {
             return;
         }
         if ctx.roll(100) < 6 {
-            let (skill, _) = ENERGY[ctx.roll(3) as usize];
+            let (skill, _) = *ctx.pick(&ENERGY);
             ctx.apply_skill_effects(skill, 1, npc, player);
             ctx.instance_earthquake(world, npc, 50, 3);
             ctx.instance_screen_message_npc_string(
@@ -384,7 +385,7 @@ impl QuestScript for Nursery {
         }
         ctx.set_npc_var_int(STATUS, 1);
         ctx.npc_set_display_effect(npc, 4);
-        let delay = ctx.roll(3000) as u64;
+        let delay = ctx.roll(3000).to_u64();
         ctx.add_timer("MAGUEN_HIDE_TIMER", delay, npc, 0);
     }
 }

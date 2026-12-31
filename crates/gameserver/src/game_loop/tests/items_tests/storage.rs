@@ -88,7 +88,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
     };
 
     // No skill → refused, boots keep.
-    on_packet(&mut world, 1, crystallize(boots_oid));
+    on_packet(&mut world, 1, &crystallize(boots_oid));
     assert_eq!(world.bag(9500).count_of(40), 1, "no skill, no crystallize");
 
     // Grant Crystallize (248) level 1, then crystallize.
@@ -99,7 +99,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
         .0
         .insert(248, 1);
     // Java needs the estimate open first (`isInCrystallize`).
-    on_packet(&mut world, 1, crystallize(boots_oid));
+    on_packet(&mut world, 1, &crystallize(boots_oid));
     assert_eq!(
         world.bag(9500).count_of(40),
         1,
@@ -114,7 +114,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
         network::client_packets::ex_opcodes::REQUEST_CRYSTALLIZE_ESTIMATE,
         &estimate,
     );
-    on_packet(&mut world, 1, crystallize(boots_oid));
+    on_packet(&mut world, 1, &crystallize(boots_oid));
     let inv = world.bag(9500);
     assert_eq!(inv.count_of(40), 0, "boots crystallized away");
     assert_eq!(
@@ -311,7 +311,7 @@ fn send_package(world: &mut World, recipient: i32, lines: &[(i32, i64)]) {
         w.write_i32(object_id);
         w.write_i64(count);
     }
-    on_packet(world, 1, w.into_bytes());
+    on_packet(world, 1, &w.into_bytes());
 }
 
 /// What an `AddFreightItems` for `owner` wrote, as (item id, count).

@@ -38,6 +38,10 @@ impl Catalog {
     /// Missing directory (fresh checkout, tests, or the key set empty) is a
     /// warning and an empty catalog, never an error: the dashboard must come
     /// up even where the datapack is absent.
+    ///
+    /// # Panics
+    ///
+    /// When one of the patterns here is not a valid regex.
     pub fn load(game_data_dir: &str) -> Catalog {
         if game_data_dir.is_empty() {
             return Catalog::default();

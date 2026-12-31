@@ -25,6 +25,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::zones::players_in_zone;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::components::combat::Casting;
 use network::{enter_world, server_packets as sp};
 
@@ -371,7 +372,7 @@ fn fail(world: &mut World) {
     let players = raid(world);
     clean(world, 0);
     for player in players {
-        let pick = world.roll(i32::MAX) as usize;
+        let pick = world.roll(i32::MAX).to_usize();
         crate::game_loop::combat::death::teleport_to_town(world, player, pick);
     }
     grand_boss::set_status(world, TRASKEN, grand_boss::ALIVE);
@@ -564,7 +565,7 @@ impl QuestScript for Trasken {
         let mut prey = inside(ctx.world, TRASKEN_LAIR);
         prey.retain(|&p| !is_dead(ctx.world, p));
         if !prey.is_empty() {
-            let one = prey[ctx.roll(prey.len() as i32) as usize];
+            let one = *ctx.pick(&prey);
             ctx.npc_attack_player_desire(npc, one);
         }
     }
@@ -643,7 +644,7 @@ impl QuestScript for Trasken {
                 } else {
                     (&TRASKEN_PLACES, RISE, 70_000)
                 };
-                let place = places[ctx.roll(places.len() as i32) as usize];
+                let place = *ctx.pick(places);
                 ctx.npc_abort_cast(npc);
                 ctx.npc_teleport(npc, place);
                 ctx.npc_set_targetable(npc, true);
@@ -746,7 +747,7 @@ fn respawn(ctx: &mut QuestCtx, event: &str) {
         return;
     };
     let fight = ctx.world.trasken.as_ref().map(|f| f.began);
-    if fight == Some(began as u64) {
+    if fight == Some(began.cast_unsigned()) {
         let heading = ctx.roll(65_536);
         let place = (x as i32, y as i32, z as i32, heading);
         ctx.add_spawn(npc_id as i32, place, false, 0, 0);

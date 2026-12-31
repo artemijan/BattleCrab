@@ -54,15 +54,15 @@ pub fn buy_list(
         w.write_i32(p.item_id);
         w.write_u8(if t.is_quest_item { 0xFF } else { 0 }); // T1
         w.write_i64(left); // `Product.getCount()` — 0 when unlimited
-        w.write_u8(t.type2 as u8);
+        w.write_u8(t.type2.cast_unsigned() as u8);
         // `ItemInfo(Product)` fills the custom types from the *template's*
         // type1/type2 and writes no mana (-1) and no time (-9999). Round 17:
         // the port wrote 0 for all four.
-        w.write_u8(t.type1 as u8); // custom type 1
+        w.write_u8(t.type1.cast_unsigned() as u8); // custom type 1
         w.write_i16(0); // equipped
         w.write_i64(t.body_part);
         w.write_u8(0); // enchant
-        w.write_u8(t.type2 as u8); // custom type 2
+        w.write_u8(t.type2.cast_unsigned() as u8); // custom type 2
         w.write_i32(-1); // mana
         w.write_i32(-9999); // time
         w.write_u8(1); // available

@@ -662,7 +662,9 @@ fn npc_regen_beat(world: &mut World, oid: i32, npc_id: i32) {
         v.cur_mp = (v.cur_mp + mp_regen).min(f64::from(v.max_mp));
         // `setCurrentHpMp`: HP compares the doubles, MP the old `(int)`
         // against the new double — either change broadcasts.
-        v.cur_hp != before_hp || f64::from(before_mp) != v.cur_mp
+        #[expect(clippy::float_cmp, reason = "any change at all is broadcast")]
+        let moved = v.cur_hp != before_hp || f64::from(before_mp) != v.cur_mp;
+        moved
     };
 
     // `broadcastStatusUpdate`. An MP-only regen broadcasts too.

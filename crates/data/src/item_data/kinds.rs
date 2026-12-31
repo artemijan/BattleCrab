@@ -461,6 +461,10 @@ pub enum EtcItemType {
 /// `_isWeapon`, `_isBlessed`, .. fields of Java's `EnchantScroll` and
 /// `EnchantSupportItem`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the boolean fields of Java's `EnchantScroll` and `EnchantSupportItem`"
+)]
 pub struct EnchantTraits {
     /// For weapons; for armor otherwise.
     pub weapon: bool,

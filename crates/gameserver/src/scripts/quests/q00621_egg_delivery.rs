@@ -49,15 +49,15 @@ pub struct Q00621EggDelivery;
 
 impl Q00621EggDelivery {
     /// Hand over one boiled egg for its price and move on, or show `missing`.
-    fn deliver(ctx: &mut QuestCtx, event: &str, missing: String) -> Option<String> {
+    fn deliver(ctx: &mut QuestCtx, event: &str, missing: String) -> String {
         if ctx.quest_items_count(BOILED_EGG) == 0 {
-            return Some(missing);
+            return missing;
         }
         let next = ctx.cond() + 1;
         ctx.set_cond(next, true);
         ctx.take_items(BOILED_EGG, 1);
         ctx.give_items(EGG_PRICE, 1);
-        Some(event.to_string())
+        event.to_string()
     }
 }
 
@@ -98,14 +98,14 @@ impl QuestScript for Q00621EggDelivery {
                 ctx.take_items(EGG_PRICE, -1);
             }
             "31543-02.html" if ctx.is_started() && ctx.is_cond(1) => {
-                return Self::deliver(ctx, event, "31543-03.html".to_string());
+                return Some(Self::deliver(ctx, event, "31543-03.html".to_string()));
             }
             "31544-02.html" | "31545-02.html" | "31546-02.html" | "31547-02.html"
                 if ctx.is_started()
                     && lookup(&TALKER_CONDS, ctx.npc_id).is_some_and(|cond| ctx.is_cond(cond)) =>
             {
                 let missing = format!("{}-03.html", ctx.npc_id);
-                return Self::deliver(ctx, event, missing);
+                return Some(Self::deliver(ctx, event, missing));
             }
             "31584-02.html" if ctx.is_started() && ctx.is_cond(7) => {
                 pay_courier(ctx);

@@ -41,6 +41,10 @@ pub(super) fn show_home(world: &mut World, client_id: u32, object_id: i32, comma
 
     // `_bbstop;<page>.html` serves a Custom sub-page (the nav buttons post
     // back through this); bare `_bbshome`/`_bbstop` is the landing page.
+    #[expect(
+        clippy::case_sensitive_file_extension_comparisons,
+        reason = "our own page names are lower case"
+    )]
     let page = command
         .strip_prefix("_bbstop;")
         .filter(|p| p.ends_with(".html"));
@@ -64,7 +68,7 @@ pub(super) fn show_home(world: &mut World, client_id: u32, object_id: i32, comma
     };
 
     if custom {
-        html = finalize_custom(world, object_id, html, "");
+        html = finalize_custom(world, object_id, &html, "");
     } else {
         // Retail home counters. The favorite count reads the same store the
         // `FavoriteBoard` maintains; region/clan stay 0 with the retail forum

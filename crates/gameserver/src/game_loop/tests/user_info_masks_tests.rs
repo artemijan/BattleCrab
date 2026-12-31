@@ -6,6 +6,7 @@ use super::clan_passive_tests::{DAY, NIGHT, clan_in_game, knowing_shadow_sense};
 use super::weight_tests::{BRICK, load_brick};
 use super::*;
 use crate::game_loop::stats::{night_stats, options, passive_skills};
+use commons::unsigned::ToUnsigned;
 use data::enums::UserInfoType;
 use data::model::components::stats::{ExpertisePenalty, WeightPenalty};
 use data::model::inventory::{Inventory, OpenSlots};
@@ -298,7 +299,7 @@ fn all_user_info_full(pkts: &[Vec<u8>]) -> bool {
 }
 
 fn skill_list_has(pkt: &[u8], skill_id: i32, level: i16) -> bool {
-    let n = i32::from_le_bytes(pkt[1..5].try_into().unwrap()) as usize;
+    let n = i32::from_le_bytes(pkt[1..5].try_into().unwrap()).to_usize();
     (0..n).any(|i| {
         let row = &pkt[5 + i * 18..5 + (i + 1) * 18];
         i16::from_le_bytes(row[4..6].try_into().unwrap()) == level

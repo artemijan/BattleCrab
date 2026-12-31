@@ -14,6 +14,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::items;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model;
 use data::model::inventory::Inventory;
@@ -127,7 +128,7 @@ pub(crate) fn item_id_of(world: &World, owner_object_id: i32, item_object_id: i3
 pub(crate) fn send_inventory_update(
     world: &World,
     player_id: i32,
-    changes: Vec<model::inventory::ItemChange>,
+    changes: &[model::inventory::ItemChange],
 ) {
     let Some(client_id) = client_for_player(world, player_id) else {
         return;
@@ -146,7 +147,7 @@ pub(crate) fn send_inventory_update(
     let iu = network::enter_world::inventory_update_changes(
         &world.data,
         inventory,
-        &changes,
+        changes,
         &unavailable,
     );
     let extras = inventory.map(|inv| {
@@ -236,7 +237,7 @@ pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id
         return;
     };
     let changes = added_changes(world, player, &added);
-    send_inventory_update(world, player, changes);
+    send_inventory_update(world, player, &changes);
     // Java returns the last instance it created.
     let Some(&(oid, is_new)) = added.last() else {
         return;
@@ -276,7 +277,7 @@ pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id
         items::ground_items::DropSource::Player,
         Some(item),
     );
-    send_inventory_update(world, player, vec![removed]);
+    send_inventory_update(world, player, &[removed]);
     crate::game_loop::helpers::send_sm_to_player(
         world,
         player,
@@ -482,7 +483,7 @@ fn add_inventory_item_inner(
     } else {
         1
     };
-    let mut created = Vec::with_capacity(units as usize);
+    let mut created = Vec::with_capacity(units.to_usize());
     for _ in 0..units {
         let new_oid = world.alloc_object_id()?;
         let inv = world.objects.get_component_mut::<Inventory>(&player_oid)?;
@@ -716,7 +717,7 @@ pub(crate) fn give_item_carrying(
     send_to_client(world, client_id, sm);
     // `InventoryUpdate` + adena counter + weight bar (Java `sendInventoryUpdate`),
     // so the status-bar adena count refreshes on adena gains (`//create_coin`).
-    send_inventory_update(world, player, changes);
+    send_inventory_update(world, player, &changes);
 }
 
 /// Java `Player.reduceAdena(…, sendMessage = true)`: refused with
@@ -782,7 +783,7 @@ pub(crate) fn take_items(
     // As in `give_item_with_earned_message`, no bare `ExQuestItemList` — Java's
     // `takeItems` → `destroyItemByItemId` sends only the `InventoryUpdate`, and
     // the change-type-3 entries below are what retire the client's rows.
-    send_inventory_update(world, player, changes);
+    send_inventory_update(world, player, &changes);
     true
 }
 

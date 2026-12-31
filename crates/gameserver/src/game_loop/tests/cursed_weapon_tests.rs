@@ -604,10 +604,10 @@ fn only_a_cursed_wielder_cannot_equip_another_weapon() {
 /// character comes back holding the sword with reputation pinned at -9999999.
 #[test]
 fn offline_expiry_restores_the_owner_in_the_db() {
+    const OFFLINE_OWNER: i32 = 7003;
     let (mut world, _db, mut db_rx, _l) = test_world();
     load_curse_data(&mut world);
     // The owner is NOT online — no `ingame_player_access` for them.
-    const OFFLINE_OWNER: i32 = 7003;
     let idx = restore_activated_on(&mut world, ZARICHE, OFFLINE_OWNER);
     let skill_id = world.cursed_weapons[idx].skill_id;
     world.cursed_weapons[idx].player_reputation = 4242;

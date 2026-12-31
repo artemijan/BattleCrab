@@ -13,6 +13,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::PlayerIntent;
 use data::model::components;
 use data::model::movement;
@@ -688,7 +689,7 @@ fn begin_chase_move(
     }
     let distance = f64::from(dest_x - start.0).hypot(f64::from(dest_y - start.1));
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
-    let total_ticks = (10.0 * distance / speed) as u64;
+    let total_ticks = ((10.0 * distance / speed) as i64).to_u64();
     let start_tick = world.tick;
     arm_arrived_revalidate(world, object_id, total_ticks);
     if let Some(pos) = world

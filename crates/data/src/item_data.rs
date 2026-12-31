@@ -428,6 +428,10 @@ impl ItemData {
     /// `Player.findFistsWeaponItem(classId)`: the race/archetype fist template
     /// a bare-handed player's `getActiveWeaponItem()` returns.
     #[must_use]
+    #[expect(
+        clippy::match_same_arms,
+        reason = "one row per class range, as in Java; the last is its fallback"
+    )]
     pub fn fists_item_id(class_id: i32) -> i32 {
         match class_id {
             0x00..=0x09 => 246, // Human Fighter Fist

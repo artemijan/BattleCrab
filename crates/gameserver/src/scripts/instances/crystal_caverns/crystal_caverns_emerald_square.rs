@@ -11,6 +11,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{
     self as caverns, ENTRANCE, MIDDLE_CENTER,
 };
+use commons::unsigned::ToUnsigned;
 
 const VERIDAN: [i32; 4] = [25796, 26107, 26106, 26105];
 const WATER_CANNON: i32 = 19008;
@@ -159,7 +160,7 @@ impl QuestScript for EmeraldSquare {
                 }
                 ctx.add_timer("HP_REGEN_TIMER", 10_000, cannon, 0);
                 if base > 0 {
-                    let ms = base as u64 * 60_000;
+                    let ms = base.to_u64() * 60_000;
                     ctx.add_timer("SUPPORT_SPAWN_TIMER", ms, cannon, 0);
                 }
             }

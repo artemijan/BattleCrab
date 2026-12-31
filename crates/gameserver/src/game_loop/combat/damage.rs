@@ -24,6 +24,10 @@ use player_receive::player_receive_damage_ex;
 /// `OnCreatureDamageDealt`/`OnCreatureDamageReceived` events publish, which is
 /// all the damage triggers read.
 #[derive(Debug, Clone, Copy, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the independent flags of Java's `reduceCurrentHp` overloads"
+)]
 pub(crate) struct DamageHit {
     /// `isDOT`.
     pub dot: bool,

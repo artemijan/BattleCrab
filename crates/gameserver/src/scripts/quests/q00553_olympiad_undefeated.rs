@@ -75,6 +75,6 @@ impl QuestScript for Q00553OlympiadUndefeated {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let all = [WIN_CONF_2, WIN_CONF_5, WIN_CONF_10];
-        olympiad_daily::talk(ctx, &all, 'w', |ctx| ctx.is_cond(2))
+        Some(olympiad_daily::talk(ctx, &all, 'w', |ctx| ctx.is_cond(2)))
     }
 }

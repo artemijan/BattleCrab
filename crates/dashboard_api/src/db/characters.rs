@@ -51,6 +51,11 @@ fn to_summary(row: Model) -> CharacterSummary {
     }
 }
 
+/// Every character on a game account, the last played first.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn list_for_account(
     db: &DatabaseConnection,
     login: &str,
@@ -71,6 +76,10 @@ pub async fn list_for_account(
 /// `characters.account_name` against directly — the join goes through the game
 /// accounts that share the address. `login IS NOT NULL` keeps the master's own
 /// row out of the subquery.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn list_for_master(
     db: &DatabaseConnection,
     email: &str,
@@ -106,6 +115,10 @@ pub struct CharacterRef {
 
 /// Finds a live character by its exact name. Character names are unique
 /// game-wide, which is what makes the name a usable route parameter.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn find_by_name(db: &DatabaseConnection, name: &str) -> ApiResult<Option<CharacterRef>> {
     let row = Entity::find()
         .filter(Column::CharName.eq(name))
@@ -122,6 +135,10 @@ pub async fn find_by_name(db: &DatabaseConnection, name: &str) -> ApiResult<Opti
 ///
 /// Caveat worth remembering: this reads persisted `online` flags, so a hard
 /// crash can leave them set — it says nothing about whether the process is up.
+///
+/// # Errors
+///
+/// When the database query fails.
 pub async fn online_count(db: &DatabaseConnection) -> ApiResult<i64> {
     let count = Entity::find()
         .filter(Column::Online.ne(0))

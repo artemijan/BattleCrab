@@ -768,7 +768,7 @@ fn leaving_the_party_also_leaves_the_room() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
+    on_packet(&mut world, 2, &[cop::REQUEST_WITH_DRAWAL_PARTY]);
 
     assert_eq!(
         world.matching_rooms.get(room_id).unwrap().all_members(),

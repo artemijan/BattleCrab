@@ -37,6 +37,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::visibility;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::model::Player;
 use data::model::components::combat::Immobilized;
 use data::model::components::space::InstanceId;
@@ -111,7 +112,7 @@ fn open_next(world: &mut World, delay_ms: u64) {
     let cfg = &world.cfg.ceremony_of_chaos;
     let now = world.now_millis() + delay_ms as i64;
     if let Some(left) = until_open(&cfg.competition_days, cfg.start_hour, now) {
-        step_in(world, delay_ms + left as u64, CeremonyStep::Open);
+        step_in(world, delay_ms + left.to_u64(), CeremonyStep::Open);
     }
 }
 
@@ -347,7 +348,7 @@ fn moves_in(world: &mut World, left: i32) {
     };
     step_in(
         world,
-        (left - next) as u64 * 1000,
+        (left - next).to_u64() * 1000,
         CeremonyStep::MovesIn(next),
     );
 }
@@ -400,7 +401,7 @@ fn prepare(world: &mut World) {
 
 /// `preparePlayers`, for one arena.
 fn open_arena(world: &mut World, players: Vec<i32>) {
-    let template = TEMPLATES[world.roll(TEMPLATES.len() as i32) as usize];
+    let template = *world.pick(&TEMPLATES);
     let places = world
         .data
         .instance_templates
@@ -601,7 +602,7 @@ fn starts_in(world: &mut World, id: u32, left: i32) {
             };
             step_in(
                 world,
-                (left - next) as u64 * 1000,
+                (left - next).to_u64() * 1000,
                 CeremonyStep::StartsIn(id, next),
             );
             return;
@@ -776,8 +777,8 @@ fn reward_winner(world: &mut World, winner: i32) {
     let total = helpers::player_var_int(world, winner, MARKS_VAR, 0) + marks;
     helpers::set_player_var_int(world, winner, MARKS_VAR, total);
     if i64::from(total) > global_vars::get_i64(world, TOP_MARKS, 0) {
-        global_vars::set(world, TOP_MARKS, total);
-        global_vars::set(world, TOP_MEMBER, winner);
+        global_vars::set(world, TOP_MARKS, &total);
+        global_vars::set(world, TOP_MEMBER, &winner);
     }
 }
 
@@ -800,7 +801,7 @@ fn leaves_in(world: &mut World, id: u32, left: i32) {
         let next = if left > 10 { left - 10 } else { left - 1 };
         step_in(
             world,
-            (left - next) as u64 * 1000,
+            (left - next).to_u64() * 1000,
             CeremonyStep::LeavesIn(id, next),
         );
         return;
@@ -903,10 +904,10 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
 /// marks is the Ruler for a month.
 pub(crate) fn monthly_reset(world: &mut World) {
     let top = global_vars::get_i64(world, TOP_MEMBER, 0);
-    global_vars::set(world, TRUE_HERO, top);
-    global_vars::set(world, TRUE_HERO_REWARDED, false);
-    global_vars::set(world, TOP_MARKS, 0);
-    global_vars::set(world, TOP_MEMBER, 0);
+    global_vars::set(world, TRUE_HERO, &top);
+    global_vars::set(world, TRUE_HERO_REWARDED, &false);
+    global_vars::set(world, TOP_MARKS, &0);
+    global_vars::set(world, TOP_MEMBER, &0);
     for player in world.in_game_player_oids().collect::<Vec<_>>() {
         if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
             p.true_hero = false;
@@ -925,7 +926,7 @@ pub(crate) fn on_login(world: &mut World, player: i32) {
     if global_vars::get_bool(world, TRUE_HERO_REWARDED, true) {
         return;
     }
-    global_vars::set(world, TRUE_HERO_REWARDED, true);
+    global_vars::set(world, TRUE_HERO_REWARDED, &true);
     let cfg = world.cfg.ceremony_of_chaos.clone();
     for (item, count) in cfg.monthly_winner_rewards {
         arena::give(world, player, item, count);

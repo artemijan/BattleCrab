@@ -44,21 +44,7 @@ fn restart_stores_player_and_returns_to_lobby() {
 
     // The reload result lands like any character-list load: InLobby +
     // CharSelectionInfo.
-    on_characters_loaded(
-        &mut world,
-        1,
-        "bob".into(),
-        vec![dummy_char(5001, "P5001")],
-        true,
-    );
-    assert!(matches!(
-        world.clients.get(&1),
-        Some(ClientSession::InLobby(_))
-    ));
-    assert_eq!(
-        out_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::CHARACTER_SELECTION_INFO
-    );
+    assert_list_opens_lobby(&mut world, &mut out_rx, dummy_char(5001, "P5001"));
 }
 
 /// Either way out stores the player, removes it and drops the session. Logout

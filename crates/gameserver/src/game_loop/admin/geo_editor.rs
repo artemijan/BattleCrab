@@ -82,6 +82,8 @@ fn open_panel(
 /// `//ge <geoX> <geoY>` into the single-cell editor, each background telling
 /// whether that cell is open in all four directions.
 pub(super) fn admin_geoedit(world: &mut World, client_id: u32, object_id: i32) {
+    const GEO_RADIUS: i32 = 9;
+
     let Some((pos, mut content)) = open_panel(world, client_id, object_id, "geoedit.htm") else {
         return;
     };
@@ -90,7 +92,6 @@ pub(super) fn admin_geoedit(world: &mut World, client_id: u32, object_id: i32) {
         content = content.replace(token, letter);
     }
 
-    const GEO_RADIUS: i32 = 9;
     let geo = &world.geo;
     let (gx0, gy0) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
     for dx in -GEO_RADIUS..=GEO_RADIUS {

@@ -16,6 +16,7 @@ use crate::game_loop::helpers::{player_and_fields, player_of, send_sm_bare_to_cl
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use commons::unsigned::ToUnsigned;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::commerce::ActiveWarehouse;
@@ -330,7 +331,7 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     };
     // The rest of `readImpl`: `size > MAX_ITEM_IN_PACKET`, or a line with a
     // count below 1, leaves `_items` null.
-    if pkt.items.len() > world.cfg.character.max_item_in_packet().max(0) as usize
+    if pkt.items.len() > world.cfg.character.max_item_in_packet().to_usize()
         || pkt.items.iter().any(|&(_, count)| count < 1)
     {
         return;
@@ -486,7 +487,7 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::WarehouseItemList::read(body) else {
         return;
     };
-    if pkt.items.len() > world.cfg.character.max_item_in_packet().max(0) as usize {
+    if pkt.items.len() > world.cfg.character.max_item_in_packet().to_usize() {
         return;
     }
     let Some(player_oid) = player_of(world, client_id) else {
@@ -1087,10 +1088,10 @@ pub(crate) fn on_freight_preview(
 pub(crate) fn on_freight_refused(
     world: &mut World,
     sender_id: i32,
-    items: Vec<data::model::char_data::ItemRow>,
+    items: &[data::model::char_data::ItemRow],
     fee: i64,
 ) {
-    let mut parcel = Inventory::from_rows(&items);
+    let mut parcel = Inventory::from_rows(items);
     if fee > 0
         && let Some(oid) = world.alloc_object_id()
     {

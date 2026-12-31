@@ -128,7 +128,11 @@ fn dispatch(
         // actions the client resolves by itself (/attack, /pickup, /invite).
         // Java registers nothing under it and logs "couldn't find handler";
         // the port says nothing, because there is nothing to say.
-        "None" => {}
+        //
+        // `handlers/actions/user/TeleportBookmark`: Java's body is empty — the
+        // client opens My Teleports itself and drives it with the bookmark
+        // packets (`character/bookmarks.rs`).
+        "None" | "TeleportBookmark" => {}
         "SitStand" => crate::game_loop::character::sit_stand::handle_sit_stand(world, object_id),
         "RunWalk" => run_walk(world, object_id),
         "SocialAction" => social_action(world, client_id, object_id, row.option),
@@ -148,10 +152,6 @@ fn dispatch(
         "InstanceZoneInfo" => {
             super::user_commands::send_inzone_waiting(world, client_id, object_id, false);
         }
-        // `handlers/actions/user/TeleportBookmark`: Java's body is empty — the
-        // client opens My Teleports itself and drives it with the bookmark
-        // packets (`character/bookmarks.rs`).
-        "TeleportBookmark" => {}
         "PrivateStore" => private_store(world, client_id, row.option),
         "Ride" => ride(world, client_id, object_id),
         "ServitorHold" | "ServitorAttack" | "ServitorStop" | "ServitorSkillUse"

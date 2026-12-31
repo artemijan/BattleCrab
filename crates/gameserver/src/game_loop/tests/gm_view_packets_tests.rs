@@ -32,7 +32,7 @@ fn gm_command(world: &mut World, name: &str, command: i32) {
     w.write_string(name);
     w.write_i32(command);
     let body = [vec![cop::REQUEST_GM_COMMAND], w.into_bytes()].concat();
-    on_packet(world, 1, body);
+    on_packet(world, 1, &body);
 }
 
 fn find(out: &[Vec<u8>], opcode: u8) -> Vec<u8> {
@@ -120,7 +120,7 @@ fn the_inventory_pane_writes_the_available_byte() {
     assert_eq!(r.read_u8(), Some(1));
     r.read_string();
     r.read_i32(); // inventory limit
-    let n = r.read_i32().unwrap() as usize;
+    let n = usize::try_from(r.read_i32().unwrap()).unwrap();
     let rows: Vec<(i32, u8)> = (0..n)
         .map(|_| {
             let row = r.read_bytes(ROW).expect("a whole row").to_vec();

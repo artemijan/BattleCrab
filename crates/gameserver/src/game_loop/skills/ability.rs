@@ -8,6 +8,7 @@
 //! another learn or reset in that window is ignored.
 
 use commons::network::PacketReader;
+use commons::unsigned::ToUnsigned;
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::helpers::{self, send_sm_to_player, send_to_player, set_player_var_int};
@@ -187,10 +188,17 @@ pub(crate) fn handle_request_ability_wnd(world: &mut World, client_id: u32, open
     send_ap_skill_list(world, oid);
 }
 
-/// `RequestAcquireAbilityList.readImpl`: three trees of `(id, level)`.
-/// `None` is Java's `_skills = null` (a level under 1 or a skill sent twice);
-/// a body too short is dropped before `runImpl`.
-fn read_learn_list(body: &[u8]) -> Option<Option<Vec<(i32, i32)>>> {
+/// What a `RequestAcquireAbilityList` asks for.
+enum LearnList {
+    /// `(id, level)` of each skill.
+    Skills(Vec<(i32, i32)>),
+    /// Java's `_skills = null`: a level under 1 or a skill sent twice.
+    Malformed,
+}
+
+/// `RequestAcquireAbilityList.readImpl`: three trees of `(id, level)`. `None`
+/// is a body too short, dropped before `runImpl`.
+fn read_learn_list(body: &[u8]) -> Option<LearnList> {
     let mut r = PacketReader::new(body);
     r.read_i32()?; // total size
     let mut skills: Vec<(i32, i32)> = Vec::new();
@@ -199,12 +207,12 @@ fn read_learn_list(body: &[u8]) -> Option<Option<Vec<(i32, i32)>>> {
         for _ in 0..size {
             let (id, level) = (r.read_i32()?, r.read_i32()?);
             if level < 1 || skills.iter().any(|&(known, _)| known == id) {
-                return Some(None);
+                return Some(LearnList::Malformed);
             }
             skills.push((id, level));
         }
     }
-    Some(Some(skills))
+    Some(LearnList::Skills(skills))
 }
 
 /// Mark the client's player as busy with a learn or a reset; `None` when it is
@@ -258,7 +266,7 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
     let Some(oid) = begin_request(world, client_id) else {
         return;
     };
-    let Some(requested) = parsed else {
+    let LearnList::Skills(requested) = parsed else {
         crate::game_loop::client::dispatch::report_refused(
             world,
             client_id,
@@ -303,7 +311,7 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
         }
         // Java adds the *requested* level for a skill already known.
         if skill_level(world, oid, id) > 0 {
-            spent[(learn.tree_id - 1) as usize] += level;
+            spent[(learn.tree_id - 1).to_usize()] += level;
         }
         to_learn.push(learn);
     }
@@ -312,7 +320,7 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
     to_learn.sort_by_key(|l| (l.tree_id, l.row, l.column));
 
     for learn in to_learn {
-        let tree = (learn.tree_id - 1) as usize;
+        let tree = (learn.tree_id - 1).to_usize();
         let known_level = skill_level(world, oid, learn.skill_id);
         let cost = learn.skill_level - known_level;
         if learn.points_required > spent[tree] {

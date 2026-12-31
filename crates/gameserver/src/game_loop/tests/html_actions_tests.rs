@@ -254,7 +254,7 @@ fn another_players_item_row_carries_the_owners_visual_id() {
 
 fn race_at(r: i32) -> data::enums::Race {
     use data::enums::Race::*;
-    [Human, Elf, DarkElf, Orc, Dwarf, Kamael][r as usize]
+    [Human, Elf, DarkElf, Orc, Dwarf, Kamael][usize::try_from(r).unwrap()]
 }
 
 /// `teleToLocation(Location)` with a heading: `TeleportToLocation` carries
