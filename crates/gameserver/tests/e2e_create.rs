@@ -4,16 +4,27 @@
 //! and regression-tests the G3 character-creation flow across both servers.
 
 use entities::sea_orm;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use commons::crypt::NewCrypt;
 use commons::network::{PacketWriter, read_frame, write_frame};
-use fake_client::login_cipher;
+use commons::tls::ServerKey;
+use fake_client::{login_cipher, tls};
 use network::cipher::Encryption;
 use num_bigint_dig::BigUint;
-use tokio::net::TcpStream;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::io::{ReadHalf, WriteHalf};
+
+/// The key of both servers.
+fn tls_key() -> &'static ServerKey {
+    static KEY: OnceLock<ServerKey> = OnceLock::new();
+    KEY.get_or_init(ServerKey::generate)
+}
+
+async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
+    let connected = tls::connect(addr, &tls_key().fingerprint()).await;
+    connected.expect("the handshake succeeds")
+}
 
 // ---------- login server ----------
 
@@ -32,6 +43,7 @@ fn login_config() -> loginserver::config::LoginConfig {
         internal_status_port: 0,
         login_bind_address: "127.0.0.1".into(),
         port_login: 0,
+        tls_key_file: Default::default(),
         game_server_login_host: "127.0.0.1".into(),
         game_server_login_port: 0,
         database_url: String::new(),
@@ -79,7 +91,10 @@ async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
         gs_table,
     );
     let ctx = Arc::new(loginserver::context::LoginContext::new(
-        config, db, controller,
+        config,
+        db,
+        controller,
+        tls_key().acceptor(),
     ));
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -108,8 +123,8 @@ async fn read_packet(
 }
 
 struct LoginClient {
-    read: OwnedReadHalf,
-    write: OwnedWriteHalf,
+    read: ReadHalf<tls::Stream>,
+    write: WriteHalf<tls::Stream>,
     crypt: NewCrypt,
     modulus: BigUint,
 }
@@ -153,8 +168,7 @@ async fn try_login(
     user: &str,
     password: &str,
 ) -> Option<(i32, i32, i32, i32)> {
-    let stream = TcpStream::connect(addr).await.unwrap();
-    let (mut read, write) = stream.into_split();
+    let (mut read, write) = tokio::io::split(connect(addr).await);
     let mut init = read_frame(&mut read, 8192).await.unwrap().unwrap();
     login_cipher::open_first_packet(&mut init);
     assert_eq!(init[0], 0x00, "Init opcode");
@@ -310,6 +324,7 @@ async fn start_game(
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let net_cfg = Arc::new(NetworkConfig {
+        tls: tls_key().acceptor(),
         packet_encryption: true,
         protocol_list: vec![110],
         server_id: 1,
@@ -325,14 +340,14 @@ async fn start_game(
 }
 
 struct GameClient {
-    stream: TcpStream,
+    stream: tls::Stream,
     // One cipher for both directions (shared enabled flag), like the server's.
     crypt: Encryption,
 }
 
 impl GameClient {
     async fn connect(addr: std::net::SocketAddr) -> Self {
-        let mut stream = TcpStream::connect(addr).await.unwrap();
+        let mut stream = connect(addr).await;
         // ProtocolVersion (plaintext).
         let mut w = PacketWriter::new();
         w.write_u8(0x0E);

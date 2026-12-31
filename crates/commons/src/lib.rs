@@ -18,4 +18,5 @@ pub mod monitor;
 pub mod network;
 pub mod shutdown;
 pub mod system_messages;
+pub mod tls;
 pub mod util;

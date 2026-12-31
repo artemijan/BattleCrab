@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use commons::tls::ServerKey;
 use loginserver::config::{LOGIN_ROOT, LoginConfig};
 use loginserver::context::LoginContext;
 use loginserver::network;
@@ -10,6 +11,12 @@ use tracing::info;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(fingerprint) = commons::tls::key_command(&args) {
+        println!("{}", fingerprint?);
+        return Ok(());
+    }
+
     // `LOGIN_ROOT`, not the working directory: the login server addresses its
     // files from the deployment root, so this is what puts `Logging.ini` and
     // `log/` beside `Server.ini` instead of two levels above it.
@@ -49,6 +56,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Load Config (Java: Config.load(ServerMode.LOGIN)).
     let config = LoginConfig::load();
 
+    // The key the clients know this server by. First, so that a server without
+    // one stops before it touches anything.
+    let tls_key = ServerKey::load(&config.tls_key_file)
+        .inspect_err(|e| tracing::error!("LoginServer: {e}"))?;
+    info!("LoginServer: TLS key {}", tls_key.fingerprint());
+
     // Prepare the database (Java: DatabaseFactory.init()).
     let db = commons::db::connect(&config.database_url, config.database_max_connections).await?;
 
@@ -73,7 +86,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gs_host =
         loginserver::gs_link::listener::bind_host(&config.game_server_login_host, gs_port)?
             .to_string();
-    let ctx = Arc::new(LoginContext::new(config, db, controller.clone()));
+    let ctx = Arc::new(LoginContext::new(
+        config,
+        db,
+        controller.clone(),
+        tls_key.acceptor(),
+    ));
 
     // GameServerListener.
     let gs_listener = tokio::net::TcpListener::bind((gs_host.as_str(), gs_port)).await?;

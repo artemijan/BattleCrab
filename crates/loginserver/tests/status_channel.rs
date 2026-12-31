@@ -29,7 +29,12 @@ async fn ctx_with_no_game_server() -> Arc<LoginContext> {
         db.clone(),
         gs_table,
     );
-    Arc::new(LoginContext::new(common::test_config(), db, controller))
+    Arc::new(LoginContext::new(
+        common::test_config(),
+        db,
+        controller,
+        commons::tls::ServerKey::generate().acceptor(),
+    ))
 }
 
 /// Read one line from a freshly-bound status channel, the way the dashboard

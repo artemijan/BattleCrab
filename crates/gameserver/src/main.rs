@@ -98,6 +98,10 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
 
     // Java: Config.load(ServerMode.GAME).
     let mut config = Config::load_from(&datapack_root);
+    // Before anything is loaded: a server without its key is of no use.
+    let tls_key = commons::tls::ServerKey::load(config.server.tls_key_file.as_ref())
+        .inspect_err(|e| tracing::error!("GameServer: {e}"))?;
+    info!("GameServer: TLS key {}", tls_key.fingerprint());
 
     print_section("Data");
     let mut data = GameData::load_from_with(
@@ -327,6 +331,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
 
     // Client connection handler (Java: ConnectionBuilder(...).build().start()).
     let net_cfg = Arc::new(NetworkConfig {
+        tls: tls_key.acceptor(),
         packet_encryption: config.server.packet_encryption,
         protocol_list: config.server.protocol_list.clone(),
         server_id: config.server_id,

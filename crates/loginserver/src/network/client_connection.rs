@@ -7,10 +7,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use commons::crypt::ScrambledKeyPair;
-use commons::network::{PacketReader, read_frame};
+use commons::network::{FrameReader, PacketReader};
+use commons::tls::{self, ServerStream};
 use commons::util::rnd;
+use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::net::TcpStream;
-use tokio::net::tcp::OwnedWriteHalf;
 use tokio::sync::mpsc;
 use tracing::{debug, info};
 
@@ -22,6 +23,8 @@ use crate::network::server_packets;
 use crate::send::{SEND_TIMEOUT, write_frame_within};
 use crate::session::SessionKey;
 use commons::network::traffic::note_inbound_frame;
+
+type Writer = WriteHalf<ServerStream>;
 
 /// `LoginController.LOGIN_TIMEOUT` — 5 minutes.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -80,19 +83,37 @@ pub struct ClientSession {
     pub conn: crate::clients::Conn,
 }
 
-pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
+async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
+    let stream = match tls::accept(&ctx.tls, stream).await {
+        Ok(stream) => stream,
+        Err(e) => {
+            debug!("{ip} did not get through the TLS handshake: {e}");
+            return;
+        }
+    };
     // Listed for the dashboard (`docs/MONITORING.md` §10) until this returns.
     let addr = stream
+        .get_ref()
+        .0
         .peer_addr()
         .unwrap_or_else(|_| std::net::SocketAddr::from(([0, 0, 0, 0], 0)));
     let registration = crate::clients::Registration::new(addr);
     let conn = registration.conn();
-    registration.scope(serve(ctx, stream, ip, conn)).await;
+    let (read, mut write) = tokio::io::split(stream);
+    registration
+        .scope(serve(ctx, read, &mut write, ip, conn))
+        .await;
+    // Says goodbye, so that the client can tell the end from a cut line.
+    let _ = tokio::time::timeout(SEND_TIMEOUT, write.shutdown()).await;
 }
 
-async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crate::clients::Conn) {
-    let (mut read, mut write) = stream.into_split();
-
+async fn serve(
+    ctx: Arc<LoginContext>,
+    mut read: ReadHalf<ServerStream>,
+    write: &mut Writer,
+    ip: String,
+    conn: crate::clients::Conn,
+) {
     let mut session = ClientSession {
         session_id: rnd::next_int(),
         keypair: ctx.random_keypair(),
@@ -114,12 +135,13 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
     let session_deadline = connected_at + LOGIN_TIMEOUT;
     let login_deadline = connected_at + ctx.timeouts.client_login;
     let mut budget = PacketBudget::new(connected_at);
+    let mut frames = FrameReader::default();
 
     // LoginClient constructor: banned address → LoginFail(REASON_NOT_AUTHED),
     // no Init.
     if ctx.controller.is_banned(&session.ip).await {
         let _ = send(
-            &mut write,
+            write,
             &mut encryption,
             server_packets::login_fail(LoginFailReason::ReasonNotAuthed),
         )
@@ -136,7 +158,7 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
         session.keypair.scrambled_modulus(),
         &session.blowfish_key,
     );
-    if send(&mut write, &mut encryption, init).await.is_err() {
+    if send(write, &mut encryption, init).await.is_err() {
         return;
     }
 
@@ -147,7 +169,7 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
             login_deadline
         };
         let mut payload = tokio::select! {
-            frame = tokio::time::timeout_at(deadline, read_frame(&mut read, MAX_PAYLOAD)) => {
+            frame = tokio::time::timeout_at(deadline, frames.next(&mut read, MAX_PAYLOAD)) => {
                 match frame {
                     Ok(Ok(Some(payload))) => {
                         note_inbound_frame(session.conn.stats(), payload.len());
@@ -157,7 +179,7 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
                 }
             }
             Some(reason) = kick_rx.recv() => {
-                let _ = send(&mut write, &mut encryption, server_packets::login_fail(reason)).await;
+                let _ = send(write, &mut encryption, server_packets::login_fail(reason)).await;
                 // The controller already removed us from the authed map.
                 session.account = None;
                 break;
@@ -167,7 +189,7 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
             () = session.conn.kicked() => {
                 info!("Client {} disconnected from the dashboard", session.ip);
                 let _ = send(
-                    &mut write,
+                    write,
                     &mut encryption,
                     server_packets::login_fail(LoginFailReason::ReasonAccessFailed),
                 )
@@ -178,12 +200,7 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
 
         if !budget.take(tokio::time::Instant::now()) {
             info!("Client {} sent too many packets, disconnected.", session.ip);
-            let _ = close(
-                &mut write,
-                &mut encryption,
-                LoginFailReason::ReasonAccessFailed,
-            )
-            .await;
+            let _ = close(write, &mut encryption, LoginFailReason::ReasonAccessFailed).await;
             break;
         }
         if !encryption.decrypt(&mut payload) {
@@ -195,7 +212,7 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
             &ctx,
             &mut session,
             &payload,
-            &mut write,
+            write,
             &mut encryption,
             &kick_tx,
         )
@@ -221,7 +238,7 @@ async fn dispatch(
     ctx: &LoginContext,
     session: &mut ClientSession,
     payload: &[u8],
-    write: &mut OwnedWriteHalf,
+    write: &mut Writer,
     encryption: &mut LoginEncryption,
     kick_tx: &mpsc::Sender<LoginFailReason>,
 ) -> std::io::Result<bool> {
@@ -384,7 +401,7 @@ async fn request_auth_login(
     ctx: &LoginContext,
     session: &mut ClientSession,
     mut r: PacketReader<'_>,
-    write: &mut OwnedWriteHalf,
+    write: &mut Writer,
     encryption: &mut LoginEncryption,
     kick_tx: &mpsc::Sender<LoginFailReason>,
 ) -> std::io::Result<bool> {
@@ -433,7 +450,7 @@ async fn finish_auth(
     session: &mut ClientSession,
     user: String,
     password: String,
-    write: &mut OwnedWriteHalf,
+    write: &mut Writer,
     encryption: &mut LoginEncryption,
     kick_tx: &mpsc::Sender<LoginFailReason>,
 ) -> std::io::Result<bool> {
@@ -509,7 +526,7 @@ fn credential(bytes: &[u8]) -> String {
 }
 
 pub async fn send(
-    write: &mut OwnedWriteHalf,
+    write: &mut Writer,
     encryption: &mut LoginEncryption,
     body: Vec<u8>,
 ) -> std::io::Result<()> {
@@ -540,7 +557,7 @@ async fn wait_for_char_counts(
 
 /// Java `close(LoginFailReason)`: send the failure packet, then disconnect.
 async fn close(
-    write: &mut OwnedWriteHalf,
+    write: &mut Writer,
     encryption: &mut LoginEncryption,
     reason: LoginFailReason,
 ) -> std::io::Result<bool> {

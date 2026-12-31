@@ -6,9 +6,8 @@ mod common;
 
 use common::{SimGameServer, connect_with_key, login, start_server, test_config};
 use commons::crypt::{NewCrypt, verify_password};
-use commons::network::{PacketReader, PacketWriter, read_frame};
+use commons::network::{PacketReader, PacketWriter};
 use loginserver::gs_table::hexid_from_string;
-use tokio::net::TcpStream;
 
 const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
 const HEXID2: &str = "-0011223344556677889900aabbccddee";
@@ -200,13 +199,7 @@ async fn temp_ban_writes_account_data_and_bans_ip() {
     // RequestTempBan also IP-bans the reported address (Java behavior), so a
     // new connection is refused before Init: LoginFail(REASON_NOT_AUTHED)
     // under the static first-packet encryption.
-    let stream = TcpStream::connect(server.addr).await.unwrap();
-    let (mut read, _write) = stream.into_split();
-    let mut first = read_frame(&mut read, 8192)
-        .await
-        .unwrap()
-        .expect("no packet");
-    fake_client::login_cipher::open_first_packet(&mut first);
+    let first = common::refusal(server.addr).await;
     assert_eq!(first[0], 0x01, "LoginFail opcode");
     assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED — IP banned by temp ban");
 

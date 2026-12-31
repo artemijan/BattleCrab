@@ -82,6 +82,8 @@ pub struct ServerConfig {
     pub game_server_login_host: String,
     pub game_server_login_port: u16,
     pub packet_encryption: bool,
+    /// `TlsKeyFile`: the key the clients know this server by.
+    pub tls_key_file: String,
     pub request_id: i32,
     pub accept_alternate_id: bool,
     /// `EnableHardwareInfo` (Server.ini): whether the server collects client
@@ -189,6 +191,7 @@ impl ServerConfig {
             game_server_login_port: p.get_int("LoginPort", 9014) as u16,
             game_server_login_host: p.get_string("LoginHost", "127.0.0.1"),
             packet_encryption: p.get_bool("PacketEncryption", false),
+            tls_key_file: super::datapack_path(root, &p.get_string("TlsKeyFile", "../tls.key")),
             request_id: p.get_int("RequestServerID", 0),
             accept_alternate_id: p.get_bool("AcceptAlternateID", true),
             enable_hardware_info: p.get_bool("EnableHardwareInfo", false),

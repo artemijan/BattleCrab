@@ -8,8 +8,66 @@ pub const HEADER_SIZE: usize = 2;
 /// The largest payload one frame can carry: the 16-bit length counts the header.
 pub const MAX_FRAME_PAYLOAD: usize = u16::MAX as usize - HEADER_SIZE;
 
+/// The payload length that a frame's header announces. Too long or too short is
+/// an IO error.
+fn payload_len(header: [u8; HEADER_SIZE], max_payload: usize) -> std::io::Result<usize> {
+    let total = u16::from_le_bytes(header) as usize;
+    match total.checked_sub(HEADER_SIZE) {
+        Some(len) if len <= max_payload => Ok(len),
+        _ => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("bad frame length {total}"),
+        )),
+    }
+}
+
+/// Reads frames for a task that waits for other things too. Dropping
+/// [`next`](Self::next) in a `select!` loses nothing: what has arrived of a
+/// frame stays here. [`read_frame`] would lose it, and read the rest as the
+/// start of a frame.
+#[derive(Default)]
+pub struct FrameReader {
+    received: Vec<u8>,
+}
+
+impl FrameReader {
+    /// The next payload, or `None` when the peer has closed between two frames.
+    pub async fn next<R: AsyncRead + Unpin>(
+        &mut self,
+        read: &mut R,
+        max_payload: usize,
+    ) -> std::io::Result<Option<Vec<u8>>> {
+        loop {
+            if let Some((header, rest)) = self.received.split_first_chunk() {
+                let len = payload_len(*header, max_payload)?;
+                if let Some(payload) = rest.get(..len) {
+                    let payload = payload.to_vec();
+                    self.received.drain(..HEADER_SIZE + len);
+                    return Ok(Some(payload));
+                }
+            }
+            self.received.reserve(READ_AHEAD);
+            let end = match read.read_buf(&mut self.received).await {
+                Ok(0) => std::io::ErrorKind::UnexpectedEof.into(),
+                Ok(_) => continue,
+                Err(e) => e,
+            };
+            // A TLS peer that hangs up without a goodbye is an `UnexpectedEof` too.
+            if end.kind() == std::io::ErrorKind::UnexpectedEof && self.received.is_empty() {
+                return Ok(None);
+            }
+            return Err(end);
+        }
+    }
+}
+
+/// Room for one read. A client's packets are far smaller.
+const READ_AHEAD: usize = 1024;
+
 /// Reads one frame; returns the payload (without header), or `None` on a
 /// clean EOF before the header. Oversized/undersized frames are IO errors.
+///
+/// Not for a `select!`: see [`FrameReader`].
 pub async fn read_frame<R: AsyncRead + Unpin>(
     read: &mut R,
     max_payload: usize,
@@ -20,14 +78,7 @@ pub async fn read_frame<R: AsyncRead + Unpin>(
         Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
         Err(e) => return Err(e),
     }
-    let total = u16::from_le_bytes(header) as usize;
-    if total < HEADER_SIZE || total - HEADER_SIZE > max_payload {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            format!("bad frame length {total}"),
-        ));
-    }
-    let mut payload = vec![0u8; total - HEADER_SIZE];
+    let mut payload = vec![0u8; payload_len(header, max_payload)?];
     read.read_exact(&mut payload).await?;
     Ok(Some(payload))
 }
@@ -91,5 +142,41 @@ mod tests {
         let err = frame_into(&mut buf, &vec![1; MAX_FRAME_PAYLOAD + 1]).unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
         assert_eq!(buf, [7], "nothing of the refused packet is left behind");
+    }
+
+    /// Frames cut at every byte, with the read given up on after each.
+    #[tokio::test]
+    async fn a_read_that_is_given_up_on_loses_nothing() {
+        let (mut peer, mut ours) = tokio::io::duplex(64);
+        let mut frames = FrameReader::default();
+        let mut wire = Vec::new();
+        for payload in [&[1, 2, 3][..], &[], &[4; 9]] {
+            frame_into(&mut wire, payload).unwrap();
+        }
+        let mut got = Vec::new();
+        for byte in wire {
+            peer.write_all(&[byte]).await.unwrap();
+            tokio::select! {
+                biased;
+                frame = frames.next(&mut ours, 9) => got.push(frame.unwrap().unwrap()),
+                () = std::future::ready(()) => {}
+            }
+        }
+        assert_eq!(got, [vec![1, 2, 3], vec![], vec![4; 9]]);
+
+        drop(peer);
+        assert!(frames.next(&mut ours, 9).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_bad_length_or_a_cut_frame_is_an_error() {
+        for (wire, why) in [
+            (&[1, 0][..], "shorter than its header"),
+            (&[12, 0], "longer than allowed, seen from the header alone"),
+            (&[5, 0, 1], "cut short"),
+        ] {
+            let read = FrameReader::default().next(&mut &wire[..], 9).await;
+            assert!(read.is_err(), "{why}");
+        }
     }
 }

@@ -5,7 +5,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::{handshake, login, start_server, start_server_with, test_config};
+use common::{connect, handshake, login, start_server, start_server_with, test_config};
 use fake_client::login_cipher;
 use loginserver::context::Timeouts;
 
@@ -13,8 +13,7 @@ use loginserver::context::Timeouts;
 async fn wrong_session_id_gets_login_fail() {
     let server = start_server(test_config()).await;
 
-    let stream = tokio::net::TcpStream::connect(server.addr).await.unwrap();
-    let (mut read, mut write) = stream.into_split();
+    let (mut read, mut write) = tokio::io::split(connect(server.addr).await);
 
     let mut init = commons::network::read_frame(&mut read, 8192)
         .await
@@ -105,4 +104,28 @@ async fn a_client_that_does_not_log_in_is_closed() {
     player.send(&request).await;
     let list = player.recv().await.expect("still connected");
     assert_eq!(list[0], 0x04, "ServerList opcode");
+}
+
+/// The login server's answer to a client that is no client of ours: none, and
+/// the connection is closed.
+#[tokio::test]
+async fn only_tls_with_the_right_key_gets_in() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let server = start_server(test_config()).await;
+
+    let other_key = commons::tls::ServerKey::generate().fingerprint();
+    let refused = fake_client::tls::connect(server.addr, &other_key).await;
+    assert!(refused.is_err(), "the client does not know this key");
+
+    // An old client waits for `Init` and answers it.
+    let mut plain = tokio::net::TcpStream::connect(server.addr).await.unwrap();
+    plain.write_all(&[24, 0, 7, 0, 0, 0, 0, 0]).await.unwrap();
+    let mut answer = Vec::new();
+    let read = tokio::time::timeout(Duration::from_secs(3), plain.read_to_end(&mut answer));
+    let _ = read.await.expect("closed at once");
+    // At most a TLS alert (type 21), never a packet.
+    assert!(answer.is_empty() || answer[0] == 21, "{answer:02x?}");
+
+    let (_client, reply) = login(server.addr, "player", "pw").await;
+    assert_eq!(reply[0], 0x03, "and others get in as before");
 }

@@ -57,11 +57,11 @@ fn case(clients: usize, spread: bool, encrypted: bool) -> Case {
 }
 
 /// The child: connect, say hello, then read and forget until the server closes.
-async fn clients(port: u16, count: usize) {
+async fn clients(port: u16, server_key: &str, count: usize) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut tasks = Vec::new();
     for _ in 0..count {
-        let mut socket = tokio::net::TcpStream::connect(("127.0.0.1", port))
+        let mut socket = fake_client::tls::connect(("127.0.0.1", port), server_key)
             .await
             .expect("connect");
         let mut hello = vec![7, 0, 0x0E];
@@ -86,7 +86,9 @@ struct Cost {
 fn run(case: Case) -> Cost {
     let runtime = tokio::runtime::Runtime::new().expect("runtime");
     let (net_tx, net_rx) = std::sync::mpsc::channel();
+    let key = commons::tls::ServerKey::generate();
     let cfg = Arc::new(NetworkConfig {
+        tls: key.acceptor(),
         packet_encryption: case.encrypted,
         protocol_list: vec![PROTOCOL],
         server_id: 1,
@@ -109,7 +111,8 @@ fn run(case: Case) -> Cost {
     let port = listener.local_addr().expect("address").port();
     runtime.spawn(accept_loop(listener, net_tx, cfg, None));
     let mut child = std::process::Command::new(std::env::current_exe().expect("own path"))
-        .args(["--clients", &port.to_string(), &case.clients.to_string()])
+        .args(["--clients", &port.to_string(), &key.fingerprint()])
+        .arg(case.clients.to_string())
         .spawn()
         .expect("client process");
 
@@ -193,10 +196,10 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if let Some(at) = args.iter().position(|a| a == "--clients") {
         let port = args[at + 1].parse().expect("port");
-        let count = args[at + 2].parse().expect("count");
+        let count = args[at + 3].parse().expect("count");
         tokio::runtime::Runtime::new()
             .expect("runtime")
-            .block_on(clients(port, count));
+            .block_on(clients(port, &args[at + 2], count));
         return;
     }
     println!("cipher alone: {:?} for a {BODY}-byte packet", cipher());

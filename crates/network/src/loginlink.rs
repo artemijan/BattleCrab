@@ -13,7 +13,7 @@ pub mod packets;
 use std::time::Duration;
 
 use commons::crypt::{GS_STATIC_BLOWFISH_KEY, NewCrypt, RsaPublicModulus, gs_decrypt, gs_encrypt};
-use commons::network::{MAX_FRAME_PAYLOAD, read_frame, write_frame};
+use commons::network::{FrameReader, MAX_FRAME_PAYLOAD, write_frame};
 use commons::util::generate_hex;
 use tokio::io::AsyncWrite;
 use tokio::net::TcpStream;
@@ -243,10 +243,11 @@ async fn session(
     let mut crypt = NewCrypt::new(GS_STATIC_BLOWFISH_KEY);
     let blowfish_key = generate_hex(40);
     let mut authed = false;
+    let mut frames = FrameReader::default();
 
     loop {
         tokio::select! {
-            frame = read_frame(&mut read, MAX_PAYLOAD) => {
+            frame = frames.next(&mut read, MAX_PAYLOAD) => {
                 let mut payload = match frame? {
                     Some(p) => p,
                     None => return Ok(()), // clean EOF
@@ -417,7 +418,7 @@ mod tests {
         assert!(wire.is_empty());
 
         send(&mut wire, &crypt, vec![3, 1, 2]).await.unwrap();
-        let mut payload = read_frame(&mut wire.as_slice(), MAX_PAYLOAD)
+        let mut payload = commons::network::read_frame(&mut wire.as_slice(), MAX_PAYLOAD)
             .await
             .unwrap()
             .unwrap();

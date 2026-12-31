@@ -18,6 +18,7 @@ usage: fake-client <scenario.txt ...|-> [options]
 
   -                a scenario from standard input, run line by line as it is typed
   --login ADDR     play on this login server instead of starting servers
+  --server-key F   the fingerprint of its key, which it logs at its start
   --server-id N    the game server to pick from its list (default 1)
   --db URL         its database, for characters marked `gm`
   --keep-going     go on after a failed line
@@ -37,6 +38,7 @@ async fn main() {
         let mut value = || args.next().unwrap_or_else(|| usage());
         match a.as_str() {
             "--login" => login = Some(value().parse().unwrap_or_else(|_| usage())),
+            "--server-key" => o.server_key = value(),
             "--server-id" => o.server_id = value().parse().unwrap_or_else(|_| usage()),
             "--db" => o.db = Some(value()),
             "--keep-going" => o.keep_going = true,
@@ -45,7 +47,7 @@ async fn main() {
             _ => files.push(a),
         }
     }
-    if files.is_empty() {
+    if files.is_empty() || (login.is_some() && o.server_key.is_empty()) {
         usage();
     }
 
@@ -59,6 +61,7 @@ async fn main() {
             });
             println!("servers up on {}, logs in {}", s.login, s.dir.display());
             o.db = Some(s.db_url.clone());
+            o.server_key = s.key.clone();
             let a = s.login;
             servers = Some(s);
             a

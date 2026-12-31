@@ -5,10 +5,12 @@
 //! the `KeyPacket` layout, then that a packet encrypted by the client's cipher
 //! is decrypted and forwarded to the game thread byte-for-byte.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
+use commons::tls::ServerKey;
+use fake_client::tls;
 use gameserver::game_loop::channel::GameEvent;
 use network::NetEvent;
 use network::cipher::Encryption;
@@ -16,6 +18,17 @@ use network::connection::{NetworkConfig, accept_loop};
 use tokio::net::TcpStream;
 
 const PROTOCOL: i32 = 110;
+
+/// The key of every server here.
+fn tls_key() -> &'static ServerKey {
+    static KEY: OnceLock<ServerKey> = OnceLock::new();
+    KEY.get_or_init(ServerKey::generate)
+}
+
+async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
+    let connected = tls::connect(addr, &tls_key().fingerprint()).await;
+    connected.expect("the handshake succeeds")
+}
 
 async fn start_server(
     cfg: NetworkConfig,
@@ -34,6 +47,7 @@ async fn start_server(
 
 fn cfg() -> NetworkConfig {
     NetworkConfig {
+        tls: tls_key().acceptor(),
         packet_encryption: true,
         protocol_list: vec![PROTOCOL],
         server_id: 1,
@@ -54,7 +68,7 @@ fn protocol_version_body(version: i32) -> Vec<u8> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn accepts_protocol_and_sends_keypacket() {
     let (addr, net_rx) = start_server(cfg()).await;
-    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let mut stream = connect(addr).await;
 
     write_frame(&mut stream, &protocol_version_body(PROTOCOL))
         .await
@@ -122,7 +136,7 @@ async fn accepts_protocol_and_sends_keypacket() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rejects_wrong_protocol_and_closes() {
     let (addr, _net_rx) = start_server(cfg()).await;
-    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let mut stream = connect(addr).await;
 
     write_frame(&mut stream, &protocol_version_body(999))
         .await
@@ -149,7 +163,7 @@ async fn rejects_wrong_protocol_and_closes() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn auth_login_before_protocol_version_closes() {
     let (addr, net_rx) = start_server(cfg()).await;
-    let mut stream = TcpStream::connect(addr).await.unwrap();
+    let mut stream = connect(addr).await;
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 
@@ -199,7 +213,7 @@ async fn a_banned_address_is_refused_on_accept() {
     ));
 
     // Not banned: connected as usual.
-    let _ok = TcpStream::connect(addr).await.unwrap();
+    let _ok = connect(addr).await;
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 
@@ -221,4 +235,64 @@ async fn a_banned_address_is_refused_on_accept() {
         net_rx.try_recv().is_err(),
         "the game thread never hears of it"
     );
+}
+
+/// The game thread hears of a client once its handshake is through, and of no
+/// other: neither a plain one, nor one that trusts another key.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_tls_with_the_right_key_reaches_the_game_thread() {
+    let mut network = cfg();
+    network.security.enable_connection_flood_protection = false;
+    let (addr, net_rx) = start_server(network).await;
+
+    let mut plain = TcpStream::connect(addr).await.unwrap();
+    write_frame(&mut plain, &protocol_version_body(PROTOCOL))
+        .await
+        .unwrap();
+    let mut answer = Vec::new();
+    let read = tokio::io::AsyncReadExt::read_to_end(&mut plain, &mut answer);
+    let _ = tokio::time::timeout(Duration::from_secs(3), read)
+        .await
+        .expect("closed at once");
+    // At most a TLS alert (type 21), never a packet.
+    assert!(answer.is_empty() || answer[0] == 21, "{answer:02x?}");
+
+    let other_key = ServerKey::generate().fingerprint();
+    assert!(tls::connect(addr, &other_key).await.is_err());
+
+    assert!(net_rx.try_recv().is_err(), "nobody was announced");
+    let _client = connect(addr).await;
+    let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
+}
+
+/// A client that opens a connection and says nothing holds one of its address's
+/// places only until the handshake is due.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stalled_handshake_is_cut_and_frees_its_place() {
+    let mut network = cfg();
+    network.security.fast_connection_time = 0;
+    network.security.max_connections_per_ip = 1;
+    let (addr, net_rx) = start_server(network).await;
+
+    let mut stalled = TcpStream::connect(addr).await.unwrap();
+    let mut second = TcpStream::connect(addr).await.unwrap();
+    assert!(
+        matches!(read_frame(&mut second, 65535).await, Ok(None) | Err(_)),
+        "the only place is taken"
+    );
+
+    let limit = commons::tls::HANDSHAKE_TIMEOUT + Duration::from_secs(3);
+    let cut = tokio::time::timeout(limit, read_frame(&mut stalled, 65535)).await;
+    assert!(matches!(cut.expect("cut"), Ok(None) | Err(_)));
+    assert!(net_rx.try_recv().is_err(), "it was never announced");
+
+    // The place is given back just after the socket closes.
+    for _ in 0..100 {
+        if tls::connect(addr, &tls_key().fingerprint()).await.is_ok() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("the place was never given back");
 }

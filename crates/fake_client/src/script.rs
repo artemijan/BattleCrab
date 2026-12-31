@@ -16,6 +16,7 @@ use crate::world::{Event, World};
 #[derive(Clone)]
 pub struct Options {
     pub login: SocketAddr,
+    pub server_key: String,
     pub server_id: u8,
     pub db: Option<String>,
     pub keep_going: bool,
@@ -26,6 +27,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             login: ([127, 0, 0, 1], 2106).into(),
+            server_key: String::new(),
             server_id: 1,
             db: None,
             keep_going: false,
@@ -728,6 +730,7 @@ impl Runner {
         let female = a.iter().any(|w| w == "female") || race == 6 || class == 124;
         let account = Account {
             login: self.o.login,
+            server_key: self.o.server_key.clone(),
             server_id: self.o.server_id,
             account: option(a, "account")
                 .map_or_else(|| format!("{name}{}", self.tag), str::to_string)

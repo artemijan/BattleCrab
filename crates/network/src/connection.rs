@@ -15,8 +15,9 @@ use std::time::{Duration, Instant};
 
 use commons::monitor::clients::ConnectionStats;
 use commons::network::traffic::note_inbound_frame;
-use commons::network::{HEADER_SIZE, read_frame, write_frame};
-use tokio::io::{AsyncWrite, AsyncWriteExt};
+use commons::network::{FrameReader, HEADER_SIZE, write_frame};
+use commons::tls::{self, TlsAcceptor};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tracing::{debug, info, warn};
 
@@ -48,8 +49,13 @@ const OUT_BATCH_KEEP_CAPACITY: usize = 8 * 1024;
 /// socket write of its own (`benches/send.rs`).
 const OUT_GATHER: Duration = Duration::from_millis(10);
 
+/// How long the goodbye at the end of a connection may take.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
+
 /// The handshake-relevant config, resolved once from `ServerConfig`.
 pub struct NetworkConfig {
+    /// Serves TLS under the server's key (`Server.ini` `TlsKeyFile`).
+    pub tls: TlsAcceptor,
     pub packet_encryption: bool,
     pub protocol_list: Vec<i32>,
     pub server_id: i32,
@@ -147,7 +153,14 @@ pub async fn accept_loop(
                             return;
                         }
                         let _open_slot = note_connection_opened();
-                        if let Err(e) = handle(stream, addr, client_id, net_tx, cfg).await {
+                        stream.set_nodelay(true).ok();
+                        // The game thread hears of a client only once the
+                        // handshake is through.
+                        let ended = match tls::accept(&cfg.tls, stream).await {
+                            Ok(stream) => handle(stream, addr, client_id, net_tx, cfg).await,
+                            Err(e) => Err(e),
+                        };
+                        if let Err(e) = ended {
                             debug!("client {client_id} ({addr}) ended: {e}");
                         }
                         let _ = closed_tx.send(addr.ip());
@@ -267,15 +280,13 @@ struct Outbound {
 
 /// One connection from accept to close: announces it to the game thread,
 /// serves it, and reports its end however it came.
-async fn handle(
-    stream: tokio::net::TcpStream,
+async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: S,
     addr: SocketAddr,
     client_id: u32,
     net_tx: NetEventTx,
     cfg: Arc<NetworkConfig>,
 ) -> std::io::Result<()> {
-    stream.set_nodelay(true).ok();
-
     let (out_tx, rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
     let out = super::OutboundTx::new(out_tx, cfg.drop_packets, cfg.drop_packet_threshold);
     // The decrement side of the fill level; the game thread's sends increment
@@ -302,7 +313,11 @@ async fn handle(
     // write, so the overflow is watched from outside: it cancels `serve`
     // wherever that waits, and the socket closes with it.
     let result = tokio::select! {
-        result = serve(stream, addr, client_id, &net_tx, &cfg, outbound) => result,
+        result = serve(&mut stream, addr, client_id, &net_tx, &cfg, outbound) => {
+            // Says goodbye, so that the client can tell the end from a cut line.
+            let _ = tokio::time::timeout(CLOSE_TIMEOUT, stream.shutdown()).await;
+            result
+        }
         () = queue.overflowed() => {
             warn!(
                 "GameServer: client {client_id} ({addr}) stopped reading, over {} KB \
@@ -317,15 +332,14 @@ async fn handle(
 }
 
 /// Moves packets both ways until the connection ends.
-async fn serve(
-    stream: tokio::net::TcpStream,
+async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: &mut S,
     addr: SocketAddr,
     client_id: u32,
     net_tx: &NetEventTx,
     cfg: &NetworkConfig,
     outbound: Outbound,
 ) -> std::io::Result<()> {
-    let (mut read, mut write) = stream.into_split();
     let Outbound {
         rx: mut out_rx,
         queue,
@@ -336,6 +350,7 @@ async fn serve(
     let in_flight = Arc::new(tokio::sync::Semaphore::new(MAX_PACKETS_IN_FLIGHT));
 
     let mut client = GameClient::new(client_id, cfg.packet_encryption);
+    let mut frames = FrameReader::default();
     // Reused across wakeups so the steady state allocates nothing to send.
     let mut out_batch: Vec<u8> = Vec::with_capacity(OUT_BATCH_KEEP_CAPACITY);
     let mut rate = cfg
@@ -352,7 +367,7 @@ async fn serve(
     loop {
         tokio::select! {
             () = &mut gather, if gathering => gathering = false,
-            frame = read_frame(&mut read, MAX_PAYLOAD) => {
+            frame = frames.next(stream, MAX_PAYLOAD) => {
                 match frame {
                     Ok(Some(payload)) => {
                         // Counted before the rate limiter: this is "what
@@ -377,7 +392,7 @@ async fn serve(
                         if body.is_empty() {
                             continue;
                         }
-                        match on_packet(&mut client, &mut write, &stats, net_tx, cfg, &in_flight, body).await {
+                        match on_packet(&mut client, stream, &stats, net_tx, cfg, &in_flight, body).await {
                             Ok(true) => {}
                             Ok(false) => break Ok(()), // clean close requested by a handler
                             Err(e) => break Err(e),
@@ -425,10 +440,10 @@ async fn serve(
                         if batched == 0 {
                             continue; // nothing but packets that do not fit
                         }
-                        if let Err(e) = write.write_all(&out_batch).await {
+                        if let Err(e) = stream.write_all(&out_batch).await {
                             break Err(e);
                         }
-                        if let Err(e) = write.flush().await {
+                        if let Err(e) = stream.flush().await {
                             break Err(e);
                         }
                         // One add per socket write, not per packet: `batched`
@@ -738,6 +753,7 @@ mod tests {
                 .map_err(|_| std::sync::mpsc::SendError(()))
         }));
         let cfg = Arc::new(NetworkConfig {
+            tls: tls::ServerKey::generate().acceptor(),
             packet_encryption: false,
             protocol_list: vec![],
             server_id: 1,

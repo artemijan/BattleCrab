@@ -17,6 +17,9 @@ dist/backup/
 # committed template; CI reconstructs this file from the DEPLOY_ENV secret.
 deploy.env
 
+# The servers' private TLS key.
+/dist/tls.key
+
 # The pinned wrangler deploy-web.sh installs.
 /web/deploy/node_modules/
 

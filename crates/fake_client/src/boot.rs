@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 pub struct Servers {
     pub login: SocketAddr,
     pub db_url: String,
+    /// The fingerprint of the key both servers use.
+    pub key: String,
     pub dir: PathBuf,
     children: Vec<Child>,
 }
@@ -45,10 +47,15 @@ impl Servers {
             return Err(String::from_utf8_lossy(&migrated.stderr).into_owned());
         }
 
+        let key_file = dir.join("tls.key");
+        let key = commons::tls::ServerKey::generate();
+        key.save_new(&key_file).map_err(|e| e.to_string())?;
+
         let (login, link, game) = (free_port()?, free_port()?, free_port()?);
         let mut s = Self {
             login: ([127, 0, 0, 1], login).into(),
             db_url,
+            key: key.fingerprint(),
             dir,
             children: Vec::new(),
         };
@@ -60,6 +67,7 @@ impl Servers {
             c.current_dir(root)
                 .env(format!("{prefix}DATABASE_URL"), &s.db_url)
                 .env(format!("{prefix}MONITOR_INTERNALMONITORPORT"), "0")
+                .env(format!("{prefix}SERVER_TLSKEYFILE"), &key_file)
                 // The console output below is the log; files would land in the
                 // datapack, beside those of a server that is up there.
                 .env(format!("{prefix}LOGGING_FILEENABLE"), "False")

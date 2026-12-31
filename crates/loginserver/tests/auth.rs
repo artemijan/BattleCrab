@@ -284,13 +284,7 @@ async fn a_password_is_only_replaced_while_it_is_the_checked_one() {
 }
 
 async fn assert_refused(addr: std::net::SocketAddr) {
-    let stream = tokio::net::TcpStream::connect(addr).await.unwrap();
-    let (mut read, _write) = stream.into_split();
-    let mut first = commons::network::read_frame(&mut read, 8192)
-        .await
-        .unwrap()
-        .expect("no packet");
-    fake_client::login_cipher::open_first_packet(&mut first);
+    let first = common::refusal(addr).await;
     assert_eq!(first[0], 0x01, "LoginFail opcode");
     assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED");
 }

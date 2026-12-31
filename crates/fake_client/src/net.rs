@@ -6,11 +6,13 @@ use std::time::Duration;
 
 use commons::crypt::NewCrypt;
 use commons::network::{PacketWriter, read_frame, write_frame};
-use fake_client::login_cipher;
+use fake_client::{login_cipher, tls};
 use network::cipher::Encryption;
-use tokio::net::TcpStream;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::io::{ReadHalf, WriteHalf};
 use tokio::sync::mpsc;
+
+type Reader = ReadHalf<tls::Stream>;
+type Writer = WriteHalf<tls::Stream>;
 
 /// Salvation.
 const PROTOCOL: i32 = 140;
@@ -18,6 +20,8 @@ const PROTOCOL: i32 = 140;
 #[derive(Clone)]
 pub struct Account {
     pub login: SocketAddr,
+    /// The fingerprint of the servers' key.
+    pub server_key: String,
     pub server_id: u8,
     pub account: String,
     pub password: String,
@@ -25,8 +29,8 @@ pub struct Account {
 
 /// A game connection before the world is entered: request and reply in turn.
 pub struct Lobby {
-    read: OwnedReadHalf,
-    write: OwnedWriteHalf,
+    read: Reader,
+    write: Writer,
     decrypt: Option<Encryption>,
     encrypt: Option<Encryption>,
     /// The last `CharacterSelectionInfo`.
@@ -36,13 +40,13 @@ pub struct Lobby {
 /// A connection in the world. Packets arrive on `packets`; the channel closes
 /// with the connection.
 pub struct Link {
-    write: OwnedWriteHalf,
+    write: Writer,
     encrypt: Option<Encryption>,
     pub packets: mpsc::UnboundedReceiver<Vec<u8>>,
 }
 
 async fn send(
-    write: &mut OwnedWriteHalf,
+    write: &mut Writer,
     cipher: &mut Option<Encryption>,
     body: &[u8],
 ) -> Result<(), String> {
@@ -64,10 +68,10 @@ impl Lobby {
     /// list gives for it, and reaches the character selection.
     pub async fn open(a: &Account) -> Result<Self, String> {
         let (game, (lo1, lo2, po1, po2)) = login(a).await?;
-        let stream = TcpStream::connect(game)
+        let stream = tls::connect(game, &a.server_key)
             .await
             .map_err(|e| format!("game server {game}: {e}"))?;
-        let (mut read, mut write) = stream.into_split();
+        let (mut read, mut write) = tokio::io::split(stream);
         let mut w = PacketWriter::new();
         w.write_u8(0x0E);
         w.write_i32(PROTOCOL);
@@ -209,10 +213,10 @@ impl Lobby {
 /// Returns the game server's address and (loginOk1, loginOk2, playOk1, playOk2).
 async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String> {
     let e = |e: std::io::Error| e.to_string();
-    let stream = TcpStream::connect(t.login)
+    let stream = tls::connect(t.login, &t.server_key)
         .await
         .map_err(|e| format!("login connect: {e}"))?;
-    let (mut read, mut write) = stream.into_split();
+    let (mut read, mut write) = tokio::io::split(stream);
     let mut init = read_frame(&mut read, 8192)
         .await
         .map_err(e)?
@@ -220,16 +224,12 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
     login_cipher::open_first_packet(&mut init);
     let (crypt, modulus) = login_cipher::read_init(&init);
 
-    async fn send(
-        w: &mut tokio::net::tcp::OwnedWriteHalf,
-        c: &NewCrypt,
-        body: &[u8],
-    ) -> Result<(), String> {
+    async fn send(w: &mut Writer, c: &NewCrypt, body: &[u8]) -> Result<(), String> {
         write_frame(w, &login_cipher::encrypt(c, body))
             .await
             .map_err(|e| e.to_string())
     }
-    async fn recv(r: &mut tokio::net::tcp::OwnedReadHalf, c: &NewCrypt) -> Result<Vec<u8>, String> {
+    async fn recv(r: &mut Reader, c: &NewCrypt) -> Result<Vec<u8>, String> {
         let mut d = read_frame(r, 8192)
             .await
             .map_err(|e| e.to_string())?

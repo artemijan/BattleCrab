@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use commons::crypt::{RawRsaKeyPair, ScrambledKeyPair};
+use commons::tls::TlsAcceptor;
 use commons::util::rnd;
 use entities::sea_orm::DatabaseConnection;
 use tracing::info;
@@ -44,13 +45,20 @@ pub struct LoginContext {
     pub timeouts: Timeouts,
     pub db: DatabaseConnection,
     pub controller: ControllerHandle,
+    /// Serves the client port under the server's key.
+    pub tls: TlsAcceptor,
     keypairs: Vec<Arc<ScrambledKeyPair>>,
     blowfish_keys: Vec<[u8; 16]>,
     gs_keypairs: Vec<Arc<RawRsaKeyPair>>,
 }
 
 impl LoginContext {
-    pub fn new(config: LoginConfig, db: DatabaseConnection, controller: ControllerHandle) -> Self {
+    pub fn new(
+        config: LoginConfig,
+        db: DatabaseConnection,
+        controller: ControllerHandle,
+        tls: TlsAcceptor,
+    ) -> Self {
         // Keygen is the dominant boot cost (prime hunting), so generate all
         // pairs in parallel — one thread per key, wall time ≈ the slowest
         // single key (Java generates the same caches sequentially).
@@ -90,6 +98,7 @@ impl LoginContext {
             timeouts: Timeouts::default(),
             db,
             controller,
+            tls,
             keypairs,
             blowfish_keys,
             gs_keypairs,

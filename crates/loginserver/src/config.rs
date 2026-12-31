@@ -6,6 +6,8 @@ use commons::config::PropertiesParser;
 pub struct LoginConfig {
     pub login_bind_address: String,
     pub port_login: u16,
+    /// `TlsKeyFile`, from the folder `dist/login`.
+    pub tls_key_file: std::path::PathBuf,
     pub game_server_login_host: String,
     pub game_server_login_port: u16,
 
@@ -79,6 +81,8 @@ impl LoginConfig {
             internal_status_port: p.get_int("InternalStatusPort", 7778) as u16,
             login_bind_address: p.get_string("LoginserverHostname", "0.0.0.0"),
             port_login: p.get_int("LoginserverPort", 2106) as u16,
+            tls_key_file: std::path::Path::new(LOGIN_ROOT)
+                .join(p.get_string("TlsKeyFile", "../tls.key")),
             game_server_login_host: p.get_string("LoginHostname", "127.0.0.1"),
             game_server_login_port: p.get_int("LoginPort", 9014) as u16,
 

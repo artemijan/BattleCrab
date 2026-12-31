@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use commons::crypt::NewCrypt;
-use commons::network::{PacketReader, read_frame};
+use commons::network::{FrameReader, PacketReader};
 use tokio::net::TcpStream;
 use tokio::net::tcp::OwnedWriteHalf;
 use tokio::sync::mpsc;
@@ -41,6 +41,8 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
     let mut server_id: Option<i32> = None;
     let auth_deadline = tokio::time::Instant::now() + ctx.timeouts.game_server_auth;
 
+    let mut frames = FrameReader::default();
+
     let (cmd_tx, mut cmd_rx) = mpsc::channel::<GsCommand>(32);
 
     // InitLS goes out immediately, under the static key.
@@ -57,7 +59,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
 
     loop {
         tokio::select! {
-            frame = read_frame(&mut read, MAX_PAYLOAD) => {
+            frame = frames.next(&mut read, MAX_PAYLOAD) => {
                 let mut payload = match frame {
                     Ok(Some(payload)) => payload,
                     _ => break,

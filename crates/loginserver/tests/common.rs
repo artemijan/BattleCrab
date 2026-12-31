@@ -5,23 +5,37 @@
 // subset of it, so per-binary dead_code warnings are false positives.
 #![allow(dead_code)]
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use commons::crypt::NewCrypt;
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
+use commons::tls::ServerKey;
 use entities::entity::{account_data, accounts, ip_bans};
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::Expr;
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
-use fake_client::login_cipher;
+use fake_client::{login_cipher, tls};
 use loginserver::config::LoginConfig;
 use loginserver::context::{LoginContext, Timeouts};
 use loginserver::controller::{ControllerHandle, ControllerSettings, spawn};
 use loginserver::gs_link::packets::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
 use loginserver::network::client_connection;
 use num_bigint_dig::BigUint;
+use tokio::io::{ReadHalf, WriteHalf};
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+
+/// The key of every login server in a test.
+pub fn tls_key() -> &'static ServerKey {
+    static KEY: OnceLock<ServerKey> = OnceLock::new();
+    KEY.get_or_init(ServerKey::generate)
+}
+
+/// A client's connection to the login server.
+pub async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
+    let connected = tls::connect(addr, &tls_key().fingerprint()).await;
+    connected.expect("the handshake succeeds")
+}
 
 pub fn test_config() -> LoginConfig {
     LoginConfig {
@@ -30,6 +44,7 @@ pub fn test_config() -> LoginConfig {
         internal_status_port: 0,
         login_bind_address: "127.0.0.1".into(),
         port_login: 0,
+        tls_key_file: Default::default(),
         game_server_login_host: "127.0.0.1".into(),
         game_server_login_port: 0,
         database_url: "sqlite::memory:".into(),
@@ -93,7 +108,7 @@ pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestS
         db.clone(),
         gs_table,
     );
-    let mut ctx = LoginContext::new(config, db.clone(), controller.clone());
+    let mut ctx = LoginContext::new(config, db.clone(), controller.clone(), tls_key().acceptor());
     ctx.timeouts = timeouts;
     let ctx = Arc::new(ctx);
 
@@ -282,8 +297,8 @@ pub async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimG
 }
 
 pub struct HandshakedClient {
-    pub read: OwnedReadHalf,
-    pub write: OwnedWriteHalf,
+    pub read: ReadHalf<tls::Stream>,
+    pub write: WriteHalf<tls::Stream>,
     pub session_id: i32,
     pub crypt: NewCrypt,
     pub modulus: BigUint,
@@ -304,10 +319,18 @@ impl HandshakedClient {
     }
 }
 
+/// The first packet of a connection the login server does not want.
+pub async fn refusal(addr: std::net::SocketAddr) -> Vec<u8> {
+    let mut stream = connect(addr).await;
+    let packet = read_frame(&mut stream, 8192).await.unwrap();
+    let mut packet = packet.expect("no packet");
+    login_cipher::open_first_packet(&mut packet);
+    packet
+}
+
 /// Connect + decode Init + complete the GameGuard exchange.
 pub async fn handshake(addr: std::net::SocketAddr) -> HandshakedClient {
-    let stream = TcpStream::connect(addr).await.unwrap();
-    let (mut read, write) = stream.into_split();
+    let (mut read, write) = tokio::io::split(connect(addr).await);
 
     let mut init = read_frame(&mut read, 8192)
         .await
