@@ -119,12 +119,7 @@ pub(crate) fn handle_request_enchant_skill_info(world: &mut World, client_id: u3
         return;
     }
     // The queried instance must exist and match the player's known skill.
-    if world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, level, sub)
-        .is_none()
-    {
+    if crate::game_loop::skills::skill_variant(world, skill_id, level, sub).is_none() {
         return;
     }
     let routes = world.data.skill_data.enchant_routes(skill_id, level);
@@ -290,12 +285,7 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         return;
     }
     // The target instance must exist in the data.
-    if world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, level, target_sub)
-        .is_none()
-    {
+    if crate::game_loop::skills::skill_variant(world, skill_id, level, target_sub).is_none() {
         return;
     }
     let type_key = type_name(ty).expect("checked");

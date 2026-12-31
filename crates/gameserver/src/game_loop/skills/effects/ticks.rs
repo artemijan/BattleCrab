@@ -785,10 +785,8 @@ fn notify_buff_finished(
     if finish == FinishType::Silent || !displayed {
         return;
     }
-    let Some(skill) = world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, skill_level, sub_level)
+    let Some(skill) =
+        crate::game_loop::skills::skill_variant(world, skill_id, skill_level, sub_level)
     else {
         return;
     };
@@ -818,10 +816,8 @@ pub(crate) fn notify_buff_in_use(
 ) {
     use data::model::skill::target::OperateType;
     use network::server_packets::sm_ids;
-    let Some(skill) = world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, skill_level, sub_level)
+    let Some(skill) =
+        crate::game_loop::skills::skill_variant(world, skill_id, skill_level, sub_level)
     else {
         return;
     };
@@ -955,10 +951,7 @@ pub(crate) fn handle_buff_finish_of(
     };
     // The `<endEffects>` of the skill as it was cast (`info.getSkill()`): Shilen's
     // Breath steps down to a different level from each of its own.
-    let ending = world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, skill_level, sub_level)
+    let ending = crate::game_loop::skills::skill_variant(world, skill_id, skill_level, sub_level)
         .filter(|s| !s.end_effects.is_empty())
         .cloned();
     // The finishing buff's row, for its own line, and the rest, to catch a

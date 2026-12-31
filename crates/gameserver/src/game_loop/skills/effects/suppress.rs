@@ -173,11 +173,13 @@ pub(crate) fn give_back(world: &mut World, object_id: i32) {
         let buff = &entry.buff;
         let permanent = buff.expires_at_tick == u64::MAX;
         let left = (buff.expires_at_tick.saturating_sub(now) / TICKS_PER_SECOND) as i32;
-        let skill = world
-            .data
-            .skill_data
-            .get_enchanted(buff.skill_id, buff.skill_level, buff.sub_level)
-            .cloned();
+        let skill = crate::game_loop::skills::skill_variant(
+            world,
+            buff.skill_id,
+            buff.skill_level,
+            buff.sub_level,
+        )
+        .cloned();
         let Some(skill) = skill.filter(|_| permanent || left > 0) else {
             continue;
         };

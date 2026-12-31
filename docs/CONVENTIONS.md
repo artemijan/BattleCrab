@@ -112,7 +112,9 @@ import it from its new home. Do not leave a `pub use` behind.
 
 **No duplicates.** Identical code gets one owner. The same shape with different
 data becomes rows in a table, a parameter or a shared helper, as long as that
-reads at least as well. `cargo dupes check` finds both.
+reads at least as well. `cargo dupes check` finds both, for whole functions and
+closures. A few lines pasted into functions that otherwise differ are counted by
+`crates/copied_code`; its limits only go down.
 
 **Functions stay under 300 lines.** Clippy enforces it. The limits in
 `clippy.toml` only go down.
@@ -247,6 +249,7 @@ It checks what you staged. CI runs all of these:
 | `cargo fmt --check` | Formatting |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints and function size |
 | `cargo dupes check` | Duplicate code. There is no list of exceptions: a duplicate is merged. |
+| `cargo nextest run -p copied_code` | Copied statements. The limits in `crates/copied_code/tests/limits.rs` only go down. |
 | `cargo shear` | Unused dependencies |
 | `cargo nextest run` | Tests |
 

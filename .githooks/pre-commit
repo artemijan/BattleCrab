@@ -51,6 +51,10 @@ if echo "$staged" | grep -q '\.rs$'; then
         cargo dupes check >/dev/null 2>&1 \
             || fail "cargo dupes found duplicated code" "cargo dupes report  (merge the copies)"
     fi
+
+    # Copied statements inside bigger functions, which cargo-dupes cannot see.
+    cargo test --quiet -p copied_code \
+        || fail "statements were copied" "give the copies listed above one owner"
 fi
 
 # ---- Frontend --------------------------------------------------------------

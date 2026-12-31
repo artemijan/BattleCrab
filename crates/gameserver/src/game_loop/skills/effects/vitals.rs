@@ -563,14 +563,7 @@ pub(crate) fn run_max_vital_heal(
     use data::model::components::stats::PlayerVitals;
     use data::model::skill::effects::SkillEffect;
     use data::model::stats::Stat;
-    let skill = if sub_level > 0 {
-        world
-            .data
-            .skill_data
-            .get_enchanted(skill_id, skill_level, sub_level)
-    } else {
-        world.data.skill_data.get(skill_id, skill_level)
-    };
+    let skill = crate::game_loop::skills::skill_variant(world, skill_id, skill_level, sub_level);
     let heals: Vec<(Stat, bool, f64)> = skill
         .into_iter()
         .flat_map(|s| s.effects.iter())

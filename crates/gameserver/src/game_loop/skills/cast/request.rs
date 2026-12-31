@@ -213,9 +213,7 @@ pub(crate) fn attached_skill(
         .find(|&&(required, _)| required == toggle.skill_id)?;
     let data = &world.data.skill_data;
     let level = data.max_level(attached_id).min(skill.level);
-    data.get_enchanted(attached_id, level, skill.sub_level)
-        .or_else(|| data.get(attached_id, level))
-        .cloned()
+    crate::game_loop::skills::skill_as_known(world, attached_id, level, skill.sub_level)
 }
 
 /// Port of `Player.useMagic`, entered from the packet handler and from the
@@ -283,12 +281,8 @@ pub(crate) fn use_magic_on(
         .get_component::<data::model::components::skills::SkillEnchants>(&object_id)
         .and_then(|e| e.0.get(&magic_id).copied())
         .unwrap_or(0);
-    let Some(skill) = world
-        .data
-        .skill_data
-        .get_enchanted(magic_id, skill_level, sub_level)
-        .or_else(|| world.data.skill_data.get(magic_id, skill_level))
-        .cloned()
+    let Some(skill) =
+        crate::game_loop::skills::skill_as_known(world, magic_id, skill_level, sub_level)
     else {
         return;
     };
@@ -665,12 +659,8 @@ pub(crate) fn handle_cast_task(
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
-    let Some(skill) = world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, skill_level, skill_sub_level)
-        .or_else(|| world.data.skill_data.get(skill_id, skill_level))
-        .cloned()
+    let Some(skill) =
+        crate::game_loop::skills::skill_as_known(world, skill_id, skill_level, skill_sub_level)
     else {
         return;
     };

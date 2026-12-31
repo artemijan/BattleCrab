@@ -830,12 +830,7 @@ pub(super) fn instant_skill_call(
                             )
                             .and_then(|e| e.0.get(skill_id).copied())
                             .unwrap_or(0);
-                        world
-                            .data
-                            .skill_data
-                            .get_enchanted(*skill_id, level, sub)
-                            .or_else(|| world.data.skill_data.get(*skill_id, level))
-                            .cloned()
+                        crate::game_loop::skills::skill_as_known(world, *skill_id, level, sub)
                     });
             if let Some(known) = known {
                 crate::game_loop::skills::cast::trigger_cast(world, caster_oid, target_oid, known);

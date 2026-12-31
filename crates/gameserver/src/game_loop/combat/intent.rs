@@ -636,12 +636,8 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     {
         return;
     }
-    let Some(skill) = world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, skill_level, skill_sub_level)
-        .or_else(|| world.data.skill_data.get(skill_id, skill_level))
-        .cloned()
+    let Some(skill) =
+        crate::game_loop::skills::skill_as_known(world, skill_id, skill_level, skill_sub_level)
     else {
         world
             .objects

@@ -50,11 +50,13 @@ pub(super) fn live_cast_skill(
     cast_seq: u64,
 ) -> Option<(data::model::CastState, Skill)> {
     let cast = live_cast(world, player_object_id, cast_seq)?;
-    let skill = world
-        .data
-        .skill_data
-        .get_enchanted(cast.skill_id, cast.skill_level, cast.skill_sub_level)
-        .cloned()?;
+    let skill = crate::game_loop::skills::skill_variant(
+        world,
+        cast.skill_id,
+        cast.skill_level,
+        cast.skill_sub_level,
+    )
+    .cloned()?;
     Some((cast, skill))
 }
 
@@ -720,12 +722,8 @@ fn resume_action_after_cast(
 ) {
     use data::model::skill::NextAction;
 
-    let Some(skill) = world
-        .data
-        .skill_data
-        .get_enchanted(skill_id, skill_level, skill_sub_level)
-        .or_else(|| world.data.skill_data.get(skill_id, skill_level))
-        .cloned()
+    let Some(skill) =
+        crate::game_loop::skills::skill_as_known(world, skill_id, skill_level, skill_sub_level)
     else {
         return;
     };

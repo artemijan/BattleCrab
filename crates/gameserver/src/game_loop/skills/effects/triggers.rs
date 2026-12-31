@@ -13,7 +13,6 @@ use data::model::skill::target::TargetType;
 
 pub(crate) mod call_skill;
 pub(crate) mod listeners;
-use call_skill::skill_variant;
 
 fn known_buffs(buffs: &Buffs) -> Vec<(i32, i32)> {
     buffs
@@ -904,7 +903,9 @@ pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
         };
         if hp_percent >= percent_from && hp_percent <= percent_to {
             if !has_buff(world, oid, skill_id)
-                && let Some(fired) = skill_variant(world, skill_id, skill_level, 0)
+                && let Some(fired) =
+                    crate::game_loop::skills::skill_variant(world, skill_id, skill_level, 0)
+                        .cloned()
             {
                 crate::game_loop::skills::cast::trigger_cast(world, oid, oid, fired);
             }

@@ -155,6 +155,30 @@ pub(crate) fn skill_by_id(world: &World, id: i32, level: i32) -> Option<model::s
     world.data.skill_data.get(id, level).cloned()
 }
 
+/// Java `SkillData.getSkill(id, level, subLevel)`: [`skill_by_id`] at an
+/// enchant sub-level, 0 for the plain skill.
+pub(crate) fn skill_variant(
+    world: &World,
+    id: i32,
+    level: i32,
+    sub_level: i32,
+) -> Option<&model::skill::Skill> {
+    world.data.skill_data.get_enchanted(id, level, sub_level)
+}
+
+/// The skill as a player knows it: [`skill_variant`], or the plain skill when
+/// the datapack has no such enchant.
+pub(crate) fn skill_as_known(
+    world: &World,
+    id: i32,
+    level: i32,
+    sub_level: i32,
+) -> Option<model::skill::Skill> {
+    skill_variant(world, id, level, sub_level)
+        .cloned()
+        .or_else(|| skill_by_id(world, id, level))
+}
+
 /// Whether a skill of the datapack carries an effect that `pred` looks for.
 pub(crate) fn has_effect(
     world: &World,

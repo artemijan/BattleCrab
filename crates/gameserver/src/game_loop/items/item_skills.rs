@@ -115,10 +115,7 @@ fn put_max(added: &mut BTreeMap<i32, Skill>, skill: Skill) {
 
 /// `ItemSkillHolder.getSkill()`: `SkillData.getSkill(id, level, subLevel)`.
 fn holder_skill<'a>(world: &'a World, holder: &ItemSkill) -> Option<&'a Skill> {
-    world
-        .data
-        .skill_data
-        .get_enchanted(holder.skill_id, holder.level, holder.sub_level)
+    crate::game_loop::skills::skill_variant(world, holder.skill_id, holder.level, holder.sub_level)
 }
 
 fn typed(template: &ItemTemplate, kind: ItemSkillType) -> impl Iterator<Item = &ItemSkill> {
@@ -226,11 +223,8 @@ fn notify_equiped(
             continue;
         }
         let sub = template.normal_sub_level(skill_id, level);
-        let Some(skill) = world
-            .data
-            .skill_data
-            .get_enchanted(skill_id, level, sub)
-            .cloned()
+        let Some(skill) =
+            crate::game_loop::skills::skill_variant(world, skill_id, level, sub).cloned()
         else {
             continue;
         };
@@ -302,12 +296,7 @@ fn notify_unequiped(
             }
             for &(skill_id, level) in &template.item_skills {
                 let sub = template.normal_sub_level(skill_id, level);
-                if world
-                    .data
-                    .skill_data
-                    .get_enchanted(skill_id, level, sub)
-                    .is_some()
-                {
+                if crate::game_loop::skills::skill_variant(world, skill_id, level, sub).is_some() {
                     out.removed.push(skill_id);
                     out.update = true;
                 }
@@ -324,11 +313,9 @@ fn notify_unequiped(
                         continue;
                     }
                     let sub = other_template.normal_sub_level(skill_id, level);
-                    let Some(skill) = world
-                        .data
-                        .skill_data
-                        .get_enchanted(skill_id, level, sub)
-                        .cloned()
+                    let Some(skill) =
+                        crate::game_loop::skills::skill_variant(world, skill_id, level, sub)
+                            .cloned()
                     else {
                         continue;
                     };
@@ -359,7 +346,8 @@ fn notify_unequiped(
             if equipped.enchant_level < holder.value {
                 continue;
             }
-            let Some(skill) = world.data.skill_data.get_enchanted(
+            let Some(skill) = crate::game_loop::skills::skill_variant(
+                world,
                 holder.skill_id,
                 holder.level,
                 holder.sub_level,
@@ -529,7 +517,7 @@ fn stop_failed_toggles(world: &mut World, player_oid: i32) -> bool {
     }
     let failed: Vec<i32> = known
         .into_iter()
-        .filter_map(|(id, lvl, sub)| world.data.skill_data.get_enchanted(id, lvl, sub))
+        .filter_map(|(id, lvl, sub)| crate::game_loop::skills::skill_variant(world, id, lvl, sub))
         .filter(|s| {
             s.operate_type == OperateType::Toggle
                 && crate::game_loop::skills::effects::maybe_buff_level(world, player_oid, s.id)
@@ -847,7 +835,8 @@ fn give_skills_to_owner(
     };
     for &(skill_id, level) in &template.item_skills {
         let sub = template.normal_sub_level(skill_id, level);
-        let Some(skill) = world.data.skill_data.get_enchanted(skill_id, level, sub) else {
+        let Some(skill) = crate::game_loop::skills::skill_variant(world, skill_id, level, sub)
+        else {
             continue;
         };
         if is_passive(skill) && known_level(world, player_oid, skill_id) < level {

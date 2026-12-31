@@ -180,7 +180,9 @@ pub(crate) fn holds_passive_where(
         .flat_map(|c| c.0.iter().map(|(&id, &level)| (id, level, 0)));
     book.chain(options)
         .chain(clan)
-        .filter_map(|(id, level, sub)| world.data.skill_data.get_enchanted(id, level, sub))
+        .filter_map(|(id, level, sub)| {
+            crate::game_loop::skills::skill_variant(world, id, level, sub)
+        })
         .any(pred)
 }
 

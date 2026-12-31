@@ -532,10 +532,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         .get_component::<data::model::components::skills::SkillEnchants>(&oid)
         .and_then(|e| e.0.get(&pkt.skill_id).copied())
         .unwrap_or(0);
-    if world
-        .data
-        .skill_data
-        .get_enchanted(pkt.skill_id, pkt.skill_level, sub_level)
+    if crate::game_loop::skills::skill_variant(world, pkt.skill_id, pkt.skill_level, sub_level)
         .is_none()
     {
         return;

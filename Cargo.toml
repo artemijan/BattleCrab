@@ -12,6 +12,7 @@ members = [
     "crates/gameserver",
     "crates/dashboard_api",
     "crates/tools",
+    "crates/copied_code",
     "crates/fake_client",
 ]
 
@@ -177,6 +178,9 @@ opt-level = 2
 opt-level = 2
 
 [profile.dev.package.commons]
+opt-level = 2
+
+[profile.dev.package.copied_code]
 opt-level = 2
 
 # RSA keygen (LoginController's 10 client pairs + 10 GS-link pairs at boot)

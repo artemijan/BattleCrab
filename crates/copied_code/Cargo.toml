@@ -1,0 +1,20 @@
+[package]
+name = "copied_code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Counts the statements copied between the workspace's functions"
+
+[lib]
+name = "copied_code"
+path = "src/lib.rs"
+
+# Nothing of the workspace: the pre-commit hook runs this crate's tests, and
+# must not wait for the game server to build.
+[dev-dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+syn = { version = "2", features = ["full", "visit"] }
+
+[lints]
+workspace = true

@@ -131,7 +131,10 @@ pub(crate) fn call_skill_on_action_time(
 ) {
     // `SkillHolder(skillId, skillLevel, skillSubLevel).getSkill()`: an
     // enchanted aura pulses the enchanted pulse.
-    let Some(trigger) = skill_variant(world, skill_id, skill_level, skill_sub_level) else {
+    let Some(trigger) =
+        crate::game_loop::skills::skill_variant(world, skill_id, skill_level, skill_sub_level)
+            .cloned()
+    else {
         return;
     };
     if trigger.synergy {
@@ -186,19 +189,6 @@ pub(crate) fn is_cheap_shot(world: &World, oid: i32) -> bool {
         .any(|s| s.has_effect(|e| matches!(e, SkillEffect::CheapShot)))
 }
 
-/// Java `SkillData.getSkill(id, level, subLevel)`: the exact skill, else the
-/// highest level when `level` is past it, else nothing.
-pub(super) fn skill_variant(world: &World, id: i32, level: i32, sub_level: i32) -> Option<Skill> {
-    let data = &world.data.skill_data;
-    if let Some(s) = data.get_enchanted(id, level, sub_level) {
-        return Some(s.clone());
-    }
-    let max = data.max_level(id);
-    (max > 0 && level > max)
-        .then(|| data.get(id, max).cloned())
-        .flatten()
-}
-
 /// `TriggerSkill.instant`.
 pub(crate) fn trigger_skill(
     world: &mut World,
@@ -219,9 +209,9 @@ pub(crate) fn trigger_skill(
         return;
     }
     let gate = if adjust_level {
-        skill_variant(world, id, skill.level, skill.sub_level)
+        crate::game_loop::skills::skill_variant(world, id, skill.level, skill.sub_level).cloned()
     } else {
-        skill_variant(world, id, level, 0)
+        crate::game_loop::skills::skill_variant(world, id, level, 0).cloned()
     };
     let Some(gate) = gate else {
         return;
@@ -240,7 +230,7 @@ pub(crate) fn trigger_skill(
     }
     // Java resolves the target and the adjusted level, then casts the plain
     // `_skill.getSkill()` on the effected regardless.
-    if let Some(cast) = skill_variant(world, id, level, 0) {
+    if let Some(cast) = crate::game_loop::skills::skill_variant(world, id, level, 0).cloned() {
         crate::game_loop::skills::cast::trigger_cast(world, effector, effected, cast);
     }
 }
