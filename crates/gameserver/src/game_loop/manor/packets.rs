@@ -40,12 +40,8 @@ fn manor_setup_gate(world: &mut World, client_id: u32, manor_id: i32) -> Option<
                 c.castle_id == manor_id && c.has_privilege(player_oid, p.clan_privs, CS_MANOR_ADMIN)
             });
         // The last folk NPC (the chamberlain) must be in interaction range.
-        let in_range = world
-            .objects
-            .get_component::<LastFolkNpc>(&player_oid)
-            .is_some_and(|&LastFolkNpc(npc)| {
-                crate::game_loop::combat::target::attackable::can_interact(world, player_oid, npc)
-            });
+        let in_range =
+            crate::game_loop::combat::target::attackable::near_last_folk(world, player_oid);
         owns && in_range
     };
     if ok {

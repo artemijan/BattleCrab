@@ -81,14 +81,15 @@ pub(crate) fn apply_clan_advent_on_login(world: &mut World, clan_id: i32, object
             apply_clan_advent(world, oid);
         }
     } else {
-        let leader_online = world
-            .clans
-            .get(&clan_id)
-            .map(|c| c.leader_id)
-            .is_some_and(|lid| helpers::client_for_player(world, lid).is_some());
-        if leader_online {
-            apply_clan_advent(world, object_id);
-        }
+        apply_clan_advent_with_leader(world, clan_id, object_id);
+    }
+}
+
+/// Clan Advent for a member who joins or logs in while the leader is online.
+pub(super) fn apply_clan_advent_with_leader(world: &mut World, clan_id: i32, object_id: i32) {
+    let leader = world.clans.get(&clan_id).map(|c| c.leader_id);
+    if leader.is_some_and(|leader| helpers::client_for_player(world, leader).is_some()) {
+        apply_clan_advent(world, object_id);
     }
 }
 

@@ -193,13 +193,7 @@ fn weigh_hate(world: &World, npc_oid: i32, target: i32) -> Hating {
     else {
         return Hating::None;
     };
-    let hidden = world
-        .objects
-        .get_component::<data::model::components::player::AdminFlags>(&target)
-        .is_some_and(|f| f.hidden)
-        || world
-            .objects
-            .has_component::<data::model::components::space::HiddenNpc>(&target);
+    let hidden = crate::game_loop::helpers::is_invisible(world, target);
     let player_shielded = world.objects.has_component::<data::model::Player>(&target)
         && (damage_message::is_invul(world, target)
             || spawn_protection::is_protected(world, target));
@@ -443,6 +437,12 @@ fn forget_parties(
         }
     }
     parties
+}
+
+/// How much the NPC hates `target`, 0 when it does not know them.
+pub(crate) fn hate_for(world: &World, npc_oid: i32, target: i32) -> f64 {
+    let aggro = world.comp_opt::<AggroList>(npc_oid);
+    aggro.and_then(|a| a.0.get(&target)).map_or(0.0, |i| i.hate)
 }
 
 /// `Attackable.clearAggroList()` — forget everyone. A no-op for an NPC with

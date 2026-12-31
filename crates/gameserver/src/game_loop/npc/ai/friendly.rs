@@ -57,11 +57,7 @@ fn think_active(world: &mut World, npc_oid: i32) {
             .get_component::<AggroList>(&npc_oid)
             .and_then(AggroList::most_hated)
     {
-        let aggro = world
-            .objects
-            .get_component::<AggroList>(&npc_oid)
-            .and_then(|a| a.0.get(&hated))
-            .map_or(0.0, |i| i.hate);
+        let aggro = super::hate::hate_for(world, npc_oid, hated);
         if aggro + f64::from(global_aggro) > 0.0 {
             super::set_running(world, npc_oid);
             set_attack_intention(world, npc_oid, hated);

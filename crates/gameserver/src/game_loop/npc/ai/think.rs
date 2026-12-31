@@ -484,15 +484,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // creature it last buffed, a corpse with the key on — keeps the mob where
     // it is. (An id no longer in the world is no target: Java's forget would
     // have cleared it.)
-    let invisible = |t: i32| {
-        world
-            .objects
-            .get_component::<data::model::components::player::AdminFlags>(&t)
-            .is_some_and(|f| f.hidden)
-            || world
-                .objects
-                .has_component::<components::space::HiddenNpc>(&t)
-    };
+    let invisible = |t: i32| helpers::is_invisible(world, t);
     let holds_target = target != 0
         && crate::game_loop::space::position::region_cell_of(world, target).is_some()
         && !invisible(target)

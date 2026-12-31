@@ -578,15 +578,7 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
     // true)` on every skill — the class's, the learned ones and the clan's
     // (the awakening clean-up and race-tree adds before it are removed by the
     // same loop) — then `rewardSkills()` and `store()`.
-    crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, _| true);
-    if let Some(book) = world
-        .objects
-        .get_component_mut::<data::model::components::skills::SkillBook>(&target)
-    {
-        book.0.clear();
-    }
-    crate::game_loop::clans::remove_clan_skills_from_member(world, target);
-    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, target);
+    super::skills::strip_all_skills(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     crate::game_loop::death::reward_skills(world, target);
     super::skills::refresh_skill_list(world, target);

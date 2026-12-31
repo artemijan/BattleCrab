@@ -18,7 +18,6 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
 use data::model::components::combat::AttackState;
 use data::model::components::combat::Intent;
-use data::model::components::space::Position;
 use data::model::formulas;
 use data::model::inventory::PaperdollSlot;
 use data::model::movement;
@@ -196,11 +195,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         (target.x - attacker.x) as f64,
         (target.y - attacker.y) as f64,
     );
-    if let Some(pos) = world.objects.get_component_mut::<Position>(&attacker_oid) {
-        pos.heading = heading;
-    } else if let Some(pos) = world.objects.get_component_mut::<Position>(&attacker_oid) {
-        pos.heading = heading;
-    }
+    position::set_heading(world, attacker_oid, heading);
 
     // Java `doAttack`: "Always try to charge soulshots" before the swing —
     // the auto-use toggle re-charges the physical shot if the player set one.

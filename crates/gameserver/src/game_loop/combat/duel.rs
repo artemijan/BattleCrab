@@ -1004,11 +1004,7 @@ fn stop_fighting(world: &mut World, duel_id: u32) {
         for summon in crate::game_loop::servitor::summons_of(world, oid) {
             crate::game_loop::skills::cast::abort_cast(world, summon);
             crate::game_loop::combat::attack::abort_attack(world, summon);
-            crate::game_loop::npc::ai::clear_aggro(world, summon);
-            world
-                .objects
-                .remove_component::<data::model::components::summons::SummonCastOrder>(&summon);
-            crate::game_loop::npc::ai::set_active_intention(world, summon);
+            crate::game_loop::servitor::drop_orders(world, summon);
         }
     }
 }

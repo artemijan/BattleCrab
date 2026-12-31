@@ -426,23 +426,27 @@ pub(crate) fn activate(world: &mut World, idx: usize, target: i32) {
         // passes its tally (and skill stage) to the next one; a fresh drop
         // already has 0 from `reset`. Round 13: the port zeroed it here.
     }
-    save_data(world, idx);
-
-    // announce THE_OWNER_OF_S2_HAS_APPEARED_IN_THE_S1_REGION to everyone,
-    // naming the region the new owner is standing in (Java `addZoneName`).
-    let (x, y, z) = world
-        .objects
-        .get_component::<Position>(&target)
-        .map_or((0, 0, 0), |p| (p.x, p.y, p.z));
-    let announce = server_packets::system_message_with(
-        sm_ids::THE_OWNER_OF_S2_HAS_APPEARED_IN_THE_S1_REGION,
-        &[SmParam::ZoneName { x, y, z }, SmParam::ItemName(item_id)],
-    );
-    world.broadcast_to_all_online(&announce);
+    // Java's `addZoneName`: the region the new owner is standing in.
+    let appeared = sm_ids::THE_OWNER_OF_S2_HAS_APPEARED_IN_THE_S1_REGION;
+    save_and_announce_region(world, idx, target, appeared);
     // Arming the `RemoveTask` is the caller's job (Java `reActivate`), since it
     // must happen *after* `//cw_add` has set the end time — arming here would
     // schedule against a stale (or zero) deadline and fire immediately.
     let _ = duration;
+}
+
+/// Saves the weapon and tells everyone online the region where `who`, its new
+/// or its last wielder, stands (Java `addZoneName`). `message` takes the region
+/// and the weapon.
+pub(crate) fn save_and_announce_region(world: &mut World, idx: usize, who: i32, message: i16) {
+    save_data(world, idx);
+    let item_id = world.cursed_weapons[idx].item_id;
+    let (x, y, z) = world.comp_or(who, (0, 0, 0), |p: &Position| (p.x, p.y, p.z));
+    let announce = server_packets::system_message_with(
+        message,
+        &[SmParam::ZoneName { x, y, z }, SmParam::ItemName(item_id)],
+    );
+    world.broadcast_to_all_online(&announce);
 }
 
 /// Port of `CursedWeapon.endOfLife` for an activated (online) or not-in-world

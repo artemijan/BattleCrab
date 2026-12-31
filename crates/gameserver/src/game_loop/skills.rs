@@ -208,6 +208,14 @@ pub(crate) fn known_skills(world: &World, object_id: i32) -> Vec<(i32, i32)> {
     skills
 }
 
+/// The skills a learned one took the place of.
+pub(crate) fn replaced_skills(world: &World, object_id: i32) -> rustc_hash::FxHashSet<i32> {
+    use data::model::components::skills::ReplacedSkills;
+    let replaced = world.comp_opt::<ReplacedSkills>(object_id);
+    let ids = replaced.into_iter().flat_map(|r| r.replaced.keys());
+    ids.copied().collect()
+}
+
 /// The enchant sub-level an object holds for `skill_id`, 0 for none (Java's
 /// `skill.getSubLevel()` on the known skill).
 pub(crate) fn enchant_sub_level(world: &World, object_id: i32, skill_id: i32) -> i32 {

@@ -415,15 +415,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             network::server_packets::skill_cool_time(reuses, world.tick, &world.data.skill_data);
         crate::game_loop::helpers::send_to_player(world, player_oid, packet);
     }
-    if let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) {
-        let packet = network::enter_world::ex_storage_max_count(
-            v.p.race,
-            v.p.is_gm(&world.data),
-            &world.cfg.character,
-            v.mods,
-        );
-        crate::game_loop::helpers::send_to_player(world, player_oid, packet);
-    }
+    super::player_info::send_storage_max_count(world, player_oid);
     true
 }
 
@@ -587,15 +579,12 @@ fn swap_hennas_and_shortcuts(
     // `restoreHenna`, with its expiry check on timed dyes.
     let now = commons::util::now_millis();
     let slots = {
-        let empty = data::model::components::player::PlayerVariables::default();
-        let vars = world
-            .objects
-            .get_component::<data::model::components::player::PlayerVariables>(&player_oid)
-            .unwrap_or(&empty);
+        let vars =
+            world.comp_or_default::<data::model::components::player::PlayerVariables>(player_oid);
         data::model::components::skills::HennaSlots::restore_slots(
             &world.data.hennas,
             &incoming_henna,
-            vars,
+            &vars,
             now,
         )
     };
@@ -753,12 +742,7 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
     super::player_info::broadcast_user_info(world, player_oid);
     if let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) {
         let packets = [
-            network::enter_world::ex_storage_max_count(
-                v.p.race,
-                v.p.is_gm(&world.data),
-                &world.cfg.character,
-                v.mods,
-            ),
+            super::player_info::storage_max_count(world, &v),
             acquire_skill_list_packet(world, player_oid, v.p),
             network::enter_world::ex_subjob_info(v.p, network::enter_world::SUBJOB_CLASS_CHANGED),
         ];

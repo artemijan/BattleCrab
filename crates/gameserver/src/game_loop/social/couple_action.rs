@@ -324,12 +324,5 @@ fn face(world: &mut World, who: i32, other: i32) {
         return;
     };
     let heading = calculate_heading(f64::from(b.x - a.x), f64::from(b.y - a.y));
-    if let Some(p) = world.objects.get_component_mut::<Position>(&who) {
-        p.heading = heading;
-    }
-    crate::game_loop::net::broadcast::broadcast_including_self(
-        world,
-        who,
-        &server_packets::ex_rotation(who, heading),
-    );
+    crate::game_loop::space::position::turn(world, who, heading);
 }

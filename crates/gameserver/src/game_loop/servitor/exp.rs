@@ -351,16 +351,7 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
     }
     let level = t.synced_level(owner_level);
     let (max_fed, exp) = (t.max_meal(level), t.exp_for_level(level));
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
-    {
-        p.level = level;
-        p.exp = exp;
-        p.max_fed = max_fed;
-        p.fed = p.fed.min(max_fed);
-    }
-    recalculate_pet_stats(world, pet_oid);
+    set_pet_level(world, pet_oid, level, exp, max_fed);
     refill_if_alive(world, pet_oid);
     let pkt = server_packets::social_action(pet_oid, SOCIAL_LEVEL_UP);
     broadcast::broadcast_including_self(world, owner_oid, &pkt);
@@ -389,3 +380,14 @@ pub(crate) fn sync_collar_enchant(world: &mut World, owner_oid: i32, pet_oid: i3
 
 /// `SocialAction.LEVEL_UP`.
 const SOCIAL_LEVEL_UP: i32 = 15;
+
+/// Puts a pet at `level`: its experience, its food bar and its stats.
+pub(crate) fn set_pet_level(world: &mut World, pet_oid: i32, level: i32, exp: i64, max_fed: i32) {
+    world.comp_edit::<PetOf>(pet_oid, |p| {
+        p.level = level;
+        p.exp = exp;
+        p.max_fed = max_fed;
+        p.fed = p.fed.min(max_fed);
+    });
+    recalculate_pet_stats(world, pet_oid);
+}

@@ -20,6 +20,19 @@ pub(crate) fn remaining_ms(world: &World, owner: i32, item_object_id: i32) -> i6
         .map_or(0, |s| remaining(world, s))
 }
 
+/// The reuse delay of an item that may be used again, 0 for one without;
+/// `None` while it cools down.
+pub(crate) fn ready_with(
+    world: &World,
+    owner: i32,
+    item_object_id: i32,
+    item_id: i32,
+) -> Option<i32> {
+    let template = world.data.item_data.get(item_id);
+    let reuse = template.map_or(0, |t| t.reuse_delay);
+    (reuse <= 0 || remaining_ms(world, owner, item_object_id) <= 0).then_some(reuse)
+}
+
 /// Java `getReuseDelayOnGroup(group)`: ms left on any stamp of the group, 0
 /// when none (or `group` is 0).
 pub(crate) fn group_remaining_ms(world: &World, owner: i32, group: i32) -> i64 {

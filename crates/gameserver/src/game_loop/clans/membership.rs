@@ -1,7 +1,6 @@
 use super::MS_PER_TICK;
 use super::academy;
 use super::answer_to_invite;
-use super::apply_clan_advent;
 use super::apply_clan_skills_to_member;
 use super::broadcast_to_clan;
 use super::clan_create_cooldown_ms;
@@ -412,14 +411,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
     super::mission::send_to_new_member(world, player_oid);
     // Clan Advent — Java fires ON_PLAYER_CLAN_JOIN, the ClanMaster script
     // lights the aura on the joiner when the leader is online.
-    let leader_online = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.leader_id)
-        .is_some_and(|lid| client_for_player(world, lid).is_some());
-    if leader_online {
-        apply_clan_advent(world, player_oid);
-    }
+    super::clan_skills::apply_clan_advent_with_leader(world, clan_id, player_oid);
     // The join-clan daily mission, on the same event.
     super::mission::on_clan_join(world, player_oid);
 

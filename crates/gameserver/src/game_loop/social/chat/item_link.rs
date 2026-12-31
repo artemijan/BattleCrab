@@ -4,7 +4,6 @@
 use super::ITEM_LINK_MARKER;
 use crate::game_loop::client::dispatch::report_refused;
 use crate::game_loop::helpers;
-use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::inventory::{Inventory, ItemInstance};
@@ -109,13 +108,7 @@ fn find_str(chars: &[char], needle: &str, from: usize) -> Option<usize> {
 /// *published* item; with no answer the client has nothing to show and the
 /// link stays a bare "?".
 pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8]) {
-    if !matches!(
-        world.clients.get(&client_id),
-        Some(ClientSession::InGame(_))
-    ) {
-        return;
-    }
-    let Some(object_id) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some((_, object_id)) = helpers::player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     // Java's `item.isPublished()` gate: an object id that was never shift-

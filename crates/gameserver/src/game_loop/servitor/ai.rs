@@ -80,7 +80,7 @@ pub(crate) fn set_immobilized_follow(world: &mut World, summon_oid: i32, value: 
 
 /// What any new intention does first: the target and any pending cast are
 /// dropped.
-fn drop_orders(world: &mut World, summon_oid: i32) {
+pub(crate) fn drop_orders(world: &mut World, summon_oid: i32) {
     crate::game_loop::npc::ai::clear_aggro(world, summon_oid);
     world
         .objects
@@ -1264,12 +1264,7 @@ pub(crate) fn summon_avoid_run(world: &mut World, summon_oid: i32) {
     let angle = turn + dy.atan2(dx);
     let tx = owner.x + (f64::from(AVOID_RADIUS) * angle.cos()) as i32;
     let ty = owner.y + (f64::from(AVOID_RADIUS) * angle.sin()) as i32;
-    if world
-        .geo_of(summon_oid)
-        .can_move_to_target(me.x, me.y, me.z, tx, ty, me.z)
-    {
-        crate::game_loop::npc::ai::move_npc_to(world, summon_oid, tx, ty, me.z);
-    }
+    crate::game_loop::npc::ai::movement::walk_if_clear(world, summon_oid, &me, tx, ty);
 }
 
 /// Java `SummonAI.defendAttack(attacker)`: a defending servitor goes for

@@ -224,11 +224,7 @@ pub(crate) fn handle_step(world: &mut World, shuttle: i32) {
     if let Some(c) = world.objects.get_component_mut::<RegionCell>(&shuttle) {
         c.0 = region_of(at.0, at.1, at.2);
     }
-    for rider in crate::game_loop::space::boats::riders(world, shuttle) {
-        set_position(world, rider, at);
-        visibility::update_region(world, rider);
-        zones::revalidate_zone(world, rider, false);
-    }
+    boats::carry_riders(world, shuttle, at);
     if t < 1.0 {
         schedule_step(world, shuttle);
         return;

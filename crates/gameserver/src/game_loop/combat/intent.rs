@@ -190,15 +190,7 @@ pub(crate) fn attack_intent(
     // `Creature.doAttack`: `if (player.inObserverMode())` →
     // OBSERVERS_CANNOT_PARTICIPATE + ActionFailed. Asked before the approach
     // rather than at the swing: a spectator's camera has nothing to walk to.
-    if crate::game_loop::space::observation::is_observing(world, object_id)
-        || crate::game_loop::olympiad::is_observing(world, object_id)
-    {
-        helpers::send_sm_and_action_failed(
-            world,
-            client_id,
-            sm_ids::OBSERVERS_CANNOT_PARTICIPATE,
-            &[],
-        );
+    if crate::game_loop::space::observation::refuse_spectator(world, client_id, object_id) {
         return;
     }
     // `PlayableAI.onIntentionAttack`'s Blessing of Protection pair, then its

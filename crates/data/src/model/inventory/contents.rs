@@ -150,6 +150,27 @@ impl Inventory {
         self.carry_extras(object_id, src);
     }
 
+    /// [`Self::insert_moved`], and the row the owner's `InventoryUpdate` shows:
+    /// the stack it merged into, or the new item.
+    pub fn receive_moved(
+        &mut self,
+        catalog: &ItemData,
+        object_id: i32,
+        src: &ItemInstance,
+        count: i64,
+    ) -> Option<ItemChange> {
+        let is_stackable = catalog.get(src.item_id).is_some_and(|t| t.is_stackable);
+        let merged = is_stackable && self.count_of(src.item_id) > 0;
+        self.insert_moved(catalog, object_id, src, count);
+        if merged {
+            let stack = self.first_of_item(src.item_id).copied();
+            stack.map(ItemChange::Modified)
+        } else {
+            let item = self.by_object_id(object_id).copied();
+            item.map(ItemChange::Added)
+        }
+    }
+
     /// Give the instance `object_id` what `src` carries beyond its id and
     /// count: enchant, augmentation, soul crystal options, appearance and
     /// attributes, and its expiry stamp. A stackable carries none of them, so a stack it merged

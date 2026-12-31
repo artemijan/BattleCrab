@@ -9,8 +9,9 @@ use network::server_packets::quest_sounds;
 ///
 /// Callers: [`count_kill_at`], Embryo in the Swamp of Screams (10410) and
 /// Embryo in the Forest of the Dead (10413), Blackbird's Name Value (10839),
-/// Time to Recover (10840), The Voice of Authority (10389), Hit and Run (10446), Train Like the Real Thing
-/// (10541), Investigate the Forest (10794) and Crossing Fate (10797).
+/// Time to Recover (10840), The Voice of Authority (10389), Hit and Run
+/// (10446), Train Like the Real Thing (10541), Investigate the Forest (10794)
+/// and Crossing Fate (10797).
 pub(in crate::scripts) fn count_kill(ctx: &mut QuestCtx, var: &str, needed: i32, next_cond: i32) {
     let count = ctx.get_int(var) + 1;
     ctx.set_var(var, count.to_string());
@@ -24,7 +25,8 @@ pub(in crate::scripts) fn count_kill(ctx: &mut QuestCtx, var: &str, needed: i32,
 /// [`count_kill`] for a started quest at `cond`, moving it to `cond + 1`.
 ///
 /// Callers: Report on the Situation at the Ruins (10366), In Search of the Eye
-/// of Argos (10416), A Mercenary Helper (10790), Save the Souls (10793) at cond 1; Certification of Value (10353),
+/// of Argos (10416), A Mercenary Helper (10790), Save the Souls (10793),
+/// Resident Problem Solver (10786) and the Dragon Valley hunts at cond 1; Certification of Value (10353) and
 /// Recertification of Value (482) at cond 2.
 pub(in crate::scripts) fn count_kill_at(ctx: &mut QuestCtx, cond: i32, var: &str, needed: i32) {
     if under_way_at(ctx, cond) {

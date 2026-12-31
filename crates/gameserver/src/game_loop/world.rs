@@ -1143,7 +1143,6 @@ impl World {
         self.objects.has_component::<T>(&id)
     }
 
-    /// Whether the object has the component and it passes `test`.
     /// Whether `a` and `b` both have a `T`, and the same one.
     pub(crate) fn comp_shared<T: Component + PartialEq>(&self, a: i32, b: i32) -> bool {
         self.comp_is::<T>(a, |of_a| self.comp_opt(b) == Some(of_a))
@@ -1154,6 +1153,7 @@ impl World {
         self.data.item_data.get(item_id).is_some_and(test)
     }
 
+    /// Whether the object has the component and it passes `test`.
     pub(crate) fn comp_is<T: Component>(&self, id: i32, test: impl FnOnce(&T) -> bool) -> bool {
         self.comp_opt(id).is_some_and(test)
     }

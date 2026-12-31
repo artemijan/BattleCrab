@@ -258,10 +258,9 @@ pub(crate) fn show_buy_window_taxed(
     };
     send_buy_window(world, client_id, player, list_id, tax_rate);
     // Java `Merchant.showBuyWindow` calls `setInventoryBlockingStatus(true)`
-    // just before these sends. It runs after them here only because `list`
-    // borrows `world.data` — and the ordering is unobservable, since the flag
-    // gates the client's *next* packet, which cannot arrive until this handler
-    // has returned.
+    // just before these sends. The order is unobservable: the flag gates the
+    // client's *next* packet, which cannot arrive until this handler has
+    // returned.
     inventory::block_inventory(world, player);
 }
 

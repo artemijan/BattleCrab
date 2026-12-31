@@ -46,11 +46,7 @@ pub fn ex_response_commission_item_list(
     let mut w = opcodes::EX_RESPONSE_COMMISSION_ITEM_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
-        w.write_i32(items.len() as i32);
-        w.write_i32(items.len() as i32);
-        for (item, template) in items {
-            crate::enter_world::write_item_row(&mut w, item, template, false, owner);
-        }
+        crate::enter_world::write_counted_rows(&mut w, items, owner);
     } else {
         w.write_i32(0);
         w.write_i32(0);

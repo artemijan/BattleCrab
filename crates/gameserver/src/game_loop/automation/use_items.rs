@@ -24,7 +24,7 @@ use crate::game_loop::skills::item_skills;
 use crate::game_loop::skills::known_level;
 use crate::game_loop::world::World;
 use data::model::Player;
-use data::model::components::combat::{AttackState, Casting};
+use data::model::components::combat::Casting;
 use data::model::components::player::{AutoPlaySettings, AutoUseSettings};
 use data::model::components::skills::SkillBook;
 use data::model::inventory::Inventory;
@@ -136,14 +136,9 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
 /// runs, stamped after a successful handler (no group packet, as in Java).
 fn use_reusable(world: &mut World, player_oid: i32, item_object_id: i32, item_id: i32) {
     use crate::game_loop::items::item_reuse;
-    let reuse = world
-        .data
-        .item_data
-        .get(item_id)
-        .map_or(0, |t| t.reuse_delay);
-    if reuse > 0 && item_reuse::remaining_ms(world, player_oid, item_object_id) > 0 {
+    let Some(reuse) = item_reuse::ready_with(world, player_oid, item_object_id, item_id) else {
         return;
-    }
+    };
     if crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id)
         && reuse > 0
     {
@@ -197,7 +192,7 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
     let ids = setting_list(world, player_oid, |s| &s.buffs);
     for skill_id in ids {
         if busy_casting(world, player_oid)
-            || is_attacking_now(world, player_oid)
+            || crate::game_loop::combat::is_mid_swing(world, player_oid)
             || crate::game_loop::helpers::is_teleporting(world, player_oid)
         {
             return;
@@ -426,16 +421,7 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
         }
         let Some(target) = target.filter(|&t| !is_dead(world, t)) else {
             // `setQueuedSkill(null, …)`.
-            if matches!(
-                world
-                    .objects
-                    .get_component::<data::model::components::combat::QueuedAction>(&player_oid),
-                Some(data::model::components::combat::QueuedAction::Skill { .. })
-            ) {
-                world
-                    .objects
-                    .remove_component::<data::model::components::combat::QueuedAction>(&player_oid);
-            }
+            crate::game_loop::combat::forget_queued_skill(world, player_oid);
             store(world, player_oid, s);
             return;
         };
@@ -919,11 +905,6 @@ fn item_name(world: &World, item_id: i32) -> String {
 
 fn busy_casting(world: &World, player_oid: i32) -> bool {
     world.has::<Casting>(player_oid)
-}
-
-/// Java `isAttackingNow()`: a swing in flight.
-fn is_attacking_now(world: &World, oid: i32) -> bool {
-    world.comp_is::<AttackState>(oid, |a| a.attack_end_tick > world.tick)
 }
 
 fn distance_3d(world: &World, a: i32, b: i32) -> Option<f64> {

@@ -852,12 +852,8 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
     // Java: the freight manager must be the last folk NPC and in talk range.
-    let manager_in_range = world
-        .objects
-        .get_component::<data::model::components::player::LastFolkNpc>(&player_oid)
-        .is_some_and(|&data::model::components::player::LastFolkNpc(npc)| {
-            crate::game_loop::combat::target::attackable::can_interact(world, player_oid, npc)
-        });
+    let manager_in_range =
+        crate::game_loop::combat::target::attackable::near_last_folk(world, player_oid);
     if !manager_in_range {
         return;
     }

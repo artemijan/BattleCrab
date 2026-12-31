@@ -170,14 +170,7 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     let mut petted = pet_template_at_level(&template, &row, level);
     add_pet_weapon_bases(world, pet_oid, &mut petted);
 
-    let mut buffs = world
-        .objects
-        .get_component::<data::model::components::skills::Buffs>(&pet_oid)
-        .cloned()
-        .unwrap_or_default();
-    // A pet is a `Summon` too, so it takes the owner's Servitor Share on its
-    // own recomputes (only servitors follow the owner's).
-    buffs.0.extend(ability_change_pump(world, pet_oid));
+    let buffs = summon_buffs(world, pet_oid);
     let (mut combat, mut speeds, max_hp, max_mp) =
         // A pet is a `Summon`, not an `Attackable`, so it can never be a
         // champion — neutral mods.
@@ -266,4 +259,15 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
         speeds.swamp_multiplier = old.swamp_multiplier;
     }
     world.objects.add_components(&pet_oid, speeds);
+}
+
+/// A summon's own buffs and what it takes of its owner's Servitor Share: a pet
+/// is a `Summon` too.
+pub(super) fn summon_buffs(
+    world: &World,
+    summon_oid: i32,
+) -> data::model::components::skills::Buffs {
+    let mut buffs: data::model::components::skills::Buffs = world.comp_or_default(summon_oid);
+    buffs.0.extend(ability_change_pump(world, summon_oid));
+    buffs
 }

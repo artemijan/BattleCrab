@@ -763,6 +763,15 @@ pub(crate) fn riders(world: &mut World, boat_oid: i32) -> Vec<i32> {
     riders
 }
 
+/// Takes the riders along to where their ship or lift now is.
+pub(super) fn carry_riders(world: &mut World, vehicle: i32, to: (i32, i32, i32)) {
+    for rider in riders(world, vehicle) {
+        crate::game_loop::space::position::set_position(world, rider, to);
+        crate::game_loop::space::visibility::update_region(world, rider);
+        crate::game_loop::space::zones::revalidate_zone(world, rider, false);
+    }
+}
+
 /// Put a ticketless rider ashore: drop them from the boat and teleport them to
 /// the harbor `oust` location.
 fn oust_rider(world: &mut World, player: i32, boat_oid: i32, fare: boat::Fare) {

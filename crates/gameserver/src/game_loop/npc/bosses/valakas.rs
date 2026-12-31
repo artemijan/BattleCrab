@@ -266,12 +266,7 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
             let x = p.x + world.roll(ROAM_OFFSET * 2 + 1) - ROAM_OFFSET;
             let y = p.y + world.roll(ROAM_OFFSET * 2 + 1) - ROAM_OFFSET;
             // Only where the geodata lets him walk straight there.
-            if world
-                .geo_of(valakas_oid)
-                .can_move_to_target(p.x, p.y, p.z, x, y, p.z)
-            {
-                crate::game_loop::ai::move_npc_to(world, valakas_oid, x, y, p.z);
-            }
+            crate::game_loop::npc::ai::movement::walk_if_clear(world, valakas_oid, &p, x, y);
         }
         return;
     }

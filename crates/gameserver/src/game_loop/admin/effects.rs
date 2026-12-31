@@ -765,9 +765,7 @@ pub(super) fn admin_set_displayeffect(
     args: &[&str],
 ) {
     // Java checks the NPC target before reading the id.
-    let Some(target) = target::current(world, object_id)
-        .filter(|t| world.objects.has_component::<data::model::npc::Npc>(t))
-    else {
+    let Some(target) = target::current_npc(world, object_id) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };

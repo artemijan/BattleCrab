@@ -833,11 +833,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             p.is_dual_class_active(),
         )
     };
-    let replaced: rustc_hash::FxHashSet<i32> = world
-        .objects
-        .get_component::<components::skills::ReplacedSkills>(&player_oid)
-        .map(|r| r.replaced.keys().copied().collect())
-        .unwrap_or_default();
+    let replaced = crate::game_loop::skills::replaced_skills(world, player_oid);
     let (mut granted, removed) = reward_skill_grants(
         &world.data,
         &world.cfg.character,

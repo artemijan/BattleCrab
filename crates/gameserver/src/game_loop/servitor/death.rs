@@ -165,22 +165,7 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
         let World { data, objects, .. } = world;
         // As `RequestGetItemFromPet` (F131): the owner is always told.
         if let Some(inv) = objects.get_component_mut::<model::inventory::Inventory>(&owner) {
-            let merged = inv.count_of(item.item_id) > 0
-                && data
-                    .item_data
-                    .get(item.item_id)
-                    .is_some_and(|t| t.is_stackable);
-            inv.insert_moved(&data.item_data, oid, &item, item.count);
-            let change = if merged {
-                inv.first_of_item(item.item_id)
-                    .copied()
-                    .map(model::inventory::ItemChange::Modified)
-            } else {
-                inv.by_object_id(oid)
-                    .copied()
-                    .map(model::inventory::ItemChange::Added)
-            };
-            changes.extend(change);
+            changes.extend(inv.receive_moved(&data.item_data, oid, &item, item.count));
         }
         crate::game_loop::character::inventory::record_item_change(
             world,

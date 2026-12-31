@@ -639,3 +639,21 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
             .is_some_and(|f| f.hidden),
     }
 }
+
+/// `ExStorageMaxCount`: the capacities of the player's bag, warehouse and
+/// stores.
+pub(crate) fn send_storage_max_count(world: &World, object_id: i32) {
+    if let Some(v) = player_view(world, object_id) {
+        let packet = storage_max_count(world, &v);
+        crate::game_loop::helpers::send_to_player(world, object_id, packet);
+    }
+}
+
+pub(super) fn storage_max_count(world: &World, v: &data::model::PlayerView<'_>) -> Vec<u8> {
+    network::enter_world::ex_storage_max_count(
+        v.p.race,
+        v.p.is_gm(&world.data),
+        &world.cfg.character,
+        v.mods,
+    )
+}

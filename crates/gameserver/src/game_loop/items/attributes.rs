@@ -33,8 +33,7 @@ pub(crate) fn refresh_gear_elements(world: &mut World, oid: i32) -> bool {
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::send_user_info;
 use crate::game_loop::helpers::{
-    has_item_request, player_and_fields, player_of, send_sm_bare_to_client, send_sm_to_client,
-    send_to_client,
+    player_and_fields, player_of, send_sm_bare_to_client, send_sm_to_client, send_to_client,
 };
 use crate::game_loop::moderation::punishment;
 use data::elemental_attribute_data::{
@@ -78,18 +77,7 @@ fn refresh(world: &mut World, player: i32) {
 
 /// `EnchantAttribute.onItemUse`: open the stone's window.
 pub(crate) fn open_stone(world: &mut World, client_id: u32, player: i32, stone_oid: i32) {
-    if world
-        .objects
-        .has_component::<data::model::components::combat::Casting>(&player)
-    {
-        return;
-    }
-    if has_item_request(world, player) {
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN,
-        );
+    if super::enchant::is_busy(world, client_id, player) {
         return;
     }
     world.objects.add_components(

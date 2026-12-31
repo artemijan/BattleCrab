@@ -620,12 +620,8 @@ pub(crate) fn send_henna_info(world: &World, client_id: u32, oid: i32) {
         .get_component::<components::skills::HennaSlots>(&oid)
         .cloned()
         .unwrap_or_default();
-    let empty = components::player::PlayerVariables::default();
-    let variables = world
-        .objects
-        .get_component::<components::player::PlayerVariables>(&oid)
-        .unwrap_or(&empty);
-    let pkt = henna_info_packet(world, class_id, &slots, variables);
+    let variables = world.comp_or_default::<components::player::PlayerVariables>(oid);
+    let pkt = henna_info_packet(world, class_id, &slots, &variables);
     send(world, client_id, pkt);
 }
 

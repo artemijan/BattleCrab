@@ -61,8 +61,9 @@ pub(crate) use damage_message::send_damage_message;
 use crate::game_loop::net::broadcast;
 pub(crate) use intent::{
     ai_target::ai_target, ai_target::cast_target_reachable, ai_target::clear_player_ai,
-    ai_target::forget_queued_actions, ai_target::gone_target_spot,
-    ai_target::keep_leaving_target_spot, ai_target::player_forget_object,
+    ai_target::drop_attack_intent, ai_target::forget_queued_actions,
+    ai_target::forget_queued_skill, ai_target::gone_target_spot, ai_target::intends_attack,
+    ai_target::is_mid_swing, ai_target::keep_leaving_target_spot, ai_target::player_forget_object,
     ai_target::players_forget_object, ai_target::set_player_idle_intention, attack_intent,
     chase::arm_arrived_revalidate, chase::arrived_revalidate, chase::pawn_destination,
     chase::stop_follow, chase::take_chase_path_reply, door::apply_door_damage,

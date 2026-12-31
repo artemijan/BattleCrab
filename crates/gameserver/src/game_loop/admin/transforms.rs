@@ -535,6 +535,15 @@ pub(crate) fn on_transform_level_up(world: &mut World, target: i32) {
     grant_transform_skills(world, target, &due);
 }
 
+/// The form the player is transformed into, if any.
+pub(crate) fn current_form(
+    world: &World,
+    object_id: i32,
+) -> Option<&data::transform_data::Transform> {
+    let id = world.comp_opt::<Player>(object_id)?.transform_id;
+    (id != 0).then(|| world.data.transforms.get(id))?
+}
+
 /// Java `Player._transformSkills` while the player is transformed and it is
 /// not empty: the ids the form granted, plus the collection skills the player
 /// knows (`Transform.onTransform` adds those as transform skills too, with
@@ -754,23 +763,9 @@ fn broadcast_transform(world: &mut World, target: i32) {
 /// `UserInfo`/`CharInfo` its buff-landing path already broadcasts, without a
 /// second full `UserInfo` send.
 pub(crate) fn refresh_transform_visuals(world: &World, target: i32) {
-    let transform_id = world
-        .objects
-        .get_component::<Player>(&target)
-        .map_or(0, |p| p.transform_id);
-    let hidden = world
-        .objects
-        .get_component::<data::model::components::player::AdminFlags>(&target)
-        .is_some_and(|f| f.hidden);
     if let Some(cid) = super::helpers::client_for_player(world, target) {
-        let visuals = crate::game_loop::skills::abnormal::visual_effects(world, target);
-        let ave = network::user_info::ex_user_info_abnormal_visual_effect(
-            target,
-            hidden,
-            transform_id,
-            &visuals,
-        );
-        crate::game_loop::helpers::send_to_client(world, cid, ave);
+        let visuals = crate::game_loop::skills::abnormal::own_visuals_packet(world, target);
+        crate::game_loop::helpers::send_to_client(world, cid, visuals);
         refresh_skill_list(world, target);
         // `if (player.hasTransformSkills()) { sendSkillList();
         // sendPacket(new SkillCoolTime(player)); }`.

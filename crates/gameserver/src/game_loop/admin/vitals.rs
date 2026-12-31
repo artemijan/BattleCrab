@@ -131,9 +131,7 @@ pub(super) fn admin_res_monster(world: &mut World, client_id: u32, object_id: i3
             &format!("Resurrected all non-players within a {radius} unit radius."),
         );
     }
-    let Some(target) =
-        target::current(world, object_id).filter(|oid| world.objects.has_component::<Npc>(oid))
-    else {
+    let Some(target) = target::current_npc(world, object_id) else {
         send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
         return;
     };

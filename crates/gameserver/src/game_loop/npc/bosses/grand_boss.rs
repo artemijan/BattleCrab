@@ -506,15 +506,22 @@ fn spawn_from_record(world: &mut World, boss_id: i32, fresh: bool, by_timer: boo
         crate::game_loop::npc::bosses::valakas::on_spawned_from_record(world, oid, b.status, fresh);
     }
 
-    // A stored HP of 0 means "was never wounded" (a fresh respawn), so only a
-    // positive value overrides the template's full vitals.
-    if b.current_hp > 0.0
-        && let Some(v) = world
-            .objects
-            .get_component_mut::<data::model::components::stats::Vitals>(&oid)
-    {
-        v.cur_hp = b.current_hp.min(v.max_hp as f64);
-        v.cur_mp = b.current_mp.min(v.max_mp as f64);
+    restore_wounds(world, oid, &b);
+}
+
+/// The stored HP and MP on a boss brought back. An HP of 0 means "was never
+/// wounded" (a fresh respawn): the template's full vitals stay.
+pub(super) fn restore_wounds(
+    world: &mut World,
+    oid: i32,
+    boss: &data::model::grand_boss::GrandBoss,
+) {
+    use data::model::components::stats::Vitals;
+    if boss.current_hp > 0.0 {
+        world.comp_edit::<Vitals>(oid, |v| {
+            v.cur_hp = boss.current_hp.min(v.max_hp as f64);
+            v.cur_mp = boss.current_mp.min(v.max_mp as f64);
+        });
     }
 }
 

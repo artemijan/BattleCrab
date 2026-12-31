@@ -1018,25 +1018,8 @@ pub(crate) fn restore_persisted_buffs(
 /// `CharInfo` that `broadcast_user_info` already sends; this is the self-facing
 /// half, without which a stunned player sees no swirl on themselves.
 pub(crate) fn refresh_abnormal_visuals(world: &World, object_id: i32) {
-    let Some(client_id) = helpers::client_for_player(world, object_id) else {
-        return;
-    };
-    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, object_id);
-    let invisible = world
-        .objects
-        .get_component::<data::model::components::player::AdminFlags>(&object_id)
-        .is_some_and(|f| f.hidden);
-    let transform = world
-        .objects
-        .get_component::<data::model::Player>(&object_id)
-        .map_or(0, |p| p.transform_id);
-    helpers::send_to_client(
-        world,
-        client_id,
-        network::user_info::ex_user_info_abnormal_visual_effect(
-            object_id, invisible, transform, &visuals,
-        ),
-    );
+    let visuals = crate::game_loop::skills::abnormal::own_visuals_packet(world, object_id);
+    helpers::send_to_player(world, object_id, visuals);
 }
 
 /// `Creature.stopFakeDeath` — get back up: tell every client to end the pose

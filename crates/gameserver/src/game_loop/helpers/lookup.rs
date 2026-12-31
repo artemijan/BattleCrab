@@ -395,12 +395,16 @@ pub(crate) fn get_others_in_matching_room(
         .unwrap_or_default()
 }
 
-/// Send `packet` to every in-game player that can see `from_object_id`,
-/// excluding the broadcaster — Java `Creature.broadcastPacket(packet)` via
 /// The instance (world partition) an object is in (Java
 /// `WorldObject.getInstanceId()`) — 0, the overworld, when uninstanced.
 pub(crate) fn instance_of(world: &World, object_id: i32) -> i32 {
     world.comp_or(object_id, 0, |i: &InstanceId| i.0)
+}
+
+/// Java `isInvisible()`: a hidden GM or a hidden NPC.
+pub(crate) fn is_invisible(world: &World, object_id: i32) -> bool {
+    use data::model::components::space::HiddenNpc;
+    world.admin_flags(object_id).hidden || world.has::<HiddenNpc>(object_id)
 }
 
 /// Java `Player.hasItemRequest()`: an enchant, attribute, shape-shifting or

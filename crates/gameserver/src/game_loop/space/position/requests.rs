@@ -236,13 +236,8 @@ pub(crate) fn on_intention_move_to(
         helpers::send_action_failed(world, client_id);
         return;
     }
-    let mid_swing = world
-        .objects
-        .get_component::<components::combat::AttackState>(&object_id)
-        .is_some_and(|st| st.attack_end_tick > world.tick);
-    let casting = world
-        .objects
-        .has_component::<components::combat::Casting>(&object_id);
+    let mid_swing = crate::game_loop::combat::is_mid_swing(world, object_id);
+    let casting = world.has::<components::combat::Casting>(object_id);
     if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
         || mid_swing
         || casting

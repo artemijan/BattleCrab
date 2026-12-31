@@ -326,11 +326,7 @@ pub(super) fn admin_recall_party_menu(
     let Some((player, spot)) = recalled_player(world, client_id, object_id, full, 24, usage) else {
         return;
     };
-    let party = world
-        .objects
-        .get_component::<data::model::components::social::PartyRef>(&player)
-        .and_then(|r| world.parties.get(&r.0))
-        .map(|p| p.members.clone());
+    let party = crate::game_loop::party::party_members(world, player);
     let Some(members) = party else {
         send_message(world, client_id, "Player is not in party.");
         menu_teleport_character(

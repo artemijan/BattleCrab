@@ -443,6 +443,30 @@ fn remove_member(world: &mut World, room_id: i32, player: i32, kicked: bool) {
     remove_member_party(world, room_id, player, kicked);
 }
 
+/// Adds the player to a room of either kind, and takes them off the waiting
+/// list; `false` when the room is gone.
+pub(super) fn enter(world: &mut World, room_id: i32, player: i32) -> bool {
+    let Some(room) = world.matching_rooms.get_mut(room_id) else {
+        return false;
+    };
+    room.members.push(player);
+    world.matching_rooms.remove_from_waiting_list(player);
+    set_in_room_flag(world, player, true);
+    player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
+    true
+}
+
+/// Takes the player out of a room of either kind; leaving one puts them back
+/// on the looking-for-party list. Whether the leader changed, and whether the
+/// room is gone.
+pub(super) fn leave(world: &mut World, room_id: i32, player: i32) -> Option<(bool, bool)> {
+    let outcome = world.matching_rooms.remove_member(room_id, player)?;
+    set_in_room_flag(world, player, false);
+    player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
+    world.matching_rooms.add_to_waiting_list(player);
+    Some(outcome)
+}
+
 /// Java `PartyMatchingRoom.notifyNewMember` (the party flavor).
 /// Returns false when the room's level band or capacity refuses the joiner
 /// (the joiner is told, nothing else happens).
@@ -461,13 +485,9 @@ fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
         );
         return false;
     }
-    let Some(room) = world.matching_rooms.get_mut(room_id) else {
+    if !enter(world, room_id, player) {
         return false;
-    };
-    room.members.push(player);
-    world.matching_rooms.remove_from_waiting_list(player);
-    set_in_room_flag(world, player, true);
-    player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
+    }
 
     // Everyone already in the room learns about the newcomer...
     let name = player_name_or_empty(world, player);
@@ -497,14 +517,9 @@ fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
 /// Java `PartyMatchingRoom.notifyRemovedMember` (the party flavor). `kicked`
 /// selects the ousted-vs-left message pair.
 fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: bool) {
-    let Some((leader_changed, room_deleted)) = world.matching_rooms.remove_member(room_id, player)
-    else {
+    let Some((leader_changed, room_deleted)) = leave(world, room_id, player) else {
         return;
     };
-    set_in_room_flag(world, player, false);
-    player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
-    // Leaving a room puts you back on the looking-for-party list.
-    world.matching_rooms.add_to_waiting_list(player);
 
     if !room_deleted {
         let name = player_name_or_empty(world, player);

@@ -556,26 +556,14 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
         return;
     }
     // `!isAttackingNow() && !isCastingNow() && !isMoving() && !isDisabled()`.
-    let attacking = world
-        .objects
-        .get_component::<data::model::components::combat::AttackState>(&player_oid)
-        .is_some_and(|a| a.attack_end_tick > world.tick);
-    let casting = world
-        .objects
-        .has_component::<data::model::components::combat::Casting>(&player_oid);
+    let attacking = crate::game_loop::combat::is_mid_swing(world, player_oid);
+    let casting = world.has::<data::model::components::combat::Casting>(player_oid);
     let disabled = is_alike_dead(world, player_oid)
         || crate::game_loop::skills::abnormal::is_blocked_from_actions(world, player_oid);
     if attacking || casting || is_moving(world, player_oid) || disabled {
         return;
     }
-    let intends_attack = matches!(
-        world
-            .objects
-            .get_component::<data::model::components::combat::Intent>(&player_oid),
-        Some(data::model::components::combat::Intent(
-            data::model::PlayerIntent::Attack { .. }
-        ))
-    );
+    let intends_attack = crate::game_loop::combat::intends_attack(world, player_oid);
     if !intends_attack {
         if target::attackable::is_auto_attackable(world, player_oid, target) {
             act(world, player_oid, Act::Attack(target));

@@ -144,13 +144,11 @@ pub(crate) fn attackable_door(world: &World, attacker_oid: i32, door_oid: i32) -
 /// this to the thread pool; the port runs it in place.
 pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32) {
     const AGGRESSION: f64 = 15.0;
-    let (Some(region), Some(door)) = (
-        crate::game_loop::space::position::region_cell_of(world, door_oid),
-        maybe_position(world, door_oid),
-    ) else {
+    let Some((region, door, instance)) =
+        crate::game_loop::space::position::place_of(world, door_oid)
+    else {
         return;
     };
-    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
     let guards: Vec<i32> = world
         .npcs_visible_from(region)
         .into_iter()

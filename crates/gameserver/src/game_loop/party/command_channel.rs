@@ -741,17 +741,9 @@ pub(crate) fn cc_room_add_member(world: &mut World, room_id: i32, player: i32) -
         );
         return false;
     }
-    let Some(room) = world.matching_rooms.get_mut(room_id) else {
+    if !super::rooms::enter(world, room_id, player) {
         return false;
-    };
-    room.members.push(player);
-    world.matching_rooms.remove_from_waiting_list(player);
-    super::rooms::set_in_room_flag(world, player, true);
-    crate::game_loop::character::player_info::broadcast_user_info_of(
-        world,
-        player,
-        &[data::enums::UserInfoType::Clan],
-    );
+    }
 
     let name = player_name_or_empty(world, player);
     let (class_id, level) = world
@@ -795,17 +787,9 @@ pub(crate) fn cc_room_add_member(world: &mut World, room_id: i32, player: i32) -
 
 /// `CommandChannelMatchingRoom.notifyRemovedMember` behind `deleteMember`.
 pub(crate) fn cc_room_remove_member(world: &mut World, room_id: i32, player: i32, kicked: bool) {
-    let Some((_leader_changed, room_deleted)) = world.matching_rooms.remove_member(room_id, player)
-    else {
+    let Some((_leader_changed, room_deleted)) = super::rooms::leave(world, room_id, player) else {
         return;
     };
-    super::rooms::set_in_room_flag(world, player, false);
-    crate::game_loop::character::player_info::broadcast_user_info_of(
-        world,
-        player,
-        &[data::enums::UserInfoType::Clan],
-    );
-    world.matching_rooms.add_to_waiting_list(player);
 
     if !room_deleted {
         let members: Vec<i32> = world

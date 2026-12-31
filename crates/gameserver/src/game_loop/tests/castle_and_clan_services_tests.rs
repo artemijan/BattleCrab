@@ -176,7 +176,7 @@ fn clan_advent_is_not_saved_with_the_buffs() {
         .skill_data
         .insert_for_test(clan_advent_test_skill());
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    crate::game_loop::clans::apply_clan_advent(&mut world, PLAYER);
+    crate::game_loop::clans::clan_skills::apply_clan_advent(&mut world, PLAYER);
     assert!(crate::game_loop::skills::abnormal::has_buff(
         &world,
         PLAYER,

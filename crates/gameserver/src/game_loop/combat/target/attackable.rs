@@ -310,6 +310,14 @@ pub(crate) fn npc_can_be_attacked(world: &World, target_oid: i32) -> bool {
     }
 }
 
+/// Whether the folk NPC the player last talked to is still in talk range.
+pub(crate) fn near_last_folk(world: &World, player_object_id: i32) -> bool {
+    use data::model::components::player::LastFolkNpc;
+    world.comp_is::<LastFolkNpc>(player_object_id, |folk| {
+        can_interact(world, player_object_id, folk.0)
+    })
+}
+
 /// `Npc.canInteract(player)`, in Java's order: the player is not casting,
 /// not dead or faking death, not seated (except at the Mystic Tavern globe,
 /// 34200, which wants them seated), not running a private store, within

@@ -558,23 +558,7 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
     // client's bag until the next full list. The port always sends it.
     let changes = objects
         .get_component_mut::<data::model::inventory::Inventory>(&owner)
-        .and_then(|inv| {
-            let merged = inv.count_of(item.item_id) > 0
-                && data
-                    .item_data
-                    .get(item.item_id)
-                    .is_some_and(|t| t.is_stackable);
-            inv.insert_moved(&data.item_data, next_oid, &item, amount);
-            if merged {
-                inv.first_of_item(item.item_id)
-                    .copied()
-                    .map(data::model::inventory::ItemChange::Modified)
-            } else {
-                inv.by_object_id(next_oid)
-                    .copied()
-                    .map(data::model::inventory::ItemChange::Added)
-            }
-        })
+        .and_then(|inv| inv.receive_moved(&data.item_data, next_oid, &item, amount))
         .into_iter()
         .collect::<Vec<_>>();
     // `transferItem` sends the pet's update ahead of the owner's.
@@ -637,15 +621,11 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
     // The pet's own stamp: a use still cooling down is dropped silently.
-    let reuse = world
-        .data
-        .item_data
-        .get(item_id)
-        .map_or(0, |t| t.reuse_delay);
-    if reuse > 0 && crate::game_loop::items::item_reuse::remaining_ms(world, pet_oid, object_id) > 0
-    {
+    let Some(reuse) =
+        crate::game_loop::items::item_reuse::ready_with(world, pet_oid, object_id, item_id)
+    else {
         return;
-    }
+    };
 
     // `if (!item.isEquipped() && !item.getTemplate().checkCondition(pet, pet,
     // true))` — evaluated against the **pet**, which is what makes

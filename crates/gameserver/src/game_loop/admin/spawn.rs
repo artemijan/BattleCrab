@@ -755,9 +755,7 @@ pub(super) fn admin_spawn_debug_print(
     command: &str,
     args: &[&str],
 ) {
-    let Some(target) =
-        target::current(world, object_id).filter(|oid| world.objects.has_component::<Npc>(oid))
-    else {
+    let Some(target) = target::current_npc(world, object_id) else {
         send_sm_bare_to_client(
             world,
             client_id,
@@ -820,13 +818,9 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
         .unwrap_or(0)
         .max(0);
 
-    let (Some(region), Some(gm_pos)) = (
-        position::region_cell_of(world, object_id),
-        maybe_position(world, object_id),
-    ) else {
+    let Some((region, gm_pos, gm_instance)) = position::place_of(world, object_id) else {
         return;
     };
-    let gm_instance = helpers::instance_of(world, object_id);
 
     struct Row {
         oid: i32,

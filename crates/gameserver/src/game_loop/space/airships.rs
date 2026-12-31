@@ -697,11 +697,7 @@ pub(crate) fn handle_arrive(world: &mut World, ship: i32, seq: u32) {
 /// comes into view of are told about it; those it leaves forget it.
 fn place(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     boats::place_vehicle(world, ship, to, description);
-    for rider in riders(world, ship) {
-        set_position(world, rider, to);
-        crate::game_loop::space::visibility::update_region(world, rider);
-        crate::game_loop::space::zones::revalidate_zone(world, rider, false);
-    }
+    boats::carry_riders(world, ship, to);
 }
 
 /// `Vehicle.moveToNextRoutePoint`: fly on, or jump, or at the path's end hand

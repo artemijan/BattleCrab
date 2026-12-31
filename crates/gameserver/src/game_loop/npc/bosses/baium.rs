@@ -145,12 +145,7 @@ pub(crate) fn spawn_from_record(world: &mut World, boss: &GrandBoss) {
         ) else {
             return;
         };
-        if boss.current_hp > 0.0
-            && let Some(v) = world.objects.get_component_mut::<Vitals>(&oid)
-        {
-            v.cur_hp = boss.current_hp.min(v.max_hp as f64);
-            v.cur_mp = boss.current_mp.min(v.max_mp as f64);
-        }
+        super::grand_boss::restore_wounds(world, oid, boss);
         spawn_archangels(world);
         arm_combat_watch(world, oid);
         return;

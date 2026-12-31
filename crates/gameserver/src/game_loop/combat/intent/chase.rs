@@ -1,7 +1,9 @@
 //! The chase: `CreatureAI.maybeMoveToPawn`, the follow task, `moveToPawn` and its
 //! geodata re-pathing, and the `ARRIVED_REVALIDATE` think of a long leg.
 
-use super::ai_target::{gone_target_spot, set_ai_target, set_player_idle_intention};
+use super::ai_target::{
+    drop_attack_intent, gone_target_spot, intends_attack, set_ai_target, set_player_idle_intention,
+};
 use crate::game_loop::combat::combatant;
 use crate::game_loop::combat::distance_2d;
 use crate::game_loop::combat::{Combatant, stationary_pawn};
@@ -277,16 +279,7 @@ pub(super) fn maybe_move_to_pawn(
             .get_component::<components::stats::Speeds>(&object_id)
             .is_none_or(|s| s.move_speed() <= 0.0)
     {
-        if matches!(
-            world
-                .objects
-                .get_component::<components::combat::Intent>(&object_id),
-            Some(components::combat::Intent(PlayerIntent::Attack { .. }))
-        ) {
-            world
-                .objects
-                .remove_component::<components::combat::Intent>(&object_id);
-        }
+        drop_attack_intent(world, object_id);
         stop_follow(world, object_id);
         return true;
     }
@@ -302,11 +295,7 @@ pub(super) fn maybe_move_to_pawn(
             .get_component::<components::combat::Intent>(&object_id),
         Some(components::combat::Intent(PlayerIntent::Cast { .. }))
     ) {
-        let non_combat_form = world
-            .objects
-            .get_component::<data::model::Player>(&object_id)
-            .filter(|p| p.transform_id != 0)
-            .and_then(|p| world.data.transforms.get(p.transform_id))
+        let non_combat_form = crate::game_loop::admin::transforms::current_form(world, object_id)
             .is_some_and(|tr| !tr.combat);
         if non_combat_form {
             if let Some(cid) = helpers::client_for_player(world, object_id) {
@@ -553,12 +542,7 @@ fn chase_geodata(
             }
             return None;
         }
-        let direct = matches!(
-            world
-                .objects
-                .get_component::<components::combat::Intent>(&object_id),
-            Some(components::combat::Intent(PlayerIntent::Attack { .. }))
-        );
+        let direct = intends_attack(world, object_id);
         let falling = start.2 - z > 300 && distance < 300.0;
         if direct || (distance <= 3000.0 && !falling) {
             // `if (!isPlayer()) z = destination.getZ()`: the player keeps z.

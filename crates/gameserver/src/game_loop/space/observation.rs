@@ -224,6 +224,22 @@ pub(crate) fn is_observing(world: &World, player_oid: i32) -> bool {
     world.objects.has_component::<Observing>(&player_oid)
 }
 
+/// Whether the player is a spectator, here or of the Olympiad, who may not do
+/// what they asked for; they are told so.
+pub(crate) fn refuse_spectator(world: &World, client_id: u32, player_oid: i32) -> bool {
+    let refused = is_observing(world, player_oid)
+        || crate::game_loop::olympiad::is_observing(world, player_oid);
+    if refused {
+        crate::game_loop::helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::OBSERVERS_CANNOT_PARTICIPATE,
+            &[],
+        );
+    }
+    refused
+}
+
 /// `BroadcastingTower.showChatWindow`: the tower's own pages under
 /// `data/html/observation/`, the `-Oracle` set for a tower standing within 50
 /// (2D) of one of the four Oracle spots. The port showed the generic

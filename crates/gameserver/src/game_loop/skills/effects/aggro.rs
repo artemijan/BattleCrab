@@ -320,11 +320,7 @@ pub(crate) fn transfer_hate(
         {
             continue;
         }
-        let hate = world
-            .objects
-            .get_component::<data::model::npc::AggroList>(&hater)
-            .and_then(|a| a.0.get(&caster_oid))
-            .map_or(0.0, |i| i.hate);
+        let hate = crate::game_loop::npc::ai::hate::hate_for(world, hater, caster_oid);
         if hate <= 0.0 {
             continue;
         }

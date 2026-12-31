@@ -462,18 +462,11 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32) {
     if !lay_on_ground(world, idx, victim_oid) {
         return;
     }
-    crate::game_loop::admin::cursed_weapons::save_data(world, idx);
-
     // Java's `dropIt` announces the region the *wielder* fell in.
-    let (x, y, z) = world
-        .objects
-        .get_component::<Position>(&victim_oid)
-        .map_or((0, 0, 0), |p| (p.x, p.y, p.z));
-    let announce = server_packets::system_message_with(
-        sm_ids::S2_WAS_DROPPED_IN_THE_S1_REGION,
-        &[SmParam::ZoneName { x, y, z }, SmParam::ItemName(item_id)],
+    let dropped = sm_ids::S2_WAS_DROPPED_IN_THE_S1_REGION;
+    crate::game_loop::admin::cursed_weapons::save_and_announce_region(
+        world, idx, victim_oid, dropped,
     );
-    world.broadcast_to_all_online(&announce);
 }
 
 // ---------------------------------------------------------------------------

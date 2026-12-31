@@ -591,16 +591,7 @@ pub(super) fn refresh_after_npc_buff(world: &mut World, target_oid: i32, has_vis
 /// until it respawned), `ServerObjectInfo` at run speed 0, or for a summon
 /// its owner's `PetInfo` and everyone's `SummonInfo`.
 pub(crate) fn broadcast_npc_modified_stats(world: &mut World, oid: i32) {
-    let stopped = world
-        .objects
-        .has_component::<components::space::Movement>(&oid)
-        && world
-            .objects
-            .get_component::<components::stats::Speeds>(&oid)
-            .is_some_and(|s| s.move_speed() <= 0.0);
-    if stopped {
-        crate::game_loop::space::position::stop_move_at(world, oid, None);
-    }
+    crate::game_loop::space::position::stop_if_halted(world, oid);
     npc::introduce_npc(world, oid);
 }
 

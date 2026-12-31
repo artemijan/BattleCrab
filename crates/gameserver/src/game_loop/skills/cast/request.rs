@@ -39,11 +39,7 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
     // the form granted and the collection skills `onTransform` adds. The
     // packet's own gate; the queued replay and the ground packet go to
     // `useMagic` without it.
-    let transform_refuses = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .filter(|p| p.transform_id != 0)
-        .and_then(|p| world.data.transforms.get(p.transform_id))
+    let transform_refuses = crate::game_loop::admin::transforms::current_form(world, object_id)
         .is_some_and(|t| !t.kind.weapon_overrides_base())
         && !crate::game_loop::admin::transforms::transform_skill_ids(world, object_id)
             .is_some_and(|ids| ids.contains(&pkt.magic_id));

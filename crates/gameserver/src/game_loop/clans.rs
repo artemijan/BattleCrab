@@ -61,7 +61,7 @@ pub(crate) use alliance::{
 };
 
 pub(crate) use clan_skills::{
-    add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,
+    add_clan_skill, apply_clan_advent_on_login, apply_clan_skills_to_member,
     apply_siege_skills_to_leader, force_new_leader, give_clan_skills, online_members,
     remove_clan_advent, remove_clan_skill, remove_clan_skills_from_member,
     set_residential_skills_of_clan,
@@ -572,13 +572,7 @@ fn clear_clan_fields(p: &mut Player) {
 /// silently dropped, matching the "should not happen" early return).
 pub(crate) fn handle_request_pledge_info(world: &World, client_id: u32, body: &[u8]) {
     // Java guards on a logged-in player before touching the clan table.
-    if !matches!(
-        world.clients.get(&client_id),
-        Some(crate::game_loop::session::ClientSession::InGame(_))
-    ) {
-        return;
-    }
-    let Some(clan_id) = PacketReader::new(body).read_i32() else {
+    let Some((_, clan_id)) = helpers::player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     let Some(clan) = world.clans.get(&clan_id) else {

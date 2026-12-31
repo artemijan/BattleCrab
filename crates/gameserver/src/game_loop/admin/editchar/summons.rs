@@ -158,16 +158,7 @@ pub(in crate::game_loop::admin) fn admin_summon_setlvl(
     }) else {
         return;
     };
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<components::summons::PetOf>(&pet_oid)
-    {
-        p.level = level;
-        p.exp = exp;
-        p.max_fed = max_fed;
-        p.fed = p.fed.min(max_fed);
-    }
-    crate::game_loop::servitor::recalculate_pet_stats(world, pet_oid);
+    crate::game_loop::servitor::set_pet_level(world, pet_oid, level, exp, max_fed);
     crate::game_loop::servitor::sync_collar_enchant(world, owner, pet_oid);
 }
 

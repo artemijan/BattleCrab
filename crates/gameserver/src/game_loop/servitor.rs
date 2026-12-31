@@ -32,10 +32,10 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
 pub(crate) use ai::{
-    all_servitors_defend, avoid_attack, defend_owner, handle_pet_action, handle_servitor_action,
-    on_owner_death, servitor_follow_tick, set_immobilized_follow, summon_attack, summon_avoid_run,
-    summon_cast_intention, summon_cast_think, summon_follows, summon_idle, summon_stop,
-    summon_use_magic,
+    all_servitors_defend, avoid_attack, defend_owner, drop_orders, handle_pet_action,
+    handle_servitor_action, on_owner_death, servitor_follow_tick, set_immobilized_follow,
+    summon_attack, summon_avoid_run, summon_cast_intention, summon_cast_think, summon_follows,
+    summon_idle, summon_stop, summon_use_magic,
 };
 #[cfg(test)]
 pub(crate) use ai::{summon_attack_order, summon_toggle_follow, use_servitor_skill};
@@ -47,8 +47,8 @@ pub(crate) use death::{
     hand_hate_to_owner, pet_decay, pet_do_die, pet_restore_exp, store_effects_on_death,
 };
 pub(crate) use exp::{
-    add_pet_exp, admin_add_pet_level, admin_add_servitor_level, servitor_exp, split_exp_with_pet,
-    sync_collar_enchant, sync_pet_level_with_owner,
+    add_pet_exp, admin_add_pet_level, admin_add_servitor_level, servitor_exp, set_pet_level,
+    split_exp_with_pet, sync_collar_enchant, sync_pet_level_with_owner,
 };
 #[cfg(test)]
 pub(crate) use feeding::apply_feed;
@@ -1066,14 +1066,7 @@ fn attack_speed_multiplier(
     summon_oid: i32,
     template: &data::npc_data::NpcTemplate,
 ) -> f64 {
-    let mut buffs = world
-        .objects
-        .get_component::<data::model::components::skills::Buffs>(&summon_oid)
-        .cloned()
-        .unwrap_or_default();
-    buffs
-        .0
-        .extend(stats::ability_change_pump(world, summon_oid));
+    let buffs = stats::summon_buffs(world, summon_oid);
     data::model::npc_stats::npc_atk_spd_multiplier(&world.data, template, &buffs)
 }
 

@@ -96,6 +96,21 @@ impl OwnerRows {
     }
 }
 
+/// The items of a window opened over the player's bag, none of them worn, after
+/// their number twice. `writeItem(Item)` → `ItemInfo(item)`: the available byte
+/// is the viewer's own `isAvailable()`.
+pub(crate) fn write_counted_rows<I: std::borrow::Borrow<ItemInstance>>(
+    w: &mut PacketWriter,
+    items: &[(I, &ItemTemplate)],
+    owner: &OwnerRows,
+) {
+    w.write_i32(items.len() as i32);
+    w.write_i32(items.len() as i32);
+    for (item, template) in items {
+        write_item_row(w, item.borrow(), template, false, owner);
+    }
+}
+
 /// [`write_item_entry`] with the owner's answers ([`OwnerRows`]): the
 /// "available" byte and the visual id.
 pub(crate) fn write_item_row(

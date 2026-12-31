@@ -221,11 +221,7 @@ fn give_available_skills(
         .get_component::<SkillBook>(&target)
         .map(|b| b.0.clone())
         .unwrap_or_default();
-    let replaced: rustc_hash::FxHashSet<i32> = world
-        .objects
-        .get_component::<data::model::components::skills::ReplacedSkills>(&target)
-        .map(|r| r.replaced.keys().copied().collect())
-        .unwrap_or_default();
+    let replaced = crate::game_loop::skills::replaced_skills(world, target);
     // `getAllAvailableSkills(includeByFs, includeRequiredItems)` is the
     // auto-learn selection `rewardSkills` makes, with the two flags in place
     // of the config's.
@@ -328,20 +324,24 @@ pub(super) fn admin_remove_all_skills(world: &mut World, client_id: u32, object_
     guard::finish(world, client_id, result);
 }
 
-fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
-    let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
+/// Stops every effect on the player and strips every skill: their own and,
+/// as Java's `getAllSkills()` includes them, the clan's.
+///
+/// Those live in the transient `ClanSkills` here, so it is cleared and the
+/// passive buffs it applied are reverted. The clan still owns them: they
+/// re-apply on relog.
+pub(super) fn strip_all_skills(world: &mut World, target: i32) {
     crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, _| true);
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         book.0.clear();
     }
-    // Java `getAllSkills()` includes clan/residence/siege skills (added via
-    // `addSkill`), so `removeSkill` strips them too. Those live in the transient
-    // `ClanSkills` channel here (not `SkillBook`), so clear it and revert the
-    // passive buffs it applied — otherwise //remove_all_skills leaves the clan
-    // passives on the character. Player-only (like Java): the clan still owns
-    // them, so they re-apply on relog.
     clans::remove_clan_skills_from_member(world, target);
-    super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, target);
+}
+
+fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
+    let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
+    strip_all_skills(world, target);
     let name = player_name_or_empty(world, target);
     send_message(
         world,

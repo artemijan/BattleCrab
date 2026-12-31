@@ -497,25 +497,7 @@ pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
         return;
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    let Some(cid) = helpers::client_for_player(world, target) else {
-        return;
-    };
-    let visuals = crate::game_loop::skills::abnormal::visual_effects(world, target);
-    let transform = world
-        .objects
-        .get_component::<Player>(&target)
-        .map_or(0, |p| p.transform_id);
-    let hidden = world
-        .objects
-        .get_component::<AdminFlags>(&target)
-        .is_some_and(|f| f.hidden);
-    send_to_client(
-        world,
-        cid,
-        network::user_info::ex_user_info_abnormal_visual_effect(
-            target, hidden, transform, &visuals,
-        ),
-    );
+    crate::game_loop::skills::effects::refresh_abnormal_visuals(world, target);
 }
 
 /// `AdminEffects`' `//ave_abnormal <NAME> [radius]` — **toggle** an abnormal

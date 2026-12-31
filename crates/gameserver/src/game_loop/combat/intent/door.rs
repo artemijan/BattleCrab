@@ -74,12 +74,7 @@ pub(super) fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32)
     // Face the gate (Java `doAttack` `setHeading`).
     let heading =
         movement::calculate_heading((dpos.x - attacker.x) as f64, (dpos.y - attacker.y) as f64);
-    if let Some(pos) = world
-        .objects
-        .get_component_mut::<components::space::Position>(&attacker_oid)
-    {
-        pos.heading = heading;
-    }
+    crate::game_loop::space::position::set_heading(world, attacker_oid, heading);
 
     // Pace the loop: hold the next swing for the attacker's attack period and
     // fire the swing-end hook (queued action), exactly like `do_auto_attack`.

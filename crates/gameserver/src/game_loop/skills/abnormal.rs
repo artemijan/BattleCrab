@@ -192,6 +192,18 @@ pub(crate) fn visual_effects(world: &World, object_id: i32) -> Vec<i16> {
     out
 }
 
+/// `ExUserInfoAbnormalVisualEffect`: the player's own view of their abnormal
+/// visuals, with the transform id and the STEALTH entry an invisible GM needs.
+pub(crate) fn own_visuals_packet(world: &World, object_id: i32) -> Vec<u8> {
+    let transform = world.comp_or(object_id, 0, |p: &data::model::Player| p.transform_id);
+    network::user_info::ex_user_info_abnormal_visual_effect(
+        object_id,
+        world.admin_flags(object_id).hidden,
+        transform,
+        &visual_effects(world, object_id),
+    )
+}
+
 /// Java `Player.updateAbnormalVisualEffects` — resend the visual list to the
 /// owner (`ExUserInfoAbnormalVisualEffect`, carrying the transform id and the
 /// STEALTH entry an invisible GM needs) and re-broadcast `CharInfo` to everyone
@@ -204,22 +216,7 @@ pub(crate) fn refresh_visuals(world: &mut World, object_id: i32) {
     {
         return;
     }
-    let visuals = visual_effects(world, object_id);
-    let transform = world
-        .objects
-        .get_component::<data::model::Player>(&object_id)
-        .map_or(0, |p| p.transform_id);
-    let hidden = world
-        .objects
-        .get_component::<data::model::components::player::AdminFlags>(&object_id)
-        .is_some_and(|f| f.hidden);
-    crate::game_loop::helpers::send_to_player(
-        world,
-        object_id,
-        network::user_info::ex_user_info_abnormal_visual_effect(
-            object_id, hidden, transform, &visuals,
-        ),
-    );
+    crate::game_loop::skills::effects::refresh_abnormal_visuals(world, object_id);
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
 }
 

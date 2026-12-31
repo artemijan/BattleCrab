@@ -186,6 +186,18 @@ struct PawnRef {
     target_pos: (i32, i32, i32),
 }
 
+/// [`move_npc_to`] on the level the NPC stands on, if the geodata lets it walk
+/// straight there.
+pub(crate) fn walk_if_clear(world: &mut World, npc_oid: i32, from: &Position, x: i32, y: i32) {
+    let z = from.z;
+    if world
+        .geo_of(npc_oid)
+        .can_move_to_target(from.x, from.y, z, x, y, z)
+    {
+        move_npc_to(world, npc_oid, x, y, z);
+    }
+}
+
 /// A plain destination walk (return-home) with a `MoveToLocation` broadcast.
 pub(crate) fn move_npc_to(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i32) {
     npc_geo_move(world, npc_oid, (x, y, z), None);

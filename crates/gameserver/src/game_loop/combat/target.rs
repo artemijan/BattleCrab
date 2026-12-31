@@ -43,15 +43,7 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // Broadcasting Tower's free-look camera would otherwise let a viewer
     // target and act on whatever it is pointed at. `inObserverMode()` is the
     // Olympiad's spectator too.
-    if crate::game_loop::space::observation::is_observing(world, object_id)
-        || crate::game_loop::olympiad::is_observing(world, object_id)
-    {
-        helpers::send_sm_and_action_failed(
-            world,
-            client_id,
-            server_packets::sm_ids::OBSERVERS_CANNOT_PARTICIPATE,
-            &[],
-        );
+    if crate::game_loop::space::observation::refuse_spectator(world, client_id, object_id) {
         return;
     }
 
@@ -553,16 +545,7 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
         );
         return;
     }
-    if matches!(
-        world
-            .objects
-            .get_component::<components::combat::QueuedAction>(&object_id),
-        Some(components::combat::QueuedAction::Skill { .. })
-    ) {
-        world
-            .objects
-            .remove_component::<components::combat::QueuedAction>(&object_id);
-    }
+    crate::game_loop::combat::forget_queued_skill(world, object_id);
     abort_all_skill_casters(world, object_id);
     if pkt.target_lost {
         drop_target(world, client_id, object_id);
@@ -582,18 +565,7 @@ pub(crate) fn handle_request_target_canceld(world: &mut World, client_id: u32, b
 /// `setTarget(null)` for the target-cancel request; it also ends an attack
 /// loop on the old target.
 fn drop_target(world: &mut World, client_id: u32, object_id: i32) {
-    if matches!(
-        world
-            .objects
-            .get_component::<components::combat::Intent>(&object_id),
-        Some(components::combat::Intent(
-            data::model::PlayerIntent::Attack { .. }
-        ))
-    ) {
-        world
-            .objects
-            .remove_component::<components::combat::Intent>(&object_id);
-    }
+    crate::game_loop::combat::drop_attack_intent(world, object_id);
     set_target(world, client_id, object_id, None);
 }
 

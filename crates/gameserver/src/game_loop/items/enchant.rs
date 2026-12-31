@@ -75,18 +75,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
         );
         return;
     }
-    if world
-        .objects
-        .has_component::<data::model::components::combat::Casting>(&player)
-    {
-        return;
-    }
-    if crate::game_loop::helpers::has_item_request(world, player) {
-        crate::game_loop::helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            network::server_packets::sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN,
-        );
+    if is_busy(world, client_id, player) {
         return;
     }
     let Some((scroll_item_id, _)) = item_facts(world, player, scroll_object_id) else {
@@ -1072,4 +1061,19 @@ pub(crate) fn over_enchant_on_use(world: &mut World, player: i32, item_object_id
     crate::game_loop::items::destroy_item_by_object_id(world, player, item_object_id, count);
     punish_over_enchant(world, player);
     true
+}
+
+/// Whether the player casts or has an enchant window of any kind open already;
+/// for the window they are told.
+pub(super) fn is_busy(world: &World, client_id: u32, player: i32) -> bool {
+    use crate::game_loop::helpers::{has_item_request, send_sm_bare_to_client};
+    if world.has::<data::model::components::combat::Casting>(player) {
+        return true;
+    }
+    let has_window = has_item_request(world, player);
+    if has_window {
+        let message = sp::sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN;
+        send_sm_bare_to_client(world, client_id, message);
+    }
+    has_window
 }

@@ -372,3 +372,33 @@ pub(super) fn left_world(world: &World, object_id: i32) -> bool {
             .has_component::<data::model::npc::Npc>(&object_id)
             && position::region_cell_of(world, object_id).is_none())
 }
+
+/// Java `isAttackingNow()`: a swing in flight.
+pub(crate) fn is_mid_swing(world: &World, object_id: i32) -> bool {
+    use components::combat::AttackState;
+    world.comp_is::<AttackState>(object_id, |a| a.attack_end_tick > world.tick)
+}
+
+/// Whether the player's AI is in `AI_INTENTION_ATTACK`.
+pub(crate) fn intends_attack(world: &World, object_id: i32) -> bool {
+    use components::combat::Intent;
+    world.comp_is::<Intent>(object_id, |i| matches!(i.0, PlayerIntent::Attack { .. }))
+}
+
+/// Ends an attack intention; any other stays.
+pub(crate) fn drop_attack_intent(world: &mut World, object_id: i32) {
+    if intends_attack(world, object_id) {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+    }
+}
+
+/// `setQueuedSkill(null, …)`: a queued attack stays.
+pub(crate) fn forget_queued_skill(world: &mut World, object_id: i32) {
+    use components::combat::QueuedAction;
+    let is_skill = |q: &QueuedAction| matches!(q, QueuedAction::Skill { .. });
+    if world.comp_is(object_id, is_skill) {
+        world.objects.remove_component::<QueuedAction>(&object_id);
+    }
+}

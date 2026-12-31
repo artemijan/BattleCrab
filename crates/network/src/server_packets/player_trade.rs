@@ -6,7 +6,7 @@
 use super::opcodes;
 use commons::network::{Opcode, PacketWriter};
 
-use crate::enter_world::{OwnerRows, write_item_entry, write_item_row};
+use crate::enter_world::{OwnerRows, write_item_entry};
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
@@ -33,13 +33,7 @@ pub fn trade_start(
     let mut w = opcodes::TRADE_START.writer();
     w.write_u8(send_type);
     if send_type == 2 {
-        w.write_i32(items.len() as i32);
-        w.write_i32(items.len() as i32);
-        // `writeItem(Item)` → `ItemInfo(item)`: the available byte is the
-        // viewer's own `isAvailable()`.
-        for (item, template) in items {
-            write_item_row(&mut w, item, template, false, owner);
-        }
+        crate::enter_world::write_counted_rows(&mut w, items, owner);
     } else {
         w.write_i32(partner_object_id);
         w.write_u8(mask);

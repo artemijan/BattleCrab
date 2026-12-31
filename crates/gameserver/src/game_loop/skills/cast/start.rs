@@ -148,14 +148,7 @@ pub(crate) fn start_casting(
             };
             data::model::movement::calculate_heading((tx - pos.x) as f64, (ty - pos.y) as f64)
         };
-        if let Some(pos) = world.objects.get_component_mut::<Position>(&object_id) {
-            pos.heading = heading;
-        }
-        broadcast::broadcast_including_self(
-            world,
-            object_id,
-            &network::server_packets::ex_rotation(object_id, heading),
-        );
+        position::turn(world, object_id, heading);
     }
 
     // "Stop effects since we started casting (except for skills without

@@ -403,16 +403,8 @@ impl Learn {
         self.show_skill_list(world);
         // Expand Dwarven Craft / Common Craft / Trade / Warehouse / Inventory
         // raise a capacity the client caches.
-        if (1368..=1372).contains(&id)
-            && let Some(v) = crate::game_loop::character::player_info::player_view(world, oid)
-        {
-            let packet = network::enter_world::ex_storage_max_count(
-                v.p.race,
-                v.p.is_gm(&world.data),
-                &world.cfg.character,
-                v.mods,
-            );
-            send_to_player(world, oid, packet);
+        if (1368..=1372).contains(&id) {
+            crate::game_loop::character::player_info::send_storage_max_count(world, oid);
         }
         // AvantGarde's `onAcquireSkill`: the transform list again.
         const AVANT_GARDE: i32 = 32323;

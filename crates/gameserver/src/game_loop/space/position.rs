@@ -331,6 +331,16 @@ pub(crate) fn is_moving(world: &World, object_id: i32) -> bool {
     world.has::<components::space::Movement>(object_id) || world.has::<PathWait>(object_id)
 }
 
+/// `broadcastModifiedStats`: "If this creature was previously moving, but now
+/// due to stat change can no longer move, broadcast StopMove packet."
+pub(crate) fn stop_if_halted(world: &mut World, object_id: i32) {
+    use components::{space::Movement, stats::Speeds};
+    let is_still = |s: &Speeds| s.move_speed() <= 0.0;
+    if world.has::<Movement>(object_id) && world.comp_is(object_id, is_still) {
+        stop_move_at(world, object_id, None);
+    }
+}
+
 /// Java `Creature.stopMove(loc)`: the walk ends, the keyboard flag with it,
 /// the creature is put at `loc` if one is given, and everyone sees it stop.
 /// Java also turns it to the heading of `loc`, which for a last server
@@ -410,6 +420,29 @@ pub(crate) fn region_cell_of(world: &World, object_id: i32) -> Option<RegionKey>
 /// heading matters or the whole struct gets passed on.
 pub(crate) fn maybe_position(world: &World, object_id: i32) -> Option<Position> {
     world.comp_opt::<Position>(object_id).copied()
+}
+
+/// Where an object is: its region, position and instance.
+pub(crate) fn place_of(world: &World, object_id: i32) -> Option<(RegionKey, Position, i32)> {
+    let region = region_cell_of(world, object_id)?;
+    let position = maybe_position(world, object_id)?;
+    let instance = crate::game_loop::helpers::instance_of(world, object_id);
+    Some((region, position, instance))
+}
+
+/// Java `setHeading(heading)`; no client is told.
+pub(crate) fn set_heading(world: &mut World, object_id: i32, heading: i32) {
+    world.comp_edit::<Position>(object_id, |p| p.heading = heading);
+}
+
+/// Turns the creature and shows it to everyone (`ExRotation`).
+pub(crate) fn turn(world: &mut World, object_id: i32, heading: i32) {
+    set_heading(world, object_id, heading);
+    crate::game_loop::net::broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &network::server_packets::ex_rotation(object_id, heading),
+    );
 }
 
 /// Java `GeoEngine.canSeeTarget(WorldObject, WorldObject)`, the viewer
