@@ -27,9 +27,6 @@ pub struct LoginConfig {
     pub fast_connection_time: i32,
     pub max_connection_per_ip: i32,
 
-    pub enable_cmd_line_login: bool,
-    pub only_cmd_line_login: bool,
-
     pub show_licence: bool,
     pub show_pi_agreement: bool,
     pub auto_create_accounts: bool,
@@ -98,9 +95,6 @@ impl LoginConfig {
             normal_connection_time: p.get_int("NormalConnectionTime", 700),
             fast_connection_time: p.get_int("FastConnectionTime", 350),
             max_connection_per_ip: p.get_int("MaxConnectionPerIP", 50),
-
-            enable_cmd_line_login: p.get_bool("EnableCmdLineLogin", false),
-            only_cmd_line_login: p.get_bool("OnlyCmdLineLogin", false),
 
             show_licence: p.get_bool("ShowLicence", true),
             show_pi_agreement: p.get_bool("ShowPIAgreement", false),

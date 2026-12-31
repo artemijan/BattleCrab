@@ -1,7 +1,7 @@
 //! Byte-for-byte parity tests against vectors dumped from the Java
 //! `loginserver/crypt` classes (`tools/vector-dump/VectorDump.java`).
 
-use commons::crypt::{NewCrypt, ScrambledKeyPair, sha1_password};
+use commons::crypt::{NewCrypt, RawRsaKeyPair, sha1_password};
 use num_bigint_dig::BigUint;
 
 fn vectors() -> serde_json::Value {
@@ -51,36 +51,14 @@ fn checksum_matches_java() {
 }
 
 #[test]
-fn xor_pass_matches_java() {
-    let v = vectors();
-    let mut work = hex(&v, "xor_input");
-    let key = v["xor_key"].as_i64().unwrap() as i32;
-    NewCrypt::enc_xor_pass(&mut work, key);
-    assert_eq!(work, hex(&v, "xor_output"));
-}
-
-#[test]
-fn modulus_scramble_matches_java() {
-    let v = vectors();
-    let n = BigUint::parse_bytes(v["rsa_modulus"].as_str().unwrap().as_bytes(), 16).unwrap();
-    let d = BigUint::parse_bytes(v["rsa_d"].as_str().unwrap().as_bytes(), 16).unwrap();
-    let pair = ScrambledKeyPair::from_parts(n, d);
-    assert_eq!(
-        pair.scrambled_modulus().as_slice(),
-        hex(&v, "rsa_scrambled_modulus")
-    );
-}
-
-#[test]
 fn raw_rsa_decrypt_matches_java() {
     let v = vectors();
     let n = BigUint::parse_bytes(v["rsa_modulus"].as_str().unwrap().as_bytes(), 16).unwrap();
     let d = BigUint::parse_bytes(v["rsa_d"].as_str().unwrap().as_bytes(), 16).unwrap();
-    let pair = ScrambledKeyPair::from_parts(n, d);
+    let pair = RawRsaKeyPair::from_parts(n, d, 1024);
 
-    let encrypted: [u8; 0x80] = hex(&v, "rsa_encrypted_block").try_into().unwrap();
-    let decrypted = pair.decrypt_raw(&encrypted);
-    assert_eq!(decrypted.as_slice(), hex(&v, "rsa_plain_block"));
+    let decrypted = pair.decrypt_raw(&hex(&v, "rsa_encrypted_block"));
+    assert_eq!(decrypted, hex(&v, "rsa_plain_block"));
 }
 
 #[test]

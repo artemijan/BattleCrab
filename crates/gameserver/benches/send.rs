@@ -41,10 +41,9 @@ struct Case {
     /// Packets to each client in a tick, by themselves and at the boundary.
     alone: u32,
     together: u32,
-    encrypted: bool,
 }
 
-fn case(clients: usize, spread: bool, encrypted: bool) -> Case {
+fn case(clients: usize, spread: bool) -> Case {
     // `mass_pvp`: 160, 457 and 745 packets a second to each player.
     let packets = (clients as u32 * 15).div_ceil(100);
     let alone = if spread { packets / 2 } else { 0 };
@@ -52,7 +51,6 @@ fn case(clients: usize, spread: bool, encrypted: bool) -> Case {
         clients,
         alone,
         together: packets - alone,
-        encrypted,
     }
 }
 
@@ -89,7 +87,6 @@ fn run(case: Case) -> Cost {
     let key = commons::tls::ServerKey::generate();
     let cfg = Arc::new(NetworkConfig {
         tls: key.acceptor(),
-        packet_encryption: case.encrypted,
         protocol_list: vec![PROTOCOL],
         server_id: 1,
         is_classic: false,
@@ -178,20 +175,6 @@ fn run(case: Case) -> Cost {
     }
 }
 
-/// The cipher by itself, for a packet of the crowd's mean size.
-fn cipher() -> Duration {
-    const PACKETS: u32 = 2_000_000;
-    let mut cipher = network::cipher::Encryption::new();
-    cipher.set_key(&network::cipher::Encryption::key_from_random(&[7; 8]));
-    let mut body = [0x2F; BODY];
-    cipher.encrypt(&mut body); // the first call only switches it on
-    let start = Instant::now();
-    for _ in 0..PACKETS {
-        cipher.encrypt(std::hint::black_box(&mut body));
-    }
-    start.elapsed() / PACKETS
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if let Some(at) = args.iter().position(|a| a == "--clients") {
@@ -202,22 +185,18 @@ fn main() {
             .block_on(clients(port, &args[at + 2], count));
         return;
     }
-    println!("cipher alone: {:?} for a {BODY}-byte packet", cipher());
-    println!("clients  timing   cipher  packets/tick  CPU ms/tick  cores  in send() ms/tick");
+    println!("clients  timing   packets/tick  CPU ms/tick  cores  in send() ms/tick");
     for case in [
-        case(100, true, true),
-        case(300, true, true),
-        case(500, true, true),
-        case(500, true, false),
-        case(500, false, true),
-        case(500, false, false),
+        case(100, true),
+        case(300, true),
+        case(500, true),
+        case(500, false),
     ] {
         let cost = run(case);
         println!(
-            "{:>7}  {:<7}  {:<6}  {:>12}  {:>11.1}  {:>5.2}  {:>17.2}",
+            "{:>7}  {:<7}  {:>12}  {:>11.1}  {:>5.2}  {:>17.2}",
             case.clients,
             if case.alone > 0 { "spread" } else { "grouped" },
-            if case.encrypted { "on" } else { "off" },
             (case.alone + case.together) as usize * case.clients,
             cost.cpu.as_secs_f64() * 1e3,
             cost.cpu.as_secs_f64() / TICK.as_secs_f64(),

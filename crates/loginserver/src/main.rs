@@ -68,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // GameServerTable: server names + registered servers.
     let gs_table = loginserver::gs_table::GameServerTable::load(&db).await;
 
-    // LoginController.load(): RSA + Blowfish key caches + the state actor.
+    // LoginController.load(): the RSA key cache + the state actor.
     info!("Loading LoginController...");
     let controller = loginserver::controller::spawn(
         loginserver::controller::ControllerSettings {

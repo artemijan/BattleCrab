@@ -7,12 +7,9 @@ use entities::sea_orm;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use commons::crypt::NewCrypt;
 use commons::network::{PacketWriter, read_frame, write_frame};
 use commons::tls::ServerKey;
-use fake_client::{login_cipher, tls};
-use network::cipher::Encryption;
-use num_bigint_dig::BigUint;
+use fake_client::{auth_login, tls};
 use tokio::io::{ReadHalf, WriteHalf};
 
 /// The key of both servers.
@@ -56,8 +53,6 @@ fn login_config() -> loginserver::config::LoginConfig {
         normal_connection_time: 700,
         fast_connection_time: 350,
         max_connection_per_ip: 50,
-        enable_cmd_line_login: false,
-        only_cmd_line_login: false,
         show_licence: true,
         show_pi_agreement: false,
         auto_create_accounts: true,
@@ -113,30 +108,21 @@ async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
 }
 
 /// The next packet of either server.
-async fn read_packet(
-    from: &mut (impl tokio::io::AsyncRead + Unpin),
-    decrypt: impl FnOnce(&mut Vec<u8>),
-) -> Vec<u8> {
-    let mut packet = read_frame(from, 65535).await.unwrap().unwrap();
-    decrypt(&mut packet);
-    packet
+async fn read_packet(from: &mut (impl tokio::io::AsyncRead + Unpin)) -> Vec<u8> {
+    read_frame(from, 65535).await.unwrap().unwrap()
 }
 
 struct LoginClient {
     read: ReadHalf<tls::Stream>,
     write: WriteHalf<tls::Stream>,
-    crypt: NewCrypt,
-    modulus: BigUint,
 }
 
 impl LoginClient {
     async fn send(&mut self, body: &[u8]) {
-        write_frame(&mut self.write, &login_cipher::encrypt(&self.crypt, body))
-            .await
-            .unwrap();
+        write_frame(&mut self.write, body).await.unwrap();
     }
     async fn recv(&mut self) -> Vec<u8> {
-        read_packet(&mut self.read, |d| self.crypt.decrypt(d)).await
+        read_packet(&mut self.read).await
     }
 }
 
@@ -168,31 +154,10 @@ async fn try_login(
     user: &str,
     password: &str,
 ) -> Option<(i32, i32, i32, i32)> {
-    let (mut read, write) = tokio::io::split(connect(addr).await);
-    let mut init = read_frame(&mut read, 8192).await.unwrap().unwrap();
-    login_cipher::open_first_packet(&mut init);
-    assert_eq!(init[0], 0x00, "Init opcode");
-    let (crypt, modulus) = login_cipher::read_init(&init);
-    let mut c = LoginClient {
-        read,
-        write,
-        crypt,
-        modulus,
-    };
+    let (read, write) = tokio::io::split(connect(addr).await);
+    let mut c = LoginClient { read, write };
 
-    // GameGuard.
-    let mut gg = vec![0x07u8];
-    gg.extend_from_slice(&init[1..5]); // session id
-    gg.extend_from_slice(&[0u8; 16]);
-    c.send(&gg).await;
-    assert_eq!(c.recv().await[0], 0x0b, "GGAuth");
-
-    // RequestAuthLogin.
-    let mut body = vec![0x00u8];
-    body.extend_from_slice(&login_cipher::encrypt_credentials(
-        &c.modulus, user, password,
-    ));
-    c.send(&body).await;
+    c.send(&auth_login(user, password)).await;
     let reply = c.recv().await;
     // LoginFail, REASON_ACCOUNT_IN_USE.
     if reply[..2] == [0x01, 0x07] {
@@ -325,7 +290,6 @@ async fn start_game(
     let addr = listener.local_addr().unwrap();
     let net_cfg = Arc::new(NetworkConfig {
         tls: tls_key().acceptor(),
-        packet_encryption: true,
         protocol_list: vec![110],
         server_id: 1,
         is_classic: true,
@@ -341,34 +305,25 @@ async fn start_game(
 
 struct GameClient {
     stream: tls::Stream,
-    // One cipher for both directions (shared enabled flag), like the server's.
-    crypt: Encryption,
 }
 
 impl GameClient {
     async fn connect(addr: std::net::SocketAddr) -> Self {
         let mut stream = connect(addr).await;
-        // ProtocolVersion (plaintext).
+        // ProtocolVersion.
         let mut w = PacketWriter::new();
         w.write_u8(0x0E);
         w.write_i32(110);
         write_frame(&mut stream, &w.into_bytes()).await.unwrap();
         let kp = read_frame(&mut stream, 65535).await.unwrap().unwrap();
         assert_eq!(kp[0], 0x2E, "KeyPacket");
-        let key8: [u8; 8] = kp[2..10].try_into().unwrap();
-        let key = Encryption::key_from_random(&key8);
-        let mut crypt = Encryption::new();
-        crypt.set_key(&key);
-        crypt.encrypt(&mut Vec::new()); // enable the cipher (both directions)
-        Self { stream, crypt }
+        Self { stream }
     }
     async fn send(&mut self, body: &[u8]) {
-        let mut b = body.to_vec();
-        self.crypt.encrypt(&mut b);
-        write_frame(&mut self.stream, &b).await.unwrap();
+        write_frame(&mut self.stream, body).await.unwrap();
     }
     async fn recv(&mut self) -> Vec<u8> {
-        read_packet(&mut self.stream, |d| self.crypt.decrypt(d)).await
+        read_packet(&mut self.stream).await
     }
     async fn create_character(&mut self, name: &str, race: i32, female: bool, class_id: i32) {
         let mut w = PacketWriter::new();

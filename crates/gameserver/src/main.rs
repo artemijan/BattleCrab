@@ -332,7 +332,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // Client connection handler (Java: ConnectionBuilder(...).build().start()).
     let net_cfg = Arc::new(NetworkConfig {
         tls: tls_key.acceptor(),
-        packet_encryption: config.server.packet_encryption,
         protocol_list: config.server.protocol_list.clone(),
         server_id: config.server_id,
         is_classic: (config.server.server_list_type & 0x400) == 0x400,

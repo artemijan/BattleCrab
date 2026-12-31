@@ -7,29 +7,15 @@ use commons::network::PacketWriter;
 use super::opcodes;
 use data::model::inventory::PaperdollSlot;
 
-/// Port of `serverpackets/KeyPacket` — the reply to `ProtocolVersion`. Hands the
-/// client the first 8 bytes of the cipher key and the crypt/server flags.
+/// `serverpackets/KeyPacket` — the reply to `ProtocolVersion`. Java's hands the
+/// client a cipher key; the connection is under TLS here, so there is none.
 ///
-/// * `key8` — first 8 bytes of the 16-byte cipher key (the static tail is
-///   hard-coded in the client).
-/// * `result` — 1 = protocol ok, 0 = wrong protocol.
-pub fn key_packet(
-    key8: &[u8; 8],
-    result: u8,
-    packet_encryption: bool,
-    server_id: i32,
-    is_classic: bool,
-) -> Vec<u8> {
+/// `result` — 1 = protocol ok, 0 = wrong protocol.
+pub fn key_packet(result: u8, server_id: i32, is_classic: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::VERSION_CHECK);
-    w.write_u8(result); // 0 - wrong protocol, 1 - protocol ok
-    for b in key8 {
-        w.write_u8(*b);
-    }
-    w.write_i32(packet_encryption as i32); // use blowfish encryption
+    w.write_u8(result);
     w.write_i32(server_id);
-    w.write_u8(1);
-    w.write_i32(0); // obfuscation key
     w.write_u8(is_classic as u8);
     w.into_bytes()
 }

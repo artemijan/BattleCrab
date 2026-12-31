@@ -109,22 +109,6 @@ impl NewCrypt {
         }
         write_i32_le(data, i, checksum);
     }
-
-    /// `NewCrypt.encXORPass` — the XOR pass applied to the very first server
-    /// packet (`Init`), keyed with a random int whose final state is stored in
-    /// the last 8 bytes.
-    pub fn enc_xor_pass(data: &mut [u8], key: i32) {
-        let stop = data.len() as isize - 8;
-        let mut pos: isize = 4;
-        let mut ecx = key;
-        while pos < stop {
-            let edx = read_i32_le(data, pos as usize);
-            ecx = ecx.wrapping_add(edx);
-            write_i32_le(data, pos as usize, edx ^ ecx);
-            pos += 4;
-        }
-        write_i32_le(data, pos as usize, ecx);
-    }
 }
 
 fn read_i32_le(data: &[u8], index: usize) -> i32 {

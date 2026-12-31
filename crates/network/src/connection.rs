@@ -1,11 +1,10 @@
 //! Per-connection tokio task + the acceptor. Replaces Async-mmocore's AIO
 //! read/write handlers (THREADING_MODEL §1).
 //!
-//! One task per socket owns the [`GameClient`] transport state (and thus the
-//! cipher). It reads → decrypts → either answers the transport handshake
-//! (`ProtocolVersion` → `KeyPacket`) itself, or forwards the decrypted body to
-//! the game thread. Outbound packet bodies queued by the game thread are
-//! encrypted and framed here.
+//! One task per socket owns the TLS stream and the [`Transport`] state. It
+//! reads a frame and either answers the transport handshake (`ProtocolVersion`
+//! → `KeyPacket`) itself, or forwards the body to the game thread. Outbound
+//! packet bodies queued by the game thread are framed and encrypted here.
 
 use rustc_hash::FxHashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -25,7 +24,6 @@ use data::config::SecurityConfig;
 
 use super::client_packets::opcodes as cop;
 use super::client_packets::session::ProtocolVersion;
-use super::game_client::GameClient;
 use super::server_packets::key_packet;
 use super::{ConnectionState, NetEvent, NetEventTx, note_connection_opened, note_outbound_batch};
 
@@ -56,7 +54,6 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 pub struct NetworkConfig {
     /// Serves TLS under the server's key (`Server.ini` `TlsKeyFile`).
     pub tls: TlsAcceptor,
-    pub packet_encryption: bool,
     pub protocol_list: Vec<i32>,
     pub server_id: i32,
     pub is_classic: bool,
@@ -332,6 +329,13 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
 }
 
 /// Moves packets both ways until the connection ends.
+/// How far one connection's transport handshake is.
+struct Transport {
+    client_id: u32,
+    state: ConnectionState,
+    protocol_ok: bool,
+}
+
 async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
     stream: &mut S,
     addr: SocketAddr,
@@ -349,7 +353,11 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
     // packet carries a permit the game thread releases by dropping the event.
     let in_flight = Arc::new(tokio::sync::Semaphore::new(MAX_PACKETS_IN_FLIGHT));
 
-    let mut client = GameClient::new(client_id, cfg.packet_encryption);
+    let mut client = Transport {
+        client_id,
+        state: ConnectionState::Connected,
+        protocol_ok: false,
+    };
     let mut frames = FrameReader::default();
     // Reused across wakeups so the steady state allocates nothing to send.
     let mut out_batch: Vec<u8> = Vec::with_capacity(OUT_BATCH_KEEP_CAPACITY);
@@ -374,7 +382,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                         // arrived on the wire", not "what a handler saw" —
                         // `game_loop::net::packets_handled` is that number.
                         note_inbound_frame(&stats, payload.len());
-                        // Charged before decryption: the cost this bounds is
+                        // Charged before decoding: the cost this bounds is
                         // the work the frame is about to create, and a frame
                         // that fails to decode has already consumed a read.
                         if let Some(rate) = rate.as_mut()
@@ -387,12 +395,10 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                             );
                             break Ok(());
                         }
-                        let mut body = payload;
-                        client.decrypt(&mut body);
-                        if body.is_empty() {
+                        if payload.is_empty() {
                             continue;
                         }
-                        match on_packet(&mut client, stream, &stats, net_tx, cfg, &in_flight, body).await {
+                        match on_packet(&mut client, stream, &stats, net_tx, cfg, &in_flight, payload).await {
                             Ok(true) => {}
                             Ok(false) => break Ok(()), // clean close requested by a handler
                             Err(e) => break Err(e),
@@ -412,16 +418,11 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                         // TCP_NODELAY each `write_frame` would be its own
                         // syscall and its own TCP segment. Draining with
                         // `try_recv` costs nothing when only one is waiting.
-                        //
-                        // Encryption stays strictly in queue order: the cipher
-                        // rolls its key forward by the bytes processed, so the
-                        // client's decrypt only lines up if we encrypt each
-                        // body in the order it was sent.
                         out_batch.clear();
                         let mut body = first;
                         let mut batched: u64 = 0;
                         loop {
-                            if append_packet(&mut client, &mut out_batch, &body) {
+                            if append_packet(client_id, &mut out_batch, &body) {
                                 batched += 1;
                             }
                             // Bound the buffer so a pathological burst can't
@@ -468,38 +469,33 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
     }
 }
 
-/// Encrypts and frames one packet onto the end of `batch`.
+/// Frames one packet onto the end of `batch`.
 ///
 /// The packet arrives as shared, immutable `Bytes` (one broadcast, many
-/// recipients), so it is copied into the batch and encrypted *there* — the
-/// cipher needs a mutable buffer, and this is the one copy that has to exist.
-/// It happens on a tokio worker, rather than on the game thread.
+/// recipients); this copy into the connection's own batch happens on a tokio
+/// worker, rather than on the game thread.
 ///
 /// A body too long for the 16-bit length is logged and left out, and returns
-/// `false`. That is decided before the cipher sees it: its key rolls forward
-/// with every byte, and the client would misread every later packet.
-fn append_packet(client: &mut GameClient, batch: &mut Vec<u8>, body: &[u8]) -> bool {
+/// `false`.
+fn append_packet(client_id: u32, batch: &mut Vec<u8>, body: &[u8]) -> bool {
     let Ok(total) = u16::try_from(body.len() + HEADER_SIZE) else {
         warn!(
-            "GameServer: a packet of {} bytes (opcode {:02X?}) for client {} is too long, not sent.",
+            "GameServer: a packet of {} bytes (opcode {:02X?}) for client {client_id} is too long, not sent.",
             body.len(),
             &body[..3],
-            client.client_id
         );
         return false;
     };
     batch.extend_from_slice(&total.to_le_bytes());
-    let body_at = batch.len();
     batch.extend_from_slice(body);
-    client.encrypt(&mut batch[body_at..]);
     true
 }
 
-/// Dispatch one decrypted packet body (opcode + payload). Returns `Ok(false)`
+/// Dispatch one packet body (opcode + payload). Returns `Ok(false)`
 /// when the connection should close. Mirrors `GamePacketHandler` for the
 /// transport handshake; everything else is forwarded to the game thread.
 async fn on_packet<W: AsyncWrite + Unpin>(
-    client: &mut GameClient,
+    client: &mut Transport,
     write: &mut W,
     stats: &ConnectionStats,
     net_tx: &NetEventTx,
@@ -509,7 +505,7 @@ async fn on_packet<W: AsyncWrite + Unpin>(
 ) -> std::io::Result<bool> {
     let opcode = body[0];
     match (client.state, opcode) {
-        // Port of clientpackets/ProtocolVersion.runImpl (never encrypted).
+        // Port of clientpackets/ProtocolVersion.runImpl.
         (ConnectionState::Connected, cop::PROTOCOL_VERSION) => {
             let pv = ProtocolVersion::read(&body[1..]);
             if pv.version == -2 {
@@ -531,23 +527,10 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                     }),
                 );
                 client.protocol_ok = false;
-                let key = client.enable_crypt();
-                send(
-                    client,
-                    write,
-                    stats,
-                    key_packet(
-                        key8(&key),
-                        0,
-                        cfg.packet_encryption,
-                        cfg.server_id,
-                        cfg.is_classic,
-                    ),
-                )
-                .await?;
+                let refusal = key_packet(0, cfg.server_id, cfg.is_classic);
+                send(write, stats, &refusal).await?;
                 return Ok(false); // Java: close(KeyPacket) → disconnect
             }
-            client.protocol_version = pv.version;
             client.protocol_ok = true;
             // `client.setProtocolVersion(_version)`: the game thread's copy,
             // read by `//editchar` and the client monitor.
@@ -560,20 +543,8 @@ async fn on_packet<W: AsyncWrite + Unpin>(
             {
                 return Ok(false);
             }
-            let key = client.enable_crypt();
-            send(
-                client,
-                write,
-                stats,
-                key_packet(
-                    key8(&key),
-                    1,
-                    cfg.packet_encryption,
-                    cfg.server_id,
-                    cfg.is_classic,
-                ),
-            )
-            .await?;
+            let accepted = key_packet(1, cfg.server_id, cfg.is_classic);
+            send(write, stats, &accepted).await?;
             info!(
                 "Client {} accepted protocol {}.",
                 client.client_id, pv.version
@@ -586,7 +557,7 @@ async fn on_packet<W: AsyncWrite + Unpin>(
         // `closeNow()`. Anything else is not handled (`GamePacketHandler`
         // returns null).
         _ if !client.protocol_ok => Ok(opcode != cop::AUTH_LOGIN),
-        // Past the handshake: hand the decrypted body to the game thread.
+        // Past the handshake: hand the body to the game thread.
         _ => {
             // Waits when `MAX_PACKETS_IN_FLIGHT` packets are already queued —
             // which stops this task reading the socket, so the client is
@@ -610,23 +581,17 @@ async fn on_packet<W: AsyncWrite + Unpin>(
     }
 }
 
-/// Encrypt (first call = pass-through) and frame one packet body.
+/// Frame and send one packet body.
 async fn send<W: AsyncWrite + Unpin>(
-    client: &mut GameClient,
     write: &mut W,
     stats: &ConnectionStats,
-    mut body: Vec<u8>,
+    body: &[u8],
 ) -> std::io::Result<()> {
-    client.encrypt(&mut body);
-    write_frame(write, &body).await?;
+    write_frame(write, body).await?;
     // The KeyPacket path — written here, not through the outbound arm's
     // batch, so it is counted here too.
     note_outbound_batch(stats, 1, body.len() + HEADER_SIZE);
     Ok(())
-}
-
-fn key8(key: &[u8; 16]) -> &[u8; 8] {
-    key[..8].try_into().unwrap()
 }
 
 #[cfg(test)]
@@ -754,7 +719,6 @@ mod tests {
         }));
         let cfg = Arc::new(NetworkConfig {
             tls: tls::ServerKey::generate().acceptor(),
-            packet_encryption: false,
             protocol_list: vec![],
             server_id: 1,
             is_classic: false,
@@ -822,35 +786,22 @@ mod tests {
     }
 
     /// The longest packet a frame holds still goes out. One byte more is left
-    /// out whole, and the cipher has not moved: the packets around it encrypt
-    /// as if it had never been sent.
+    /// out whole, and the packets around it stay whole.
     #[test]
     fn a_packet_too_long_for_a_frame_is_left_out() {
         use commons::network::MAX_FRAME_PAYLOAD;
 
-        let mut client = GameClient::new(1, true);
-        let mut expected = crate::cipher::Encryption::new();
-        expected.set_key(&client.enable_crypt());
-        let mut frame = |body: &[u8]| {
-            let mut body = body.to_vec();
-            expected.encrypt(&mut body);
-            let mut framed = Vec::new();
-            commons::network::frame_into(&mut framed, &body).unwrap();
-            framed
-        };
-
         let longest = vec![9; MAX_FRAME_PAYLOAD];
         let mut batch = Vec::new();
-        assert!(append_packet(&mut client, &mut batch, &[1, 2, 3]));
-        assert!(!append_packet(
-            &mut client,
-            &mut batch,
-            &vec![9; MAX_FRAME_PAYLOAD + 1]
-        ));
-        assert!(append_packet(&mut client, &mut batch, &longest));
-        assert!(append_packet(&mut client, &mut batch, &[4, 5, 6]));
+        assert!(append_packet(1, &mut batch, &[1, 2, 3]));
+        assert!(!append_packet(1, &mut batch, &[9; MAX_FRAME_PAYLOAD + 1]));
+        assert!(append_packet(1, &mut batch, &longest));
+        assert!(append_packet(1, &mut batch, &[4, 5, 6]));
 
-        let want = [frame(&[1, 2, 3]), frame(&longest), frame(&[4, 5, 6])].concat();
+        let mut want = Vec::new();
+        for body in [&[1, 2, 3][..], &longest, &[4, 5, 6]] {
+            commons::network::frame_into(&mut want, body).unwrap();
+        }
         assert!(batch == want, "the frames differ");
     }
 

@@ -1,12 +1,11 @@
-//! Ports of `loginserver/crypt` and related crypto:
-//! L2's little-endian Blowfish, packet checksum/XOR pass, RSA modulus
-//! scrambling, raw-RSA credential decryption, and the account password hash.
+//! Ports of `loginserver/crypt` and related crypto: the link between the two
+//! servers (L2's little-endian Blowfish, packet checksum, raw RSA) and the
+//! account password hash. Players' connections use [`crate::tls`].
 
 pub mod gs_link;
 mod new_crypt;
 mod password;
 mod raw_rsa;
-mod scrambled_keypair;
 
 pub use gs_link::{GS_STATIC_BLOWFISH_KEY, RsaPublicModulus, gs_decrypt, gs_encrypt};
 pub use new_crypt::NewCrypt;
@@ -15,4 +14,3 @@ pub use password::{
     trim_credential, verify_password,
 };
 pub use raw_rsa::RawRsaKeyPair;
-pub use scrambled_keypair::ScrambledKeyPair;

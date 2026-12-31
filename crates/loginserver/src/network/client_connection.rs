@@ -6,10 +6,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use commons::crypt::ScrambledKeyPair;
 use commons::network::{FrameReader, PacketReader};
 use commons::tls::{self, ServerStream};
-use commons::util::rnd;
 use tokio::io::{AsyncWriteExt, ReadHalf, WriteHalf};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
@@ -18,7 +16,6 @@ use tracing::{debug, info};
 use crate::context::LoginContext;
 use crate::controller::AuthOutcome;
 use crate::enums::{AccountKickedReason, ConnectionState, LoginFailReason, PlayFailReason};
-use crate::network::encryption::LoginEncryption;
 use crate::network::server_packets;
 use crate::send::{SEND_TIMEOUT, write_frame_within};
 use crate::session::SessionKey;
@@ -67,9 +64,6 @@ impl PacketBudget {
 }
 
 pub struct ClientSession {
-    pub session_id: i32,
-    pub keypair: Arc<ScrambledKeyPair>,
-    pub blowfish_key: [u8; 16],
     pub state: ConnectionState,
     pub ip: String,
     pub account: Option<String>,
@@ -115,9 +109,6 @@ async fn serve(
     conn: crate::clients::Conn,
 ) {
     let mut session = ClientSession {
-        session_id: rnd::next_int(),
-        keypair: ctx.random_keypair(),
-        blowfish_key: ctx.random_blowfish_key(),
         state: ConnectionState::Connected,
         ip,
         account: None,
@@ -128,7 +119,6 @@ async fn serve(
         stage: crate::metrics::LoginStage::handshaking(),
         conn,
     };
-    let mut encryption = LoginEncryption::new(&session.blowfish_key);
     // LoginController.purge: the whole login session may last at most
     // LOGIN_TIMEOUT before the client is dropped.
     let connected_at = tokio::time::Instant::now();
@@ -137,12 +127,14 @@ async fn serve(
     let mut budget = PacketBudget::new(connected_at);
     let mut frames = FrameReader::default();
 
-    // LoginClient constructor: banned address → LoginFail(REASON_NOT_AUTHED),
-    // no Init.
+    // LoginClient constructor: banned address → LoginFail(REASON_NOT_AUTHED).
+    // It answers the client's first packet: closing a socket with that packet
+    // still unread could take the answer down with it.
     if ctx.controller.is_banned(&session.ip).await {
+        let first = frames.next(&mut read, MAX_PAYLOAD);
+        let _ = tokio::time::timeout_at(login_deadline, first).await;
         let _ = send(
             write,
-            &mut encryption,
             server_packets::login_fail(LoginFailReason::ReasonNotAuthed),
         )
         .await;
@@ -152,23 +144,13 @@ async fn serve(
     // Kick channel: the controller uses it when another login steals the account.
     let (kick_tx, mut kick_rx) = mpsc::channel::<LoginFailReason>(1);
 
-    // onConnected: send Init (goes out under the static key + XOR pass).
-    let init = server_packets::init(
-        session.session_id,
-        session.keypair.scrambled_modulus(),
-        &session.blowfish_key,
-    );
-    if send(write, &mut encryption, init).await.is_err() {
-        return;
-    }
-
     loop {
         let deadline = if session.state == ConnectionState::AuthedLogin {
             session_deadline
         } else {
             login_deadline
         };
-        let mut payload = tokio::select! {
+        let payload = tokio::select! {
             frame = tokio::time::timeout_at(deadline, frames.next(&mut read, MAX_PAYLOAD)) => {
                 match frame {
                     Ok(Ok(Some(payload))) => {
@@ -179,7 +161,7 @@ async fn serve(
                 }
             }
             Some(reason) = kick_rx.recv() => {
-                let _ = send(write, &mut encryption, server_packets::login_fail(reason)).await;
+                let _ = send(write, server_packets::login_fail(reason)).await;
                 // The controller already removed us from the authed map.
                 session.account = None;
                 break;
@@ -190,8 +172,7 @@ async fn serve(
                 info!("Client {} disconnected from the dashboard", session.ip);
                 let _ = send(
                     write,
-                    &mut encryption,
-                    server_packets::login_fail(LoginFailReason::ReasonAccessFailed),
+                            server_packets::login_fail(LoginFailReason::ReasonAccessFailed),
                 )
                 .await;
                 break;
@@ -200,24 +181,10 @@ async fn serve(
 
         if !budget.take(tokio::time::Instant::now()) {
             info!("Client {} sent too many packets, disconnected.", session.ip);
-            let _ = close(write, &mut encryption, LoginFailReason::ReasonAccessFailed).await;
+            let _ = close(write, LoginFailReason::ReasonAccessFailed).await;
             break;
         }
-        if !encryption.decrypt(&mut payload) {
-            debug!("Checksum/decrypt failure from {}", session.ip);
-            break;
-        }
-
-        match dispatch(
-            &ctx,
-            &mut session,
-            &payload,
-            write,
-            &mut encryption,
-            &kick_tx,
-        )
-        .await
-        {
+        match dispatch(&ctx, &mut session, &payload, write, &kick_tx).await {
             Ok(true) => {}
             _ => break,
         }
@@ -239,7 +206,6 @@ async fn dispatch(
     session: &mut ClientSession,
     payload: &[u8],
     write: &mut Writer,
-    encryption: &mut LoginEncryption,
     kick_tx: &mpsc::Sender<LoginFailReason>,
 ) -> std::io::Result<bool> {
     let mut r = PacketReader::new(payload);
@@ -248,28 +214,17 @@ async fn dispatch(
     };
 
     match (session.state, opcode) {
-        // AUTH_GAME_GUARD(0x07, ConnectionState.CONNECTED)
-        (ConnectionState::Connected, 0x07) => {
-            if r.remaining() < 20 {
+        // REQUEST_AUTH_LOGIN(0x00). Java first exchanges `Init` and the
+        // GameGuard question, and has the credentials RSA-encrypted; under TLS
+        // the client just sends them, as two strings.
+        (ConnectionState::Connected, 0x00) => {
+            let (Some(user), Some(password)) = (r.read_string(), r.read_string()) else {
                 return Ok(false);
-            }
-            let session_id = r.read_i32().unwrap();
-            if session_id == session.session_id {
-                session.state = ConnectionState::AuthedGg;
-                send(
-                    write,
-                    encryption,
-                    server_packets::gg_auth(session.session_id),
-                )
-                .await?;
-                Ok(true)
-            } else {
-                close(write, encryption, LoginFailReason::ReasonAccessFailed).await
-            }
-        }
-        // REQUEST_AUTH_LOGIN(0x00, ConnectionState.AUTHED_GG)
-        (ConnectionState::AuthedGg, 0x00) => {
-            request_auth_login(ctx, session, r, write, encryption, kick_tx).await
+            };
+            // Drops the blanks around the text, more kinds than Java's `trim`.
+            let user = commons::crypt::trim_credential(&user).to_string();
+            let password = commons::crypt::trim_credential(&password).to_string();
+            auth_login(ctx, session, user, password, write, kick_tx).await
         }
         // REQUEST_SERVER_LIST(0x05, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x05) => {
@@ -290,29 +245,13 @@ async fn dispatch(
                 let chars = wait_for_char_counts(ctx, &account).await;
                 send(
                     write,
-                    encryption,
                     server_packets::server_list(&servers, session.last_server, chars.as_ref()),
                 )
                 .await?;
                 Ok(true)
             } else {
-                close(write, encryption, LoginFailReason::ReasonAccessFailed).await
+                close(write, LoginFailReason::ReasonAccessFailed).await
             }
-        }
-        // REQUEST_LOGIN / RequestCmdLogin (0x0B, ConnectionState.AUTHED_GG)
-        (ConnectionState::AuthedGg, 0x0B) => {
-            if !ctx.config.enable_cmd_line_login {
-                return Ok(true);
-            }
-            if r.remaining() < 132 {
-                return Ok(false); // readImpl: int + 128-byte block
-            }
-            let _ = r.read_i32();
-            let raw: [u8; 0x80] = r.read_bytes(0x80).unwrap().try_into().unwrap();
-            let decrypted = session.keypair.decrypt_raw(&raw);
-            let user = credential(&decrypted[0x40..0x40 + 14]);
-            let password = credential(&decrypted[0x60..0x60 + 16]);
-            finish_auth(ctx, session, user, password, write, encryption, kick_tx).await
         }
         // REQUEST_PI_AGREEMENT_CHECK(0x0E, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x0E) => {
@@ -326,7 +265,6 @@ async fn dispatch(
             };
             send(
                 write,
-                encryption,
                 server_packets::pi_agreement_check(account_id, status),
             )
             .await?;
@@ -337,12 +275,7 @@ async fn dispatch(
             let (Some(account_id), Some(status)) = (r.read_i32(), r.read_u8()) else {
                 return Ok(false);
             };
-            send(
-                write,
-                encryption,
-                server_packets::pi_agreement_ack(account_id, status),
-            )
-            .await?;
+            send(write, server_packets::pi_agreement_ack(account_id, status)).await?;
             Ok(true)
         }
         // REQUEST_SERVER_LOGIN(0x02, ConnectionState.AUTHED_LOGIN)
@@ -370,19 +303,18 @@ async fn dispatch(
                 {
                     session.joined_gs = true;
                     session.conn.joining_game(server_id);
-                    send(write, encryption, server_packets::play_ok(&key)).await?;
+                    send(write, server_packets::play_ok(&key)).await?;
                     Ok(true)
                 } else {
                     send(
                         write,
-                        encryption,
                         server_packets::play_fail(PlayFailReason::ReasonServerOverloaded),
                     )
                     .await?;
                     Ok(false)
                 }
             } else {
-                close(write, encryption, LoginFailReason::ReasonAccessFailed).await
+                close(write, LoginFailReason::ReasonAccessFailed).await
             }
         }
         _ => {
@@ -395,63 +327,14 @@ async fn dispatch(
     }
 }
 
-/// `RequestAuthLogin.java`: RSA-decrypt the credential block(s), then run the
-/// controller's `retriveAccountInfo` + `tryCheckinAccount` flow.
-async fn request_auth_login(
-    ctx: &LoginContext,
-    session: &mut ClientSession,
-    mut r: PacketReader<'_>,
-    write: &mut Writer,
-    encryption: &mut LoginEncryption,
-    kick_tx: &mpsc::Sender<LoginFailReason>,
-) -> std::io::Result<bool> {
-    if ctx.config.enable_cmd_line_login && ctx.config.only_cmd_line_login {
-        return Ok(true);
-    }
-
-    // readImpl: >= 256 bytes = new auth method (two blocks), >= 128 = old.
-    let new_auth_method = r.remaining() >= 256;
-    let decrypted: Vec<u8> = if new_auth_method {
-        let raw1: [u8; 0x80] = r.read_bytes(0x80).unwrap().try_into().unwrap();
-        let raw2: [u8; 0x80] = r.read_bytes(0x80).unwrap().try_into().unwrap();
-        let mut d = session.keypair.decrypt_raw(&raw1).to_vec();
-        d.extend_from_slice(&session.keypair.decrypt_raw(&raw2));
-        d
-    } else if r.remaining() >= 128 {
-        let raw1: [u8; 0x80] = r.read_bytes(0x80).unwrap().try_into().unwrap();
-        session.keypair.decrypt_raw(&raw1).to_vec()
-    } else {
-        return Ok(false); // readImpl false → packet dropped, connection stays
-    };
-
-    let (user, password) = if new_auth_method {
-        (
-            format!(
-                "{}{}",
-                credential(&decrypted[0x4E..0x4E + 50]),
-                credential(&decrypted[0xCE..0xCE + 14])
-            ),
-            credential(&decrypted[0xDC..0xDC + 16]),
-        )
-    } else {
-        (
-            credential(&decrypted[0x5E..0x5E + 14]),
-            credential(&decrypted[0x6C..0x6C + 16]),
-        )
-    };
-
-    finish_auth(ctx, session, user, password, write, encryption, kick_tx).await
-}
-
-/// Shared tail of `RequestAuthLogin`/`RequestCmdLogin`: controller check-in
-/// and the outcome packet.
-async fn finish_auth(
+/// `RequestAuthLogin.java`: the controller's `retriveAccountInfo` +
+/// `tryCheckinAccount` flow and the outcome packet.
+async fn auth_login(
     ctx: &LoginContext,
     session: &mut ClientSession,
     user: String,
     password: String,
     write: &mut Writer,
-    encryption: &mut LoginEncryption,
     kick_tx: &mpsc::Sender<LoginFailReason>,
 ) -> std::io::Result<bool> {
     // Case-insensitive accounts: work in lowercase from here on so `session.account`
@@ -460,7 +343,7 @@ async fn finish_auth(
     let user = user.to_lowercase();
     // The game server refuses such a name too (`AuthLogin::read`).
     if !commons::crypt::is_account_name(&user) {
-        return close(write, encryption, LoginFailReason::ReasonAccessFailed).await;
+        return close(write, LoginFailReason::ReasonAccessFailed).await;
     }
     let outcome = ctx
         .controller
@@ -481,7 +364,7 @@ async fn finish_auth(
             session.stage = crate::metrics::LoginStage::logged_in();
             session.conn.logged_in(&user, access_level, last_server);
             if ctx.config.show_licence {
-                send(write, encryption, server_packets::login_ok(&key)).await?;
+                send(write, server_packets::login_ok(&key)).await?;
             } else {
                 let servers = ctx
                     .controller
@@ -490,49 +373,32 @@ async fn finish_auth(
                 let chars = wait_for_char_counts(ctx, &user).await;
                 send(
                     write,
-                    encryption,
                     server_packets::server_list(&servers, session.last_server, chars.as_ref()),
                 )
                 .await?;
             }
             Ok(true)
         }
-        AuthOutcome::AccessFailed => {
-            close(write, encryption, LoginFailReason::ReasonAccessFailed).await
-        }
-        AuthOutcome::InvalidPassword => {
-            close(write, encryption, LoginFailReason::ReasonUserOrPassWrong).await
-        }
+        AuthOutcome::AccessFailed => close(write, LoginFailReason::ReasonAccessFailed).await,
+        AuthOutcome::InvalidPassword => close(write, LoginFailReason::ReasonUserOrPassWrong).await,
         AuthOutcome::AccountBanned => {
             info!("Banned account {user} tried to login from {}", session.ip);
             send(
                 write,
-                encryption,
                 server_packets::account_kicked(AccountKickedReason::ReasonPermanentlyBanned),
             )
             .await?;
             Ok(false)
         }
         AuthOutcome::AlreadyOnLs | AuthOutcome::AlreadyOnGs => {
-            close(write, encryption, LoginFailReason::ReasonAccountInUse).await
+            close(write, LoginFailReason::ReasonAccountInUse).await
         }
     }
 }
 
-/// `new String(bytes, off, len).trim()`: drops the NUL padding and the blanks
-/// around the text, more kinds of them than Java (see `trim_credential`).
-fn credential(bytes: &[u8]) -> String {
-    commons::crypt::trim_credential(&String::from_utf8_lossy(bytes)).to_string()
-}
-
-pub async fn send(
-    write: &mut Writer,
-    encryption: &mut LoginEncryption,
-    body: Vec<u8>,
-) -> std::io::Result<()> {
-    let encrypted = encryption.encrypt(body);
-    crate::metrics::note_outbound_frame(encrypted.len());
-    write_frame_within(write, &encrypted, SEND_TIMEOUT).await
+pub async fn send(write: &mut Writer, body: Vec<u8>) -> std::io::Result<()> {
+    crate::metrics::note_outbound_frame(body.len());
+    write_frame_within(write, &body, SEND_TIMEOUT).await
 }
 
 /// Java `ServerList`'s char-count wait: poll the controller until every game
@@ -556,20 +422,16 @@ async fn wait_for_char_counts(
 }
 
 /// Java `close(LoginFailReason)`: send the failure packet, then disconnect.
-async fn close(
-    write: &mut Writer,
-    encryption: &mut LoginEncryption,
-    reason: LoginFailReason,
-) -> std::io::Result<bool> {
-    send(write, encryption, server_packets::login_fail(reason)).await?;
+async fn close(write: &mut Writer, reason: LoginFailReason) -> std::io::Result<bool> {
+    send(write, server_packets::login_fail(reason)).await?;
     Ok(false)
 }
 
 pub async fn accept_loop(ctx: Arc<LoginContext>, listener: tokio::net::TcpListener) {
     // Java leaves this listener unprotected — `FloodProtectedListener` is wired
     // only to `GameServerListener`, so the player-facing port's sole defence is
-    // `LoginTryBeforeBan`, which an attacker reaches only after completing a
-    // full RSA handshake. Same rules, same login `Server.ini` keys, applied here
+    // `LoginTryBeforeBan`, which an attacker reaches only after a whole
+    // handshake. Same rules, same login `Server.ini` keys, applied here
     // too (see `crate::net_flood`).
     let guard = crate::net_flood::ConnectionFloodGuard::new();
     loop {

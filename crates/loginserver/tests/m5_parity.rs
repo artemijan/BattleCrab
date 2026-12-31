@@ -197,9 +197,8 @@ async fn temp_ban_writes_account_data_and_bans_ip() {
     assert_eq!(value, Some(ban_until.to_string()), "ban_temp row written");
 
     // RequestTempBan also IP-bans the reported address (Java behavior), so a
-    // new connection is refused before Init: LoginFail(REASON_NOT_AUTHED)
-    // under the static first-packet encryption.
-    let first = common::refusal(server.addr).await;
+    // new connection is refused: LoginFail(REASON_NOT_AUTHED).
+    let (_c, first) = login(server.addr, "anyone", "pw").await;
     assert_eq!(first[0], 0x01, "LoginFail opcode");
     assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED — IP banned by temp ban");
 

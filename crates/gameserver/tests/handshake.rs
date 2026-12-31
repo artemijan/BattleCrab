@@ -1,9 +1,9 @@
 //! G1 integration test: the transport handshake (`ProtocolVersion` → `KeyPacket`)
-//! and a live encrypted round-trip through the connection task.
+//! and what reaches the game thread.
 //!
-//! Spins up the real `accept_loop`, drives it with a raw TCP client, and checks
-//! the `KeyPacket` layout, then that a packet encrypted by the client's cipher
-//! is decrypted and forwarded to the game thread byte-for-byte.
+//! Spins up the real `accept_loop`, drives it with a TLS client, and checks the
+//! `KeyPacket` layout, then that the client's next packet is forwarded to the
+//! game thread byte-for-byte.
 
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -13,7 +13,6 @@ use commons::tls::ServerKey;
 use fake_client::tls;
 use gameserver::game_loop::channel::GameEvent;
 use network::NetEvent;
-use network::cipher::Encryption;
 use network::connection::{NetworkConfig, accept_loop};
 use tokio::net::TcpStream;
 
@@ -48,7 +47,6 @@ async fn start_server(
 fn cfg() -> NetworkConfig {
     NetworkConfig {
         tls: tls_key().acceptor(),
-        packet_encryption: true,
         protocol_list: vec![PROTOCOL],
         server_id: 1,
         is_classic: true,
@@ -78,19 +76,8 @@ async fn accepts_protocol_and_sends_keypacket() {
         .unwrap()
         .expect("KeyPacket");
 
-    // KeyPacket is the server's first packet → sent in the clear (cipher pass-through).
-    let mut r = PacketReader::new(&reply);
-    assert_eq!(r.read_u8().unwrap(), 0x2E, "VERSION_CHECK opcode");
-    assert_eq!(r.read_u8().unwrap(), 1, "result = protocol ok");
-    let mut key8 = [0u8; 8];
-    for b in &mut key8 {
-        *b = r.read_u8().unwrap();
-    }
-    assert_eq!(r.read_i32().unwrap(), 1, "packet encryption flag");
-    assert_eq!(r.read_i32().unwrap(), 1, "server id");
-    assert_eq!(r.read_u8().unwrap(), 1);
-    assert_eq!(r.read_i32().unwrap(), 0, "obfuscation key");
-    assert_eq!(r.read_u8().unwrap(), 1, "isClassic");
+    // Opcode, protocol ok, the server's id, classic.
+    assert_eq!(reply, [0x2E, 1, 1, 0, 0, 0, 1]);
 
     // The game thread must have been told the client connected.
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
@@ -105,29 +92,16 @@ async fn accepts_protocol_and_sends_keypacket() {
         })
     ));
 
-    // Now drive an encrypted packet the way the real client would. The client
-    // encrypts its first real packet (AuthLogin) — the KeyPacket-first
-    // pass-through is a server-only quirk. Model that with an enabled cipher and
-    // a fresh out-key (matching the server's fresh in-key on its first decrypt).
-    let key = Encryption::key_from_random(&key8);
-    let mut client = Encryption::new();
-    client.set_key(&key);
-    client.encrypt(&mut Vec::new()); // consume the pass-through (no key shift)
-
     let mut w = PacketWriter::new();
     w.write_u8(0x2B); // AUTH_LOGIN opcode (unhandled in G1, just forwarded)
     w.write_i32(0xCAFE);
     let plain = w.into_bytes();
-    let mut wire = plain.clone();
-    client.encrypt(&mut wire);
-    assert_ne!(wire, plain, "client body must be encrypted");
-    write_frame(&mut stream, &wire).await.unwrap();
+    write_frame(&mut stream, &plain).await.unwrap();
 
-    // The server must decrypt it back to the original bytes and forward it.
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     match ev {
         GameEvent::Net(NetEvent::Received { data, .. }) => {
-            assert_eq!(data, plain, "server decrypt must match client plaintext")
+            assert_eq!(data, plain)
         }
         _ => panic!("expected Received"),
     }
@@ -168,7 +142,7 @@ async fn auth_login_before_protocol_version_closes() {
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 
     let mut w = PacketWriter::new();
-    w.write_u8(0x2B); // AUTH_LOGIN, in the clear: no key was ever handed out
+    w.write_u8(0x2B); // AUTH_LOGIN
     w.write_i32(0xCAFE);
     write_frame(&mut stream, &w.into_bytes()).await.unwrap();
 

@@ -1482,8 +1482,6 @@ dependencies = [
  "commons",
  "data",
  "entities",
- "network",
- "num-bigint-dig",
  "tokio",
  "tokio-rustls",
 ]
@@ -1648,7 +1646,6 @@ dependencies = [
  "migration",
  "mimalloc",
  "network",
- "num-bigint-dig",
  "quick-xml",
  "rand 0.10.5",
  "regex",

@@ -4,10 +4,8 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use commons::crypt::NewCrypt;
 use commons::network::{PacketWriter, read_frame, write_frame};
-use fake_client::{login_cipher, tls};
-use network::cipher::Encryption;
+use fake_client::{auth_login, tls};
 use tokio::io::{ReadHalf, WriteHalf};
 use tokio::sync::mpsc;
 
@@ -31,8 +29,6 @@ pub struct Account {
 pub struct Lobby {
     read: Reader,
     write: Writer,
-    decrypt: Option<Encryption>,
-    encrypt: Option<Encryption>,
     /// The last `CharacterSelectionInfo`.
     pub selection: Vec<u8>,
 }
@@ -41,25 +37,16 @@ pub struct Lobby {
 /// with the connection.
 pub struct Link {
     write: Writer,
-    encrypt: Option<Encryption>,
     pub packets: mpsc::UnboundedReceiver<Vec<u8>>,
 }
 
-async fn send(
-    write: &mut Writer,
-    cipher: &mut Option<Encryption>,
-    body: &[u8],
-) -> Result<(), String> {
-    let mut b = body.to_vec();
-    if let Some(c) = cipher {
-        c.encrypt(&mut b);
-    }
-    write_frame(write, &b).await.map_err(|e| e.to_string())
+async fn send(write: &mut Writer, body: &[u8]) -> Result<(), String> {
+    write_frame(write, body).await.map_err(|e| e.to_string())
 }
 
 impl Link {
     pub async fn send(&mut self, body: &[u8]) -> Result<(), String> {
-        send(&mut self.write, &mut self.encrypt, body).await
+        send(&mut self.write, body).await
     }
 }
 
@@ -75,30 +62,17 @@ impl Lobby {
         let mut w = PacketWriter::new();
         w.write_u8(0x0E);
         w.write_i32(PROTOCOL);
-        send(&mut write, &mut None, &w.into_bytes()).await?;
+        send(&mut write, &w.into_bytes()).await?;
         let kp = read_frame(&mut read, 65535)
             .await
             .map_err(|e| e.to_string())?
             .ok_or("no KeyPacket")?;
-        if kp.len() < 14 || kp[0] != 0x2E || kp[1] != 1 {
+        if kp.len() < 2 || kp[0] != 0x2E || kp[1] != 1 {
             return Err(format!("protocol {PROTOCOL} refused: {kp:02x?}"));
         }
-        // The KeyPacket says whether the server encrypts at all; the dist ships
-        // `PacketEncryption = True` (retail). Each direction rolls its own key, so the
-        // two halves keep a cipher each.
-        let cipher = || {
-            (kp[10..14] != [0, 0, 0, 0]).then(|| {
-                let mut c = Encryption::new();
-                c.set_key(&Encryption::key_from_random(&kp[2..10].try_into().unwrap()));
-                c.encrypt(&mut Vec::new());
-                c
-            })
-        };
         let mut l = Self {
             read,
             write,
-            decrypt: cipher(),
-            encrypt: cipher(),
             selection: Vec::new(),
         };
         let mut w = PacketWriter::new();
@@ -115,7 +89,7 @@ impl Lobby {
     }
 
     pub async fn send(&mut self, body: &[u8]) -> Result<(), String> {
-        send(&mut self.write, &mut self.encrypt, body).await
+        send(&mut self.write, body).await
     }
 
     pub async fn recv(&mut self) -> Result<Vec<u8>, String> {
@@ -123,13 +97,9 @@ impl Lobby {
             tokio::time::timeout(Duration::from_secs(10), read_frame(&mut self.read, 65535))
                 .await
                 .map_err(|_| "the server did not answer in 10 s")?;
-        let mut d = frame
+        frame
             .map_err(|e| e.to_string())?
-            .ok_or("connection closed")?;
-        if let Some(c) = &mut self.decrypt {
-            c.decrypt(&mut d);
-        }
-        Ok(d)
+            .ok_or("connection closed".to_string())
     }
 
     async fn expect(&mut self, op: u8, what: &str) -> Result<Vec<u8>, String> {
@@ -188,12 +158,9 @@ impl Lobby {
         self.send(&enter).await?;
 
         let (tx, packets) = mpsc::unbounded_channel();
-        let (mut read, mut decrypt) = (self.read, self.decrypt);
+        let mut read = self.read;
         tokio::spawn(async move {
-            while let Ok(Some(mut d)) = read_frame(&mut read, 65535).await {
-                if let Some(c) = &mut decrypt {
-                    c.decrypt(&mut d);
-                }
+            while let Ok(Some(d)) = read_frame(&mut read, 65535).await {
                 if tx.send(d).is_err() {
                     break;
                 }
@@ -202,7 +169,6 @@ impl Lobby {
         Ok((
             Link {
                 write: self.write,
-                encrypt: self.encrypt,
                 packets,
             },
             selected,
@@ -212,49 +178,17 @@ impl Lobby {
 
 /// Returns the game server's address and (loginOk1, loginOk2, playOk1, playOk2).
 async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String> {
-    let e = |e: std::io::Error| e.to_string();
     let stream = tls::connect(t.login, &t.server_key)
         .await
         .map_err(|e| format!("login connect: {e}"))?;
     let (mut read, mut write) = tokio::io::split(stream);
-    let mut init = read_frame(&mut read, 8192)
-        .await
-        .map_err(e)?
-        .ok_or("no Init")?;
-    login_cipher::open_first_packet(&mut init);
-    let (crypt, modulus) = login_cipher::read_init(&init);
-
-    async fn send(w: &mut Writer, c: &NewCrypt, body: &[u8]) -> Result<(), String> {
-        write_frame(w, &login_cipher::encrypt(c, body))
-            .await
-            .map_err(|e| e.to_string())
-    }
-    async fn recv(r: &mut Reader, c: &NewCrypt) -> Result<Vec<u8>, String> {
-        let mut d = read_frame(r, 8192)
-            .await
-            .map_err(|e| e.to_string())?
-            .ok_or("login connection closed")?;
-        c.decrypt(&mut d);
-        Ok(d)
+    async fn recv(r: &mut Reader) -> Result<Vec<u8>, String> {
+        let frame = read_frame(r, 8192).await.map_err(|e| e.to_string())?;
+        frame.ok_or("login connection closed".to_string())
     }
 
-    let mut gg = vec![0x07u8];
-    gg.extend_from_slice(&init[1..5]);
-    gg.extend_from_slice(&[0u8; 16]);
-    send(&mut write, &crypt, &gg).await?;
-    let r = recv(&mut read, &crypt).await?;
-    if r[0] != 0x0b {
-        return Err(format!("GGAuth expected, got {:#x}", r[0]));
-    }
-
-    let mut body = vec![0x00u8];
-    body.extend_from_slice(&login_cipher::encrypt_credentials(
-        &modulus,
-        &t.account,
-        &t.password,
-    ));
-    send(&mut write, &crypt, &body).await?;
-    let reply = recv(&mut read, &crypt).await?;
+    send(&mut write, &auth_login(&t.account, &t.password)).await?;
+    let reply = recv(&mut read).await?;
     if reply[0] != 0x03 {
         return Err(format!("login refused: {:02x?}", reply));
     }
@@ -265,8 +199,8 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
     w.write_u8(0x05);
     w.write_i32(lo1);
     w.write_i32(lo2);
-    send(&mut write, &crypt, &w.into_bytes()).await?;
-    let list = recv(&mut read, &crypt).await?;
+    send(&mut write, &w.into_bytes()).await?;
+    let list = recv(&mut read).await?;
     if list[0] != 0x04 {
         return Err(format!("ServerList expected, got {:#x}", list[0]));
     }
@@ -277,8 +211,8 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
     w.write_i32(lo1);
     w.write_i32(lo2);
     w.write_u8(t.server_id);
-    send(&mut write, &crypt, &w.into_bytes()).await?;
-    let play = recv(&mut read, &crypt).await?;
+    send(&mut write, &w.into_bytes()).await?;
+    let play = recv(&mut read).await?;
     if play[0] != 0x07 {
         return Err(format!("PlayOk expected, got {:02x?}", play));
     }

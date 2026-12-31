@@ -35,7 +35,6 @@ entities = { path = "../entities" }
 # another crate, so they sit behind these features.
 data = { path = "../data", features = ["test-support"] }
 network = { path = "../network", features = ["test-support"] }
-num-bigint-dig.workspace = true
 criterion = "0.5"
 
 [features]

@@ -142,8 +142,7 @@ async fn failed_attempts_ban_ip() {
         assert_eq!(reply[0], 0x01);
     }
 
-    // IP now banned: next connection gets LoginFail(REASON_NOT_AUTHED) instead
-    // of Init, under the static first-packet encryption.
+    // IP now banned: next connection gets LoginFail(REASON_NOT_AUTHED).
     assert_refused(server.addr).await;
 
     // On the ban list in the database, so it survives a restart and shows on
@@ -284,7 +283,7 @@ async fn a_password_is_only_replaced_while_it_is_the_checked_one() {
 }
 
 async fn assert_refused(addr: std::net::SocketAddr) {
-    let first = common::refusal(addr).await;
+    let (_c, first) = login(addr, "anyone", "pw").await;
     assert_eq!(first[0], 0x01, "LoginFail opcode");
     assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED");
 }

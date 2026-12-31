@@ -14,7 +14,7 @@ use entities::entity::{account_data, accounts, ip_bans};
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::Expr;
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
-use fake_client::{login_cipher, tls};
+use fake_client::{auth_login, tls};
 use loginserver::config::LoginConfig;
 use loginserver::context::{LoginContext, Timeouts};
 use loginserver::controller::{ControllerHandle, ControllerSettings, spawn};
@@ -57,8 +57,6 @@ pub fn test_config() -> LoginConfig {
         normal_connection_time: 700,
         fast_connection_time: 350,
         max_connection_per_ip: 50,
-        enable_cmd_line_login: false,
-        only_cmd_line_login: false,
         show_licence: true,
         show_pi_agreement: false,
         auto_create_accounts: true,
@@ -296,84 +294,31 @@ pub async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimG
     gs
 }
 
-pub struct HandshakedClient {
+pub struct Client {
     pub read: ReadHalf<tls::Stream>,
     pub write: WriteHalf<tls::Stream>,
-    pub session_id: i32,
-    pub crypt: NewCrypt,
-    pub modulus: BigUint,
 }
 
-impl HandshakedClient {
+impl Client {
+    pub async fn connect(addr: std::net::SocketAddr) -> Self {
+        let (read, write) = tokio::io::split(connect(addr).await);
+        Self { read, write }
+    }
+
     pub async fn send(&mut self, body: &[u8]) {
-        let data = login_cipher::encrypt(&self.crypt, body);
-        write_frame(&mut self.write, &data).await.unwrap();
+        write_frame(&mut self.write, body).await.unwrap();
     }
 
-    /// Reads and decrypts the next server packet; None on connection close.
+    /// The next server packet; None on connection close.
     pub async fn recv(&mut self) -> Option<Vec<u8>> {
-        let mut data = read_frame(&mut self.read, 8192).await.unwrap()?;
-        self.crypt.decrypt(&mut data);
-        assert!(NewCrypt::verify_checksum(&data), "server packet checksum");
-        Some(data)
+        read_frame(&mut self.read, 8192).await.unwrap()
     }
 }
 
-/// The first packet of a connection the login server does not want.
-pub async fn refusal(addr: std::net::SocketAddr) -> Vec<u8> {
-    let mut stream = connect(addr).await;
-    let packet = read_frame(&mut stream, 8192).await.unwrap();
-    let mut packet = packet.expect("no packet");
-    login_cipher::open_first_packet(&mut packet);
-    packet
-}
-
-/// Connect + decode Init + complete the GameGuard exchange.
-pub async fn handshake(addr: std::net::SocketAddr) -> HandshakedClient {
-    let (mut read, write) = tokio::io::split(connect(addr).await);
-
-    let mut init = read_frame(&mut read, 8192)
-        .await
-        .unwrap()
-        .expect("no Init frame");
-    login_cipher::open_first_packet(&mut init);
-    assert_eq!(init[0], 0x00, "Init opcode");
-    let session_id = i32::from_le_bytes(init[1..5].try_into().unwrap());
-    assert_eq!(
-        i32::from_le_bytes(init[5..9].try_into().unwrap()),
-        0x0000c621
-    );
-    let (crypt, modulus) = login_cipher::read_init(&init);
-
-    let mut client = HandshakedClient {
-        read,
-        write,
-        session_id,
-        crypt,
-        modulus,
-    };
-
-    let mut gg = vec![0x07u8];
-    gg.extend_from_slice(&session_id.to_le_bytes());
-    gg.extend_from_slice(&[0u8; 16]);
-    client.send(&gg).await;
-
-    let reply = client.recv().await.expect("no GGAuth");
-    assert_eq!(reply[0], 0x0b, "GGAuth opcode");
-    client
-}
-
-/// Handshake + RequestAuthLogin; returns the first auth reply packet.
-pub async fn login(
-    addr: std::net::SocketAddr,
-    user: &str,
-    password: &str,
-) -> (HandshakedClient, Vec<u8>) {
-    let mut client = handshake(addr).await;
-    let block = login_cipher::encrypt_credentials(&client.modulus, user, password);
-    let mut body = vec![0x00u8];
-    body.extend_from_slice(&block);
-    client.send(&body).await;
+/// Connect + RequestAuthLogin; returns the first auth reply packet.
+pub async fn login(addr: std::net::SocketAddr, user: &str, password: &str) -> (Client, Vec<u8>) {
+    let mut client = Client::connect(addr).await;
+    client.send(&auth_login(user, password)).await;
     let reply = client.recv().await.expect("no auth reply");
     (client, reply)
 }

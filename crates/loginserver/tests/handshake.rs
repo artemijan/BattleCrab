@@ -1,50 +1,45 @@
-//! M2 acceptance (protocol side): Init → AuthGameGuard → GGAuth, plus the
-//! wrong-session failure path.
+//! What a client can get wrong before and after its login, and the limits on it.
 
 mod common;
 
 use std::time::Duration;
 
-use common::{connect, handshake, login, start_server, start_server_with, test_config};
-use fake_client::login_cipher;
+use common::{Client, login, start_server, start_server_with, test_config};
 use loginserver::context::Timeouts;
 
+/// The server list and the choice of a server want the key of the login.
 #[tokio::test]
-async fn wrong_session_id_gets_login_fail() {
+async fn a_wrong_session_key_gets_login_fail() {
     let server = start_server(test_config()).await;
+    for (user, opcode) in [("lister", 0x05), ("chooser", 0x02)] {
+        let (mut client, reply) = login(server.addr, user, "pw").await;
+        assert_eq!(reply[0], 0x03, "LoginOk");
+        let mut request = vec![opcode];
+        request.extend_from_slice(&reply[1..9]);
+        request[1] ^= 1;
+        request.push(1); // the server's id, which the list ignores
+        client.send(&request).await;
+        let fail = client.recv().await.expect("an answer");
+        assert_eq!(fail[..2], [0x01, 0x15], "{user}: REASON_ACCESS_FAILED");
+        // Java close(reason): the connection ends after the packet.
+        assert!(client.recv().await.is_none(), "{user}: and closed");
+    }
+}
 
-    let (mut read, mut write) = tokio::io::split(connect(server.addr).await);
+/// Nothing but a login is answered before the login, and it has to be whole.
+#[tokio::test]
+async fn a_connection_starts_with_a_whole_login() {
+    let server = start_server(test_config()).await;
+    let mut early = Client::connect(server.addr).await;
+    early.send(&[0x05, 0, 0, 0, 0, 0, 0, 0, 0]).await; // RequestServerList
+    early.send(&fake_client::auth_login("early", "pw")).await;
+    let reply = early.recv().await.expect("an answer");
+    assert_eq!(reply[0], 0x03, "LoginOk is the first answer");
 
-    let mut init = commons::network::read_frame(&mut read, 8192)
-        .await
-        .unwrap()
-        .expect("no Init frame");
-    login_cipher::open_first_packet(&mut init);
-    let session_id = i32::from_le_bytes(init[1..5].try_into().unwrap());
-    let (crypt, _modulus) = login_cipher::read_init(&init);
-
-    let mut body = vec![0x07u8];
-    body.extend_from_slice(&session_id.wrapping_add(1).to_le_bytes()); // wrong id
-    body.extend_from_slice(&[0u8; 16]);
-    commons::network::write_frame(&mut write, &login_cipher::encrypt(&crypt, &body))
-        .await
-        .unwrap();
-
-    let mut fail = commons::network::read_frame(&mut read, 8192)
-        .await
-        .unwrap()
-        .expect("no LoginFail frame");
-    crypt.decrypt(&mut fail);
-    assert_eq!(fail[0], 0x01, "LoginFail opcode");
-    assert_eq!(fail[1], 0x15, "REASON_ACCESS_FAILED");
-
-    // Server closes after LoginFail (Java close(reason) semantics).
-    assert!(
-        commons::network::read_frame(&mut read, 8192)
-            .await
-            .unwrap()
-            .is_none()
-    );
+    let whole = fake_client::auth_login("cut", "pw");
+    let mut cut = Client::connect(server.addr).await;
+    cut.send(&whole[..whole.len() - 1]).await;
+    assert!(cut.recv().await.is_none(), "closed without an answer");
 }
 
 /// The length alone closes the connection: nothing is read into memory.
@@ -52,7 +47,7 @@ async fn wrong_session_id_gets_login_fail() {
 async fn a_packet_longer_than_any_login_is_refused() {
     use tokio::io::AsyncWriteExt;
     let server = start_server(test_config()).await;
-    let mut client = handshake(server.addr).await;
+    let mut client = Client::connect(server.addr).await;
     let header = 2000u16.to_le_bytes();
     client.write.write_all(&header).await.unwrap();
     let closed = tokio::time::timeout(Duration::from_secs(10), client.recv()).await;
@@ -94,7 +89,7 @@ async fn a_client_that_does_not_log_in_is_closed() {
     let (mut player, reply) = login(server.addr, "player", "pw").await;
     assert_eq!(reply[0], 0x03, "LoginOk");
 
-    let mut idle = handshake(server.addr).await;
+    let mut idle = Client::connect(server.addr).await;
     let closed = tokio::time::timeout(Duration::from_secs(10), idle.recv()).await;
     assert!(closed.expect("the idle client is closed").is_none());
 
@@ -117,7 +112,7 @@ async fn only_tls_with_the_right_key_gets_in() {
     let refused = fake_client::tls::connect(server.addr, &other_key).await;
     assert!(refused.is_err(), "the client does not know this key");
 
-    // An old client waits for `Init` and answers it.
+    // A client from before TLS.
     let mut plain = tokio::net::TcpStream::connect(server.addr).await.unwrap();
     plain.write_all(&[24, 0, 7, 0, 0, 0, 0, 0]).await.unwrap();
     let mut answer = Vec::new();

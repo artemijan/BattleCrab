@@ -8,7 +8,7 @@ mod common;
 use std::time::Duration;
 
 use common::{
-    HandshakedClient, SimGameServer, TestServer, connect_with_key, login, open_link, start_server,
+    Client, SimGameServer, TestServer, connect_with_key, login, open_link, start_server,
     start_server_with, test_config, wait_for_player_in_game, wait_until,
 };
 use commons::crypt::NewCrypt;
@@ -76,7 +76,7 @@ async fn set_status_normal(server: &TestServer, gs: &mut SimGameServer) {
 
 /// Server list, then server 1 → `PlayOk`. Returns the session key, the loginOk
 /// pair (from `login_ok`, the `LoginOk` packet) first.
-async fn select_server(client: &mut HandshakedClient, login_ok: &[u8]) -> [i32; 4] {
+async fn select_server(client: &mut Client, login_ok: &[u8]) -> [i32; 4] {
     let login_ok1 = i32::from_le_bytes(login_ok[1..5].try_into().unwrap());
     let login_ok2 = i32::from_le_bytes(login_ok[5..9].try_into().unwrap());
     let mut w = PacketWriter::new();

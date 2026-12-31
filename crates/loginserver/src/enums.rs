@@ -42,10 +42,9 @@ pub enum AccountKickedReason {
     ReasonPermanentlyBanned = 0x20,
 }
 
-/// `loginserver/network/ConnectionState.java`.
+/// `loginserver/network/ConnectionState.java`, without its GameGuard step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectionState {
     Connected,
-    AuthedGg,
     AuthedLogin,
 }

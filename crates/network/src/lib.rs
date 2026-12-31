@@ -1,9 +1,9 @@
 //! Port of `gameserver/network` — the client-facing network layer.
 //!
 //! Transport mirrors the login server (tokio, 2-byte LE framing from
-//! `commons::network`); the cipher and packet set are game-specific. The
-//! connection task owns the cipher and the transport handshake
-//! (`ProtocolVersion` → `KeyPacket`); decrypted gameplay packets are forwarded
+//! `commons::network`, inside `commons::tls`); the packet set is game-specific.
+//! The connection task owns the TLS stream and the transport handshake
+//! (`ProtocolVersion` → `KeyPacket`); gameplay packets are forwarded
 //! to the game thread as [`NetEvent::Received`] (THREADING_MODEL §1).
 //! The game server's link to the login server lives here too, in
 //! [`loginlink`].
@@ -11,12 +11,10 @@
 //! The `network` crate may depend on `data` and `db` (and external crates); it
 //! never names `geo` or `gameserver` (docs/CONVENTIONS.md).
 
-pub mod cipher;
 pub mod client_packets;
 pub mod connection;
 pub mod connection_state;
 pub mod enter_world;
-pub mod game_client;
 pub mod html_actions;
 pub mod loginlink;
 pub mod masks;
@@ -33,7 +31,7 @@ pub use connection_state::ConnectionState;
 /// Carries [`bytes::Bytes`], not `Vec<u8>`: a broadcast hands the *same* packet
 /// to every player in a 3×3×3 block, and cloning `Bytes` is a refcount bump
 /// instead of a heap allocation plus a memcpy per recipient. The copy that does
-/// have to happen — the cipher needs a mutable buffer — now happens in the
+/// have to happen — into the connection's batch — happens in the
 /// connection task, on a tokio worker, instead of on the single game thread
 /// that everything else is waiting for.
 ///

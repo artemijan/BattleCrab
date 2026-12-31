@@ -17,7 +17,7 @@ use commons::network::traffic::{
 /// Where each open connection is in the login flow. A connection holds exactly
 /// one of these at a time ([`LoginStage`]), so together they sum to
 /// `connections_open`: `sessions_handshaking` is everyone before a successful
-/// `RequestAuthLogin` (key exchange, GameGuard, the login form),
+/// `RequestAuthLogin` (the TLS handshake is over, the login has not come),
 /// `sessions_logged_in` everyone past it, looking at the server list. After
 /// `PlayOk` the client leaves for the game server and the connection closes.
 fn sessions_handshaking() -> &'static commons::metrics::Gauge {
@@ -57,7 +57,7 @@ impl LoginStage {
     }
 }
 
-/// One frame handed to `write_frame`, counted after encryption (the encrypted
+/// One frame handed to `write_frame`, counted before encryption (the plain
 /// body is what actually goes on the wire).
 pub fn note_outbound_frame(encrypted_len: usize) {
     let wire = (encrypted_len + HEADER_SIZE) as u64;

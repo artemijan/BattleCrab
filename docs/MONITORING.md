@@ -99,7 +99,7 @@ connections down by stage. These are all gauges:
 
 | Series | Server | Meaning |
 |---|---|---|
-| `sessions_handshaking` | login | Before a successful `RequestAuthLogin`: key exchange, GameGuard, the login form. |
+| `sessions_handshaking` | login | Before a successful `RequestAuthLogin`: connected under TLS, the login has not come yet. |
 | `sessions_logged_in` | login | Past auth, at the server list. The connection closes once the client leaves for the game server. |
 | `sessions_authenticating` | game | `ClientSession::Connecting` + `Authenticated`: the protocol and session-key check is not finished. |
 | `sessions_lobby` | game | `InLobby`: character select, including players who restarted out of the world. |
