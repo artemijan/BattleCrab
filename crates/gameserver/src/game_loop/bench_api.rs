@@ -62,7 +62,7 @@ pub fn dist_world(install_scripts: fn(&mut World)) -> BenchWorld {
 impl BenchWorld {
     /// Put a fresh level-1 player in-game at (x, y, z).
     pub fn add_player(&mut self, client_id: u32, object_id: i32, x: i32, y: i32, z: i32) {
-        self.enter(client_id, bench_char(object_id, (x, y, z)));
+        self.enter(client_id, &bench_char(object_id, (x, y, z)));
     }
 
     /// Put a level-85 player in-game at `at`, knowing `skills` (id, level).
@@ -80,14 +80,14 @@ impl BenchWorld {
         chr.class_id = class_id;
         chr.base_class_id = class_id;
         chr.skills = skills.iter().map(|&(id, level)| (id, level, 0)).collect();
-        self.enter(client_id, chr);
+        self.enter(client_id, &chr);
     }
 
     /// The same `Session` state chain the login flow drives, so the client
     /// table, region index and ECS all see a real player.
-    fn enter(&mut self, client_id: u32, chr: CharData) {
+    fn enter(&mut self, client_id: u32, chr: &CharData) {
         let object_id = chr.object_id;
-        let bundle = Player::from_char(&self.world.data, &chr);
+        let bundle = Player::from_char(&self.world.data, chr);
         let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
         let out_tx = network::OutboundTx::new(out_tx, false, 0).with_queue_limit(usize::MAX);
         let s = Session::new(client_id, out_tx, "127.0.0.1:1".parse().unwrap())
@@ -142,7 +142,7 @@ impl BenchWorld {
     }
 
     /// One client packet (opcode first), as the event phase hands it over.
-    pub fn client_packet(&mut self, client_id: u32, packet: Vec<u8>) {
+    pub fn client_packet(&mut self, client_id: u32, packet: &[u8]) {
         crate::game_loop::client::dispatch::on_packet(&mut self.world, client_id, packet);
     }
 
@@ -180,7 +180,7 @@ pub fn in_peace_zone(world: &World, object_id: i32) -> bool {
 pub fn fill_vitals(world: &mut World, object_id: i32) {
     restore_hp_mp(world, object_id);
     world.comp_edit(object_id, |pv: &mut PlayerVitals| {
-        pv.cur_cp = pv.max_cp as f64
+        pv.cur_cp = f64::from(pv.max_cp);
     });
 }
 
@@ -197,7 +197,7 @@ pub fn monster_positions(world: &mut World, max: usize, stride: usize) -> Vec<(i
             .data
             .npc_data
             .get(npc_id)
-            .is_some_and(|t| t.is_monster())
+            .is_some_and(data::npc_data::NpcTemplate::is_monster)
         {
             out.push(pos);
             if out.len() >= max {
@@ -210,7 +210,7 @@ pub fn monster_positions(world: &mut World, max: usize, stride: usize) -> Vec<(i
 
 /// Start a straight move toward `dest` through the real
 /// `Creature.moveToLocation` tail (heading, speed-derived duration,
-/// MoveToLocation broadcast).
+/// `MoveToLocation` broadcast).
 pub fn begin_move(world: &mut World, client_id: u32, object_id: i32, dest: (i32, i32, i32)) {
     let Some(cur) = maybe_position(world, object_id) else {
         return;

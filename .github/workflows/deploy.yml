@@ -237,7 +237,7 @@ jobs:
         run: cargo fmt --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   # Does this push change anything a deploy would send to the host? Not when
   # every changed file is a test (a `tests/` folder or a `tests.rs`, which are

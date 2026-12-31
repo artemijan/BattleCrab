@@ -35,14 +35,17 @@ if echo "$staged" | grep -q '\.rs$'; then
     #    returns in seconds; different flags mean a different unit set, so it
     #    rebuilds *and* queues behind the IDE's lock.
     #
+    # `--all-features` because the benches need `bench-api`; without it neither
+    # they nor `bench_api.rs` are compiled at all.
+    #
     # No `--quiet` here on purpose. Cargo suppresses "Blocking waiting for file
     # lock on build directory" under `--quiet`, so a hook waiting on
     # rust-analyzer looked exactly like a hung commit. A few "Checking" lines
     # are a fair price for knowing why it is waiting.
     #
     # -D warnings so a warning fails the commit rather than scrolling past.
-    cargo clippy --workspace --all-targets -- -D warnings \
-        || fail "clippy found lint errors" "cargo clippy --workspace --all-targets  (then fix or #[allow] with a reason)"
+    cargo clippy --workspace --all-targets --all-features -- -D warnings \
+        || fail "clippy found lint errors" "cargo clippy --workspace --all-targets --all-features  (then fix or #[allow] with a reason)"
 
     # Duplicate code, against dupes.toml. A new group is merged; there is no
     # list of exceptions. Skipped where the tool is not installed

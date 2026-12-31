@@ -16,11 +16,11 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use gameserver::game_loop::bench_api as api;
 
 /// Giran town square — dense non-monster NPC population.
-const TOWN: (i32, i32, i32) = (82698, 148638, -3473);
+const TOWN: (i32, i32, i32) = (82698, 148_638, -3473);
 
 const TOWN_PLAYERS: usize = 100;
 const FIELD_PLAYERS: usize = 300;
-/// Object ids far below `FIRST_NPC_OBJECT_ID` (0x4000_0000) and above any
+/// Object ids far below `FIRST_NPC_OBJECT_ID` (`0x4000_0000`) and above any
 /// DB-persisted id a test datapack would use.
 const FIRST_OID: i32 = 1_000_000;
 

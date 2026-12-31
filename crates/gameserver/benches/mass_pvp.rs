@@ -1,4 +1,4 @@
-//! A mass PvP in one place, measured as whole ticks.
+//! A mass `PvP` in one place, measured as whole ticks.
 //!
 //! 100, 300 and 500 level-85 players stand in one crowd in the open field and
 //! fight, through the real packet dispatch: a third walk somewhere else in the
@@ -74,7 +74,13 @@ impl Crowd {
             } else {
                 (HUMAN_FIGHTER, &[])
             };
-            world.add_fighter(1 + i as u32, FIRST_OID + i, class_id, (x, y, z), skills);
+            world.add_fighter(
+                1 + i.cast_unsigned(),
+                FIRST_OID + i,
+                class_id,
+                (x, y, z),
+                skills,
+            );
         }
         assert!(
             !api::in_peace_zone(&world.world, FIRST_OID),
@@ -92,14 +98,14 @@ impl Crowd {
         self.seed ^= self.seed << 13;
         self.seed ^= self.seed >> 7;
         self.seed ^= self.seed << 17;
-        (self.seed % n as u64) as i32
+        (self.seed % u64::from(n.unsigned_abs())) as i32
     }
 
     /// The packets of the players whose turn this tick is: a tenth of them.
     fn orders(&mut self, tick: usize) -> Vec<(u32, Vec<u8>)> {
         let mut out = Vec::new();
         for i in (tick as i32 % 10..self.size).step_by(10) {
-            let client = 1 + i as u32;
+            let client = 1 + i.cast_unsigned();
             let me = FIRST_OID + i;
             let Some((x, y, z)) = api::position_of(&self.world.world, me) else {
                 continue;
@@ -162,7 +168,7 @@ fn measure(size: i32) {
         let mut timings = Vec::new();
         let start = Instant::now();
         for (client, order) in orders {
-            crowd.world.client_packet(client, order);
+            crowd.world.client_packet(client, &order);
         }
         timings.push(("packets", start.elapsed()));
         crowd.world.tick(&mut timings);
