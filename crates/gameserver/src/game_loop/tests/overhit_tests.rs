@@ -64,14 +64,9 @@ fn overhit_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 /// Register a mob with a real exp reward and put it on low HP so the next blow
 /// overshoots massively.
 fn wounded_mob(world: &mut World, remaining_hp: f64) -> i32 {
-    let mut t = data::npc_data::default_template(20500);
-    t.type_name = "Monster".into();
-    t.level = 5;
-    t.base_hp_max = 1000.0;
-    t.base_mp_max = 100.0;
-    t.exp = 10_000.0;
-    t.sp = 100.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(world, 20500, "Monster", 5, 1000.0, |t| {
+        (t.base_mp_max, t.exp, t.sp) = (100.0, 10_000.0, 100.0);
+    });
     add_test_npc(world, NPC_OID, 20500, "Monster", 5, 60, 0, 0);
     {
         // Order matters: raise the pool before the current value, or a

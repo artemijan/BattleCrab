@@ -109,6 +109,19 @@ fn npc_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
     served_html(rx).unwrap_or_default()
 }
 
+/// The next thing `npc` shows on a first talk is `page`.
+#[track_caller]
+fn assert_greets(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc: i32,
+    page: &str,
+) {
+    drain(rx);
+    first_talk_at(world, npc);
+    assert_eq!(npc_html(rx), page);
+}
+
 /// Kill every living monster of the instance.
 fn clear_monsters(world: &mut World, id: i32) {
     let monsters: Vec<i32> = world
@@ -339,12 +352,8 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
     );
     event_at(&mut world, kain, FORTRESS, "spawnWizard");
     let wizard = alive(&world, id, MYSTERIOUS_WIZARD)[0];
-    drain(&mut rx);
-    first_talk_at(&mut world, wizard);
-    assert_eq!(
-        npc_html(&mut rx),
-        script_page("ai/others/MysteriousWizard", "33980.html", wizard)
-    );
+    let page = script_page("ai/others/MysteriousWizard", "33980.html", wizard);
+    assert_greets(&mut world, &mut rx, wizard, &page);
     event_at(&mut world, wizard, WIZARD_AI, "33980-01.html");
     event_at(&mut world, wizard, FORTRESS, "endCinematic");
     assert_eq!(quest_cond(&world, PLAYER, Q10752), Some(9));
@@ -507,12 +516,8 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
     assert_eq!(item_count(&world, PLAYER, ATELIA), 1);
     assert!(alive(&world, id, GRAIL).is_empty());
     let wizard = alive(&world, id, MYSTERIOUS_WIZARD)[0];
-    drain(&mut rx);
-    first_talk_at(&mut world, wizard);
-    assert_eq!(
-        npc_html(&mut rx),
-        script_page("instances/ChamberOfProphecies", "33980.html", wizard)
-    );
+    let page = script_page("instances/ChamberOfProphecies", "33980.html", wizard);
+    assert_greets(&mut world, &mut rx, wizard, &page);
     event_at(&mut world, wizard, CHAMBER, "33980-05.html");
     assert_eq!(world.instances.status(id), 6);
     advance_ticks(&mut world, 21);

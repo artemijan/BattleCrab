@@ -46,8 +46,8 @@ use tracing::info;
 use tracing::warn;
 /// The three `General.ini` keys `ItemsOnGroundManager`'s constructor reads.
 /// Passed to the DB thread rather than read there, because the thread has no
-/// `Config`.
-#[derive(Debug, Clone, Copy)]
+/// `Config`. The default keeps nothing.
+#[derive(Debug, Clone, Copy, Default)]
 pub struct GroundItemBootConfig {
     pub save_dropped_item: bool,
     pub clear_dropped_item_table: bool,

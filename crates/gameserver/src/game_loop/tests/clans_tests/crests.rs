@@ -13,11 +13,7 @@ fn crest_bytes(len: usize, fill: u8) -> Vec<u8> {
 /// that keeps UserInfo's crest id in sync for every online member.
 #[test]
 fn small_pledge_crest_set_query_delete() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3003]);
-    drain_db(&mut db_rx);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3003);
 
     // Oversized payload (readImpl itself bails on this dist's 256-byte cap).
     clans::handle_request_set_pledge_crest(&mut world, 1, &int_body(300));
@@ -152,11 +148,7 @@ fn large_pledge_crest_set_and_query() {
 /// `Player.ally_crest_id`.
 #[test]
 fn ally_crest_set_and_sync_on_membership_change() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    install_clan(&mut world, 5001, &[3003]);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = two_clans();
     for (id, ally) in [(5000, 5000), (5001, 5000)] {
         let c = world.clans.get_mut(&id).unwrap();
         c.level = 5;

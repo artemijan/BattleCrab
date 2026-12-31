@@ -36,6 +36,16 @@ fn fear_skill(id: i32) -> Skill {
     }
 }
 
+/// A caster at the origin and a victim 100 east of them, with the
+/// [`fear_skill`] `id` there to land.
+fn fear_world(id: i32) -> World {
+    let (mut world, ..) = cast_test_world();
+    world.data.skill_data.insert_for_test(fear_skill(id));
+    ingame_caster(&mut world, CID, CASTER, 0, 0);
+    ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
+    world
+}
+
 fn dest(world: &World, oid: i32) -> Option<(i32, i32)> {
     let moving = world.comp_opt::<Movement>(oid);
     moving.map(|Movement(m)| (m.dest_x, m.dest_y))
@@ -56,10 +66,7 @@ const ONE_BEAT: u64 = 40;
 /// further east — same y, x + 500.
 #[test]
 fn fear_shoves_the_victim_directly_away_from_the_caster() {
-    let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(fear_skill(9600));
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
+    let mut world = fear_world(9600);
 
     assert!(
         dest(&world, VICTIM).is_none(),
@@ -84,10 +91,7 @@ fn fear_shoves_the_victim_directly_away_from_the_caster() {
 /// each beat moves them further out, monotonically.
 #[test]
 fn fear_keeps_pushing_the_victim_further_each_beat() {
-    let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(fear_skill(9601));
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
+    let mut world = fear_world(9601);
 
     land_skill_on_target(&mut world, 9601, VICTIM);
     let start_x = pos(&world, VICTIM).0;
@@ -117,10 +121,7 @@ fn fear_keeps_pushing_the_victim_further_each_beat() {
 /// same contract the DoT chain has.)
 #[test]
 fn fear_stops_pushing_once_the_buff_is_gone() {
-    let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(fear_skill(9602));
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _v = ingame_player(&mut world, VICTIM_CID, VICTIM, 100, 0, 0);
+    let mut world = fear_world(9602);
 
     land_skill_on_target(&mut world, 9602, VICTIM);
     advance_moving(&mut world, ONE_BEAT * 2);

@@ -1,5 +1,6 @@
 //! Lindvior at the Altar of Sacrifice, Kato Sicanus, and quest 10453.
 
+use super::helios_tests::{assert_led_by_its_leader, assert_shut_while_busy};
 use super::*;
 use crate::game_loop::helpers::{in_zone, is_dead};
 use crate::game_loop::npc::bosses::grand_boss;
@@ -95,12 +96,8 @@ fn kato_refuses_until_the_raid_is_right() {
     set_level(&mut world, RAID[9], 98);
     assert!(page_after(&mut world, &mut rx, ask).contains("99 Lvl"));
     set_level(&mut world, RAID[9], 99);
-    world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
-    assert!(page_after(&mut world, &mut rx, ask).contains("Association Leader"));
-    world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
-    grand_boss::set_status(&mut world, LINDVIOR, 3);
-    assert!(page_after(&mut world, &mut rx, ask).contains("too late"));
-    grand_boss::set_status(&mut world, LINDVIOR, 0);
+    assert_led_by_its_leader(&mut world, &mut rx, ask);
+    assert_shut_while_busy(&mut world, &mut rx, LINDVIOR, &[(3, "too late")], ask);
 
     to_generators(&mut world, kato);
     set_position(&mut world, PLAYER, SPOT);

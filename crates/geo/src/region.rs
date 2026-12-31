@@ -509,19 +509,30 @@ mod tests {
         for _ in 0..BLOCK_CELLS {
             img.extend_from_slice(&encode_cell(48, NSWE_ALL).to_le_bytes());
         }
+        push_dual_layer_block(&mut img, [0, 1000]);
+        push_flat_blocks(&mut img, REGION_BLOCKS - 3);
+        img
+    }
+
+    /// A multilayer block: cell 0 has two open `layers`, the others one at z=0.
+    fn push_dual_layer_block(img: &mut Vec<u8>, layers: [i16; 2]) {
         img.push(TYPE_MULTILAYER);
         img.push(2u8);
-        img.extend_from_slice(&encode_cell(0, NSWE_ALL).to_le_bytes());
-        img.extend_from_slice(&encode_cell(1000, NSWE_ALL).to_le_bytes());
+        for z in layers {
+            img.extend_from_slice(&encode_cell(z, NSWE_ALL).to_le_bytes());
+        }
         for _ in 1..BLOCK_CELLS {
             img.push(1u8);
             img.extend_from_slice(&encode_cell(0, NSWE_ALL).to_le_bytes());
         }
-        for _ in 3..REGION_BLOCKS {
+    }
+
+    /// `count` flat blocks at z=0.
+    fn push_flat_blocks(img: &mut Vec<u8>, count: i32) {
+        for _ in 0..count {
             img.push(TYPE_FLAT);
             img.extend_from_slice(&0i16.to_le_bytes());
         }
-        img
     }
 
     fn written(region: &Region, edits: &[((i32, i32, i32), u8)]) -> Vec<u8> {
@@ -624,17 +635,9 @@ mod tests {
     /// NSWE reads and edits use) is unchanged.
     #[test]
     fn round12_multilayer_nearest_z_skips_a_floor_far_above() {
-        let mut img = vec![TYPE_MULTILAYER, 2u8];
-        img.extend_from_slice(&encode_cell(2000, NSWE_ALL).to_le_bytes());
-        img.extend_from_slice(&encode_cell(-1504, NSWE_ALL).to_le_bytes());
-        for _ in 1..BLOCK_CELLS {
-            img.push(1u8);
-            img.extend_from_slice(&encode_cell(0, NSWE_ALL).to_le_bytes());
-        }
-        for _ in 1..REGION_BLOCKS {
-            img.push(TYPE_FLAT);
-            img.extend_from_slice(&0i16.to_le_bytes());
-        }
+        let mut img = Vec::new();
+        push_dual_layer_block(&mut img, [2000, -1504]);
+        push_flat_blocks(&mut img, REGION_BLOCKS - 1);
         let region = Region::from_owned(img).unwrap();
         // At z=500 the z=2000 floor (1500 above) is nearer than the -1504 one
         // (2004 below), but it is a different level: the lower one wins.

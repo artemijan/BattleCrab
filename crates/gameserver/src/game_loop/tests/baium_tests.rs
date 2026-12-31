@@ -545,6 +545,18 @@ fn in_fight_status_recovers_the_live_boss() {
     assert_eq!((v.cur_hp, v.cur_mp), (40_000.0, 1_234.0), "as wounded");
 }
 
+/// Baium awake in his lobby with archangel 601 on post 4.
+fn archangel_on_post() -> World {
+    let (mut world, _db, _l) = baium_world();
+    // `baium_no_restart` (70051), simplified to a cuboid over the lobby.
+    insert_lair_zone(&mut world);
+    place_baium(&mut world, STONE_SPOT);
+    add_test_npc(
+        &mut world, 601, ARCHANGEL, "Monster", 75, 114_880, 16_236, 10_136,
+    );
+    world
+}
+
 /// The 13F report: an archangel in the lobby (z 10 136) stood ~85 *2D* units
 /// from a player on the tower floor below (z 9 208) and locked on straight
 /// through the geometry. Java gates every pick on the boss zone
@@ -553,15 +565,9 @@ fn in_fight_status_recovers_the_live_boss() {
 /// while a player actually in the lobby still gets engaged.
 #[test]
 fn an_archangel_ignores_a_player_on_the_floor_below_the_zone() {
-    let (mut world, _db, _l) = baium_world();
-    // `baium_no_restart` (70051), simplified to a cuboid over the lobby.
-    insert_lair_zone(&mut world);
-    place_baium(&mut world, STONE_SPOT);
+    let mut world = archangel_on_post();
     // The reported spot on 13F, right under archangel post 4.
     let _below = ingame_player(&mut world, 1, 500, 114_804, 16_197, 9_208);
-    add_test_npc(
-        &mut world, 601, ARCHANGEL, "Monster", 75, 114_880, 16_236, 10_136,
-    );
 
     baium::handle_select_target(&mut world);
     let hate_below = hate_on(&world, 601, 500);
@@ -583,15 +589,10 @@ fn an_archangel_ignores_a_player_on_the_floor_below_the_zone() {
 /// room.
 #[test]
 fn an_archangel_abandons_a_target_that_left_the_zone() {
-    let (mut world, _db, _l) = baium_world();
+    let mut world = archangel_on_post();
     // The entry itself, which `hate_on` would read as 0 either way.
     let hates = |world: &World| world.comp::<AggroList>(601).0.contains_key(&500);
-    insert_lair_zone(&mut world);
-    place_baium(&mut world, STONE_SPOT);
     let _rx = ingame_player(&mut world, 1, 500, 114_900, 16_240, 10_100);
-    add_test_npc(
-        &mut world, 601, ARCHANGEL, "Monster", 75, 114_880, 16_236, 10_136,
-    );
     baium::handle_select_target(&mut world);
     assert!(hates(&world), "engaged while inside");
 

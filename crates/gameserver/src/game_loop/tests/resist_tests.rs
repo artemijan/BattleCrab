@@ -101,27 +101,16 @@ fn resist_multiplier_lowers_the_landing_rate() {
 
     // magic_level 40 vs target level 40, activate_rate 50, lvl_bonus 0
     // → base_mod = 3*0 + 50 + 30 = 80.
-    let unresisted =
-        calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default());
-    assert!((unresisted - 80.0).abs() < 1e-9, "got {unresisted}");
-
-    // Guts (x0.5): 80 * 0.5 = 40.
-    let resisted =
-        calc_effect_land_rate(40, 50, 0, 40, 0.5, 1.0, 1.0, 0.0, 1.0, Default::default());
-    assert!((resisted - 40.0).abs() < 1e-9, "got {resisted}");
-
-    // Touch of Death (x1.3): 80 * 1.3 = 104, clamped down to the 90 ceiling.
-    let vulnerable =
-        calc_effect_land_rate(40, 50, 0, 40, 1.3, 1.0, 1.0, 0.0, 1.0, Default::default());
-    assert!(
-        (vulnerable - 90.0).abs() < 1e-9,
-        "clamped after the multiply, got {vulnerable}"
-    );
-
-    // The 10 floor still holds under a crushing resistance.
-    let crushed =
-        calc_effect_land_rate(40, 50, 0, 40, 0.01, 1.0, 1.0, 0.0, 1.0, Default::default());
-    assert!((crushed - 10.0).abs() < 1e-9, "got {crushed}");
+    for (resistance, expected, why) in [
+        (1.0, 80.0, "unresisted"),
+        (0.5, 40.0, "Guts: 80 * 0.5"),
+        (1.3, 90.0, "Touch of Death: 104, clamped after the multiply"),
+        (0.01, 10.0, "the floor holds under a crushing resistance"),
+    ] {
+        let no_ranges = Default::default();
+        let got = calc_effect_land_rate(40, 50, 0, 40, resistance, 1.0, 1.0, 0.0, 1.0, no_ranges);
+        assert!((got - expected).abs() < 1e-9, "{why}: got {got}");
+    }
 
     // An always-lands debuff (`activate_rate == -1`) ignores resistance
     // entirely, as in Java (the early return precedes the whole formula).
@@ -176,34 +165,27 @@ fn blocked_abnormal_types_cannot_land() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     // Baseline: with no blocker up, the buff lands.
-    land_skill_on_target(&mut world, 9411, CASTER);
+    let lands = |world: &mut World, skill_id| {
+        land_skill_on_target(world, skill_id, CASTER);
+        has_buff(world, CASTER, skill_id)
+    };
     assert!(
-        has_buff(&world, CASTER, 9411),
+        lands(&mut world, 9411),
         "lands freely when nothing blocks it"
     );
     handle_buff_expire(&mut world, CASTER, 9411);
 
     // With the blocker up it is refused, while the unrelated buff still lands.
-    land_skill_on_target(&mut world, 9410, CASTER);
-    assert!(has_buff(&world, CASTER, 9410), "the blocker itself lands");
-    land_skill_on_target(&mut world, 9411, CASTER);
+    assert!(lands(&mut world, 9410), "the blocker itself lands");
     assert!(
-        !has_buff(&world, CASTER, 9411),
+        !lands(&mut world, 9411),
         "a blocked abnormal type is refused"
     );
-    land_skill_on_target(&mut world, 9412, CASTER);
-    assert!(
-        has_buff(&world, CASTER, 9412),
-        "an unblocked type is unaffected"
-    );
+    assert!(lands(&mut world, 9412), "an unblocked type is unaffected");
 
     // Once the blocker goes, the previously blocked buff lands again.
     handle_buff_expire(&mut world, CASTER, 9410);
-    land_skill_on_target(&mut world, 9411, CASTER);
-    assert!(
-        has_buff(&world, CASTER, 9411),
-        "blocking ends with the buff"
-    );
+    assert!(lands(&mut world, 9411), "blocking ends with the buff");
 }
 
 // ---------------------------------------------------------------------------

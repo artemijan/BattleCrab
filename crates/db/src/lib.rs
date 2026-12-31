@@ -136,6 +136,16 @@ impl EventTx {
     }
 }
 
+/// [`spawn`] on one connection and the defaults: 7 characters an account, and
+/// nothing kept of what lies on the ground. What the tests run on.
+pub fn spawn_with_defaults(url: String, event_tx: EventTx) -> (CmdTx, JoinHandle<()>) {
+    let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
+    let ids = IdManagerBoot::dist(false);
+    let ground_items = GroundItemBootConfig::default();
+    let thread = spawn(url, 1, 7, ids, ground_items, cmd_rx, event_tx);
+    (cmd_tx, thread)
+}
+
 /// Spawn the DB thread. It creates and owns the pool on its own runtime.
 pub fn spawn(
     url: String,

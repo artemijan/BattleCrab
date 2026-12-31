@@ -541,15 +541,36 @@ fn insert_noble(world: &mut World, oid: i32, class: i32, points: i32, done: i32,
     world.olympiad.nobles.insert(oid, n);
 }
 
+/// The round ends with noble 100 the best, and only, one of class 88.
+fn crown_in_a_round(world: &mut World) {
+    insert_noble(world, 100, 88, 50, 15, 5);
+    world.olympiad.period = 0;
+    olympiad::handle_olympiad_end(world);
+}
+
+/// The heroes of the first `SaveHeroes` sent to the database.
+#[track_caller]
+fn saved_heroes(db_rx: &mut db::CmdRx) -> Vec<db::HeroRow> {
+    let saved = drain_db(db_rx).into_iter().find_map(|c| match c {
+        DbCommand::SaveHeroes { heroes } => Some(heroes),
+        _ => None,
+    });
+    saved.expect("SaveHeroes emitted")
+}
+
 #[test]
 fn heroes_are_the_top_eligible_noble_per_class() {
     let (mut world, _tx, _db, _l) = test_world();
     sixth_class(&mut world, 88);
 
-    insert_noble(&mut world, 100, 88, 50, 15, 5); // eligible, most points
-    insert_noble(&mut world, 200, 2, 70, 12, 3); // another class
-    insert_noble(&mut world, 300, 88, 100, 5, 2); // too few matches (< 10)
-    insert_noble(&mut world, 400, 88, 100, 15, 0); // no wins
+    for (oid, class, points, done, won) in [
+        (100, 88, 50, 15, 5),  // eligible, most points
+        (200, 2, 70, 12, 3),   // another class
+        (300, 88, 100, 5, 2),  // too few matches (< 10)
+        (400, 88, 100, 15, 0), // no wins
+    ] {
+        insert_noble(&mut world, oid, class, points, done, won);
+    }
 
     assert_eq!(
         olympiad::compute_heroes(&world),
@@ -619,16 +640,8 @@ fn heroes_persist_and_apply_on_login() {
     assert!(world.player(100).is_hero, "hero status re-applied on login");
 
     // A fresh round re-crowns them; the count increments and is persisted.
-    insert_noble(&mut world, 100, 88, 50, 15, 5);
-    world.olympiad.period = 0;
-    olympiad::handle_olympiad_end(&mut world);
-    let heroes = drain_db(&mut db_rx)
-        .into_iter()
-        .find_map(|c| match c {
-            DbCommand::SaveHeroes { heroes } => Some(heroes),
-            _ => None,
-        })
-        .expect("SaveHeroes emitted");
+    crown_in_a_round(&mut world);
+    let heroes = saved_heroes(&mut db_rx);
     assert_eq!(heroes.len(), 1);
     assert_eq!(heroes[0].char_id, 100);
     assert_eq!(heroes[0].count, 3, "third crowning");
@@ -958,10 +971,7 @@ fn monument_hero_list_sends_ex_hero_list() {
 
     bypass(&mut world, 1, "npc_701_Script MonumentOfHeroes heroList");
 
-    let pkt = drain(&mut rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x7A))
-        .expect("ExHeroList (0xFE 0x7A) was sent");
+    let pkt = find_ex_opcode(&mut rx, 0x7A).expect("ExHeroList (0xFE 0x7A) was sent");
     let mut r = commons::network::PacketReader::new(&pkt[3..]);
     assert_eq!(r.read_i32(), Some(1), "one hero is listed");
     assert_eq!(r.read_string().as_deref(), Some("Aragorn"));
@@ -1040,9 +1050,7 @@ fn a_crowned_hero_has_no_status_until_they_claim_it() {
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
 
     // Crown them, as the round end does.
-    insert_noble(&mut world, 100, 88, 50, 15, 5);
-    world.olympiad.period = 0;
-    olympiad::handle_olympiad_end(&mut world);
+    crown_in_a_round(&mut world);
     assert!(world.olympiad.is_unclaimed_hero(100), "crowned, unclaimed");
     assert!(!world.olympiad.is_hero(100), "not a hero yet");
 
@@ -1259,26 +1267,23 @@ fn banked_points(cmds: &[DbCommand], oid: i32) -> Option<String> {
 /// that an id order would pick the other one.
 #[test]
 fn rank_ties_go_to_matches_then_wins() {
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    world.olympiad.period = 0;
-    insert_noble(&mut world, 300, 2, 50, 15, 5);
-    insert_noble(&mut world, 200, 2, 50, 12, 5);
+    // How many each fought and won.
+    for (label, first, second) in [
+        ("more matches come first", (15, 5), (12, 5)),
+        ("equal matches: more wins come first", (15, 6), (15, 5)),
+    ] {
+        let (mut world, _tx, mut db_rx, _l) = test_world();
+        world.olympiad.period = 0;
+        insert_noble(&mut world, 300, 2, 50, first.0, first.1);
+        insert_noble(&mut world, 200, 2, 50, second.0, second.1);
 
-    olympiad::handle_olympiad_end(&mut world);
-    let cmds = drain_db(&mut db_rx);
-    assert_eq!(banked_points(&cmds, 300).as_deref(), Some("70"));
-    assert_eq!(banked_points(&cmds, 200).as_deref(), Some("55"));
-
-    // Equal points and matches: more wins comes first.
-    let (mut world, _tx, mut db_rx, _l) = test_world();
-    world.olympiad.period = 0;
-    insert_noble(&mut world, 300, 2, 50, 15, 6);
-    insert_noble(&mut world, 200, 2, 50, 15, 5);
-
-    olympiad::handle_olympiad_end(&mut world);
-    let cmds = drain_db(&mut db_rx);
-    assert_eq!(banked_points(&cmds, 300).as_deref(), Some("70"));
-    assert_eq!(banked_points(&cmds, 200).as_deref(), Some("55"));
+        olympiad::handle_olympiad_end(&mut world);
+        let cmds = drain_db(&mut db_rx);
+        for (oid, points) in [(300, "70"), (200, "55")] {
+            let banked = banked_points(&cmds, oid);
+            assert_eq!(banked.as_deref(), Some(points), "{label}: {oid}");
+        }
+    }
 }
 
 /// `Olympiad.load` with the round's end already past: `setNewOlympiadEnd`
@@ -1318,9 +1323,7 @@ fn a_level_4_clan_gets_no_hero_reputation() {
     let (mut world, _tx, _db, _l) = test_world();
     sixth_class(&mut world, 88);
     let mut rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-    insert_noble(&mut world, 100, 88, 50, 15, 5);
-    world.olympiad.period = 0;
-    olympiad::handle_olympiad_end(&mut world);
+    crown_in_a_round(&mut world);
     let clan_id = hero_clan(&mut world, 100, 4);
     drain(&mut rx);
 
@@ -1404,19 +1407,11 @@ fn a_hero_who_skipped_a_round_counts_on() {
     sixth_class(&mut world, 88);
     // No current crown; char 100 was hero once, two rounds ago.
     olympiad::apply_heroes_loaded(&mut world, vec![], vec![(100, 1)], vec![], vec![]);
-    insert_noble(&mut world, 100, 88, 50, 15, 5);
-    world.olympiad.period = 0;
     drain_db(&mut db_rx);
 
-    olympiad::handle_olympiad_end(&mut world);
+    crown_in_a_round(&mut world);
 
-    let heroes = drain_db(&mut db_rx)
-        .into_iter()
-        .find_map(|c| match c {
-            DbCommand::SaveHeroes { heroes } => Some(heroes),
-            _ => None,
-        })
-        .expect("SaveHeroes emitted");
+    let heroes = saved_heroes(&mut db_rx);
     assert_eq!(heroes[0].count, 2, "second crown");
     assert_eq!(world.olympiad.hero_counts[&100], 2);
 }

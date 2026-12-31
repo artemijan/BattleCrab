@@ -3,15 +3,18 @@
 
 use super::*;
 
+/// `oid` alive at full `hp`: the synthetic template has no HP table.
+fn give_hp(world: &mut World, oid: i32, hp: i32) {
+    set_hp_pool(world, oid, f64::from(hp), hp);
+    world.vitals_mut(oid).dead = false;
+}
+
 /// `//show_characters` renders the roster window (Java `listCharacters`), not
 /// text lines: the regression the user flagged. Bare, it is Java's
 /// `substring(22)` throwing: the usage line and no window.
 #[test]
 fn admin_show_characters_lists_the_roster_in_a_window() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
-    drain(&mut rx);
+    let (mut world, mut rx) = gm_with_pages(6432);
 
     gm(&mut world, 1, "show_characters");
     let pkts = drain(&mut rx);
@@ -38,14 +41,11 @@ fn admin_show_characters_lists_the_roster_in_a_window() {
 /// "N/A" and 0 for the last two.
 #[test]
 fn admin_character_info_shows_the_target_and_its_connection() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
+    let (mut world, mut rx) = gm_with_pages(6432);
     // The protocol lives on the connection: the handshake forwards it as a
     // `NetEvent::ProtocolVersion`.
     world.protocol_versions.insert(1, 746);
     world.objects.add_components(&6432, TargetRef(Some(6432)));
-    drain(&mut rx);
 
     gm(&mut world, 1, "character_info");
     let info = served_html(&mut rx).expect("charinfo html");
@@ -67,16 +67,8 @@ fn admin_character_info_shows_the_target_and_its_connection() {
 /// StatusUpdate to that player.
 #[test]
 fn admin_heal_restores_targeted_player() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7001, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7002, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&7002) {
-        v.cur_hp = 1.0;
-    }
-    world.objects.add_components(&7001, TargetRef(Some(7002)));
+    let (mut world, _gm_rx, mut victim_rx) = with_gm_targeting(7001, 7002);
+    world.vitals_mut(7002).cur_hp = 1.0;
 
     gm(&mut world, 1, "heal");
 
@@ -94,17 +86,10 @@ fn admin_heal_restores_targeted_player() {
 /// (Java `doRevive`: 65% HP on the stock config), not full.
 #[test]
 fn admin_res_revives_and_restores_target() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7101, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7102, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
+    let (mut world, _gm_rx, _victim_rx) = with_gm_targeting(7101, 7102);
+    let v = world.vitals_mut(7102);
+    (v.cur_hp, v.dead) = (0.0, true);
 
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&7102) {
-        v.cur_hp = 0.0;
-        v.dead = true;
-    }
-    world.objects.add_components(&7101, TargetRef(Some(7102)));
     gm(&mut world, 1, "res");
 
     let v = pvit(&world, 7102);
@@ -187,24 +172,13 @@ fn admin_exp_sp_commands_need_a_player_target() {
 /// act on him instead of answering INVALID_TARGET.
 #[test]
 fn admin_character_info_by_name_sets_target() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7311, 100);
-    let _victim_rx = ingame_player_access(&mut world, 2, 7312, 0);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&7312) {
-        p.level = 33;
-        p.exp = 555111;
-        p.sp = 4242;
-    }
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx, _victim_rx) = gm_and_other_with_pages(7311, 7312);
+    set_progress(&mut world, 7312, 33, 555111, 4242);
 
     // The roster link — `admin_character_info P7312` — with nothing targeted.
     gm(&mut world, 1, "character_info P7312");
     assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&7311)
-            .and_then(|t| t.0),
+        target_of(&world, 7311),
         Some(7312),
         "the listed character becomes the GM's target"
     );
@@ -235,8 +209,7 @@ fn admin_character_info_by_name_sets_target() {
 fn admin_set_and_add_level() {
     let (mut world, ..) = admin_world();
     world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
-    drain(&mut gm_rx);
+    let _gm_rx = gm_enters(&mut world, 7305);
     // Both commands act on a targeted player; the GM targets itself.
     world.objects.add_components(&7305, TargetRef(Some(7305)));
 
@@ -316,18 +289,11 @@ fn admin_changelvl_rejects_unknown_level() {
 /// `//target <name>` selects that player (MyTargetSelected + TargetRef set).
 #[test]
 fn admin_target_selects_named_player() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7701, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7702, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
+    let (mut world, mut gm_rx, _victim_rx) = with_gm_and_other(7701, 7702);
 
     gm(&mut world, 1, "target P7702");
     assert_eq!(
-        world
-            .objects
-            .get_component::<TargetRef>(&7701)
-            .and_then(|t| t.0),
+        target_of(&world, 7701),
         Some(7702),
         "GM now targets the named player"
     );
@@ -343,14 +309,8 @@ fn admin_target_selects_named_player() {
 #[test]
 fn admin_invul_blocks_damage() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
-    drain(&mut gm_rx);
-    // The synthetic template has no HP table; give the player real HP.
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&7801) {
-        v.max_hp = 1000;
-        v.cur_hp = 1000.0;
-        v.dead = false;
-    }
+    let _gm_rx = gm_enters(&mut world, 7801);
+    give_hp(&mut world, 7801, 1000);
 
     gm(&mut world, 1, "invul");
     assert!(world.comp::<AdminFlags>(7801).invul);
@@ -382,13 +342,8 @@ fn admin_invul_blocks_damage() {
 #[test]
 fn admin_undying_floors_hp_at_one() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7802, 100);
-    drain(&mut gm_rx);
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&7802) {
-        v.max_hp = 1000;
-        v.cur_hp = 1000.0;
-        v.dead = false;
-    }
+    let _gm_rx = gm_enters(&mut world, 7802);
+    give_hp(&mut world, 7802, 1000);
 
     gm(&mut world, 1, "undying");
     combat::player_receive_damage(&mut world, 7802, 12345, 100_000.0);
@@ -400,12 +355,7 @@ fn admin_undying_floors_hp_at_one() {
 /// The `//editchar` field setters mutate the targeted player and broadcast.
 #[test]
 fn admin_editchar_field_setters() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8301, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 8302, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-    world.objects.add_components(&8301, TargetRef(Some(8302)));
+    let (mut world, _gm_rx, _victim_rx) = with_gm_targeting(8301, 8302);
 
     let p = |w: &World| w.player(8302).clone();
 
@@ -440,13 +390,8 @@ fn admin_editchar_field_setters() {
 #[test]
 fn admin_set_hp_sets_current_hp() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8303, 100);
-    drain(&mut gm_rx);
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&8303) {
-        v.max_hp = 500;
-        v.cur_hp = 500.0;
-        v.dead = false;
-    }
+    let mut gm_rx = gm_enters(&mut world, 8303);
+    give_hp(&mut world, 8303, 500);
 
     // No target: refused, the GM's own HP untouched.
     gm(&mut world, 1, "set_hp 100");
@@ -581,12 +526,7 @@ fn admin_setclass_grants_advanced_class_skills() {
 /// refused, whatever its case, and the GM is told.
 #[test]
 fn admin_changename_renames_target() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8903, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 8904, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-    world.objects.add_components(&8903, TargetRef(Some(8904)));
+    let (mut world, mut gm_rx, _victim_rx) = with_gm_targeting(8903, 8904);
     gm(&mut world, 1, "changename Renamed");
     assert_eq!(world.player(8904).name, "Renamed");
     drain(&mut gm_rx);
@@ -676,12 +616,7 @@ fn vitality_commands_set_the_points_and_report_the_outcome() {
 /// `//unsetparam pAtk` restores the computed value.
 #[test]
 fn admin_setparam_fixes_and_clears_a_stat() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8950, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 8951, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-    world.objects.add_components(&8950, TargetRef(Some(8951)));
+    let (mut world, _gm_rx, _victim_rx) = with_gm_targeting(8950, 8951);
     let base_p_atk = world.comp::<CombatStats>(8951).p_atk;
 
     gm(&mut world, 1, "setparam pAtk 9999");

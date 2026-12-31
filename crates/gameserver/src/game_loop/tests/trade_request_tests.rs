@@ -111,6 +111,19 @@ fn a_confirmed_trade_takes_no_more_items() {
     assert!(world.comp::<Trade>(B).items.is_empty());
 }
 
+/// Both traders press OK: what each is sent for it.
+fn both_confirm(
+    world: &mut World,
+    a: &mut UnboundedReceiver<bytes::Bytes>,
+    b: &mut UnboundedReceiver<bytes::Bytes>,
+) -> [Vec<Vec<u8>>; 2] {
+    drain(a);
+    drain(b);
+    send(world, 1, cop::TRADE_DONE, int_body(1));
+    send(world, 2, cop::TRADE_DONE, int_body(1));
+    [drain(a), drain(b)]
+}
+
 #[test]
 fn a_full_bag_fails_the_exchange_for_both() {
     let (mut world, [mut a, mut b, _c]) = traders();
@@ -119,14 +132,7 @@ fn a_full_bag_fails_the_exchange_for_both() {
     on_packet(&mut world, 1, add(a_crystal, 4));
     on_packet(&mut world, 2, add(b_crystal, 3));
     world.cfg.character.inventory_max_no_dwarf = 0;
-    drain(&mut a);
-    drain(&mut b);
-
-    send(&mut world, 1, cop::TRADE_DONE, int_body(1));
-    send(&mut world, 2, cop::TRADE_DONE, int_body(1));
-
-    for rx in [&mut a, &mut b] {
-        let out = drain(rx);
+    for out in both_confirm(&mut world, &mut a, &mut b) {
         assert!(has_sm(&out, sm_ids::YOUR_INVENTORY_IS_FULL));
         assert!(!has_sm(&out, sm_ids::YOUR_TRADE_WAS_SUCCESSFUL));
         assert!(trade_done_sent(&out, true));
@@ -149,14 +155,7 @@ fn a_successful_exchange_says_so_to_both() {
     open_trade(&mut world);
     let crystal = item_oid(&world, A, 1458);
     on_packet(&mut world, 1, add(crystal, 4));
-    drain(&mut a);
-    drain(&mut b);
-
-    send(&mut world, 1, cop::TRADE_DONE, int_body(1));
-    send(&mut world, 2, cop::TRADE_DONE, int_body(1));
-
-    for rx in [&mut a, &mut b] {
-        let out = drain(rx);
+    for out in both_confirm(&mut world, &mut a, &mut b) {
         assert!(has_sm(&out, sm_ids::YOUR_TRADE_WAS_SUCCESSFUL));
         assert!(trade_done_sent(&out, true));
     }

@@ -7,7 +7,8 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, appear, casts, complete, give_quest, npc_here, open_chat, raid, strike, talk_page,
+    PLAYER, RAID, appear, casts, complete, give_quest, npc_here, open_chat, page_after, raid,
+    strike, talk_page,
 };
 
 const SCRIPT: &str = "OctavisWarzone";
@@ -174,18 +175,40 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
 /// real hours, so the in-game clock shows 12:00 (day).
 const IN_GAME_NOON: i64 = 1_798_156_800_000 + 7_200_000;
 
-#[test]
-fn the_common_arena_and_q10351() {
-    let (mut world, mut rx, _) = raid();
+/// The raid before Lydia, with fixed rolls and a fixed hour.
+fn raid_at_lydia() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx, _) = raid();
     // Octavis's skill picks are rolls; unseeded, a run under load once drew
     // no 14030/14031 in the last phase's ten minutes.
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     // Pin the clock to in-game noon. The in-game day is four real hours and
     // its first hour is night, which changes combat (`is_night_at` in the
     // attack formula) and so how many rolls the fight draws before Octavis
-    // picks a skill: against the real clock this test failed one hour in four.
+    // picks a skill: against the real clock these tests failed one hour in four.
     world.forced_now_millis = Some(IN_GAME_NOON);
     let lydia = npc_here(&mut world, LYDIA);
+    (world, rx, lydia)
+}
+
+/// One of the raid, a level short of `level`, keeps everybody out; it has the
+/// level afterwards.
+#[track_caller]
+fn assert_level_needed(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    lydia: i32,
+    button: &str,
+    level: i32,
+) {
+    set_level(world, RAID[13], level - 1);
+    let page = page_after(world, rx, |w| event(w, lydia, SCRIPT, button));
+    assert!(page.contains(&format!("under level {level}")), "{page}");
+    set_level(world, RAID[13], level);
+}
+
+#[test]
+fn the_common_arena_and_q10351() {
+    let (mut world, mut rx, lydia) = raid_at_lydia();
     assert!(talk_page(&mut world, &mut rx, lydia, Q10351).contains("Decaying Darkness"));
     complete(&mut world, Q10318);
     talk(&mut world, lydia, Q10351);
@@ -194,16 +217,11 @@ fn the_common_arena_and_q10351() {
     assert_eq!(quest_cond(&world, PLAYER, Q10351), Some(1));
     give_quest(&mut world, RAID[13], Q10351, "1");
 
-    drain(&mut rx);
-    open_chat(&mut world, lydia);
-    assert!(any_html(&mut rx).contains("fight Octavis"));
+    let page = page_after(&mut world, &mut rx, |w| open_chat(w, lydia));
+    assert!(page.contains("fight Octavis"));
     event(&mut world, lydia, SCRIPT, "reenterInstance");
     assert_eq!(instance_of(&world, PLAYER), 0);
-    set_level(&mut world, RAID[13], 94);
-    drain(&mut rx);
-    event(&mut world, lydia, SCRIPT, "enterEasyInstance");
-    assert!(any_html(&mut rx).contains("under level 95"));
-    set_level(&mut world, RAID[13], 95);
+    assert_level_needed(&mut world, &mut rx, lydia, "enterEasyInstance", 95);
     event(&mut world, lydia, SCRIPT, "enterEasyInstance");
     assert!(any_html(&mut rx).contains("defeat Octavis"));
     let id = instance_of(&world, PLAYER);
@@ -231,21 +249,11 @@ fn the_common_arena_and_q10351() {
 
 #[test]
 fn the_extreme_arena_and_q10354_twice() {
-    let (mut world, mut rx, _) = raid();
-    // Octavis's skill picks are rolls; unseeded, a run under load once drew
-    // no 14030/14031 in the last phase's ten minutes.
-    *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
-    // Day, whatever the real hour: see `the_common_arena_and_q10351`.
-    world.forced_now_millis = Some(IN_GAME_NOON);
-    let lydia = npc_here(&mut world, LYDIA);
+    let (mut world, mut rx, lydia) = raid_at_lydia();
     complete(&mut world, Q10351);
     talk(&mut world, lydia, Q10354);
     event(&mut world, lydia, Q10354, "32892-04.htm");
-    set_level(&mut world, RAID[13], 96);
-    drain(&mut rx);
-    event(&mut world, lydia, SCRIPT, "enterExtremeInstance");
-    assert!(any_html(&mut rx).contains("under level 97"));
-    set_level(&mut world, RAID[13], 97);
+    assert_level_needed(&mut world, &mut rx, lydia, "enterExtremeInstance", 97);
     event(&mut world, lydia, SCRIPT, "enterExtremeInstance");
     let id = instance_of(&world, PLAYER);
     assert_ne!(id, 0);

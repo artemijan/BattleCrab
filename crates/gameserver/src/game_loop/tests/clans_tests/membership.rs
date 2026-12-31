@@ -153,19 +153,12 @@ fn clan_master_dialog_gates_on_leadership() {
 
     // Talk → the root menu (ClanMaster id -1 ⇒ plain NpcHtmlMessage).
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster"));
-    let pkts = drain(&mut rx);
-    let html = pkts
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("root menu html");
+    let html = served_html(&mut rx).expect("root menu html");
     assert_eq!(html, page("9000-01.htm"));
 
     // Leader-gated page as a non-leader → the -no variant.
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-04.htm"));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("gated html");
+    let html = served_html(&mut rx).expect("gated html");
     assert_eq!(html, page("9000-04-no.htm"));
 
     // As a leader → the real page.
@@ -175,10 +168,7 @@ fn clan_master_dialog_gates_on_leadership() {
         .unwrap()
         .clan_leader = true;
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script ClanMaster 9000-04.htm"));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("leader html");
+    let html = served_html(&mut rx).expect("leader html");
     assert_eq!(html, page("9000-04.htm"));
 }
 
@@ -250,6 +240,14 @@ fn the_roster_lists_everyone_then_updates_the_unit_members() {
     drain(&mut a_rx);
 }
 
+/// How many members are online by the first `ExPledgeCount`.
+fn online_count(pkts: &[Vec<u8>]) -> Option<i32> {
+    let count = pkts
+        .iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_PLEDGE_COUNT))?;
+    Some(i32_at(count, 3))
+}
+
 /// Clan roster notifications + clan chat: enter-world sends the pledge
 /// window to the member and the online ping to the rest; clan chat reaches
 /// every online member; leaving pings offline; the clanless get SM 4202.
@@ -297,43 +295,19 @@ fn clan_roster_notifications_and_chat() {
     assert!(!b_pkts.iter().any(login_sm), "B is not told of itself");
     // `ExPledgeCount(clan)`: the online count, to both.
     for pkts in [&a_pkts, &b_pkts] {
-        let count = pkts
-            .iter()
-            .find(|p| {
-                p[0] == server_packets::opcodes::EX
-                    && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_PLEDGE_COUNT
-            })
-            .expect("ExPledgeCount");
-        assert_eq!(
-            i32::from_le_bytes([count[3], count[4], count[5], count[6]]),
-            2
-        );
+        assert_eq!(online_count(pkts), Some(2));
     }
 
     // Clan chat from A reaches both.
-    chat::handle_say2(
-        &mut world,
-        1,
-        &say2_body("hail", data::enums::ChatType::Clan.client_id(), None),
-    );
-    assert!(
-        drain(&mut a_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SAY2)
-    );
-    assert!(
-        drain(&mut b_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SAY2)
-    );
+    let hail = say2_body("hail", data::enums::ChatType::Clan.client_id(), None);
+    chat::handle_say2(&mut world, 1, &hail);
+    for rx in [&mut a_rx, &mut b_rx] {
+        assert!(has_opcode(&drain(rx), server_packets::opcodes::SAY2));
+    }
 
     // A clanless player gets SM 4202.
     let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
-    chat::handle_say2(
-        &mut world,
-        3,
-        &say2_body("hail", data::enums::ChatType::Clan.client_id(), None),
-    );
+    chat::handle_say2(&mut world, 3, &hail);
     assert!(has_sm(
         &drain(&mut c_rx),
         server_packets::sm_ids::YOU_ARE_NOT_IN_A_CLAN
@@ -349,17 +323,7 @@ fn clan_roster_notifications_and_chat() {
     // Online-status byte is the packet tail.
     assert_eq!(*upd.last().unwrap(), 0, "offline");
     // `deleteMe` → `ExPledgeCount(clan)`: A alone is online now.
-    let count = a_pkts
-        .iter()
-        .find(|p| {
-            p[0] == server_packets::opcodes::EX
-                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_PLEDGE_COUNT
-        })
-        .expect("ExPledgeCount on logout");
-    assert_eq!(
-        i32::from_le_bytes([count[3], count[4], count[5], count[6]]),
-        1
-    );
+    assert_eq!(online_count(&a_pkts), Some(1), "ExPledgeCount on logout");
 }
 
 /// A (3001) leads clan 5000, B (3002) has no clan, C (3003) is a plain member
@@ -545,11 +509,7 @@ fn an_accepted_clan_invite_joins_and_tells_both_sides() {
 /// on the leaver, and the clan-side invite penalty on an oust.
 #[test]
 fn clan_withdraw_and_oust() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3002]);
-    drain_db(&mut db_rx);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
 
     // Clanless player withdrawing.
     let mut c_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
@@ -655,12 +615,8 @@ fn clan_withdraw_and_oust() {
 /// no-ops), and the actual destruction when the stamp comes due.
 #[test]
 fn clan_dissolve_and_recover() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3002]);
-    drain_db(&mut db_rx);
 
     // A non-leader asking for dissolution.
     ask_master(&mut world, 2, "dissolve_clan");
@@ -714,6 +670,17 @@ fn clan_dissolve_and_recover() {
 
 // --- G18 slice 2: clan level-up + pledge skill learning ---
 
+/// The clan and its next leader (0: none) as last sent to the database.
+fn stored_successor(db_rx: &mut db::CmdRx) -> Option<(i32, i32)> {
+    drain_db(db_rx).iter().rev().find_map(|c| match *c {
+        db::DbCommand::UpdateClanNewLeader {
+            clan_id,
+            new_leader_id,
+        } => Some((clan_id, new_leader_id)),
+        _ => None,
+    })
+}
+
 /// The delegated leader transfer: stamp + persist + confirmation htmls;
 /// a second request answers in-progress; cancel zeroes the stamp.
 #[test]
@@ -760,36 +727,20 @@ fn delegated_leader_transfer() {
     ask_master(&mut world, 1, "change_clan_leader P3002");
     assert_eq!(world.clans[&5000].new_leader_id, 3002);
     assert!(shows(&drain(&mut a_rx), "9000-07-success.htm"));
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::UpdateClanNewLeader {
-            clan_id: 5000,
-            new_leader_id: 3002
-        }
-    )));
+    assert_eq!(stored_successor(&mut db_rx), Some((5000, 3002)));
 
     // Another successor while one is pending → in-progress page, stamp
     // unchanged.
     ask_master(&mut world, 1, "change_clan_leader P3003");
     assert_eq!(world.clans[&5000].new_leader_id, 3002);
     assert!(shows(&drain(&mut a_rx), "9000-07-in-progress.htm"));
-    assert!(
-        !drain_db(&mut db_rx)
-            .iter()
-            .any(|c| matches!(c, db::DbCommand::UpdateClanNewLeader { .. }))
-    );
+    assert_eq!(stored_successor(&mut db_rx), None);
 
     // Cancel zeroes the stamp.
     ask_master(&mut world, 1, "cancel_clan_leader_change");
     assert_eq!(world.clans[&5000].new_leader_id, 0);
     assert!(shows(&drain(&mut a_rx), "9000-07-canceled.htm"));
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::UpdateClanNewLeader {
-            clan_id: 5000,
-            new_leader_id: 0
-        }
-    )));
+    assert_eq!(stored_successor(&mut db_rx), Some((5000, 0)));
 }
 
 // --- G18 slice 4: clan wars ---
@@ -930,11 +881,7 @@ fn ask_by_name_body(name: &str, pledge_type: i32) -> Vec<u8> {
 /// an invite by object id.
 #[test]
 fn clan_invite_by_name() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    drain_db(&mut db_rx);
+    let (mut world, _db_rx, [mut a_rx, mut b_rx]) = leader_and_clanless(3002);
     drain(&mut a_rx);
     drain(&mut b_rx);
 

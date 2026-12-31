@@ -255,20 +255,19 @@ fn value_byte(p: &[u8]) -> u8 {
 fn a_summon_takes_the_run_speed_boost_under_its_cap() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    world.data.combat_caps.run_spd_boost = 0.0;
-    let plain = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let base = *world.comp::<Speeds>(plain);
-    unsummon(&mut world, plain);
+    let speeds_with = |world: &mut World, boost: f64| {
+        world.data.combat_caps.run_spd_boost = boost;
+        let summon = summon_servitor(world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+        let speeds = *world.comp::<Speeds>(summon);
+        unsummon(world, summon);
+        speeds
+    };
+    let base = speeds_with(&mut world, 0.0);
 
-    world.data.combat_caps.run_spd_boost = 20.0;
-    let boosted = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let s = *world.comp::<Speeds>(boosted);
+    let s = speeds_with(&mut world, 20.0);
     assert_eq!(s.run_spd, (base.run_spd + 20.0).min(350.0));
     assert_eq!(s.walk_spd, (base.walk_spd + 20.0).min(350.0));
-    unsummon(&mut world, boosted);
 
-    world.data.combat_caps.run_spd_boost = 1000.0;
-    let capped = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    let s = *world.comp::<Speeds>(capped);
+    let s = speeds_with(&mut world, 1000.0);
     assert_eq!(s.run_spd, world.data.combat_caps.max_run_speed_summon);
 }

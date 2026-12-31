@@ -5,7 +5,6 @@
 //! They run on one made-up list, read by the real loader.
 
 use super::*;
-use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::shop;
 use crate::game_loop::scheduler::ScheduledTask;
 use data::buy_list_data::BuyListData;
@@ -55,16 +54,12 @@ fn stock_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
             });
     }
     let file = format!("{}/{LIST}.xml", data::buy_list_data::BUYLISTS_DIR);
-    world.data.buy_lists =
-        crate::game_loop::testutils::with_datapack_files(&[(file.as_str(), LIST_XML)], |root| {
-            BuyListData::load_from(root, &world.data.item_data, true, true)
-        })
-        .into();
+    world.data.buy_lists = dist::with_datapack_files(&[(file.as_str(), LIST_XML)], |root| {
+        BuyListData::load_from(root, &world.data.item_data, true, true)
+    })
+    .into();
     add_test_npc(&mut world, NPC_OID, MERCHANT, "Merchant", 5, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 3001, 57, 10_000_000);
-    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    drain(&mut rx);
+    let rx = customer_with(&mut world, 10_000_000);
     (world, db_rx, rx)
 }
 

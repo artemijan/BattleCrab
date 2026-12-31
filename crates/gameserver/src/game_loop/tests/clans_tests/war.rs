@@ -7,11 +7,7 @@ use super::*;
 fn at_war(
     state: model::clan::ClanWarState,
 ) -> (World, db::CmdRx, [UnboundedReceiver<bytes::Bytes>; 2]) {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    install_clan(&mut world, 5001, &[3003]);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = two_clans();
     world
         .clan_wars
         .push(model::clan::ClanWar::new(5000, 5001, state, 1));
@@ -26,11 +22,7 @@ fn at_war(
 /// the PvP consequences (lawful kills, war relation bits, free attackability).
 #[test]
 fn clan_war_declare_and_mutual() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    install_clan(&mut world, 5001, &[3003]);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = two_clans();
     drain_db(&mut db_rx);
 
     // Below level 5 / 15 members.

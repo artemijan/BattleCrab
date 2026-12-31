@@ -15,6 +15,23 @@ fn cursed_weapon_world(weapons: CursedWeaponData) -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
+/// `//cw_info` answers with each of `lines`.
+#[track_caller]
+fn assert_cw_info_says(
+    world: &mut World,
+    gm_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    lines: &[&str],
+) {
+    gm(world, 1, "cw_info");
+    let info = texts(&drain(gm_rx));
+    for line in lines {
+        assert!(
+            info.iter().any(|t| t.contains(line)),
+            "{line:?} in {info:?}"
+        );
+    }
+}
+
 /// `//cw_info` lists the cursed weapons; `//cw_add` activates one on the GM
 /// (item + karma swap + cursed-weapon flag + DB persist + world announce);
 /// `//cw_remove` reverses it. Port of `AdminCursedWeapons`.
@@ -47,17 +64,9 @@ fn admin_cursed_weapons_info_add_remove() {
     let original_rep = -120;
     world.player_mut(7001).reputation = original_rep;
 
-    // //cw_info — the weapon is nowhere.
-    gm(&mut world, 1, "cw_info");
-    let info = texts(&drain(&mut rx));
-    assert!(
-        info.iter().any(|t| t.contains("Made-up Blade (48190)")),
-        "lists it by name and id"
-    );
-    assert!(
-        info.iter().any(|t| t.contains("Don't exist in the world.")),
-        "inactive status"
-    );
+    // //cw_info lists the weapon by name and id: it is nowhere.
+    let nowhere = ["Made-up Blade (48190)", "Don't exist in the world."];
+    assert_cw_info_says(&mut world, &mut rx, &nowhere);
 
     // //cw_add 48190 — Java marks it confirmDlg, so it prompts first; the "yes"
     // reply then activates it on the GM (no target).
@@ -117,12 +126,7 @@ fn admin_cursed_weapons_info_add_remove() {
     );
 
     // //cw_info now shows the wielder.
-    gm(&mut world, 1, "cw_info");
-    let info = texts(&drain(&mut rx));
-    assert!(
-        info.iter().any(|t| t.contains("Player holding: P7001")),
-        "shows the holder"
-    );
+    assert_cw_info_says(&mut world, &mut rx, &["Player holding: P7001"]);
 
     // //cw_remove 48190 — end of life restores the wielder + resets state.
     drain_db(&mut db_rx);
@@ -295,13 +299,9 @@ fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
 
     gm(&mut world, 1, &format!("cw_goto {item_id}"));
 
-    let at = world
-        .objects
-        .get_component::<Position>(&9101)
-        .copied()
-        .expect("gm position");
+    let landed = pos(&world, 9101);
     assert_eq!(
-        (at.x, at.y),
+        landed,
         (84_000, 148_000),
         "the GM landed on the dropped item after the position-less holder"
     );
@@ -311,12 +311,7 @@ fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     world.cursed_weapons[0].dropped_item_oid = 0;
     drain(&mut gm_rx);
     gm(&mut world, 1, &format!("cw_goto {item_id}"));
-    let after = world
-        .objects
-        .get_component::<Position>(&9101)
-        .copied()
-        .expect("gm position");
-    assert_eq!((after.x, after.y), (at.x, at.y), "no anchor, no teleport");
+    assert_eq!(pos(&world, 9101), landed, "no anchor, no teleport");
     assert!(
         count_system_messages(&drain(&mut gm_rx)) >= 1,
         "the \"isn't in the World\" line is sent"

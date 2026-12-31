@@ -181,7 +181,8 @@ fn a_disabled_race_is_inert() {
 
 use data::model::monster_race::HistoryInfo;
 
-fn race_world_db() -> (World, db::CmdRx) {
+/// A running track that takes bets: an id pool and adena, race #1.
+pub(super) fn race_world_db() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
     world.cfg.general.allow_race = true;
     world.monster_race.race_number = 1;

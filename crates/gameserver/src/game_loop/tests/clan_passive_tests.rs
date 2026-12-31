@@ -23,15 +23,40 @@ fn clan_world() -> (
 ) {
     let (mut world, _db, _link) = quest_test_world();
     world.data.skill_data = dist::skills_owned();
-    let a = ingame_player(&mut world, 1, LEADER, 0, 0, 0);
-    let b = ingame_player(&mut world, 2, MEMBER, 40, 0, 0);
-    let mut clan = test_clan(CLAN_ID, LEADER);
-    clan.members = vec![clan_leader(LEADER), clan_member_p(MEMBER)];
-    world.clans.insert(CLAN_ID, clan);
-    for oid in [LEADER, MEMBER] {
-        world.player_mut(oid).clan_id = CLAN_ID;
-    }
+    let [a, b] = clan_in_game(&mut world, CLAN_ID, LEADER, MEMBER);
     (world, a, b)
+}
+
+/// The clan of `leader` on client 1 and `member` on client 2, 40 units apart.
+pub(super) fn clan_in_game(
+    world: &mut World,
+    clan_id: i32,
+    leader: i32,
+    member: i32,
+) -> [UnboundedReceiver<bytes::Bytes>; 2] {
+    let a = ingame_player(world, 1, leader, 0, 0, 0);
+    let b = ingame_player(world, 2, member, 40, 0, 0);
+    let mut clan = test_clan(clan_id, leader);
+    clan.members = vec![clan_leader(leader), clan_member_p(member)];
+    world.clans.insert(clan_id, clan);
+    for oid in [leader, member] {
+        world.player_mut(oid).clan_id = clan_id;
+    }
+    [a, b]
+}
+
+/// Game-minute 0 (night) and 06:00 (day), in real milliseconds.
+pub(super) const NIGHT: i64 = 0;
+pub(super) const DAY: i64 = 360 * 10_000;
+
+/// `oid` with Shadow Sense in the book, by day; its passive is not pumped yet.
+pub(super) fn knowing_shadow_sense(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = cast_test_world();
+    world.data.skill_data = dist::skills_owned();
+    let (mut world, rx) = with_caster(world, oid);
+    world.comp_mut::<SkillBook>(oid).0.insert(SHADOW_SENSE, 1);
+    world.forced_now_millis = Some(DAY);
+    (world, rx)
 }
 
 /// `OpSocialClass -1`: Residence Guard (32123) is the clan leader's alone.
@@ -131,16 +156,9 @@ fn a_residence_passive_is_gated_and_goes_with_the_residence() {
 #[test]
 fn shadow_sense_passive_grants_accuracy_at_night_only() {
     const OID: i32 = 3131;
-    /// Game-minute 0 (night) and 06:00 (day), in real milliseconds.
-    const NIGHT: i64 = 0;
-    const DAY: i64 = 360 * 10_000;
-    let (mut world, ..) = cast_test_world();
-    world.data.skill_data = dist::skills_owned();
-    let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    world.comp_mut::<SkillBook>(OID).0.insert(SHADOW_SENSE, 1);
+    let (mut world, _rx) = knowing_shadow_sense(OID);
     let accuracy = |world: &World| stat_add(world, OID, Stat::AccuracyCombat);
 
-    world.forced_now_millis = Some(DAY);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
     assert!(!pumped(&world, OID, SHADOW_SENSE), "by day: nothing");
     assert_eq!(accuracy(&world), 0.0);

@@ -50,7 +50,7 @@ fn equipped_lines_are_worn_and_the_rest_is_carried() {
             </equipment>
             <equipment classId="8"><item id="50003" equipped="true" /></equipment>
         </list>"#;
-    world.data.initial_equipment = with_datapack_files(
+    world.data.initial_equipment = data::dist::with_datapack_files(
         &[(INITIAL_EQUIPMENT_FILE, GEAR)],
         InitialEquipmentData::load_from,
     )

@@ -88,38 +88,44 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
     );
 }
 
-/// Clan Advent (skill 19009), Java `ClanMaster`'s login/logout listeners: the
-/// aura lands on every online clan member while the leader is logged in and
-/// drops when the leader logs out. Leader login buffs all online members; a
-/// member logging in with the leader offline gets nothing.
-#[test]
-fn clan_advent_aura_tracks_leader_online_state() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+const ADVENT_CLAN: i32 = 0x3000_0001;
+
+/// Leader 3001 (client 1) and member 3002 (client 2), both online, in one clan
+/// where Clan Advent exists; nobody has it yet.
+fn clan_with_advent() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, ..) = quest_test_world();
     // The real 19009 lives in the dist skills the synthetic test data doesn't
     // load — register a stand-in so the login/logout path has one to apply.
     world
         .data
         .skill_data
         .insert_for_test(clan_advent_test_skill());
-
-    // Leader 3001 (client 1) + member 3002 (client 2), both online, one clan.
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    drain_db(&mut db_rx);
-    let clan_id = 0x3000_0001;
+    let rxs = [(1, 3001), (2, 3002)].map(|(n, oid)| ingame_player(&mut world, n, oid, 0, 0, 0));
     world.clans.insert(
-        clan_id,
+        ADVENT_CLAN,
         Clan {
             level: 1,
             members: vec![clan_member_p(3001), clan_member_p(3002)],
-            ..test_clan(clan_id, 3001)
+            ..test_clan(ADVENT_CLAN, 3001)
         },
     );
     for oid in [3001, 3002] {
-        world.player_mut(oid).clan_id = clan_id;
+        world.player_mut(oid).clan_id = ADVENT_CLAN;
     }
+    (world, rxs)
+}
 
-    let has_advent = |world: &World, oid: i32| has_buff(world, oid, 19009);
+fn has_advent(world: &World, oid: i32) -> bool {
+    has_buff(world, oid, 19009)
+}
+
+/// Clan Advent (skill 19009), Java `ClanMaster`'s login/logout listeners: the
+/// aura lands on every online clan member while the leader is logged in and
+/// drops when the leader logs out. Leader login buffs all online members; a
+/// member logging in with the leader offline gets nothing.
+#[test]
+fn clan_advent_aura_tracks_leader_online_state() {
+    let (mut world, _rxs) = clan_with_advent();
 
     // Leader logs in → the aura lands on every online member (leader + 3002).
     clans::on_enter_world(&mut world, 1, 3001);
@@ -133,7 +139,7 @@ fn clan_advent_aura_tracks_leader_online_state() {
     );
 
     // Leader logs out → the aura drops from the remaining online member.
-    clans::on_leave_world(&mut world, 3001, clan_id);
+    clans::on_leave_world(&mut world, 3001, ADVENT_CLAN);
     assert!(
         !has_advent(&world, 3002),
         "Clan Advent removed when the leader logs out"
@@ -161,28 +167,7 @@ fn clan_advent_aura_tracks_leader_online_state() {
 /// `isClanLeader() || clan.getLeader().isOnline()`.
 #[test]
 fn the_profession_change_listener_honours_javas_leader_gate() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    world
-        .data
-        .skill_data
-        .insert_for_test(clan_advent_test_skill());
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    drain_db(&mut db_rx);
-
-    let clan_id = 0x3000_0002;
-    world.clans.insert(
-        clan_id,
-        Clan {
-            level: 1,
-            members: vec![clan_member_p(3001), clan_member_p(3002)],
-            ..test_clan(clan_id, 3001)
-        },
-    );
-    for oid in [3001, 3002] {
-        world.player_mut(oid).clan_id = clan_id;
-    }
-    let has_advent = |world: &World, oid: i32| has_buff(world, oid, 19009);
+    let (mut world, _rxs) = clan_with_advent();
     let relight =
         |world: &mut World, oid: i32| reapply_clan_advent_on_profession_change(world, oid);
 
@@ -207,7 +192,7 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
     // …but the leader themselves always qualifies, with no online check —
     // they are plainly online to have changed profession at all.
     let _c = ingame_player(&mut world, 3, 3001, 0, 0, 0);
-    world.player_mut(3001).clan_id = clan_id;
+    world.player_mut(3001).clan_id = ADVENT_CLAN;
     relight(&mut world, 3001);
     assert!(has_advent(&world, 3001), "the leader re-lights their own");
 }
@@ -218,13 +203,9 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
 /// line, `ExPledgeShowInfoUpdate` with level 1's 80000 / 15 / 0, the FX).
 #[test]
 fn clan_level_up_ladder() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
     add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3002]);
     world.clans.get_mut(&5000).unwrap().level = 0;
-    drain_db(&mut db_rx);
 
     let bypass = |world: &mut World, client: u32| {
         handle_request_bypass_to_server(
@@ -354,12 +335,8 @@ fn pledge_power_body(rank: i32, action: i32, privs: Option<i32>) -> Vec<u8> {
 /// rank, and rank 9 is clamped to the academy-bestowable subset.
 #[test]
 fn rank_privs_edit_and_refresh() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3002]);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
     world.player_mut(3002).power_grade = 5;
-    drain_db(&mut db_rx);
     drain(&mut a_rx);
     drain(&mut b_rx);
 
@@ -429,12 +406,8 @@ fn member_query_body(name: &str) -> Vec<u8> {
 /// power-info panes answer with the new rank.
 #[test]
 fn member_power_grade_and_info_panes() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3002]);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
     world.player_mut(3002).power_grade = 5;
-    drain_db(&mut db_rx);
 
     // A plain member without CL_MANAGE_RANKS cannot re-rank.
     clans::handle_request_pledge_set_member_power_grade(
@@ -629,11 +602,7 @@ fn the_clan_windows_carry_the_clan_rank() {
         clans::pledge_standing(&world, 5000),
     );
     // opcode, clan id, server id, crest, level, castle, 0, hideout, fort, rank
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    for _ in 0..8 {
-        r.read_i32().unwrap();
-    }
-    assert_eq!(r.read_i32().unwrap(), 3, "PledgeShowInfoUpdate rank");
+    assert_eq!(i32_at(&pkt, 1 + 8 * 4), 3, "PledgeShowInfoUpdate rank");
 }
 
 /// `Clan.setReputationScore`: crossing below 0 tells the members their clan

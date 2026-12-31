@@ -1,6 +1,7 @@
 //! The utility effects (`build/utility.rs`): scrolls and escapes, the class
 //! change, the bot-report flag, `SetSkill` and fame.
 
+use super::potion_bonus_tests::copy_dist_skill;
 use super::*;
 use data::model::components::space::ZoneFlags;
 use data::model::skill::Skill;
@@ -154,20 +155,9 @@ fn teleport_to_target_revalidates_the_casters_zones() {
 #[test]
 fn the_class_change_sends_the_ability_list() {
     use network::server_packets::opcodes;
-    let (mut world, ..) = combat_test_world();
-    let base = world.data.player_templates.get(0).unwrap().clone();
-    let mut all = vec![base.clone()];
-    for id in 1..=6 {
-        let mut t = base.clone();
-        t.class_id = id;
-        all.push(t);
-    }
-    world.data.player_templates = data::PlayerTemplateData::from_vec(all).into();
+    let (mut world, ..) = super::subclass_tests::sub_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world
-        .data
-        .skill_data
-        .insert_for_test(dist::skills().get(1570, 1).unwrap().clone());
+    copy_dist_skill(&mut world, 1570);
     let index = crate::game_loop::character::subclass::add_subclass(&mut world, PLAYER, 3).unwrap();
     drain(&mut rx);
     let change = dist::skills().get(1566 + index, 1).unwrap().clone();

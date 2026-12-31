@@ -7,7 +7,6 @@ use std::sync::Arc;
 use commons::tls::ServerKey;
 use loginserver::config::{LOGIN_ROOT, LoginConfig};
 use loginserver::context::LoginContext;
-use loginserver::network;
 use tracing::info;
 
 #[tokio::main]
@@ -99,17 +98,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // GameServerListener.
     let gs_listener = tokio::net::TcpListener::bind((gs_host.as_str(), gs_port)).await?;
     info!("Listening for GameServers on {gs_host}:{gs_port}");
-    tokio::spawn(loginserver::gs_link::listener::accept_loop(
-        ctx.clone(),
-        gs_listener,
-    ));
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     info!("LoginServer: is now listening on: {bind}");
-    tokio::spawn(network::client_connection::accept_loop(
-        ctx.clone(),
-        listener,
-    ));
+    loginserver::serve(ctx.clone(), listener, gs_listener);
 
     // The internal status channel (loopback by default) — the dashboard's only
     // accurate source of "is the game server actually up".

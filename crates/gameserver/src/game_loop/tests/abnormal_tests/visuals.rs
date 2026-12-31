@@ -3,6 +3,16 @@
 
 use super::*;
 
+/// The `NpcInfo` that `observer`, coming into the world on client 9, gets of
+/// the mob.
+#[track_caller]
+fn npc_info_sent_to_newcomer(world: &mut World, observer: i32) -> Vec<u8> {
+    let mut rx = ingame_caster(world, 9, observer, 0, 0);
+    drain(&mut rx);
+    visibility::on_enter_world(world, 9, observer);
+    packet_of(&drain(&mut rx), server_packets::opcodes::NPC_INFO).to_vec()
+}
+
 /// The visual set is a fold over live buffs, de-duplicated, and clears with
 /// them. Two poisons draw one tint.
 #[test]
@@ -179,13 +189,7 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
 
     // And the visibility path — the one that actually reaches a client — sends
     // that same packet rather than a bare one.
-    let mut rx = ingame_caster(&mut world, 9, 3099, 0, 0);
-    drain(&mut rx);
-    visibility::on_enter_world(&world, 9, 3099);
-    let sent = drain(&mut rx)
-        .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_INFO)
-        .expect("the observer was told about the mob");
+    let sent = npc_info_sent_to_newcomer(&mut world, 3099);
     assert_eq!(
         sent.len(),
         stunned.len(),
@@ -237,13 +241,7 @@ fn npc_info_carries_the_team_and_display_effect() {
         n.team = 2;
         n.display_effect = 7;
     }
-    let mut rx = ingame_caster(&mut world, 9, 3098, 0, 0);
-    drain(&mut rx);
-    visibility::on_enter_world(&world, 9, 3098);
-    let sent = drain(&mut rx)
-        .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_INFO)
-        .expect("the observer was told about the mob");
+    let sent = npc_info_sent_to_newcomer(&mut world, 3098);
     assert_eq!(
         sent.len(),
         clean.len() + 5,

@@ -3,6 +3,7 @@
 //! line (10795–10797); and the Goddard-side dailies and repeatables (476,
 //! 485, 621, 763).
 
+use super::quest_kills_tests::{generous_champions, kill_as_champion};
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, kill, kill_until, letter, npc_here, stand_at, ti_world,
@@ -191,22 +192,13 @@ fn q485_hot_spring_water() {
 #[test]
 fn q485_drop_takes_no_champion_bonus() {
     let (mut world, _rx) = ti_world(70);
-    world.cfg.champion = data::config::ChampionConfig {
-        enable: true,
-        rewards_amount: 5.0,
-        ..Default::default()
-    };
-    world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
+    generous_champions(&mut world);
     let adventurer = npc_here(&mut world, ADVENTURER);
     talk(&mut world, adventurer, Q485);
     event(&mut world, adventurer, Q485, "32327-04.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q485), Some(1));
     let mob = npc_here(&mut world, 21314);
-    world.comp_mut::<model::npc::Npc>(mob).champion = true;
-    // Every roll of the kill hits, the quest's included.
-    world.force_rolls([0; 1000]);
-    game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
-    world.clear_forced_rolls();
+    kill_as_champion(&mut world, mob);
     assert_eq!(item_count(&world, PLAYER, 19497), 1);
 }
 

@@ -97,12 +97,17 @@ pub(crate) fn inv_count(world: &World, item_id: i32) -> i64 {
 /// The Adena (57) template — stackable Etc, type1/type2 as the dist item data
 /// has them — so inventory code can stack it.
 pub(crate) fn insert_adena_template(world: &mut World) {
+    insert_etc_item(world, 57, "Adena");
+}
+
+/// A stackable Etc item that is no quest item.
+pub(crate) fn insert_etc_item(world: &mut World, item_id: i32, name: &str) {
     world
         .data
         .item_data
         .insert_for_test(data::item_data::template::ItemTemplate {
-            item_id: 57,
-            name: "Adena".into(),
+            item_id,
+            name: name.into(),
             kind: data::item_data::kinds::ItemKind::Etc,
             body_part: 0,
             is_stackable: true,
@@ -392,4 +397,15 @@ pub(crate) fn insert_skill_item(world: &mut World, item_id: i32, skill_id: i32) 
     t.immediate_effect = true;
     world.data.item_data.insert_for_test(t);
     stub_skill(world, skill_id, 1);
+}
+
+/// A pile of `item_id` a player dropped, lying at `(x, y, z)`; its object id.
+pub(crate) fn drop_on_ground(
+    world: &mut World,
+    item_id: i32,
+    count: i64,
+    (x, y, z): (i32, i32, i32),
+) -> i32 {
+    let source = items::ground_items::DropSource::Player;
+    items::ground_items::spawn_ground_item(world, item_id, count, 0, x, y, z, 0, source)
 }

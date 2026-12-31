@@ -821,6 +821,18 @@ mod tests {
         }
     }
 
+    /// Items 1 and 2 of `catalog`, put on in that order.
+    fn wearing_1_then_2(catalog: &ItemData) -> Inventory {
+        let mut inv = Inventory::new();
+        for id in [1, 2] {
+            inv.add_item(catalog, id, id, 1);
+        }
+        for id in [1, 2] {
+            inv.equip_item(catalog, id, OpenSlots::BEFORE_ENTER_WORLD);
+        }
+        inv
+    }
+
     #[test]
     fn two_handed_weapon_clears_both_hands_and_is_displaced_by_offhand() {
         let catalog = ItemData::from_templates(vec![
@@ -828,11 +840,7 @@ mod tests {
             armor(2, item_data::SLOT_L_HAND), // shield
             weapon(3, item_data::SLOT_LR_HAND),
         ]);
-        let mut inv = Inventory::new();
-        inv.add_item(&catalog, 1, 1, 1);
-        inv.add_item(&catalog, 2, 2, 1);
-        inv.equip_item(&catalog, 1, OpenSlots::BEFORE_ENTER_WORLD);
-        inv.equip_item(&catalog, 2, OpenSlots::BEFORE_ENTER_WORLD);
+        let mut inv = wearing_1_then_2(&catalog);
         assert_eq!(inv.paperdoll_object_id(PaperdollSlot::RHand), 1);
         assert_eq!(inv.paperdoll_object_id(PaperdollSlot::LHand), 2);
 
@@ -982,11 +990,7 @@ mod tests {
             armor(1, item_data::SLOT_DECO),
             armor(2, item_data::SLOT_DECO),
         ]);
-        let mut inv = Inventory::new();
-        inv.add_item(&catalog, 1, 1, 1);
-        inv.add_item(&catalog, 2, 2, 1);
-        inv.equip_item(&catalog, 1, OpenSlots::BEFORE_ENTER_WORLD);
-        inv.equip_item(&catalog, 2, OpenSlots::BEFORE_ENTER_WORLD);
+        let mut inv = wearing_1_then_2(&catalog);
         let part = Inventory::body_part_of_slot(PaperdollSlot::Deco2);
         assert_eq!(inv.unequip_body_part(part), [1]);
         assert_eq!(inv.paperdoll_object_id(PaperdollSlot::Deco2), 2);

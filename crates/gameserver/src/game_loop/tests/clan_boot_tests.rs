@@ -4,7 +4,6 @@
 
 use super::*;
 
-use crate::game_loop::combat::duel;
 use data::model::clan::{CREST_TYPE_ALLY, CREST_TYPE_PLEDGE, CREST_TYPE_PLEDGE_LARGE, Crest};
 use data::model::clan_entry::PledgeRecruitInfo;
 
@@ -135,10 +134,6 @@ const B: i32 = 2002;
 const A_CID: u32 = 1;
 const B_CID: u32 = 2;
 
-fn duel_name(world: &World, oid: i32) -> String {
-    world.player(oid).name.clone()
-}
-
 /// Once the duel is live, a duellist's status update reaches the opponent as
 /// `ExDuelUpdateUserInfo`; during the countdown it does not, and the sender
 /// never gets its own.
@@ -147,20 +142,8 @@ fn a_duellists_bars_reach_the_opponent() {
     let (mut world, _db, _l) = cast_test_world();
     let mut oa = ingame_caster(&mut world, A_CID, A, 0, 0);
     let mut ob = ingame_caster(&mut world, B_CID, B, 100, 0);
-    for oid in [A, B] {
-        let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
-    let mut w = PacketWriter::new();
-    w.write_string(&duel_name(&world, B));
-    w.write_i32(0);
-    duel::handle_request_duel_start(&mut world, A_CID, &w.into_bytes());
-    let mut w = PacketWriter::new();
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(1);
-    duel::handle_request_duel_answer(&mut world, B_CID, &w.into_bytes());
+    heal_up(&mut world, &[A, B]);
+    accepted_challenge(&mut world, B, B_CID, false);
     drain(&mut ob);
 
     // Countdown: not in the duel yet (`isInDuel` is false).

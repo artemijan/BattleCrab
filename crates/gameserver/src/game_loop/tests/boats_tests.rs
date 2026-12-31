@@ -44,6 +44,11 @@ pub(crate) fn dock(x: i32, y: i32) -> VehiclePathPoint {
     }
 }
 
+/// The objects `packets` take off the player's screen.
+fn ids_deleted(packets: &[Vec<u8>]) -> Vec<i32> {
+    i32s_at(packets, server_packets::opcodes::DELETE_OBJECT, 1)
+}
+
 /// Register `def` and spawn a ferry on it.
 fn spawn_on(world: &mut World, def: RouteDef) -> i32 {
     let route = world.boat_routes.register(def);
@@ -72,31 +77,25 @@ fn ferry_cycles_through_its_waypoints() {
     let (mut world, _tx, _db, _l) = test_world();
     let boat = spawn_on(&mut world, test_route());
 
-    let pos = |w: &World| -> (i32, i32) {
-        let p = w.position(boat);
-        (p.x, p.y)
-    };
-
     // Spawns docked at the last waypoint, already sailing toward waypoint 0.
     assert_eq!(
-        pos(&world),
+        pos(&world, boat),
         (1600, 1000),
         "starts at the dock (last waypoint)"
     );
 
-    // Waypoint 0 is 400 units off at speed 200 → ~2 s → ~20 ticks.
-    advance_ticks(&mut world, 21);
-    assert_eq!(pos(&world), (1200, 1000), "arrived at waypoint 0");
-
-    // Each remaining leg is 200 units → ~10 ticks.
-    advance_ticks(&mut world, 11);
-    assert_eq!(pos(&world), (1400, 1000), "→ waypoint 1");
-    advance_ticks(&mut world, 11);
-    assert_eq!(pos(&world), (1600, 1000), "→ waypoint 2");
-
-    // The cycle wraps back to waypoint 0.
-    advance_ticks(&mut world, 21);
-    assert_eq!(pos(&world), (1200, 1000), "loops back to waypoint 0");
+    for (leg, ticks, x) in [
+        // Waypoint 0 is 400 units off at speed 200 → ~2 s → ~20 ticks.
+        ("arrived at waypoint 0", 21, 1200),
+        // Each remaining leg is 200 units → ~10 ticks.
+        ("→ waypoint 1", 11, 1400),
+        ("→ waypoint 2", 11, 1600),
+        // The cycle wraps back to waypoint 0.
+        ("loops back to waypoint 0", 21, 1200),
+    ] {
+        advance_ticks(&mut world, ticks);
+        assert_eq!(pos(&world, boat), (x, 1000), "{leg}");
+    }
 }
 
 /// Each ferry starts anchored at the harbor its route ends at, so it is
@@ -183,13 +182,19 @@ fn route(sched: DockSchedule) -> RouteDef {
     }
 }
 
+/// Player 100 waiting at the harbor of [`route`], where its ferry has just
+/// been put with [`test_dock_sched`]: what they were sent since.
+fn waiting_at_the_harbor() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, ..) = test_world();
+    let rx = ingame_player(&mut world, 1, 100, 1000, 1000, -3600);
+    let boat = spawn_on(&mut world, route(test_dock_sched()));
+    (world, rx, boat)
+}
+
 #[test]
 fn dock_dwell_announces_each_stage_then_departs() {
-    let (mut world, _tx, _db, _l) = test_world();
     // A player waiting at the harbor hears the ferry announcements.
-    let mut rx = ingame_player(&mut world, 42, 500, 1000, 1000, -3600);
-
-    let boat = spawn_on(&mut world, route(test_dock_sched()));
+    let (mut world, mut rx, boat) = waiting_at_the_harbor();
 
     let moving = |w: &World| w.comp::<Boat>(boat).moving;
 
@@ -276,11 +281,8 @@ fn departing_ferry_collects_tickets_and_ousts_stowaways() {
 #[test]
 fn walking_on_deck_moves_the_seat_and_broadcasts() {
     use network::server_packets::opcodes;
-    let (mut world, _tx, _db, _l) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, -3600);
-
+    let (mut world, mut rx, boat) = waiting_at_the_harbor();
     // Board the anchored ferry at seat origin, then drain the boarding packets.
-    let boat = spawn_on(&mut world, route(test_dock_sched()));
     boats::board(&mut world, 100, boat, (0, 0, 0));
     let _ = drain(&mut rx);
 
@@ -420,10 +422,7 @@ fn a_stop_on_deck_moves_the_seat_on_the_riders_own_boat_only() {
 fn a_ferry_is_shown_to_a_player_who_comes_into_range() {
     let (mut world, _tx, _db, _l) = test_world();
     let boat = spawn_on(&mut world, test_route());
-    let (bx, by) = {
-        let p = world.position(boat);
-        (p.x, p.y)
-    };
+    let (bx, by) = pos(&world, boat);
     let mut rx = ingame_player(&mut world, 1, 100, bx + 200_000, by, -3600);
     drain(&mut rx);
 
@@ -440,10 +439,7 @@ fn a_ferry_is_shown_to_a_player_who_comes_into_range() {
     set_position(&mut world, 100, (bx + 200_000, by, -3600));
     visibility::update_region(&mut world, 100);
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::DELETE_OBJECT
-                && i32::from_le_bytes([p[1], p[2], p[3], p[4]]) == boat),
+        ids_deleted(&drain(&mut rx)).contains(&boat),
         "DeleteObject on leaving"
     );
 }
@@ -470,10 +466,7 @@ fn a_ferry_sailing_out_of_view_is_removed() {
         }
     }
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::DELETE_OBJECT
-                && i32::from_le_bytes([p[1], p[2], p[3], p[4]]) == boat),
+        ids_deleted(&drain(&mut rx)).contains(&boat),
         "the departed ferry is deleted for the player left on the dock"
     );
 }

@@ -414,9 +414,9 @@ fn the_last_stand_of_the_dwarves() {
     assert!((1_620_068..=1_620_072).any(|l| says(&heard, l)), "they run");
 }
 
-#[test]
-fn trasken_and_the_dark_elves() {
-    let (mut world, mut rx, id) = memory();
+/// [`memory`] 34 seconds on, the player back from the scene it opens with.
+fn memory_past_the_scene() -> (World, Rx, i32) {
+    let (mut world, rx, id) = memory();
     // The scene's debuffs must land, which an invulnerable player blocks
     // (`isDebuffBlocked`): this one only cannot die.
     world.objects.add_components(
@@ -428,6 +428,12 @@ fn trasken_and_the_dark_elves() {
     );
     pass_with_sweeps(&mut world, 34);
     game_loop::death::handle_appearing(&mut world, 1);
+    (world, rx, id)
+}
+
+#[test]
+fn trasken_and_the_dark_elves() {
+    let (mut world, mut rx, id) = memory_past_the_scene();
     let golem = alive(&world, id, 19189)[0];
     stand(&mut world, PLAYER, (116_123, -181_103, -1500));
     let mut heard = Vec::new();
@@ -479,18 +485,7 @@ fn trasken_and_the_dark_elves() {
 
 #[test]
 fn whoever_lingers_is_pulled_on() {
-    let (mut world, _rx, _id) = memory();
-    // The scene's debuffs must land, which an invulnerable player blocks
-    // (`isDebuffBlocked`): this one only cannot die.
-    world.objects.add_components(
-        &PLAYER,
-        AdminFlags {
-            undying: true,
-            ..Default::default()
-        },
-    );
-    pass_with_sweeps(&mut world, 34);
-    game_loop::death::handle_appearing(&mut world, 1);
+    let (mut world, _rx, _id) = memory_past_the_scene();
     pass_with_sweeps(&mut world, 144);
     let at = |world: &World| pos_of(world, PLAYER).map(|p| (p.0, p.1));
     assert_eq!(at(&world), Some((116_063, -183_167)));

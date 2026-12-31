@@ -7,15 +7,9 @@ use super::*;
 /// exp down, and `restoreExp` brings it back.
 #[test]
 fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
+    let (mut world, _rx, pet_oid) = owner_with_pet();
     add_pet_exp(&mut world, OWNER, 5_000.0, 0.0);
-    assert_eq!(
-        world.comp::<PetOf>(pet_oid).level,
-        2,
-        "exactly at the threshold"
-    );
+    assert_eq!(pet_level(&world, pet_oid), 2, "exactly at the threshold");
 
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
     let pet = *world.comp::<PetOf>(pet_oid);
@@ -34,9 +28,7 @@ fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
 #[test]
 fn resurrection_restores_a_share_of_the_lost_experience_once() {
     for (power, share) in [(100.0, 1.0), (50.0, 0.5)] {
-        let (mut world, _db, _l) = servitor_world();
-        let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-        let pet_oid = summoned_pet(&mut world);
+        let (mut world, _rx, pet_oid) = owner_with_pet();
         add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
         let before_death = pet_exp(&world, pet_oid);
 

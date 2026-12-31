@@ -2,6 +2,9 @@
 //! queue, mid-swing and mid-cast interruptions, and line of sight.
 
 use super::*;
+use crate::game_loop::tests::cast_intention_tests::{
+    assert_the_walk_became_a_cast, nuke_out_of_range,
+};
 
 /// A monster at `x` with the HP to outlive the nukes thrown at it.
 fn tough_monster(world: &mut World, oid: i32, npc_id: i32, x: i32) {
@@ -46,11 +49,7 @@ fn shift_cast_out_of_range_cancelled_without_moving() {
 /// Java `stopCasting(false)`).
 #[test]
 fn effect_range_recheck_cancels_when_target_moves_away() {
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+    let (mut world, [mut a_rx, mut b_rx]) = casting_skill_at_another(1177, true);
     drain(&mut a_rx);
     drain(&mut b_rx);
 
@@ -79,9 +78,7 @@ fn effect_range_recheck_cancels_when_target_moves_away() {
 fn skill_queued_during_cast_replays_on_current_target() {
     use model::components::combat::QueuedAction;
 
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    let (mut world, [mut a_rx, _b_rx]) = with_two_casters(cast_test_world().0, 3001, 3002, 100);
     let _c_rx = ingame_caster(&mut world, 3, 3003, 150, 0);
     world.vitals_mut(3003).cur_hp = 50.0;
 
@@ -203,19 +200,11 @@ fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
 fn skill_mid_swing_is_queued_until_swing_end() {
     use model::components::combat::QueuedAction;
 
-    let (mut world, ..) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 20;
     tough_monster(&mut world, npc_oid, 40001, 30);
 
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    // Swing rolls: hit, no crit, ±0 random damage.
-    world.force_rolls([0, 99, 10]);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-    drain(&mut a_rx);
-    let swing_end = world
-        .comp::<model::components::combat::AttackState>(3001)
-        .attack_end_tick;
+    let swing_end = swing_under_way(&mut world, &mut a_rx, npc_oid);
     assert!(swing_end > world.tick, "swing in flight");
 
     // Mid-swing skill click: rejected, queued, intent intact.
@@ -261,19 +250,11 @@ fn cast_blocked_by_wall_sends_cannot_see_target() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 8, 8);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 328, 8); // across the wall
 
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    drain(&mut a_rx);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::CANNOT_SEE_TARGET
-    );
+    assert_a_nuke_cannot_see(&mut world, &mut a_rx, 3002);
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL
     );
-    assert!(!world.objects.has_component::<Casting>(&3001));
 
     // Same side of the wall: the cast starts.
     world.position_mut(3002).x = 72; // cell 4
@@ -286,13 +267,8 @@ fn cast_blocked_by_wall_sends_cannot_see_target() {
 /// cast at the snapshotted target.
 #[test]
 fn cast_out_of_range_walks_into_range_then_casts() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 9;
     // 700 away — castRange 600 + collision 9 + 10 leaves ~81 units to walk.
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+    let (mut world, mut a_rx, npc_oid) = nuke_out_of_range();
     let packets = drain(&mut a_rx);
     assert!(
         packets
@@ -311,24 +287,15 @@ fn cast_out_of_range_walks_into_range_then_casts() {
 
     // ~81 units at run speed 115 ⇒ in range in ~8 ticks.
     advance_world(&mut world, 15);
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "cast starts on arrival"
-    );
-    assert!(
-        !world.objects.has_component::<Intent>(&3001),
-        "the walk-to-cast intent is consumed"
-    );
+    assert_the_walk_became_a_cast(&world);
     assert!(
         !world.objects.has_component::<Movement>(&3001),
         "chase leg stopped before casting"
     );
-    let packets = drain(&mut a_rx);
-    assert!(
-        packets
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
-    );
+    assert!(has_opcode(
+        &drain(&mut a_rx),
+        server_packets::opcodes::MAGIC_SKILL_USE
+    ));
 
     // Launch (35 ticks) + finish (5): the nuke lands on the walked-to monster.
     advance_world(&mut world, 45);
@@ -336,6 +303,16 @@ fn cast_out_of_range_walks_into_range_then_casts() {
         nvit(&world, npc_oid).cur_hp < 5000.0,
         "nuke landed after the walk"
     );
+}
+
+/// 3001 has a monster 100 away targeted; another stands 900 away, outside Wind
+/// Strike's range of 600. The world, what the caster is sent, and the two.
+fn near_target_and_far_monster() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
+    let (near, far) = (NPC_OID + 70, NPC_OID + 71);
+    spawn_targeted_monster(&mut world, &mut a_rx, near, 100);
+    tough_monster(&mut world, far, 40001, 900);
+    (world, a_rx, near, far)
 }
 
 /// Repro for "cast on a monster, mid-cast select a far monster and click the
@@ -347,13 +324,7 @@ fn cast_out_of_range_walks_into_range_then_casts() {
 fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
     use model::components::combat::QueuedAction;
 
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let near = NPC_OID + 70;
-    let far = NPC_OID + 71;
-    spawn_targeted_monster(&mut world, &mut a_rx, near, 100);
-    // The far monster: outside castRange 600, spawned untargeted.
-    tough_monster(&mut world, far, 40001, 900);
+    let (mut world, mut a_rx, near, far) = near_target_and_far_monster();
     // The nuked monster hits back, and a swing already in the air when it is
     // called off below still lands: now and then hard enough to kill the
     // 100 HP caster on the walk. The retaliation is not what is measured.
@@ -439,12 +410,7 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
 /// immediately.
 #[test]
 fn far_retarget_after_target_cancel_walks_into_range() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let near = NPC_OID + 72;
-    let far = NPC_OID + 73;
-    spawn_targeted_monster(&mut world, &mut a_rx, near, 100);
-    tough_monster(&mut world, far, 40001, 900);
+    let (mut world, mut a_rx, _near, far) = near_target_and_far_monster();
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     assert!(
@@ -499,21 +465,7 @@ fn far_retarget_after_target_cancel_walks_into_range() {
 /// share of max HP on a friendly player.
 #[test]
 fn enemy_not_targets_a_friendly_player_but_refuses_a_hostile_one() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-
-    // Restore Life is `isMagic`, so its cast time scales by the caster's
-    // *magic* casting speed; a level-1 default (Human Fighter, class 0) has
-    // a near-zero one, stretching an 8 s cast into minutes. Use a Mystic.
-    let mut chr = dummy_char(5401, "Healer");
-    chr.class_id = 10;
-    chr.base_class_id = 10;
-    chr.skills = vec![(1258, 1, 0)];
-    let bundle = Player::from_char(&world.data, &chr);
-    let mut a_rx = ingame_bundle(&mut world, 1, vec![], bundle);
-    // `chr.cur_mp` gets clamped to the class's computed max MP at spawn (59
-    // for a level-1 Mystic), below level-1 Restore Life's 80 MP cost.
-    world.vitals_mut(5401).cur_mp = 200.0;
+    let (mut world, mut a_rx) = mystic_knowing(5401, 1258);
 
     // A real dist monster (20001 Gremlin) is auto-attackable.
     let gremlin = NPC_OID + 1;

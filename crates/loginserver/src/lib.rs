@@ -20,3 +20,13 @@ pub mod network;
 pub mod send;
 pub mod session;
 pub mod status_channel;
+
+/// Accepts players and game servers from here on, each on its own listener.
+pub fn serve(
+    ctx: std::sync::Arc<context::LoginContext>,
+    players: tokio::net::TcpListener,
+    game_servers: tokio::net::TcpListener,
+) {
+    tokio::spawn(gs_link::listener::accept_loop(ctx.clone(), game_servers));
+    tokio::spawn(network::client_connection::accept_loop(ctx, players));
+}

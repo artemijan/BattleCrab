@@ -1,12 +1,12 @@
 //! Small services: bot reports, petitions, punishments, the scheme buffer's
 //! table, the server restart, and the action id of a summon's cast.
 
+use super::bot_report_tests::report_world;
 use super::petition_tests::petition_body;
 use super::*;
 
 use crate::game_loop::moderation::{bot_report, petition, punishment};
 use crate::game_loop::upkeep::restart;
-use data::config::bot_report::BotReportConfig;
 use data::model::components::combat::TargetRef;
 use data::model::punishment::{Punishment, PunishmentAffect, PunishmentManager, PunishmentType};
 use network::server_packets::{SmParam, sm_ids};
@@ -50,24 +50,6 @@ fn action_data_maps_a_summon_skill_back_to_its_action() {
 }
 
 // --- BotReportTable ------------------------------------------------------------
-
-fn report_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    world.cfg.bot_report = BotReportConfig {
-        enabled: true,
-        reset_hour: (0, 0),
-        report_delay_millis: 30 * 60_000,
-        allow_reports_from_same_clan_members: false,
-        punishments: Vec::new(),
-    };
-    let rx = ingame_player(&mut world, 1, 6001, 0, 0, 0);
-    let _bot_rx = ingame_player(&mut world, 2, 6002, 50, 0, 0);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&6002) {
-        p.exp = 100_000;
-    }
-    world.objects.add_components(&6001, TargetRef(Some(6002)));
-    (world, rx)
-}
 
 /// J, fixed: Java never calls `setStartingExp`, so its "has not acquired any
 /// XP after connecting" test compared against 0. The exp at entering the
@@ -293,7 +275,7 @@ fn the_scheme_buffer_table_keeps_the_highest_priced_level() {
                 <buff id="264" level="1" price="0" desc="" />
             </category>
         </list>"#;
-    let data = with_datapack_files(
+    let data = data::dist::with_datapack_files(
         &[("data/SchemeBufferSkills.xml", xml)],
         data::scheme_buffer::SchemeBufferData::load_from,
     );

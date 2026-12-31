@@ -1,5 +1,7 @@
 //! Antharas — the escalating, capped minion waves.
 
+use std::ops::RangeInclusive;
+
 use super::*;
 use crate::game_loop::helpers::{in_zone, is_dead};
 
@@ -11,15 +13,12 @@ const BEHEMOTH: i32 = 29069;
 const TERASQUE: i32 = 29190;
 
 fn antharas_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    for (id, kind) in [
-        (ANTHARAS, "GrandBoss"),
-        (BEHEMOTH, "Monster"),
-        (TERASQUE, "Monster"),
-    ] {
-        register_npc_hp(&mut world, id, kind, 85, 10_000.0);
-    }
-    (world, db, l)
+    let npcs = [
+        (ANTHARAS, "GrandBoss", 85, 10_000.0),
+        (BEHEMOTH, "Monster", 85, 10_000.0),
+        (TERASQUE, "Monster", 85, 10_000.0),
+    ];
+    combat_world_of(0.0, npcs)
 }
 
 fn place_antharas(world: &mut World, (x, y, z): (i32, i32, i32)) {
@@ -131,18 +130,25 @@ fn the_cinematic_is_a_chain_not_a_batch() {
     );
 }
 
-/// Each beat sends its camera shot and arms the next.
-#[test]
-fn each_beat_sends_a_shot_and_arms_the_next() {
+/// Plays one beat of the entry cinematic beside a player. Returns what the
+/// player is sent, and how many timers the beat armed.
+fn cinematic_beat(beat: u8) -> (UnboundedReceiver<bytes::Bytes>, usize) {
     let (mut world, _db, _l) = antharas_world();
     let mut rx = ingame_caster(&mut world, 1, 9960, 0, 0);
     place_antharas(&mut world, (0, 0, 0));
     drain(&mut rx);
 
     let before = world.scheduler.len();
-    antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, 0);
+    antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, beat);
+    (rx, world.scheduler.len() - before)
+}
+
+/// Each beat sends its camera shot and arms the next.
+#[test]
+fn each_beat_sends_a_shot_and_arms_the_next() {
+    let (mut rx, armed) = cinematic_beat(0);
     assert_eq!(drain_count(&mut rx, 0xD6), 1, "one camera shot");
-    assert_eq!(world.scheduler.len(), before + 1, "and the next beat armed");
+    assert_eq!(armed, 1, "and the next beat armed");
 }
 
 /// **Beat 3 forks**: it roars *and* schedules a second social action 5.2 s
@@ -150,18 +156,8 @@ fn each_beat_sends_a_shot_and_arms_the_next() {
 /// timers, which a uniform "each beat arms one" port would lose.
 #[test]
 fn the_third_beat_forks_a_second_social() {
-    let (mut world, _db, _l) = antharas_world();
-    let mut rx = ingame_caster(&mut world, 1, 9960, 0, 0);
-    place_antharas(&mut world, (0, 0, 0));
-    drain(&mut rx);
-
-    let before = world.scheduler.len();
-    antharas::handle_cinematic_step(&mut world, ANTHARAS_OID, 2);
-    assert_eq!(
-        world.scheduler.len(),
-        before + 2,
-        "the next beat *and* the forked social"
-    );
+    let (mut rx, armed) = cinematic_beat(2);
+    assert_eq!(armed, 2, "the next beat *and* the forked social");
     // `SocialAction` is 0x27 — the roar goes out with the shot, not only the
     // deferred one 5.2 s later.
     assert_eq!(
@@ -560,6 +556,20 @@ fn the_area_skills_are_cast_on_antharas_himself() {
     assert!(c.on_self, "stomp");
 }
 
+/// Mid-fight, the attacker within reach of the tail, which is `tail`.
+fn fight_with_a_tail(tail: Skill) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _db, _l) = antharas_world();
+    insert_antharas(&mut world, 2); // the damage hook only runs mid-fight
+    let rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
+    place_antharas(&mut world, (0, 0, 0));
+    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
+    world.data.skill_data.insert_for_test(tail);
+    // In combat: the hit's own `addDamageHate` and stance already ran.
+    add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
+    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, ANTHARAS_OID);
+    (world, rx)
+}
+
 /// **The end of the chain: a hit actually makes him cast.**
 ///
 /// `manage_skills` and its Baium twin choose a skill; nothing called either
@@ -568,15 +578,11 @@ fn the_area_skills_are_cast_on_antharas_himself() {
 /// leaves the server — it fails against the previous commit.
 #[test]
 fn a_hit_makes_antharas_cast() {
-    let (mut world, _db, _l) = antharas_world();
-    insert_antharas(&mut world, 2); // the damage hook only runs mid-fight
-    let mut rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
-    place_antharas(&mut world, (0, 0, 0));
-    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
-    stub_skill(&mut world, ANTH_TAIL, 1);
-    // In combat: the hit's own `addDamageHate` and stance already ran.
-    add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
-    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, ANTHARAS_OID);
+    let (mut world, mut rx) = fight_with_a_tail(Skill {
+        id: ANTH_TAIL,
+        level: 1,
+        ..Default::default()
+    });
     drain(&mut rx);
 
     // No jitter, then the tail's opening roll.
@@ -594,19 +600,12 @@ fn a_hit_makes_antharas_cast() {
 /// on *every* hit safe.
 #[test]
 fn a_second_hit_mid_cast_starts_nothing() {
-    let (mut world, _db, _l) = antharas_world();
-    insert_antharas(&mut world, 2); // the damage hook only runs mid-fight
-    let mut rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
-    place_antharas(&mut world, (0, 0, 0));
-    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
-    world.data.skill_data.insert_for_test(Skill {
+    let (mut world, mut rx) = fight_with_a_tail(Skill {
         id: ANTH_TAIL,
         level: 1,
         hit_time: 5_000,
         ..Default::default()
     });
-    add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
-    crate::game_loop::combat::npc_client_start_auto_attack(&mut world, ANTHARAS_OID);
     // No jitter, the threat decay, the tail's opening roll.
     world.force_rolls([0, 0, 0]);
     antharas::on_antharas_damage(&mut world, ANTHARAS_OID, ATTACKER, 500, true);
@@ -631,6 +630,19 @@ fn a_second_hit_mid_cast_starts_nothing() {
 
 const DIST_GAME: &str = data::DIST_GAME;
 
+/// `player` stands in the box: its x and y, and about its height.
+#[track_caller]
+fn assert_teleported(
+    world: &World,
+    player: i32,
+    (x, y, z): (RangeInclusive<i32>, RangeInclusive<i32>, i32),
+    label: &str,
+) {
+    let pos = *world.position(player);
+    let there = x.contains(&pos.x) && y.contains(&pos.y) && (pos.z - z).abs() < 100;
+    assert!(there, "{label}: {pos:?}");
+}
+
 /// The full arc: an admitted player is teleported in, WAITING is set, and the
 /// clock is NOT restarted by a second entrant — the boss takes the platform
 /// exactly one window after the FIRST entry, crossing regions, flipping
@@ -652,13 +664,8 @@ fn the_heart_admits_waits_and_spawns_antharas() {
         None,
         "admitted"
     );
-    let pos = *world.position(LEADER);
-    assert!(
-        (179700..=180400).contains(&pos.x)
-            && (113800..=115900).contains(&pos.y)
-            && (pos.z - -7709).abs() < 100,
-        "teleported into the nest: {pos:?}"
-    );
+    let nest = (179700..=180400, 113800..=115900, -7709);
+    assert_teleported(&world, LEADER, nest, "teleported into the nest");
     assert_eq!(boss_status(&world), Some(1), "WAITING");
 
     // Half the 20-minute window passes; a second player enters. The clock
@@ -759,6 +766,21 @@ fn a_dead_antharas_stores_three_and_still_respawns() {
     );
 }
 
+/// Puts a folk NPC at `(x, y, z)`, and the leader, who spoke to it last, sends
+/// `command`.
+fn leader_bypasses_folk(
+    world: &mut World,
+    oid: i32,
+    npc_id: i32,
+    (x, y, z): (i32, i32, i32),
+    command: &str,
+) {
+    register_npc_kind(world, npc_id, "Folk");
+    add_test_npc(world, oid, npc_id, "Folk", 80, x, y, z);
+    world.objects.add_components(&LEADER, LastFolkNpc(oid));
+    bypass(world, 1, command);
+}
+
 /// The wiring itself — the whole point of this slice: the dist html's
 /// `Quest Antharas enter` bypass reaches `heart_enter` through the real
 /// bypass router and registered script, not through a direct call. (Slices
@@ -770,13 +792,8 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
     let _rx = ingame_caster(&mut world, 1, LEADER, 0, 0);
     give_stone(&mut world, LEADER);
     let heart_oid = NPC_OID + 130;
-    register_npc_kind(&mut world, 13001, "Folk");
-    add_test_npc(&mut world, heart_oid, 13001, "Folk", 80, 20, 0, 0);
-    world
-        .objects
-        .add_components(&LEADER, LastFolkNpc(heart_oid));
-
-    bypass(&mut world, 1, "Script Antharas ENTER");
+    let press = "Script Antharas ENTER";
+    leader_bypasses_folk(&mut world, heart_oid, 13001, (20, 0, 0), press);
 
     let pos = *world.position(LEADER);
     assert!(
@@ -789,19 +806,9 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
     // the nest beside the teleported player (the Heart is 180k units away
     // now, and the bypass distance guard would rightly refuse it).
     let cube_oid = NPC_OID + 131;
-    register_npc_kind(&mut world, 31859, "Folk");
-    add_test_npc(
-        &mut world,
-        cube_oid,
-        31859,
-        "Folk",
-        80,
-        pos.x + 20,
-        pos.y,
-        pos.z,
-    );
-    world.objects.add_components(&LEADER, LastFolkNpc(cube_oid));
-    bypass(&mut world, 1, "Script Antharas EXIT");
+    let beside = (pos.x + 20, pos.y, pos.z);
+    let press = "Script Antharas EXIT";
+    leader_bypasses_folk(&mut world, cube_oid, 31859, beside, press);
     let pos = *world.position(LEADER);
     assert!(
         (79800..=80400).contains(&pos.x),
@@ -879,44 +886,39 @@ fn killing_antharas_spawns_the_exit_cube_and_clears_minions() {
     );
 }
 
+/// Antharas has just died in his lair; the killer stands on the spot.
+fn killed_in_his_lair() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _db, _l) = gate_world();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
+    register_cube(&mut world, CUBE);
+    let rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
+    world.position_mut(KILLER).z = LAIR_POINT.2; // the lair sits deep underground
+    place_antharas(&mut world, LAIR_POINT);
+    crate::game_loop::npc::death::npc_do_die(&mut world, ANTHARAS_OID, KILLER);
+    (world, rx)
+}
+
 /// The auto-spawned death cube is talkable: `Quest Antharas teleportOut`
 /// through the real bypass router sends the player to the Giran-side exit.
 #[test]
 fn the_death_cube_teleports_out_through_the_router() {
-    let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
-    register_cube(&mut world, CUBE);
-    let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
-    world.position_mut(KILLER).z = LAIR_POINT.2; // beside the cube, deep underground
-    place_antharas(&mut world, LAIR_POINT);
-
-    crate::game_loop::npc::death::npc_do_die(&mut world, ANTHARAS_OID, KILLER);
+    let (mut world, _rx) = killed_in_his_lair();
     let cube_oid = cube_in_lair(&world).expect("cube spawned on death");
 
     // The killer stands beside the cube; the named bypass reaches teleportOut.
     world.objects.add_components(&KILLER, LastFolkNpc(cube_oid));
     bypass(&mut world, 1, "Script Antharas EXIT");
 
-    let pos = *world.position(KILLER);
-    assert!(
-        (79800..=80400).contains(&pos.x)
-            && (151200..=152300).contains(&pos.y)
-            && (pos.z - -3534).abs() < 100,
-        "the death cube teleported the player out: {pos:?}"
-    );
+    let giran_side = (79800..=80400, 151200..=152300, -3534);
+    let label = "the death cube teleported the player out";
+    assert_teleported(&world, KILLER, giran_side, label);
 }
 
 /// The scheduled `CLEAR_ZONE` task, fired through the loop dispatch, ousts a
 /// lingering player to the exit and despawns the cube (and any straggler).
 #[test]
 fn clear_zone_ousts_players_and_despawns_the_cube_through_the_loop() {
-    let (mut world, _db, _l) = gate_world();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
-    register_cube(&mut world, CUBE);
-    let _rx = ingame_caster(&mut world, 1, KILLER, LAIR_POINT.0, LAIR_POINT.1);
-    world.position_mut(KILLER).z = LAIR_POINT.2; // the lair sits deep underground
-    place_antharas(&mut world, LAIR_POINT);
-    crate::game_loop::npc::death::npc_do_die(&mut world, ANTHARAS_OID, KILLER);
+    let (mut world, _rx) = killed_in_his_lair();
     assert!(
         cube_in_lair(&world).is_some(),
         "cube present before the clear"
@@ -1106,15 +1108,25 @@ fn walking_to(world: &World, oid: i32) -> Option<(i32, i32)> {
     Some((m.dest_x, m.dest_y))
 }
 
+/// Antharas and a player in the nest, on the shipped zones.
+fn nest_world(
+    boss_at: (i32, i32, i32),
+    player_at: (i32, i32, i32),
+) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _db, _l) = antharas_world();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST_GAME).into();
+    place_antharas(&mut world, boss_at);
+    let (x, y, z) = player_at;
+    let rx = ingame_caster(&mut world, 1, AP_PLAYER, x, y);
+    world.position_mut(AP_PLAYER).z = z;
+    (world, rx)
+}
+
 /// `START_MOVE` walks Antharas to his fighting point rather than placing him
 /// there, and names a hero within 4000 to the nest.
 #[test]
 fn start_move_walks_and_names_a_hero() {
-    let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
-    place_antharas(&mut world, (181_323, 114_850, -7_623));
-    let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 180_000, 114_850);
-    world.position_mut(AP_PLAYER).z = -7_700;
+    let (mut world, mut rx) = nest_world((181_323, 114_850, -7_623), (180_000, 114_850, -7_700));
     world.player_mut(AP_PLAYER).is_hero = true;
     drain(&mut rx);
 
@@ -1136,11 +1148,7 @@ fn start_move_walks_and_names_a_hero() {
 /// The death camera is centred on Antharas, not on object 0.
 #[test]
 fn the_death_camera_follows_antharas() {
-    let (mut world, _db, _l) = antharas_world();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
-    place_antharas(&mut world, (179_011, 114_871, -7_704));
-    let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, 179_100, 114_871);
-    world.position_mut(AP_PLAYER).z = -7_704;
+    let (mut world, mut rx) = nest_world((179_011, 114_871, -7_704), (179_100, 114_871, -7_704));
     drain(&mut rx);
 
     antharas::on_antharas_killed(&mut world, ANTHARAS_OID);

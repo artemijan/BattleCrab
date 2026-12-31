@@ -30,27 +30,25 @@ fn window_commands_answer_with_their_page_alone() {
     }
 }
 
+/// An instance template called `name`. Its default group is empty, so it needs
+/// no NPC data.
+fn add_instance_template(world: &mut World, id: i32, name: &str) {
+    let template = data::instance_data::InstanceTemplate {
+        name: Some(name.into()),
+        ..test_instance(id)
+    };
+    world.data.instance_templates.insert_for_test(template);
+}
+
 /// `//instancelist id=<t>` (G27) serves the real detail html with the live
 /// instances of that template, each carrying teleport/destroy bypasses.
 #[test]
 fn admin_instance_detail_lists_live_instances() {
-    use data::instance_data::InstanceTemplate;
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-
-    // A template with an empty default group (no NPC data needed) + a live copy.
-    world
-        .data
-        .instance_templates
-        .insert_for_test(InstanceTemplate {
-            name: Some("Test Arena".into()),
-            ..test_instance(900)
-        });
+    let (mut world, mut rx) = gm_with_pages(6440);
+    // A template and a live copy.
+    add_instance_template(&mut world, 900, "Test Arena");
     let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900)
         .expect("template");
-
-    let mut rx = ingame_player_access(&mut world, 1, 6440, 100);
-    drain(&mut rx);
     gm(&mut world, 1, "instancelist id=900");
 
     let content = served_html(&mut rx).expect("NpcHtmlMessage");
@@ -75,18 +73,8 @@ fn admin_instance_detail_lists_live_instances() {
 /// `//instancecreate <t>` builds the instance and moves the GM into it (Alone).
 #[test]
 fn admin_instancecreate_enters_the_gm() {
-    use data::instance_data::InstanceTemplate;
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    world
-        .data
-        .instance_templates
-        .insert_for_test(InstanceTemplate {
-            name: Some("Solo".into()),
-            ..test_instance(901)
-        });
-    let mut rx = ingame_player_access(&mut world, 1, 6441, 100);
-    drain(&mut rx);
+    let (mut world, _rx) = gm_with_pages(6441);
+    add_instance_template(&mut world, 901, "Solo");
 
     gm(&mut world, 1, "instancecreate 901");
 
@@ -103,13 +91,8 @@ fn admin_instancecreate_enters_the_gm() {
 /// player.
 #[test]
 fn admin_gmchat_broadcasts_to_gms_only() {
-    let (mut world, ..) = admin_world();
-    let mut gm1 = ingame_player_access(&mut world, 1, 7302, 100);
-    let mut gm2 = ingame_player_access(&mut world, 2, 7303, 100);
-    let mut user = ingame_player_access(&mut world, 3, 7304, 0);
-    drain(&mut gm1);
-    drain(&mut gm2);
-    drain(&mut user);
+    let (mut world, [mut gm1, mut gm2, mut user]) =
+        admin_world_with([(7302, 100), (7303, 100), (7304, 0)]);
 
     gm(&mut world, 1, "gmchat hello gms");
     let say = server_packets::opcodes::SAY2;
@@ -130,13 +113,8 @@ fn admin_gmchat_broadcasts_to_gms_only() {
 /// `//announce` reaches every online player.
 #[test]
 fn admin_announce_reaches_all_players() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7501, 100);
-    let mut u1 = ingame_player_access(&mut world, 2, 7502, 0);
-    let mut u2 = ingame_player_access(&mut world, 3, 7503, 0);
-    drain(&mut gm_rx);
-    drain(&mut u1);
-    drain(&mut u2);
+    let (mut world, [_gm_rx, mut u1, mut u2]) =
+        admin_world_with([(7501, 100), (7502, 0), (7503, 0)]);
 
     gm(&mut world, 1, "announce server restart soon");
     for rx in [&mut u1, &mut u2] {
@@ -173,11 +151,7 @@ fn chat_lines(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
 /// its delay, as many times as asked. Edit, restart and remove work on them.
 #[test]
 fn stored_announcements_greet_and_repeat() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7701, 100);
-    let mut user = ingame_player_access(&mut world, 2, 7702, 0);
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx, mut user) = gm_and_other_with_pages(7701, 7702);
     gm(&mut world, 1, "announces add NORMAL 0 0 0 Welcome home");
     gm(
         &mut world,
@@ -244,10 +218,7 @@ fn admin_geo_pos_no_geodata() {
 /// sends the cinematic starter to the GM.
 #[test]
 fn admin_event_trigger_and_playmovie_send_their_packets() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 6495, 100);
-    drain(&mut rx);
+    let (mut world, mut rx) = gm_with_pages(6495);
 
     gm(&mut world, 1, "event_trigger 21170110 true");
     let got = drain(&mut rx);
@@ -275,11 +246,7 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
 /// plain system-message line, not a banner.
 #[test]
 fn admin_announce_screen_broadcasts_a_banner() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
-    let mut user = ingame_player_access(&mut world, 2, 7602, 0);
-    drain(&mut gm_rx);
-    drain(&mut user);
+    let (mut world, _gm_rx, mut user) = with_gm_and_other(7601, 7602);
 
     /// Decode `ExShowScreenMessage`: the 11-int field block, then the text.
     fn decode_screen(pkt: &[u8]) -> Option<(i32, i32, i32, String)> {
@@ -351,10 +318,7 @@ fn oversized_html_is_clipped_to_java_limit() {
 /// and re-renders the panel with the flipped label.
 #[test]
 fn debug_menu_renders_and_packet_toggle_works() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7141, 100);
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx) = gm_with_pages(7141);
 
     gm(&mut world, 1, "debug");
     let html = served_html(&mut gm_rx).expect("the Debug panel is served");
@@ -460,12 +424,8 @@ fn server_gm_only_sends_server_status() {
 #[test]
 fn tradeoff_refuses_trade_requests() {
     use model::components::combat::TargetRef;
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7901, 100);
-    let mut other_rx = ingame_player_access(&mut world, 2, 7902, 0);
+    let (mut world, _gm_rx, mut other_rx) = with_gm_and_other(7901, 7902);
     world.objects.add_components(&7902, TargetRef(Some(7901)));
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
 
     gm(&mut world, 1, "tradeoff on");
     assert!(world.player(7901).trade_refusal);
@@ -514,10 +474,7 @@ fn reload_config_rereads_ini() {
 /// the GM moves; toggling off erases; the panel reflects each state.
 #[test]
 fn debug_panel_geodata_toggle_draws_grid() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7951, 100);
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx) = gm_with_pages(7951);
 
     gm(&mut world, 1, "debug geodata on menu");
     let pkts = drain(&mut gm_rx);
@@ -718,8 +675,7 @@ fn geomap_missing_htmls_is_scoped_to_the_tile() {
 #[test]
 fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    drain(&mut gm_rx);
+    let mut gm_rx = gm_enters(&mut world, 5001);
 
     // opcode 0x2F, one dword operand: the GM's own object id.
     gm(&mut world, 1, "forge_send sc 0x2F d $oid");
@@ -742,8 +698,7 @@ fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
 #[test]
 fn forge_send_cs_refuses_like_java() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    drain(&mut gm_rx);
+    let mut gm_rx = gm_enters(&mut world, 5001);
 
     gm(&mut world, 1, "forge_send cs 0x2F");
 
@@ -833,20 +788,10 @@ fn playmovie_movie_holder_bookkeeping() {
 /// Master" screen banner before the teleport-out, like Java's AdminInstance.
 #[test]
 fn admin_instancedestroy_warns_the_players_inside() {
-    use data::instance_data::InstanceTemplate;
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    world
-        .data
-        .instance_templates
-        .insert_for_test(InstanceTemplate {
-            name: Some("Doomed Arena".into()),
-            ..test_instance(902)
-        });
+    let (mut world, _gm_rx, mut inhabitant) = gm_and_other_with_pages(6441, 6442);
+    add_instance_template(&mut world, 902, "Doomed Arena");
     let iid = crate::game_loop::space::instances::create_from_template(&mut world, 902)
         .expect("template");
-    let _gm_rx = ingame_player_access(&mut world, 1, 6441, 100);
-    let mut inhabitant = ingame_player_access(&mut world, 2, 6442, 0);
     crate::game_loop::space::instances::enter(&mut world, 6442, iid);
     drain(&mut inhabitant);
 
@@ -953,14 +898,12 @@ fn zone_visual_takes_a_zone_id() {
 #[test]
 fn admin_setconfig_edits_the_three_live_rates() {
     let (mut world, ..) = admin_world();
-    let mut rx = ingame_player_access(&mut world, 1, 7401, 100);
+    let mut rx = gm_enters(&mut world, 7401);
     world.cfg.rates.rate_xp = 1.0;
     world.cfg.rates.rate_sp = 1.0;
     world.cfg.rates.spoil_drop_chance_multiplier = 1.0;
-    drain(&mut rx);
 
-    gm(&mut world, 1, "config_server");
-    let page = last_admin_html(&drain(&mut rx)).expect("config page");
+    let page = window_of(&mut world, &mut rx, "config_server");
     assert!(page.contains("Config Server Panel"));
     assert!(page.contains("Rate EXP</font> = 1"), "the value in force");
     assert!(
@@ -996,18 +939,12 @@ fn admin_setconfig_edits_the_three_live_rates() {
 /// `//server_*` command is a button on, and which nothing served before.
 #[test]
 fn admin_server_login_draws_the_management_page() {
-    let (mut world, ..) = admin_world();
-    // The page is a datapack file (`data/html/admin/login.htm`), so the world
-    // needs the real root to read it.
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 7406, 100);
+    let (mut world, mut rx) = gm_with_pages(7406);
     world.login.server_name = Some("Bartz".into());
     world.login.max_players = 100;
     world.cfg.server.server_list_type = 0x01 | 0x40; // Normal+Free
-    drain(&mut rx);
 
-    gm(&mut world, 1, "server_login");
-    let page = last_admin_html(&drain(&mut rx)).expect("login page");
+    let page = window_of(&mut world, &mut rx, "server_login");
     assert!(page.contains("Server Management Menu"));
     assert!(page.contains("Bartz"), "registered-as name");
     assert!(page.contains("Auto"), "the status it starts on");
@@ -1016,8 +953,7 @@ fn admin_server_login_draws_the_management_page() {
 
     // The status commands remember what they pushed and redraw the page with
     // it — Java's `showMainPage` at the end of every branch.
-    gm(&mut world, 1, "server_gm_only");
-    let page = last_admin_html(&drain(&mut rx)).expect("page redrawn");
+    let page = window_of(&mut world, &mut rx, "server_gm_only");
     assert!(page.contains("Gm Only"), "the pushed status is shown back");
 
     gm(&mut world, 1, "server_max_player 42");
@@ -1035,12 +971,8 @@ fn admin_server_login_draws_the_management_page() {
 /// re-run buttons.
 #[test]
 fn find_dualbox_sends_the_panel_not_chat_lines() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7702, 100);
     // Every test client connects from 127.0.0.1.
-    let _second = ingame_player_access(&mut world, 2, 7703, 0);
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx, _second) = gm_and_other_with_pages(7702, 7703);
 
     gm(&mut world, 1, "find_dualbox");
 

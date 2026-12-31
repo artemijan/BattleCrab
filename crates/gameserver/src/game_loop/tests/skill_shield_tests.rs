@@ -83,13 +83,19 @@ fn equip_shield(world: &mut World, oid: i32) {
     assert_eq!(held.map(|i| i.item_id), Some(SHIELD_ID), "it equipped");
 }
 
-fn physical_skill(world: &World, id: i32, power: f64, ignore_shield: bool) -> Skill {
+/// A physical skill whose one effect lands whatever the odds.
+fn always_landing(world: &World, id: i32, effect: SkillEffect) -> Skill {
     let mut s = world.data.skill_data.get(1160, 1).expect("fixture").clone();
     s.id = id;
     s.name = format!("PhysSkill{id}");
     s.magic_type = 0;
     s.activate_rate = -1;
-    s.effects = vec![SkillEffect::PhysicalDamage {
+    s.effects = vec![effect];
+    s
+}
+
+fn physical_skill(world: &World, id: i32, power: f64, ignore_shield: bool) -> Skill {
+    let effect = SkillEffect::PhysicalDamage {
         power,
         p_atk_mod: 1.0,
         // A heavy `pDefMod` keeps every hit well inside the victim's pool, so
@@ -104,8 +110,8 @@ fn physical_skill(world: &World, id: i32, power: f64, ignore_shield: bool) -> Sk
         abnormal_power_mod: 1.0,
         races: Vec::new(),
         race_modifier: 1.0,
-    }];
-    s
+    };
+    always_landing(world, id, effect)
 }
 
 // ---------------------------------------------------------------------------
@@ -166,24 +172,12 @@ fn spawn_mob(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i
         .data
         .item_data
         .insert_for_test(gear(SHIELD_ID, ItemKind::Armor, SLOT_L_HAND));
-    let mut t = world.data.npc_data.get(40001).unwrap().clone();
-    t.lhand = SHIELD_ID;
-    world.data.npc_data.insert_for_test(t);
+    edit_npc(world, 40001, |t| t.lhand = SHIELD_ID);
     let npc_oid = 0x4000_0111;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
     // 50 units out, facing the caster: a shared spot is a back attack, which
     // the shield's front arc leaves out.
-    if let Some(p) = world.objects.get_component_mut::<Position>(&npc_oid) {
-        p.x = 50;
-        p.heading = 32768;
-    }
+    spawn_monster(world, npc_oid, 50, 0, 1_000_000);
+    world.position_mut(npc_oid).heading = 32768;
     drain(a_rx);
     npc_oid
 }
@@ -321,6 +315,23 @@ fn ignore_shield_defence_skips_the_block_and_its_rolls() {
     );
 }
 
+/// `skill` consults the shield before its crit and `ignoring`, the same skill
+/// with `ignoreShieldDefence`, does not: the crit reads another roll.
+#[track_caller]
+fn assert_skips_the_shield_rolls(world: &mut World, victim: i32, skill: &Skill, ignoring: &Skill) {
+    // [shield rate, crit, …]: the mob's rate is 0, so the block roll loses
+    // and no perfect roll follows; the crit roll is the 99, which loses
+    // against the clamped-90 chance → no crit.
+    let consulted = hit_for(world, victim, skill, &[0, 99, 99]);
+    // Same queue, but the shield rolls are never taken — so the crit roll is
+    // the *first* 0, which wins → the hit doubles.
+    let ignored = hit_for(world, victim, ignoring, &[0, 99, 99]);
+    assert!(
+        (ignored - consulted * 2.0).abs() < 1e-6,
+        "the ignoring cast crit because it skipped the shield rolls: {ignored} vs {consulted}"
+    );
+}
+
 /// **The damage paths are wired to the switch.** A player-vs-player skill hit
 /// is gated by the PvP rules, and a mob can't hold a shield, so the block's
 /// *effect* isn't observable end to end here — but its **roll consumption** is,
@@ -356,19 +367,7 @@ fn the_physical_attack_path_consults_the_shield_switch() {
         s
     };
 
-    // [shield rate, crit, …]: the mob's rate is 0, so the block roll loses
-    // and no perfect roll follows; the crit roll is the 99, which loses
-    // against the clamped-90 chance → no crit.
-    let consulted = hit_for(&mut world, victim, &skill, &[0, 99, 99]);
-    // Same queue, but the shield rolls are never taken — so the crit roll is
-    // the *first* 0, which wins → the hit doubles.
-    let ignored = hit_for(&mut world, victim, &ignoring, &[0, 99, 99]);
-
-    assert!(
-        (ignored - consulted * 2.0).abs() < 1e-6,
-        "the ignoring cast crit because it skipped the two shield rolls: \
-         {ignored} vs {consulted}"
-    );
+    assert_skips_the_shield_rolls(&mut world, victim, &skill, &ignoring);
 }
 
 /// The same wiring check for the other two damage paths that open on the
@@ -409,19 +408,9 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
         "the third roll is the crit: {crit} vs {plain}"
     );
 
-    let fixture = world.data.skill_data.get(1160, 1).expect("fixture").clone();
-    let base = |id: i32, effect: SkillEffect| {
-        let mut s = fixture.clone();
-        s.id = id;
-        s.name = format!("Wired{id}");
-        s.magic_type = 0;
-        s.activate_rate = -1;
-        s.effects = vec![effect];
-        s
-    };
-
     // --- EnergyAttack: [shield rate, crit] ---
-    let energy = base(
+    let energy = always_landing(
+        &world,
         9708,
         SkillEffect::EnergyDamage {
             power: 50.0,
@@ -443,13 +432,7 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
         }
         s
     };
-    let consulted = hit_for(&mut world, victim, &energy, &[0, 99, 99]);
-    let ignored = hit_for(&mut world, victim, &energy_ignoring, &[0, 99, 99]);
-    assert!(
-        (ignored - consulted * 2.0).abs() < 1e-6,
-        "EnergyAttack's ignoring cast crit because it skipped the shield roll: \
-         {ignored} vs {consulted}"
-    );
+    assert_skips_the_shield_rolls(&mut world, victim, &energy, &energy_ignoring);
 }
 
 /// `MagicalAttackRange`'s shield term (Prominence-family nukes): a successful
@@ -644,20 +627,15 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
 
 /// A blow skill on the 1160 fixture.
 fn blow_skill(world: &World, id: i32, critical_chance: Option<f64>, backstab: bool) -> Skill {
-    let mut s = world.data.skill_data.get(1160, 1).expect("fixture").clone();
-    s.id = id;
-    s.name = format!("Blow{id}");
-    s.magic_type = 0;
-    s.activate_rate = -1;
-    s.effects = vec![SkillEffect::Blow {
+    let effect = SkillEffect::Blow {
         power: 10.0,
         chance_boost: 1000.0,
         critical_chance,
         backstab,
         abnormals: Vec::new(),
         abnormal_power: 0.0,
-    }];
-    s
+    };
+    always_landing(world, id, effect)
 }
 
 /// `FatalBlow` doubles whatever `calcBlowDamage` returned on its crit roll,

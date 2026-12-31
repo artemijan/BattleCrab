@@ -14,10 +14,9 @@ const Q: i32 = 7994;
 const CHECKED: i32 = 18103;
 
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
-    let (mut world, ..) = quest_test_world();
+    let (mut world, mut rx) = one_player(P);
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_1000;
-    let mut rx = ingame_player(&mut world, 1, P, 1000, 1000, -3000);
     let adena = inventory::add_inventory_item(&mut world, P, ADENA_ID, 2_000_000).unwrap()[0];
     drain(&mut rx);
     (world, rx, adena)

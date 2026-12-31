@@ -49,6 +49,24 @@ fn spawn_cluster(world: &mut World) -> (i32, i32, i32) {
     (a, b, far)
 }
 
+/// The caster at the origin, with [`spawn_cluster`] around them.
+fn caster_at_a_cluster() -> (World, UnboundedReceiver<bytes::Bytes>, (i32, i32, i32)) {
+    let (mut world, out) = with_caster(cast_test_world().0, CASTER);
+    let mobs = spawn_cluster(&mut world);
+    (world, out, mobs)
+}
+
+/// The caster and another player 100 apart, with [`spawn_cluster`] around the
+/// caster: what each is sent, the other one, and the nearest mob.
+fn two_players_at_a_cluster(
+    world: World,
+) -> (World, [UnboundedReceiver<bytes::Bytes>; 2], i32, i32) {
+    let other = 2002;
+    let (mut world, out) = with_two_casters(world, CASTER, other, 100);
+    let (mob, _b, _far) = spawn_cluster(&mut world);
+    (world, out, other, mob)
+}
+
 // ---------------------------------------------------------------------------
 // Scope sweeps
 // ---------------------------------------------------------------------------
@@ -60,9 +78,7 @@ fn spawn_cluster(world: &mut World) -> (i32, i32, i32) {
 /// own even when they stand inside its radius.
 #[test]
 fn range_scope_sweeps_the_living_enemies_around_the_target() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let (a, b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, (a, b, _far)) = caster_at_a_cluster();
     let corpse = NPC_OID + 3;
     add_test_npc(&mut world, corpse, 20001, "Monster", 5, 50, 0, 0);
     mark_dead(&mut world, corpse);
@@ -116,9 +132,7 @@ fn point_blank_rings_its_target_and_spares_it() {
 /// target counts toward the cap, so a limit of 1 means "the target only".
 #[test]
 fn affect_limit_caps_the_sweep() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let (a, b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, (a, b, _far)) = caster_at_a_cluster();
     add_test_npc(&mut world, NPC_OID + 3, 20001, "Monster", 5, 120, 0, 0);
 
     let mut skill = aoe_skill(9005, AffectScope::Range, AffectObject::NotFriend, 300);
@@ -148,11 +162,7 @@ fn affect_limit_caps_the_sweep() {
 /// shredding your own party.
 #[test]
 fn party_mates_are_friends() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mate = 2002;
-    let _out2 = ingame_caster(&mut world, 2, mate, 100, 0);
-    let (a, _b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, mate, a) = two_players_at_a_cluster(cast_test_world().0);
 
     put_in_party(&mut world, CASTER, mate);
 
@@ -206,11 +216,7 @@ fn a_summons_own_target_is_not_a_friend() {
 /// neither, whatever the general rule says of it.
 #[test]
 fn the_pc_affect_objects_take_players_only() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mate = 2002;
-    let _out2 = ingame_caster(&mut world, 2, mate, 100, 0);
-    let (mob, _b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, mate, mob) = two_players_at_a_cluster(combat_test_world().0);
     put_in_party(&mut world, CASTER, mate);
 
     let passes = |w: &World, who: i32, object| passes_affect_object(w, CASTER, who, object);
@@ -689,9 +695,7 @@ fn a_synergy_pulse_lands_on_the_holder() {
 /// the sweep comes back with the corpses and nothing else.
 #[test]
 fn dead_npc_body_point_blank_sweeps_only_corpses() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let (corpse, _alive, far) = spawn_cluster(&mut world);
+    let (mut world, _out, (corpse, _alive, far)) = caster_at_a_cluster();
     let dead_player = 2002;
     let _o2 = ingame_caster(&mut world, 2, dead_player, 50, 0);
     for oid in [corpse, far, dead_player] {
@@ -753,9 +757,7 @@ fn invisible_passes_only_the_hidden() {
 /// membership of the `WYVERN_GROUP` category by npc id.
 #[test]
 fn hidden_place_passes_nothing_and_wyvern_object_reads_the_category() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let (wyvern, mob, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, (wyvern, mob, _far)) = caster_at_a_cluster();
     add_test_npc(&mut world, wyvern + 10, 12621, "Monster", 5, 50, 0, 0);
     let wyvern = wyvern + 10;
     world
@@ -828,9 +830,7 @@ fn party_pledge_scopes_cover_the_party_and_the_clan() {
 /// sorted in with the rest rather than leading.
 #[test]
 fn range_sort_by_hp_orders_from_the_lowest_hp() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let (a, b, far) = spawn_cluster(&mut world);
+    let (mut world, _out, (a, b, far)) = caster_at_a_cluster();
     let c = NPC_OID + 3;
     add_test_npc(&mut world, c, 20001, "Monster", 5, 0, 100, 0);
     for (oid, percent) in [(a, 0.6), (b, 0.2), (c, 0.9)] {
@@ -856,9 +856,7 @@ fn range_sort_by_hp_orders_from_the_lowest_hp() {
 fn static_object_scope_sweeps_doors_only() {
     use data::door_data::DoorOpenMethod;
 
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let (_a, _b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, (_a, _b, _far)) = caster_at_a_cluster();
     let near = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(9001, DoorOpenMethod::None),
@@ -941,11 +939,7 @@ fn servitor_at(world: &mut World, oid: i32, owner: i32, x: i32) {
 /// lands, and a GROUND single skill lands on the caster once.
 #[test]
 fn single_scope_asks_the_affect_object() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let stranger = 2002;
-    let _out2 = ingame_caster(&mut world, 2, stranger, 100, 0);
-    let (mob, _b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, stranger, mob) = two_players_at_a_cluster(cast_test_world().0);
     let mut skill = aoe_skill(9101, AffectScope::Single, AffectObject::NotFriend, 0);
 
     assert!(targets_affected(&mut world, CASTER, stranger, &skill).is_empty());
@@ -1004,9 +998,7 @@ fn group_scopes_take_summons_and_need_a_radius() {
 /// the aimed target too, so `Maguen.java`'s plasma never lands).
 #[test]
 fn a_monsters_buff_never_lands_on_a_playable() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let (mob, _b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, (mob, _b, _far)) = caster_at_a_cluster();
     let mut buff = aoe_skill(9103, AffectScope::Single, AffectObject::All, 0);
     buff.effect_point = 100;
     assert_eq!(
@@ -1113,11 +1105,7 @@ fn target_handlers_follow_java() {
     use crate::game_loop::skills::cast::resolve_cast_target;
 
     use network::server_packets::sm_ids;
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let clean = 2002;
-    let _out2 = ingame_caster(&mut world, 2, clean, 100, 0);
-    let (mob, _b, _far) = spawn_cluster(&mut world);
+    let (mut world, _out, clean, mob) = two_players_at_a_cluster(cast_test_world().0);
     let resolve = |world: &World, target: i32, skill: &Skill, ctrl: bool| {
         let caster = world.player(CASTER);
         let pos = *world.position(CASTER);

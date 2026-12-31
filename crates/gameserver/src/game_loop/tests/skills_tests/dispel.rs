@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// 3001 at the origin with a monster 50 away targeted: the world, what the
+/// caster is sent, and the monster.
+fn caster_and_monster() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
+    let npc_oid = NPC_OID + 31;
+    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+    (world, a_rx, npc_oid)
+}
+
 /// Cure Poison (1012) cleanses a POISON debuff via `DispelBySlot`: it removes a
 /// landed Poison (129) DoT whose `abnormalLevel` is at or below the cure's
 /// dispel level, and leaves a higher-level poison alone. Before the fix
@@ -14,10 +23,7 @@ fn cure_poison_dispels_matching_poison_debuff() {
     use model::skill::effects::SkillEffect;
     use model::skill::target::TargetType;
 
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 31;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+    let (mut world, _a_rx, npc_oid) = caster_and_monster();
 
     // The test world builds skills by hand (no real XML) — mirror the dist
     // values: Poison 129 (abnormalType POISON, abnormalLevel 3 @ lvl 1 / 7 @
@@ -110,18 +116,35 @@ mod dispel_by_category {
         SkillEffect::StatModifier(stat_modifier(stat, StatModifierType::Diff, amount))
     }
 
+    /// `skill` granting 100 of `stat`.
+    fn with_stat(skill: Skill, stat: Stat) -> Skill {
+        Skill {
+            effects: vec![stat_buff(stat, 100.0)],
+            ..skill
+        }
+    }
+
+    /// Lands `buffs` on the monster and casts `dispel` at it: the buffs left.
+    #[track_caller]
+    fn left_by(world: &mut World, npc_oid: i32, buffs: &[&Skill], dispel: &Skill) -> Vec<i32> {
+        for &s in buffs {
+            world.data.skill_data.insert_for_test(s.clone());
+            effects::apply_continuous_effects(world, 3001, npc_oid, s, None);
+        }
+        let landed = all_buff_ids(world, npc_oid).len();
+        assert_eq!(landed, buffs.len(), "all of them landed");
+        effects::apply_skill_effects(world, 3001, npc_oid, dispel);
+        all_buff_ids(world, npc_oid)
+    }
+
     /// `BUFF` slot: dances are tried before ordinary buffs (Java's
     /// `getDances()` walked before `getBuffs()`, both in reverse cast order),
     /// and `can_be_dispelled=false` is respected.
     #[test]
     fn buff_slot_prefers_dances_and_respects_cant_dispel() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = NPC_OID + 40;
-        spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+        let (mut world, _a_rx, npc_oid) = caster_and_monster();
 
-        let mut buff = base_skill(9001, "Regular Buff");
-        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let buff = with_stat(base_skill(9001, "Regular Buff"), Stat::MaxHp);
 
         let mut undispellable = base_skill(9002, "Undispellable Buff");
         undispellable.can_be_dispelled = false;
@@ -139,17 +162,9 @@ mod dispel_by_category {
             max: 1,
         }];
 
-        for s in [&buff, &undispellable, &dance] {
-            world.data.skill_data.insert_for_test(s.clone());
-            effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None);
-        }
-        assert_eq!(world.comp::<Buffs>(npc_oid).0.len(), 3, "all three landed");
-
-        effects::apply_skill_effects(&mut world, 3001, npc_oid, &cancel);
-
-        let remaining = all_buff_ids(&world, npc_oid);
+        let landed = [&buff, &undispellable, &dance];
         assert_eq!(
-            remaining,
+            left_by(&mut world, npc_oid, &landed, &cancel),
             vec![9001, 9002],
             "the dance (9003) is stolen first, max=1 stops there"
         );
@@ -159,13 +174,9 @@ mod dispel_by_category {
     /// only, leaving positive buffs on the same target untouched.
     #[test]
     fn debuff_slot_strips_only_debuffs() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = NPC_OID + 41;
-        spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+        let (mut world, _a_rx, npc_oid) = caster_and_monster();
 
-        let mut buff = base_skill(9001, "Regular Buff");
-        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let buff = with_stat(base_skill(9001, "Regular Buff"), Stat::MaxHp);
 
         let mut debuff = base_skill(9010, "A Debuff");
         debuff.effect_point = -50;
@@ -179,17 +190,8 @@ mod dispel_by_category {
             max: 10,
         }];
 
-        world.data.skill_data.insert_for_test(buff.clone());
-        world.data.skill_data.insert_for_test(debuff.clone());
-        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &buff, None);
-        effects::apply_continuous_effects(&mut world, 3001, npc_oid, &debuff, None);
-        assert_eq!(world.comp::<Buffs>(npc_oid).0.len(), 2, "both landed");
-
-        effects::apply_skill_effects(&mut world, 3001, npc_oid, &cleanse);
-
-        let remaining = all_buff_ids(&world, npc_oid);
         assert_eq!(
-            remaining,
+            left_by(&mut world, npc_oid, &[&buff, &debuff], &cleanse),
             vec![9001],
             "the debuff is stripped, the buff stays"
         );
@@ -302,10 +304,7 @@ mod dispel_by_category {
     /// scroll buffs.
     #[test]
     fn cancellation_leaves_static_buffs_but_takes_caravans_medicine() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = NPC_OID + 43;
-        spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 50);
+        let (mut world, _a_rx, npc_oid) = caster_and_monster();
 
         let mut scroll = base_skill(9004, "Scroll Buff");
         scroll.magic_type = 2;
@@ -315,12 +314,6 @@ mod dispel_by_category {
         medicine.magic_type = 2;
         medicine.abnormal_type = "MEDICINE".into();
         medicine.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
-        for s in [&scroll, &medicine] {
-            world.data.skill_data.insert_for_test(s.clone());
-            effects::apply_continuous_effects(&mut world, 3001, npc_oid, s, None);
-        }
-        assert_eq!(all_buff_ids(&world, npc_oid).len(), 2, "both landed");
-
         let mut cancel = base_skill(1056, "Cancellation");
         cancel.magic_level = 40;
         cancel.effects = vec![SkillEffect::DispelByCategory {
@@ -328,8 +321,8 @@ mod dispel_by_category {
             rate: 100,
             max: 5,
         }];
-        effects::apply_skill_effects(&mut world, 3001, npc_oid, &cancel);
-        assert_eq!(all_buff_ids(&world, npc_oid), vec![9004]);
+        let left = left_by(&mut world, npc_oid, &[&scroll, &medicine], &cancel);
+        assert_eq!(left, vec![9004]);
     }
 }
 
@@ -384,11 +377,8 @@ fn alt_click_strips_only_ones_own_dispellable_buff() {
 #[test]
 fn dispel_dance_gated_by_config() {
     use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
     let dance = synthetic_buff(9203, 1, "MYDANCE", 1, 3);
-    world.data.skill_data.insert_for_test(dance.clone());
+    let (mut world, _rx) = lone_caster_and(&dance);
 
     // Config off: the dance is not removed.
     world.cfg.character.dance_cancel_buff = false;

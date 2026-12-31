@@ -2,6 +2,7 @@
 //! release path (`//unjail` + timed expiry), the login re-apply, and the
 //! JailZone keep-in.
 
+use super::lobby_tests::restarted;
 use super::*;
 
 use crate::game_loop::moderation::punishment;
@@ -309,17 +310,7 @@ fn ban_disconnects_the_online_player_and_flags_them() {
 
 #[test]
 fn character_select_refuses_a_banned_character() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-    handle_request_restart(&mut world, 1);
-    on_characters_loaded(
-        &mut world,
-        1,
-        "bob".into(),
-        vec![dummy_char(5001, "P5001")],
-        true,
-    );
-    while out_rx.try_recv().is_ok() {}
+    let (mut world, mut out_rx) = restarted(dummy_char(5001, "P5001"));
 
     ban(&mut world, "5001", Affect::Character, PunishmentType::Ban);
 
@@ -378,45 +369,29 @@ fn chat_ban_blocks_chat_but_a_dot_command_slips_through() {
 
 #[test]
 fn party_ban_blocks_a_banned_requestor_and_a_banned_target() {
-    // Banned requestor can't invite.
-    let (mut world, _tx, _rx, _link) = test_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    ban(
-        &mut world,
-        "3001",
-        Affect::Character,
-        PunishmentType::PartyBan,
-    );
-    assert!(punishment::is_party_banned(&world, 3001));
+    let cases = [
+        (3001, "a party-banned requestor cannot invite"),
+        (3002, "a party-banned target cannot be invited"),
+    ];
+    for (banned, label) in cases {
+        let (mut world, _tx, _rx, _link) = test_world();
+        let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+        let _b = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+        ban(
+            &mut world,
+            &banned.to_string(),
+            Affect::Character,
+            PunishmentType::PartyBan,
+        );
+        assert!(punishment::is_party_banned(&world, banned), "{label}");
 
-    let mut w = PacketWriter::new();
-    w.write_string("P3002");
-    w.write_i32(0);
-    crate::game_loop::party::handle_request_join_party(&mut world, 1, &w.into_bytes());
-    assert!(
-        !world.objects.has_component::<PendingRequest>(&3002),
-        "a party-banned requestor cannot invite"
-    );
-
-    // Banned target can't be invited.
-    let (mut world, _tx, _rx, _link) = test_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    ban(
-        &mut world,
-        "3002",
-        Affect::Character,
-        PunishmentType::PartyBan,
-    );
-    let mut w = PacketWriter::new();
-    w.write_string("P3002");
-    w.write_i32(0);
-    crate::game_loop::party::handle_request_join_party(&mut world, 1, &w.into_bytes());
-    assert!(
-        !world.objects.has_component::<PendingRequest>(&3002),
-        "a party-banned target cannot be invited"
-    );
+        let invite = join_party_body("P3002", 0);
+        crate::game_loop::party::handle_request_join_party(&mut world, 1, &invite);
+        assert!(
+            !world.objects.has_component::<PendingRequest>(&3002),
+            "{label}"
+        );
+    }
 }
 
 // --- Illegal player actions (Java `Util.handleIllegalPlayerAction` +

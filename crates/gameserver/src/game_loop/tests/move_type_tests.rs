@@ -11,7 +11,6 @@ use super::*;
 
 use data::model::components::space::Movement;
 use data::model::components::stats::{PlayerVitals, Speeds, StatModifiers};
-use data::model::movement::MoveData;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 use data::model::stats::{MoveType, Stat, StatModifierType};
 
@@ -45,29 +44,20 @@ fn wound(world: &mut World, oid: i32) {
 /// reads, mirroring Java's `getMoveType`).
 fn set_moving(world: &mut World, oid: i32, moving: bool, running: bool) {
     if moving {
-        world.objects.add_components(
-            &oid,
-            Movement(MoveData {
-                start_x: 0,
-                start_y: 0,
-                start_z: 0,
-                dest_x: 10_000,
-                dest_y: 0,
-                dest_z: 0,
-                start_tick: world.tick,
-                // Long enough that the mover never arrives mid-test and
-                // silently drops back to Standing.
-                total_ticks: 1_000_000,
-                speed: 0.0,
-                geo_path: None,
-                progress: None,
-                last_broadcast_tick: None,
-            }),
-        );
+        // Long enough that the mover never arrives mid-test and silently drops
+        // back to Standing.
+        set_walking(world, oid, 0, 10_000, 1_000_000);
     } else {
         world.objects.remove_component::<Movement>(&oid);
     }
     world.comp_mut::<Speeds>(oid).running = running;
+}
+
+/// [`PLAYER`] standing still in a [`regen_world`].
+fn standing_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = with_caster(regen_world().0, PLAYER);
+    set_moving(&mut world, PLAYER, false, false);
+    (world, rx)
 }
 
 /// What one regen tick adds to `pool`, from a fixed wounded start.
@@ -148,9 +138,7 @@ fn regen_stat_modifiers_reach_the_regen_tick() {
         (Stat::RegenerateCpRate, cp_of),
     ];
     for (stat, pool) in pools {
-        let (mut world, _db, _l) = regen_world();
-        let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-        set_moving(&mut world, PLAYER, false, false);
+        let (mut world, _rx) = standing_player();
 
         let bare = gain_per_tick(&mut world, pool);
         assert!(bare > 0.0, "{stat:?} regenerates");
@@ -288,9 +276,7 @@ fn a_learned_passive_folds_into_the_map_of_its_kind() {
 /// therefore retunes them, the way the only server that would ever notice does.
 #[test]
 fn the_config_regen_multipliers_scale_player_regen() {
-    let (mut world, _db, _l) = regen_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    set_moving(&mut world, PLAYER, false, false);
+    let (mut world, _rx) = standing_player();
 
     let base_hp = gain_per_tick(&mut world, hp);
     let base_mp = gain_per_tick(&mut world, mp_of);

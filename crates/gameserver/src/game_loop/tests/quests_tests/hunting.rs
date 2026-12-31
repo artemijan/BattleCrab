@@ -4,9 +4,10 @@ use super::*;
 
 #[test]
 fn quest_q00344_1000_years_the_end_of_lamentation() {
-    let (mut world, _db, _l) = quest_test_world();
-    add_quest_items(
-        &mut world,
+    let [gilmore, kaien] = npc_oids();
+    let (mut world, _rx) = quest_world(
+        50,
+        &[(gilmore, 30754), (kaien, 30623)],
         &[
             (4269, "Articles of Sacrifice", true),
             (4271, "Old Hilt", true),
@@ -14,16 +15,8 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
         ],
     );
     register_npc(&mut world, 20236, "Monster", 50);
-    let gilmore = NPC_OID;
-    let kaien = NPC_OID + 1;
-    add_test_npc(&mut world, gilmore, 30754, "Folk", 50, 100, 0, 0);
-    add_test_npc(&mut world, kaien, 30623, "Folk", 50, 100, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_level(&mut world, 3001, 50);
     let q = "Q00344_1000YearsTheEndOfLamentation";
-    talk(&mut world, gilmore, q);
-    event(&mut world, gilmore, q, "30754-04.htm");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    accept_quest(&mut world, gilmore, q, "30754-04.htm");
     // Kill a Cave Servant → an Article.
     kill_mob(&mut world, NPC_OID + 10, 20236, 50, 0); // give_item_randomly roll_f64 (0.0 < 0.58)
     assert_eq!(

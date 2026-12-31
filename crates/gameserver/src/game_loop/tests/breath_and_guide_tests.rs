@@ -34,6 +34,20 @@ fn breathe(world: &mut World, levels: usize) {
     beats(world, levels, |w| shilens_breath::increase(w, PLAYER));
 }
 
+/// "Weaken the breath" at `npc` (object id, script) shows `shown` and leaves
+/// level 2.
+#[track_caller]
+fn assert_weakens_to_two(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    (npc, script): (i32, &str),
+    shown: String,
+) {
+    event(world, npc, script, "weakenBreath");
+    assert_eq!(served_html(rx), Some(shown));
+    assert_eq!(shilens_breath::level(world, PLAYER), 2);
+}
+
 /// F96: the judge's "weaken" really leaves level 2. Java applies level 2 on
 /// top, and the irreplaceable breath kept the higher level in force.
 #[test]
@@ -44,15 +58,12 @@ fn the_black_judge_weakens_a_breath_of_three_or_more_to_two() {
     assert_eq!(served_html(&mut rx), Some(page("30981.html")));
 
     breathe(&mut world, 2);
-    event(&mut world, judge, "BlackJudge", "weakenBreath");
-    assert_eq!(served_html(&mut rx), Some(page("30981-02.html")));
-    assert_eq!(shilens_breath::level(&world, PLAYER), 2);
+    let npc = (judge, "BlackJudge");
+    assert_weakens_to_two(&mut world, &mut rx, npc, page("30981-02.html"));
 
     breathe(&mut world, 2);
     assert_eq!(shilens_breath::level(&world, PLAYER), 4);
-    event(&mut world, judge, "BlackJudge", "weakenBreath");
-    assert_eq!(served_html(&mut rx), Some(page("30981-01.html")));
-    assert_eq!(shilens_breath::level(&world, PLAYER), 2);
+    assert_weakens_to_two(&mut world, &mut rx, npc, page("30981-01.html"));
 }
 
 /// The three sets of buffs; the blessing (5182) goes to a first-class character
@@ -104,7 +115,6 @@ fn the_guide_weakens_the_breath_too() {
     event(&mut world, guide, "AdventurersGuide", "weakenBreath");
     assert_eq!(served_html(&mut rx), Some(page("guide-noBreath.html")));
     breathe(&mut world, 5);
-    event(&mut world, guide, "AdventurersGuide", "weakenBreath");
-    assert_eq!(served_html(&mut rx), Some(page("guide-cleanedBreath.html")));
-    assert_eq!(shilens_breath::level(&world, PLAYER), 2);
+    let npc = (guide, "AdventurersGuide");
+    assert_weakens_to_two(&mut world, &mut rx, npc, page("guide-cleanedBreath.html"));
 }

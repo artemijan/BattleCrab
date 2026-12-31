@@ -51,6 +51,20 @@ fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
     world.data.fishing_data.bait_distance_max = world.data.fishing_data.bait_distance_min;
 }
 
+/// After the one-second wait the angler casts again, and the reel ends on
+/// `rolls` a second later. Returns what that second sent.
+fn next_cast(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    rolls: [i32; 2],
+) -> Vec<Vec<u8>> {
+    advance_ticks(world, 10);
+    drain(rx);
+    world.force_rolls(rolls);
+    advance_ticks(world, 10);
+    drain(rx)
+}
+
 /// Fishing (G32): fishing shots double the win chance. The *same* reel roll (41)
 /// loses at the bare 40% chance but wins at the shot-doubled 80%.
 #[test]
@@ -189,12 +203,8 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
         "the lost fish took the bait"
     );
 
-    // The recast after the one-second wait, then a landed fish.
-    advance_ticks(&mut world, 10);
-    drain(&mut rx);
-    world.force_rolls([0, 0]); // win, catch
-    advance_ticks(&mut world, 10);
-    let out = drain(&mut rx);
+    // The recast, then a landed fish.
+    let out = next_cast(&mut world, &mut rx, [0, 0]); // win, catch
     assert_eq!(end_reason(&out), Some(1), "WIN");
     assert!(user_info_fishing_off(&out));
     assert_eq!(item_count(&world, ANGLER, FISH), 1);
@@ -412,11 +422,7 @@ fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
     assert_eq!(item_count(&world, ANGLER, FISH), 1);
 
     // The next cast: win, but the catch roll 80 is past the 70 % row.
-    advance_ticks(&mut world, 10);
-    drain(&mut rx);
-    world.force_rolls([0, 80]);
-    advance_ticks(&mut world, 10);
-    let out = drain(&mut rx);
+    let out = next_cast(&mut world, &mut rx, [0, 80]);
     assert_eq!(end_reason(&out), Some(1), "still a WIN");
     assert_eq!(item_count(&world, ANGLER, FISH), 1, "nothing caught");
     assert_eq!(item_count(&world, ANGLER, BAIT), 3, "the bait is spent");

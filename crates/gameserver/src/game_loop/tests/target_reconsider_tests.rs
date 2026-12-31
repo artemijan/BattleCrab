@@ -39,21 +39,17 @@ fn support_skill(id: i32, effects: Vec<SkillEffect>, continuous: bool) -> Skill 
     }
 }
 
-fn template(id: i32, clans: &[&str], skills: &[(i32, i32)]) -> data::npc_data::NpcTemplate {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = "Monster".into();
-    t.name = format!("Mob {id}");
-    t.level = 20;
-    t.base_hp_max = 1000.0;
-    t.base_mp_max = 500.0;
-    t.collision_radius = 10.0;
-    // MAGE casts every think, so the tests aren't probabilistic.
-    t.ai_type = AiType::Mage;
-    t.clan_help_range = 500;
-    t.clans = clans.iter().map(|s| s.to_string()).collect();
-    t.skill_list = skills.to_vec();
-    t.minions = Vec::<MinionHolder>::new();
-    t
+fn register_mob(world: &mut World, id: i32, clan: &str, skills: &[(i32, i32)]) {
+    register_npc_with(world, id, "Monster", 20, 1000.0, |t| {
+        t.base_mp_max = 500.0;
+        t.collision_radius = 10.0;
+        // MAGE casts every think, so the tests aren't probabilistic.
+        t.ai_type = AiType::Mage;
+        t.clan_help_range = 500;
+        t.clans = vec![clan.to_string()];
+        t.skill_list = skills.to_vec();
+        t.minions = Vec::<MinionHolder>::new();
+    });
 }
 
 fn support_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
@@ -68,19 +64,14 @@ fn support_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         vec![SkillEffect::StatModifier(test_stat_modifier_effect())],
         true,
     ));
-    world.data.npc_data.insert_for_test(template(
+    register_mob(
+        &mut world,
         HEALER_ID,
-        &["ORC"],
+        "ORC",
         &[(HEAL_SKILL, 1), (BUFF_SKILL, 1)],
-    ));
-    world
-        .data
-        .npc_data
-        .insert_for_test(template(ALLY_ID, &["ORC"], &[]));
-    world
-        .data
-        .npc_data
-        .insert_for_test(template(STRANGER_ID, &["LIZARDMAN"], &[]));
+    );
+    register_mob(&mut world, ALLY_ID, "ORC", &[]);
+    register_mob(&mut world, STRANGER_ID, "LIZARDMAN", &[]);
     world.data.npc_ai_skills =
         data::npc_ai_skills::NpcAiSkillIndex::build(&world.data.npc_data, &world.data.skill_data)
             .into();

@@ -111,17 +111,23 @@ fn a_calm_mob_still_drifts_back_towards_its_spawn() {
 // The −25 window: `Attackable.setTarget(null)` via `EVT_FORGET_OBJECT`.
 // ---------------------------------------------------------------------------
 
+/// A mob that hates the player and has turned on them.
+fn mob_after_the_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
+    mob_hating_player(&mut world, 100.0);
+    aim_at_player(&mut world);
+    drain(&mut rx);
+    (world, rx)
+}
+
 /// Java fires `EVT_FORGET_OBJECT` when the mob's target leaves its 3×3 block,
 /// and `Attackable.setTarget(null)` turns that into: drop the entry, and — the
 /// list now being empty — stand down for ~25 s. Without it the mob keeps the
 /// grudge and re-engages the instant the player steps back into range.
 #[test]
 fn a_mob_whose_only_target_leaves_the_block_stands_down_for_25s() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    mob_hating_player(&mut world, 100.0);
-    aim_at_player(&mut world);
-    drain(&mut rx);
+    let (mut world, _rx) = mob_after_the_player();
 
     // Region 0 → region 3: out of the mob's 3×3 block.
     world
@@ -148,11 +154,7 @@ fn a_mob_whose_only_target_leaves_the_block_stands_down_for_25s() {
 /// (`World.removeVisibleObject`).
 #[test]
 fn a_logout_mid_fight_also_stands_the_mob_down() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    mob_hating_player(&mut world, 100.0);
-    aim_at_player(&mut world);
-    drain(&mut rx);
+    let (mut world, _rx) = mob_after_the_player();
 
     visibility::on_leave_world(&mut world, PLAYER);
 

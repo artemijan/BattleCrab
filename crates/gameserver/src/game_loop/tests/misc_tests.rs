@@ -18,7 +18,7 @@ fn link_bypass_serves_whitelisted_html_only() {
         ("data/html/teleporter/30006.htm", "<html>teleports</html>"),
         ("data/html/merchant/30001.htm", "<html>not listed</html>"),
     ];
-    with_datapack_files(&pages, |root| {
+    data::dist::with_datapack_files(&pages, |root| {
         world.data.root = root.to_string();
         let mut link = |world: &mut World, page: &str| {
             drain(&mut rx);

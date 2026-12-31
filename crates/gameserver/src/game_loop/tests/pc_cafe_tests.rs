@@ -408,10 +408,7 @@ fn the_pc_cafe_block_is_read_from_premium_system_ini() {
 }
 
 fn premium_config(_name: &str, files: &[(&str, &str)]) -> data::config::premium::PremiumConfig {
-    crate::game_loop::testutils::with_datapack_files(
-        files,
-        data::config::premium::PremiumConfig::load_from,
-    )
+    data::dist::with_datapack_files(files, data::config::premium::PremiumConfig::load_from)
 }
 
 /// Java's two out-of-range rules differ, and both are Java's rather than

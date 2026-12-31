@@ -210,15 +210,7 @@ fn on_spawn_hook_fires_for_registered_npcs() {
     let stamp = |world: &World, oid: i32| {
         crate::game_loop::helpers::is_npc(world, oid).then(|| script_value(world, oid))
     };
-    let mut line = spawn_line(40001);
-    line.loc = Some(data::spawn_data::FixedLoc {
-        x: 30,
-        y: 0,
-        z: 0,
-        heading: 0,
-    });
-    line.respawn_secs = 1;
-    world.data.spawn_data.spawns.push(spawn_line_template(line));
+    add_spawn_point(&mut world, 40001, (30, 0), 1);
 
     let oid = npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     assert_eq!(stamp(&world, oid), Some(7), "a spawn line");

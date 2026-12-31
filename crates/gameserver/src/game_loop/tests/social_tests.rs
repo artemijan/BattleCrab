@@ -1,6 +1,7 @@
 //! Chat, parties, party and clan invitations, friends, and the `Custom/*.ini`
 //! commands and gates.
 
+use super::visibility_tests::players_at;
 use super::*;
 use crate::game_loop;
 use crate::game_loop::character::player_info;
@@ -14,19 +15,21 @@ fn say_as(world: &mut World, client_id: u32, text: &str, chat_type: i32, target:
     send(world, client_id, cop::SAY2, line);
 }
 
+/// Players 3001, 3002, … on clients 1, 2, …, each at one of `xs`; nothing waits
+/// in their queues.
+pub(super) fn players_along<const N: usize>(
+    xs: [i32; N],
+) -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
+    let (mut world, ..) = test_world();
+    let rxs = players_at(&mut world, 3001, xs.map(|x| (x, 0, 0)));
+    (world, rxs)
+}
+
 /// Players 3001, 3002 and 3003 on clients 1, 2 and 3, 100 units apart, in one
 /// party that 3001 leads; its id, and their emptied queues.
 fn party_of_three() -> (World, u32, [UnboundedReceiver<bytes::Bytes>; 3]) {
-    let (mut world, ..) = test_world();
-    let mut rxs = [
-        ingame_player(&mut world, 1, 3001, 0, 0, 0),
-        ingame_player(&mut world, 2, 3002, 100, 0, 0),
-        ingame_player(&mut world, 3, 3003, 200, 0, 0),
-    ];
+    let (mut world, rxs) = players_along([0, 100, 200]);
     let party_id = make_party(&mut world, &[3001, 3002, 3003], LootRule::FindersKeepers);
-    for rx in &mut rxs {
-        drain(rx);
-    }
     (world, party_id, rxs)
 }
 
@@ -39,13 +42,7 @@ fn invite_to_party(world: &mut World, client_id: u32, name: &str) {
 /// region-adjacent player standing further away.
 #[test]
 fn general_chat_is_scoped_to_1250_units() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 1000, 0, 0);
-    let mut c_rx = ingame_player(&mut world, 3, 3003, 2000, 0, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    drain(&mut c_rx);
+    let (mut world, [mut a_rx, mut b_rx, mut c_rx]) = players_along([0, 1000, 2000]);
 
     say(&mut world, "hello there");
 
@@ -70,11 +67,7 @@ fn general_chat_is_scoped_to_1250_units() {
 /// whispering to a name that isn't online answers SM 145.
 #[test]
 fn whisper_delivers_echoes_and_rejects_offline() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 500, 0, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 500]);
 
     say_as(&mut world, 1, "psst", 2, Some("p3002"));
 
@@ -107,11 +100,7 @@ fn whisper_delivers_echoes_and_rejects_offline() {
 /// over-long line gets the spam warning.
 #[test]
 fn shout_reaches_region_bucket_and_groupless_chats_reject() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut c_rx = ingame_player(&mut world, 3, 3003, 60_000, 0, 0);
-    drain(&mut a_rx);
-    drain(&mut c_rx);
+    let (mut world, [mut a_rx, mut c_rx]) = players_along([0, 60_000]);
 
     say_as(&mut world, 1, "WTS stuff", 1, None);
     let c_pkts = drain(&mut c_rx);
@@ -199,11 +188,7 @@ fn relation_reflects_party_and_clan() {
 /// the leader first.
 #[test]
 fn party_invite_accept_builds_party_and_windows() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 100]);
 
     send(
         &mut world,
@@ -332,9 +317,7 @@ fn party_invite_timeout_is_the_configured_one() {
 /// party.
 #[test]
 fn a_declined_party_invite_leaves_no_party() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    let (mut world, [mut a_rx, _b_rx]) = players_along([0, 100]);
     invite_to_party(&mut world, 1, "P3002");
     drain(&mut a_rx);
 
@@ -406,9 +389,7 @@ fn a_refused_party_invite_names_its_reason() {
 /// decline and can invite again.
 #[test]
 fn party_invitee_leaving_tells_the_inviter() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    let (mut world, [mut a_rx, _b_rx]) = players_along([0, 100]);
     invite_to_party(&mut world, 1, "P3002");
     drain(&mut a_rx);
     world.clients.remove(&2);
@@ -424,12 +405,8 @@ fn party_invitee_leaving_tells_the_inviter() {
 /// Leaving a 2-member party disbands it (SM 203 + window clear on both).
 #[test]
 fn party_withdrawal_two_members_disbands() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 100]);
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
 
     on_packet(&mut world, 2, vec![cop::REQUEST_WITH_DRAWAL_PARTY]);
     for rx in [&mut a_rx, &mut b_rx] {
@@ -612,11 +589,7 @@ fn party_vitals_piggyback_on_damage() {
 /// while the party lives.
 #[test]
 fn party_position_broadcast_ticks() {
-    let (mut world, ..) = test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 100]);
     // Through the real flow so the broadcast task starts.
     invite_to_party(&mut world, 1, "P3002");
     send(&mut world, 2, cop::REQUEST_ANSWER_JOIN_PARTY, int_body(1));
@@ -940,12 +913,7 @@ fn friend_login_logout_notifications() {
         level: 1,
         class_id: 0,
     }];
-    let bundle = Player::from_char(&world.data, &chr);
-    let (out_tx, mut b_rx) = tokio::sync::mpsc::unbounded_channel();
-    let s = get_test_session(2, out_tx, bundle);
-    world
-        .clients
-        .insert(2, ClientSession::Entering(Box::new(s)));
+    let mut b_rx = entering_char(&mut world, 2, &chr);
     on_packet(&mut world, 2, vec![cop::ENTER_WORLD]);
 
     let b_pkts = drain(&mut b_rx);
@@ -964,28 +932,14 @@ fn friend_login_logout_notifications() {
         &a_pkts,
         server_packets::sm_ids::YOUR_FRIEND_S1_JUST_LOGGED_IN
     ));
-    let status = a_pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::FRIEND_STATUS)
-        .expect("FriendStatus");
-    assert_eq!(
-        i32::from_le_bytes(status[1..5].try_into().unwrap()),
-        1,
-        "MODE_ONLINE"
-    );
+    let status = packet_of(&a_pkts, server_packets::opcodes::FRIEND_STATUS);
+    assert_eq!(i32_at(status, 1), 1, "MODE_ONLINE");
 
     // B logs out → A gets the offline ping.
     on_packet(&mut world, 2, vec![cop::LOGOUT]);
     let a_pkts = drain(&mut a_rx);
-    let status = a_pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::FRIEND_STATUS)
-        .expect("offline ping");
-    assert_eq!(
-        i32::from_le_bytes(status[1..5].try_into().unwrap()),
-        0,
-        "MODE_OFFLINE"
-    );
+    let status = packet_of(&a_pkts, server_packets::opcodes::FRIEND_STATUS);
+    assert_eq!(i32_at(status, 1), 0, "MODE_OFFLINE");
 }
 
 /// A whisper to a player in silence mode (the GM toggle, Java `_silenceMode`)
@@ -993,11 +947,7 @@ fn friend_login_logout_notifications() {
 /// message-refusal notice — and nothing is delivered to the receiver.
 #[test]
 fn whisper_to_silenced_player_is_refused() {
-    let (mut world, ..) = admin_world();
-    let mut sender_rx = ingame_player_access(&mut world, 1, 6481, 0);
-    let mut recv_rx = ingame_player_access(&mut world, 2, 6482, 100);
-    drain(&mut sender_rx);
-    drain(&mut recv_rx);
+    let (mut world, mut recv_rx, mut sender_rx) = with_gm_and_other(6482, 6481);
     let mut f = world
         .objects
         .get_component::<AdminFlags>(&6482)
@@ -1007,7 +957,7 @@ fn whisper_to_silenced_player_is_refused() {
     world.objects.add_components(&6482, f);
 
     // Whisper (chat type 2) to "P6482".
-    say_as(&mut world, 1, "hi", 2, Some("P6482"));
+    say_as(&mut world, 2, "hi", 2, Some("P6482"));
     let sender_pkts = drain(&mut sender_rx);
     assert!(
         has_system_message(&sender_pkts, 145),
@@ -1025,15 +975,19 @@ fn whisper_to_silenced_player_is_refused() {
     );
 }
 
+/// Player 3001 alone in a world that has the `.online` command.
+fn with_online_command() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, [rx]) = players_along([0]);
+    world.cfg.custom_misc.online_command = true;
+    (world, rx)
+}
+
 /// `.online` reports the in-game population, with Java's singular/plural split.
 /// Gated on `EnableOnlineCommand`: with the flag off the line is *said* instead,
 /// because Java's `MasterHandler` never registers the handler.
 #[test]
 fn the_online_command_counts_players() {
-    let (mut world, ..) = test_world();
-    world.cfg.custom_misc.online_command = true;
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut a_rx);
+    let (mut world, mut a_rx) = with_online_command();
 
     say(&mut world, ".online");
     let out = drain(&mut a_rx);
@@ -1077,10 +1031,7 @@ fn the_online_command_counts_players() {
 /// and all. The lookup used to run first and act on it anyway.
 #[test]
 fn a_voiced_command_with_a_bad_item_link_is_dropped() {
-    let (mut world, ..) = test_world();
-    world.cfg.custom_misc.online_command = true;
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut a_rx);
+    let (mut world, mut a_rx) = with_online_command();
 
     say(&mut world, ".online \u{8}Type=1 ID=999999 Color=0\u{8}");
     let out = drain(&mut a_rx);
@@ -1506,7 +1457,7 @@ fn random_spawns_jitter_only_ordinary_monsters() {
 /// (here: unset) name, a servitor its template's level and name.
 #[test]
 fn party_window_summon_rows_use_the_pets_own_level_and_name() {
-    use data::model::components::summons::{PetOf, SummonRef};
+    use data::model::components::summons::SummonRef;
     const OWNER: i32 = 3001;
     const PET: i32 = 7101;
     const SERVITOR: i32 = 7102;
@@ -1515,18 +1466,7 @@ fn party_window_summon_rows_use_the_pets_own_level_and_name() {
     add_test_npc(&mut world, PET, 12077, "Pet", 5, 0, 0, 0);
     add_test_npc(&mut world, SERVITOR, 12078, "Servitor", 7, 0, 0, 0);
     world.set_summon_owner(PET, servitor_of(OWNER));
-    world.objects.add_components(
-        &PET,
-        PetOf {
-            collar_object_id: 0,
-            fed: 0,
-            max_fed: 0,
-            level: 42,
-            exp: 0,
-            sp: 0,
-            exp_before_death: 0,
-        },
-    );
+    world.objects.add_components(&PET, plain_pet(42));
     world.set_summon_owner(SERVITOR, servitor_of(OWNER));
     world.objects.add_components(
         &OWNER,

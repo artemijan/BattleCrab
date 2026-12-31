@@ -32,16 +32,80 @@ use commons::system_messages::generated::{
 /// spawn/target chatter, returning its object id.
 fn spawn_debuff_target(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
     let npc_oid = NPC_OID + 14;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(world, npc_oid, 40, 0, 1_000_000);
     drain(a_rx);
     npc_oid
+}
+
+/// 3001 has targeted 3002, 100 away, and begun casting `skill_id` at them; what
+/// each was sent waits. `ctrl` forces the cast on a player.
+pub(super) fn casting_skill_at_another(
+    skill_id: i32,
+    ctrl: bool,
+) -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, rxs) = with_two_casters(cast_test_world().0, 3001, 3002, 100);
+    handle_action(&mut world, 1, &action_body(3002, 0));
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(skill_id, ctrl));
+    (world, rxs)
+}
+
+/// 3001 alone at the origin of a world where `skill` is registered.
+fn lone_caster_and(skill: &Skill) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = cast_test_world();
+    world.data.skill_data.insert_for_test(skill.clone());
+    with_caster(world, 3001)
+}
+
+/// `oid` alone in a world on the datapack, a level-1 Mystic who knows
+/// `skill_id` and has the MP for it. A Mystic, because a magic skill's cast
+/// time scales by the *magic* casting speed: a level-1 Fighter has a near-zero
+/// one, which stretches a cast of seconds into minutes.
+fn mystic_knowing(oid: i32, skill_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let mut chr = dummy_char(oid, "Mystic");
+    chr.class_id = 10;
+    chr.base_class_id = 10;
+    chr.skills = vec![(skill_id, 1, 0)];
+    let bundle = Player::from_char(&world.data, &chr);
+    let rx = ingame_bundle(&mut world, 1, vec![], bundle);
+    // `chr.cur_mp` is clamped to the class's max MP at spawn: 59, below what
+    // these skills cost.
+    world.vitals_mut(oid).cur_mp = 200.0;
+    (world, rx)
+}
+
+/// 3001's forced Wind Strike at `target` is refused: first the line that they
+/// cannot see it, and no cast.
+#[track_caller]
+pub(super) fn assert_a_nuke_cannot_see(
+    world: &mut World,
+    a_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    target: i32,
+) {
+    handle_action(world, 1, &action_body(target, 0));
+    drain(a_rx);
+    handle_request_magic_skill_use(world, 1, &magic_skill_use_body(1177, true));
+    assert_eq!(
+        sm_id(&a_rx.try_recv().unwrap()),
+        server_packets::sm_ids::CANNOT_SEE_TARGET
+    );
+    assert!(!world.objects.has_component::<Casting>(&3001));
+}
+
+/// 3001 clicks `npc_oid` and swings at it: the roll hits, no crit, ±0 random
+/// damage. Returns the tick the swing ends at; nothing waits in the queue.
+pub(super) fn swing_under_way(
+    world: &mut World,
+    a_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc_oid: i32,
+) -> u64 {
+    handle_action(world, 1, &action_body(npc_oid, 0));
+    world.force_rolls([0, 99, 10]);
+    handle_attack_request(world, 1, &attack_request_body(npc_oid));
+    drain(a_rx);
+    let swing = world.comp::<model::components::combat::AttackState>(3001);
+    swing.attack_end_tick
 }
 
 /// A synthetic self-buff with a `PhysicalDefence +8%` modifier so it lands (a

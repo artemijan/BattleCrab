@@ -28,14 +28,8 @@ fn admin_teleport_moves_gm_to_coords() {
 /// `//recall <name>` brings the named online player to the GM's location.
 #[test]
 fn admin_recall_brings_player_to_gm() {
-    let (mut world, ..) = admin_world();
-    // Java's `teleToLocation(loc, true)` scatters; off to read the exact spot.
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7105, 100);
-    let mut other_rx = ingame_player_access(&mut world, 2, 7106, 0);
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
+    let (mut world, _gm_rx, _other_rx) = with_gm_and_other(7105, 7106);
+    no_teleport_scatter(&mut world);
 
     set_position(&mut world, 7105, (500, 600, 700));
     gm(&mut world, 1, "recall P7106");
@@ -53,15 +47,8 @@ fn admin_recall_brings_player_to_gm() {
 /// demand a live target, which is what the `//teleto` alias used to do.
 #[test]
 fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
-    let (mut world, ..) = admin_world();
-    // Java's `teleToLocation(loc, true)` scatters the arrival; with the
-    // offset off the landing spot is exact.
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
-    let mut other_rx = ingame_player_access(&mut world, 2, 7306, 0);
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
+    let (mut world, _gm_rx, _other_rx) = with_gm_and_other(7305, 7306);
+    no_teleport_scatter(&mut world);
 
     set_position(&mut world, 7306, (1500, 1600, 1700));
     // Nothing selected on the GM: the button follows the name, not a target.
@@ -144,11 +131,7 @@ fn teleto_mode_words_arm_the_click_to_move_latch() {
 #[test]
 fn bare_teleto_does_nothing() {
     use data::enums::AdminTeleportType;
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8922, 100);
-    let mut other_rx = ingame_player_access(&mut world, 2, 8923, 0);
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
+    let (mut world, mut gm_rx, _other_rx) = with_gm_and_other(8922, 8923);
     set_position(&mut world, 8923, (2500, 2600, 2700));
     world.objects.add_components(&8922, TargetRef(Some(8923)));
     let start = *world.position(8922);
@@ -170,14 +153,9 @@ fn bare_teleto_does_nothing() {
 #[test]
 fn admin_walk_walks_instead_of_teleporting() {
     use model::components::space::Movement;
-    use model::components::stats::Speeds;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8924, 100);
-    {
-        let speeds = world.comp_mut::<Speeds>(8924);
-        speeds.run_spd = 120.0;
-        speeds.running = true;
-    }
+    set_running(&mut world, 8924, 120.0);
     set_position(&mut world, 8924, (1000, 1000, 0));
     drain(&mut gm_rx);
 
@@ -210,13 +188,8 @@ fn admin_walk_walks_instead_of_teleporting() {
 #[test]
 fn debug_panel_movement_toggle_draws_walk_line() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7961, 100);
-    {
-        let speeds = world.comp_mut::<Speeds>(7961);
-        speeds.run_spd = 100.0;
-        speeds.running = true;
-    }
-    drain(&mut gm_rx);
+    let mut gm_rx = gm_enters(&mut world, 7961);
+    set_running(&mut world, 7961, 100.0);
 
     gm(&mut world, 1, "debug movement on");
     drain(&mut gm_rx);
@@ -240,8 +213,7 @@ fn debug_panel_movement_toggle_draws_walk_line() {
 fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     use model::components::combat::TargetRef;
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7811, 100);
-    drain(&mut gm_rx);
+    let mut gm_rx = gm_enters(&mut world, 7811);
 
     // Bare: Java's `substring(21)` throws into an empty catch — even with a
     // target selected, nothing happens.
@@ -285,9 +257,7 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
 #[test]
 fn admin_teleportto_moves_the_gm_to_a_named_player() {
     let (mut world, ..) = admin_world();
-    // `teleToLocation(loc, true, …)` scatters; off to read the exact spot.
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
+    no_teleport_scatter(&mut world);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7120, 100);
     let _target_rx = ingame_player(&mut world, 2, 7121, 50_000, 60_000, -3000);
     {
@@ -344,8 +314,7 @@ fn admin_instancezone_draws_the_reuse_page_for_a_named_player() {
     let mut victim_rx = ingame_player_access(&mut world, 2, 7404, 0);
     drain(&mut rx);
 
-    gm(&mut world, 1, "instancezone P7404");
-    let page = last_admin_html(&drain(&mut rx)).expect("instance page");
+    let page = window_of(&mut world, &mut rx, "instancezone P7404");
     assert!(page.contains("Character Instances"));
     assert!(
         page.contains("Instances for P7404"),

@@ -17,32 +17,28 @@ const MINION_ID: i32 = 43003;
 const CHEST_ID: i32 = 43004;
 pub(super) const LEADER_OID: i32 = NPC_OID;
 
-fn template(id: i32, type_name: &str) -> data::npc_data::NpcTemplate {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = type_name.into();
-    t.name = format!("Npc {id}");
-    t.level = 20;
-    t.base_hp_max = 1000.0;
-    t.collision_radius = 15.0;
-    t
+/// An NPC of level 20.
+fn register(world: &mut World, id: i32, type_name: &str) {
+    register_npc_with(world, id, type_name, 20, 1000.0, |t| {
+        t.name = format!("Npc {id}");
+        t.collision_radius = 15.0;
+    });
 }
 
 /// A world with a plain leader and a raid leader, each with an escort, and
 /// the runtime allocator set past the hand-placed leader.
 pub(super) fn npc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    world
-        .data
-        .npc_data
-        .insert_for_test(template(MINION_ID, "Monster"));
+    register(&mut world, MINION_ID, "Monster");
     for (id, kind) in [(LEADER_ID, "Monster"), (RAID_LEADER_ID, "RaidBoss")] {
-        let mut t = template(id, kind);
-        t.minions = vec![MinionHolder {
-            npc_id: MINION_ID,
-            count: 2,
-            group: "Privates".into(),
-        }];
-        world.data.npc_data.insert_for_test(t);
+        register(&mut world, id, kind);
+        edit_npc(&mut world, id, |t| {
+            t.minions = vec![MinionHolder {
+                npc_id: MINION_ID,
+                count: 2,
+                group: "Privates".into(),
+            }];
+        });
     }
     world.id_pool = 0x2300_0000..0x2300_1000;
     world.next_npc_object_id = LEADER_OID + 1;
@@ -59,10 +55,7 @@ pub(super) fn place_leader(world: &mut World, npc_id: i32) {
 #[test]
 fn a_struck_guard_brings_the_guards_around_it() {
     let (mut world, _db, _l) = combat_test_world();
-    world
-        .data
-        .npc_data
-        .insert_for_test(template(GUARD_ID, "Guard"));
+    register(&mut world, GUARD_ID, "Guard");
     let _out = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     add_test_npc(&mut world, NPC_OID, GUARD_ID, "Guard", 20, 100, 0, 0);
     add_test_npc(&mut world, NPC_OID + 1, GUARD_ID, "Guard", 20, 400, 0, 0);
@@ -197,10 +190,7 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
 #[test]
 fn a_chest_never_moves() {
     let (mut world, _db, _l) = npc_world();
-    world
-        .data
-        .npc_data
-        .insert_for_test(template(CHEST_ID, "Chest"));
+    register(&mut world, CHEST_ID, "Chest");
     let oid = crate::game_loop::npc::spawn::spawn_npc_at(&mut world, CHEST_ID, 0, 0, 0, 0).unwrap();
     assert!(crate::game_loop::skills::abnormal::is_movement_disabled(
         &world, oid
@@ -213,9 +203,10 @@ fn a_chest_never_moves() {
 fn a_raid_boss_spawns_to_its_music() {
     let (mut world, _db, _l) = npc_world();
     let mut out = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    let mut t = template(RAID_LEADER_ID, "RaidBoss");
-    t.ai_params.insert("RaidSpawnMusic".into(), "Rm02_A".into());
-    world.data.npc_data.insert_for_test(t);
+    register(&mut world, RAID_LEADER_ID, "RaidBoss");
+    edit_npc(&mut world, RAID_LEADER_ID, |t| {
+        t.ai_params.insert("RaidSpawnMusic".into(), "Rm02_A".into());
+    });
     drain(&mut out);
 
     crate::game_loop::npc::spawn::spawn_npc_at(&mut world, MINION_ID, 100, 0, 0, 0).unwrap();
@@ -232,10 +223,7 @@ fn a_raid_boss_spawns_to_its_music() {
         "the raid's own track"
     );
 
-    world
-        .data
-        .npc_data
-        .insert_for_test(template(RAID_LEADER_ID + 10, "RaidBoss"));
+    register(&mut world, RAID_LEADER_ID + 10, "RaidBoss");
     crate::game_loop::npc::spawn::spawn_npc_at(&mut world, RAID_LEADER_ID + 10, 100, 0, 0, 0)
         .unwrap();
     assert!(
@@ -280,10 +268,7 @@ fn a_diff_mp_reward_pays_whole_points_a_tick() {
 fn a_terrain_object_cannot_be_selected() {
     let (mut world, _db, _l) = combat_test_world();
     let mut out = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    world
-        .data
-        .npc_data
-        .insert_for_test(template(43005, "TerrainObject"));
+    register(&mut world, 43005, "TerrainObject");
     add_test_npc(&mut world, NPC_OID, 43005, "TerrainObject", 20, 30, 0, 0);
 
     drain(&mut out);

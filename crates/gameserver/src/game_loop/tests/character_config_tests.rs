@@ -33,7 +33,7 @@ fn the_keys_java_reshapes_are_reshaped_on_the_read() {
         OverEnchantPunishment = KICK\n\
         EnableModifySkillDuration = False\n\
         SkillDurationList = 1078,7200\n";
-    let c = with_datapack_files(
+    let c = data::dist::with_datapack_files(
         &[
             ("config/Player.ini", player),
             ("config/General.ini", "CharacterDataStoreInterval = 0\n"),
@@ -356,7 +356,7 @@ fn the_enchant_ceilings_derive_as_salvation_does() {
     use data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
     let ceilings = |groups: &str| {
         let xml = format!("<list>{groups}</list>");
-        let e = with_datapack_files(
+        let e = data::dist::with_datapack_files(
             &[(data::enchant_data::GROUPS_FILE, xml.as_str())],
             data::EnchantData::load_from,
         );

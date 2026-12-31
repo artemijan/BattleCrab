@@ -83,6 +83,38 @@ pub(super) fn hold_court(world: &mut World) {
     }
 }
 
+/// `ask` gets the raid in only from the leader of its command channel, which the
+/// player is again afterwards.
+#[track_caller]
+pub(super) fn assert_led_by_its_leader(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    ask: impl FnOnce(&mut World),
+) {
+    world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
+    let page = page_after(world, rx, ask);
+    assert!(page.contains("Association Leader"), "{page}");
+    world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
+}
+
+/// While `boss` is in each of the statuses of `busy`, `ask` is answered with
+/// the words beside it. The boss waits again afterwards.
+#[track_caller]
+pub(super) fn assert_shut_while_busy(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    boss: i32,
+    busy: &[(i32, &str)],
+    ask: impl Fn(&mut World),
+) {
+    for &(status, words) in busy {
+        grand_boss::set_status(world, boss, status);
+        let page = page_after(world, rx, &ask);
+        assert!(page.contains(words), "status {status}: {page}");
+    }
+    grand_boss::set_status(world, boss, 0);
+}
+
 #[test]
 fn kekropus_lets_a_raid_up() {
     let (mut world, mut rx, kekropus) = superion();
@@ -97,14 +129,9 @@ fn kekropus_lets_a_raid_up() {
     set_level(&mut world, RAID[9], 98);
     assert!(page_after(&mut world, &mut rx, ask).contains("at least 14"));
     set_level(&mut world, RAID[9], 99);
-    world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
-    assert!(page_after(&mut world, &mut rx, ask).contains("Association Leader"));
-    world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
-    for (status, words) in [(2, "impossible to enter"), (3, "too late")] {
-        grand_boss::set_status(&mut world, HELIOS, status);
-        assert!(page_after(&mut world, &mut rx, ask).contains(words));
-    }
-    grand_boss::set_status(&mut world, HELIOS, 0);
+    assert_led_by_its_leader(&mut world, &mut rx, ask);
+    let busy = [(2, "impossible to enter"), (3, "too late")];
+    assert_shut_while_busy(&mut world, &mut rx, HELIOS, &busy, ask);
 
     event(&mut world, kekropus, "Kekropus", "teleport");
     let (x, y, _) = pos_of(&world, PLAYER).unwrap();

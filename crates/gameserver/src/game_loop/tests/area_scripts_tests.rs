@@ -312,14 +312,15 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     add_test_npc(&mut world, NPC_OID, ATROX, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // First proc (malaria roll hits, type roll misses): level 1.
-    world.force_roll(5);
-    world.force_roll(50);
-    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false, 1.0);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&NPC_OID)
-        .map(|c| (c.0.skill_id, c.0.skill_level));
+    // Malaria's roll hits, the type roll misses.
+    let proc = |world: &mut World| {
+        world.force_roll(5);
+        world.force_roll(50);
+        quests::notify_attack(world, 5001, NPC_OID, ATROX, None, false, 1.0);
+        let cast = world.objects.get_component::<Casting>(&NPC_OID);
+        cast.map(|c| (c.0.skill_id, c.0.skill_level))
+    };
+    let cast = proc(&mut world);
     assert_eq!(cast, Some((MALARIA, 1)), "fresh victim gets level 1");
 
     // Victim already carries level 3 → the next proc casts level 4.
@@ -332,13 +333,7 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
         ..test_buff()
     });
     world.objects.add_components(&5001, buffs);
-    world.force_roll(5);
-    world.force_roll(50);
-    quests::notify_attack(&mut world, 5001, NPC_OID, ATROX, None, false, 1.0);
-    let cast = world
-        .objects
-        .get_component::<Casting>(&NPC_OID)
-        .map(|c| (c.0.skill_id, c.0.skill_level));
+    let cast = proc(&mut world);
     assert_eq!(cast, Some((MALARIA, 4)), "level 3 victim gets level 4");
 }
 
@@ -433,46 +428,54 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
 // Slice 5 — Forge of the Gods
 // ---------------------------------------------------------------------------
 
-/// A hot kill streak in the upper forge erupts a Newborn Lavasaurus onto
-/// the killer; the 15 s refresh beat cools the streak back down.
-#[test]
-fn forge_kill_streak_erupts_a_lavasaurus_and_refresh_cools_it() {
-    let (mut world, _db, _l) = combat_test_world();
-    const WORKER: i32 = 22634;
-    const NEWBORN: i32 = 18799;
-    for id in [WORKER, NEWBORN] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(data::npc_data::default_template(id));
-    }
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
+const FORGE_WORKER: i32 = 22634;
+const NEWBORN: i32 = 18799;
 
+/// Player 5001 in the upper forge beside `N` workers.
+fn forge_world<const N: usize>() -> (World, UnboundedReceiver<bytes::Bytes>, [i32; N]) {
+    let (mut world, _db, _l) = combat_test_world();
+    for id in [FORGE_WORKER, NEWBORN] {
+        let template = data::npc_data::default_template(id);
+        world.data.npc_data.insert_for_test(template);
+    }
+    let rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
     // Place ALL fixtures before any eruption: `add_test_npc` advances the
     // runtime allocator past its oid, so a fixture added *after* a runtime
     // spawn can land exactly on it and clobber it (the fixture/allocator
     // collision, third sighting).
-    let w = |i: i32| NPC_OID + 500 + i;
-    for i in 0..4 {
-        add_test_npc(&mut world, w(i), WORKER, "Monster", 40, 100, 0, 0);
+    let workers: [i32; N] = std::array::from_fn(|i| NPC_OID + 500 + i as i32);
+    for oid in workers {
+        add_test_npc(&mut world, oid, FORGE_WORKER, "Monster", 40, 100, 0, 0);
     }
+    (world, rx, workers)
+}
+
+/// The player kills a forge worker on a roll that erupts when the streak is
+/// long enough.
+fn lucky_forge_kill(world: &mut World, worker: i32) {
+    world.force_roll(5);
+    quests::notify_kill(world, 5001, worker, FORGE_WORKER, false);
+}
+
+/// A hot kill streak in the upper forge erupts a Newborn Lavasaurus onto
+/// the killer; the 15 s refresh beat cools the streak back down.
+#[test]
+fn forge_kill_streak_erupts_a_lavasaurus_and_refresh_cools_it() {
+    let (mut world, _rx, [first, second, third, fourth]) = forge_world();
     // Kills 1 and 2: under MOBCOUNT_BONUS_MIN, nothing erupts even on a
     // lucky roll.
-    for i in 0..2 {
-        world.force_roll(5);
-        quests::notify_kill(&mut world, 5001, w(i), WORKER, false);
+    for worker in [first, second] {
+        lucky_forge_kill(&mut world, worker);
     }
     assert_eq!(npc_count(&mut world, NEWBORN), 0, "streak too short");
 
     // Kill 3 with rand <= 20: the Newborn erupts, hating the killer.
-    world.force_roll(5);
-    quests::notify_kill(&mut world, 5001, w(2), WORKER, false);
+    lucky_forge_kill(&mut world, third);
     assert_eq!(npc_count(&mut world, NEWBORN), 1, "the forge answers");
 
     // The refresh beat resets the streak: the next lucky kill is kill #1.
     area::handle_fog_refresh(&mut world);
-    world.force_roll(5);
-    quests::notify_kill(&mut world, 5001, w(3), WORKER, false);
+    lucky_forge_kill(&mut world, fourth);
     assert_eq!(
         npc_count(&mut world, NEWBORN),
         1,
@@ -487,23 +490,9 @@ fn forge_kill_streak_erupts_a_lavasaurus_and_refresh_cools_it() {
 fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
     use data::model::components::stats::Vitals;
 
-    let (mut world, _db, _l) = combat_test_world();
-    const WORKER: i32 = 22634;
-    const NEWBORN: i32 = 18799;
-    for id in [WORKER, NEWBORN] {
-        world
-            .data
-            .npc_data
-            .insert_for_test(data::npc_data::default_template(id));
-    }
-    let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-    let w = |i: i32| NPC_OID + 700 + i;
-    for i in 0..3 {
-        add_test_npc(&mut world, w(i), WORKER, "Monster", 40, 100, 0, 0);
-    }
-    for i in 0..3 {
-        world.force_roll(5);
-        quests::notify_kill(&mut world, 5001, w(i), WORKER, false);
+    let (mut world, _rx, workers) = forge_world::<3>();
+    for worker in workers {
+        lucky_forge_kill(&mut world, worker);
     }
     let beast = find_npc_object_id(&mut world, NEWBORN).unwrap_or(0);
     assert_ne!(beast, 0, "the forge erupted");
@@ -708,6 +697,13 @@ fn a_grown_animal_spits_the_spice_out() {
 // Slice 7 — Primeval Isle (the aggro-enter / spell-finished hooks)
 // ---------------------------------------------------------------------------
 
+/// Makes skill `id` one that is cast.
+fn insert_active_skill(world: &mut World, id: i32) {
+    let mut skill = passive_clan_test_skill(id);
+    skill.operate_type = OperateType::Active;
+    world.data.skill_data.insert_for_test(skill);
+}
+
 fn trex_template() -> data::npc_data::NpcTemplate {
     let mut t = data::npc_data::default_template(22215);
     t.type_name = "Monster".into();
@@ -726,9 +722,7 @@ fn trex_template() -> data::npc_data::NpcTemplate {
 fn trex_sizes_you_up_before_charging() {
     let (mut world, _db, _l) = combat_test_world();
     world.data.npc_data.insert_for_test(trex_template());
-    let mut stun = passive_clan_test_skill(5120);
-    stun.operate_type = OperateType::Active;
-    world.data.skill_data.insert_for_test(stun);
+    insert_active_skill(&mut world, 5120); // the stun
     add_test_npc(&mut world, NPC_OID + 700, 22215, "Monster", 76, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 200, 0, 0);
 
@@ -1024,7 +1018,7 @@ fn four_sepulchers_spawn_rows_are_read_by_attribute() {
         <spawn sepulcherId="4" wave="7" npcId="18121" x="30" y="40" z="50"></spawn>
     </list>"#;
     let rows = |files: &[(&str, &str)]| -> Vec<[i32; 7]> {
-        crate::game_loop::testutils::with_datapack_files(files, FourSepulchersData::load_from)
+        data::dist::with_datapack_files(files, FourSepulchersData::load_from)
             .spawns
             .iter()
             .map(|s| [s.sepulcher, s.wave, s.npc_id, s.x, s.y, s.z, s.heading])
@@ -1093,23 +1087,18 @@ fn trex_hunts_a_herbivore_on_sight() {
 #[test]
 fn dinosaur_low_hp_pops_the_selfbuff_once() {
     let (mut world, _db, _l) = combat_test_world();
-    let mut t = data::npc_data::default_template(22198);
-    t.type_name = "Monster".into();
-    t.level = 75;
-    t.base_hp_max = 1000.0;
-    t.ai_params
-        .insert("ProbPhysicalSpecial1".into(), "10".into());
-    t.ai_params
-        .insert("ProbPhysicalSpecial2".into(), "20".into());
-    t.ai_skill_params.insert("SelfRangeBuff1".into(), (5079, 1));
-    t.ai_skill_params
-        .insert("PhysicalSpecial1".into(), (5081, 2));
-    t.ai_skill_params
-        .insert("PhysicalSpecial2".into(), (5082, 2));
-    world.data.npc_data.insert_for_test(t);
-    let mut buff = passive_clan_test_skill(5079);
-    buff.operate_type = OperateType::Active;
-    world.data.skill_data.insert_for_test(buff);
+    register_npc_with(&mut world, 22198, "Monster", 75, 1000.0, |t| {
+        t.ai_params
+            .insert("ProbPhysicalSpecial1".into(), "10".into());
+        t.ai_params
+            .insert("ProbPhysicalSpecial2".into(), "20".into());
+        t.ai_skill_params.insert("SelfRangeBuff1".into(), (5079, 1));
+        t.ai_skill_params
+            .insert("PhysicalSpecial1".into(), (5081, 2));
+        t.ai_skill_params
+            .insert("PhysicalSpecial2".into(), (5082, 2));
+    });
+    insert_active_skill(&mut world, 5079); // the self range buff
     add_test_npc(&mut world, NPC_OID + 700, 22198, "Monster", 75, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let v = world.vitals_mut(NPC_OID + 700);

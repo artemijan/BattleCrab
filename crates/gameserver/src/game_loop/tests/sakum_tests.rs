@@ -27,6 +27,13 @@ const LEF: i32 = 33510;
 const ERTHEIA: i32 = 6;
 const ERTHEIA_FIGHTER: i32 = 182;
 
+/// The player kills so many of each `(npc id, count)`, in this order.
+pub(super) fn kill_each(world: &mut World, hunt: &[(i32, usize)]) {
+    for &(npc, count) in hunt {
+        beats(world, count, |world| kill(world, npc));
+    }
+}
+
 /// The first walk into zone 12016 after Start of Fate plays the movie once
 /// and, 11 s on, Kakai's call; Kakai to Bathis finishes the quest and clears
 /// the movie flag.
@@ -152,14 +159,14 @@ fn q10335_and_q10336_ruins_of_agony() {
     event(&mut world, bathis, Q10335, "30332-03.html");
     event(&mut world, kallesin, Q10335, "33177-02.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10335), Some(2));
-    for (npc, n) in [(20035, 10), (20051, 10), (20054, 15), (20026, 7)] {
-        for _ in 0..n {
-            kill(&mut world, npc);
-        }
-    }
-    for _ in 0..7 {
-        kill(&mut world, 20029);
-    }
+    let hunt = [
+        (20035, 10),
+        (20051, 10),
+        (20054, 15),
+        (20026, 7),
+        (20029, 7),
+    ];
+    kill_each(&mut world, &hunt);
     assert_eq!(
         quest_cond(&world, PLAYER, Q10335),
         Some(2),
@@ -206,17 +213,14 @@ fn q10337_sakums_impact() {
     event(&mut world, guildsman, Q10337, "31795-03.html");
     event(&mut world, silvan, Q10337, "33178-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10337), Some(2));
-    for (npc, n) in [
+    let hunt = [
         (23022, 15),
         (20506, 10),
         (20507, 10),
         (20411, 12),
         (23023, 12),
-    ] {
-        for _ in 0..n {
-            kill(&mut world, npc);
-        }
-    }
+    ];
+    kill_each(&mut world, &hunt);
     assert_eq!(quest_cond(&world, PLAYER, Q10337), Some(2), "a bat short");
     kill(&mut world, 23023);
     assert_eq!(quest_cond(&world, PLAYER, Q10337), Some(3));

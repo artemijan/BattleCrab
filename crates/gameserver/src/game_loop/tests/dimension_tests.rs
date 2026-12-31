@@ -7,7 +7,7 @@ use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, complete, give_quest, npc_here, open_chat, ti_world,
+    PLAYER, SPOT, complete, give_quest, npc_here, open_chat, page_after, ti_world,
 };
 
 const WARP: &str = "DimensionalWrap";
@@ -271,9 +271,8 @@ fn makkum_in_the_dimension() {
     pass_with_sweeps(&mut world, 5);
     let piore = alive(&world, id, 34290)[0];
     step_to(&mut world, piore);
-    drain(&mut rx);
-    open_chat(&mut world, piore);
-    assert!(any_html(&mut rx).contains("actually defeated Makkum"));
+    let page = page_after(&mut world, &mut rx, |w| open_chat(w, piore));
+    assert!(page.contains("actually defeated Makkum"));
     event(&mut world, piore, SCRIPT, "exitInstance");
     assert_eq!(instance_of(&world, PLAYER), 0);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, 140_613);

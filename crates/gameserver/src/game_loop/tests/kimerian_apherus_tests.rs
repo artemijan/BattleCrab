@@ -5,7 +5,7 @@ use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{
-    PLAYER, complete, inner, kill, npc_here, open_chat, ti_world,
+    PLAYER, complete, inner, kill, npc_here, open_chat, page_after, ti_world,
 };
 use data::model::components::player::AdminFlags;
 use data::model::components::space::InstanceSpawn;
@@ -180,9 +180,8 @@ fn kimerian_illusion_and_flight() {
         assert!(inner(&world, 25747).is_empty());
         let noeti = inner(&world, 33131)[0];
         teleport_onto(&mut world, noeti);
-        drain(&mut rx);
-        open_chat(&mut world, noeti);
-        assert!(any_html(&mut rx).contains("bypass -h Script KimerianCommon zdrhamCus"));
+        let page = page_after(&mut world, &mut rx, |w| open_chat(w, noeti));
+        assert!(page.contains("bypass -h Script KimerianCommon zdrhamCus"));
         event(&mut world, noeti, SCRIPT, "zdrhamCus");
         assert_eq!(instance_of(&world, PLAYER), 0);
     }

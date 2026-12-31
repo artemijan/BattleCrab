@@ -196,6 +196,12 @@ impl Reply {
         self.body["error"]["code"].as_str().unwrap_or_default()
     }
 
+    /// Refused with this status and error code.
+    #[track_caller]
+    fn assert_refused(&self, status: StatusCode, code: &str) {
+        assert_eq!((self.status, self.code()), (status, code));
+    }
+
     /// The session it opened, as a `Cookie` header.
     fn cookie(&self) -> String {
         let set = self.header("set-cookie").expect("a session cookie");
@@ -237,6 +243,13 @@ async fn get(app: &axum::Router, path: &str, cookie: &str) -> Reply {
     call(app, "GET", path, cookie, None).await
 }
 
+/// The body of a [`get`] that succeeds.
+async fn get_ok(app: &axum::Router, path: &str, cookie: &str) -> serde_json::Value {
+    let reply = get(app, path, cookie).await;
+    assert_eq!(reply.status, StatusCode::OK, "{path}");
+    reply.body
+}
+
 async fn post(app: &axum::Router, path: &str, cookie: &str, body: serde_json::Value) -> Reply {
     call(app, "POST", path, cookie, Some(body)).await
 }
@@ -272,6 +285,24 @@ async fn update_master(pool: &TestPool, email: &str, assignment: &str) {
     .unwrap();
 }
 
+/// Whether the master account's address is confirmed, as the database has it.
+async fn is_verified(pool: &TestPool, email: &str) -> Option<i32> {
+    let (verified,): (Option<i32>,) =
+        q("SELECT is_verified FROM accounts WHERE login IS NULL AND email = ?")
+            .bind(email)
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    verified
+}
+
+/// The access level of every account that `condition` picks.
+async fn access_levels(pool: &TestPool, condition: &str) -> Vec<i32> {
+    let sql = format!("SELECT \"accessLevel\" FROM accounts WHERE {condition}");
+    let rows: Vec<(i32,)> = q(&sql).fetch_all(pool).await.unwrap();
+    rows.into_iter().map(|(level,)| level).collect()
+}
+
 /// Registers a master account, its address unconfirmed, and returns the
 /// session cookie.
 async fn register(app: &axum::Router, email: &str) -> String {
@@ -299,6 +330,15 @@ async fn admin_master(pool: &TestPool, app: &axum::Router, email: &str) -> Strin
     let cookie = verified_master(pool, app, email).await;
     update_master(pool, email, "\"accessLevel\" = 100").await;
     cookie
+}
+
+/// An admin, whose cookie it returns, and the verified master alice with one
+/// game account, `alice1`.
+async fn admin_and_alice(pool: &TestPool, app: &axum::Router) -> String {
+    let admin = admin_master(pool, app, "admin@example.com").await;
+    verified_master(pool, app, "alice@example.com").await;
+    add_game_account(pool, "alice@example.com", "alice1").await;
+    admin
 }
 
 #[tokio::test]
@@ -362,10 +402,7 @@ async fn register_then_login_then_read_characters() {
     assert_eq!(logged_in.status, StatusCode::OK);
     let cookie = logged_in.cookie();
 
-    let chars = get(&app, "/api/v1/account/characters", &cookie).await;
-    assert_eq!(chars.status, StatusCode::OK);
-
-    let body = chars.body;
+    let body = get_ok(&app, "/api/v1/account/characters", &cookie).await;
     assert_eq!(body[0]["name"], "Shen");
     assert_eq!(body[0]["level"], 42);
     // The projection must not leak columns the API has no business exposing.
@@ -426,9 +463,7 @@ async fn character_items_split_by_location_with_worn_gear_first() {
     .await
     .unwrap();
 
-    let response = get(&app, "/api/v1/account/characters/Shen/items", &cookie).await;
-    assert_eq!(response.status, StatusCode::OK);
-    let body = response.body;
+    let body = get_ok(&app, "/api/v1/account/characters/Shen/items", &cookie).await;
 
     let inventory = body["inventory"].as_array().unwrap();
     assert_eq!(inventory.len(), 2);
@@ -651,11 +686,7 @@ async fn a_master_account_starts_unverified_and_the_link_verifies_it() {
     .await;
     assert_eq!(verified.status, StatusCode::NO_CONTENT);
 
-    let is_verified: Option<i32> = scalar("SELECT is_verified FROM accounts WHERE login IS NULL")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(is_verified, Some(1));
+    assert_eq!(is_verified(&pool, "alice@example.com").await, Some(1));
 
     let me = get(&app, "/api/v1/auth/me", &cookie).await;
     assert_eq!(me.body["isVerified"], true);
@@ -951,9 +982,7 @@ async fn server_status_ignores_stale_online_rows_when_the_server_is_unreachable(
     .await
     .unwrap();
 
-    let response = get(&app, "/api/v1/server/status", "").await;
-    assert_eq!(response.status, StatusCode::OK);
-    let body = response.body;
+    let body = get_ok(&app, "/api/v1/server/status", "").await;
     assert_eq!(body["online"], false, "unreachable login server is offline");
     assert_eq!(
         body["playersOnline"], 0,
@@ -988,9 +1017,7 @@ async fn server_status_reports_what_the_status_channel_says() {
     ] {
         let channel = fake_status_channel(line).await;
         let (app, _pool) = test_app_with_status_channel(&channel).await;
-        let response = get(&app, "/api/v1/server/status", "").await;
-        assert_eq!(response.status, StatusCode::OK);
-        let body = response.body;
+        let body = get_ok(&app, "/api/v1/server/status", "").await;
         assert_eq!(body["online"], online, "{line}");
         assert_eq!(body["playersOnline"], players, "{line}");
         assert_eq!(body["servers"].as_array().unwrap().len(), servers, "{line}");
@@ -1453,17 +1480,12 @@ async fn me_reports_admin_status() {
 #[tokio::test]
 async fn an_admin_lists_master_accounts_with_counts() {
     let (app, pool) = test_app().await;
-    let admin = admin_master(&pool, &app, "admin@example.com").await;
-    verified_master(&pool, &app, "alice@example.com").await;
-
-    add_game_account(&pool, "alice@example.com", "alice1").await;
+    let admin = admin_and_alice(&pool, &app).await;
     add_game_account(&pool, "alice@example.com", "alice2").await;
     add_character(&pool, "alice1", 1, "Shen", 42, 1).await;
     add_character(&pool, "alice2", 2, "Mira", 7, 2).await;
 
-    let listed = get(&app, "/api/v1/admin/accounts", &admin).await;
-    assert_eq!(listed.status, StatusCode::OK);
-    let body = listed.body;
+    let body = get_ok(&app, "/api/v1/admin/accounts", &admin).await;
     assert_eq!(body["total"], 2, "both masters, the admin included");
 
     let alice = body["accounts"]
@@ -1487,14 +1509,10 @@ async fn an_admin_lists_master_accounts_with_counts() {
 #[tokio::test]
 async fn admin_account_detail_shows_game_accounts_and_characters() {
     let (app, pool) = test_app().await;
-    let admin = admin_master(&pool, &app, "admin@example.com").await;
-    verified_master(&pool, &app, "alice@example.com").await;
-    add_game_account(&pool, "alice@example.com", "alice1").await;
+    let admin = admin_and_alice(&pool, &app).await;
     add_character(&pool, "alice1", 1, "Shen", 42, 1).await;
 
-    let detail = get(&app, "/api/v1/admin/accounts/alice%40example.com", &admin).await;
-    assert_eq!(detail.status, StatusCode::OK);
-    let body = detail.body;
+    let body = get_ok(&app, "/api/v1/admin/accounts/alice%40example.com", &admin).await;
     assert_eq!(body["master"]["email"], "alice@example.com");
     assert_eq!(body["gameAccounts"][0]["login"], "alice1");
     // Admin-only columns the player API must never return.
@@ -1574,9 +1592,7 @@ async fn an_admin_can_ban_and_unban_a_game_account() {
 #[tokio::test]
 async fn the_admin_api_never_raises_an_access_level() {
     let (app, pool) = test_app().await;
-    let admin = admin_master(&pool, &app, "admin@example.com").await;
-    verified_master(&pool, &app, "alice@example.com").await;
-    add_game_account(&pool, "alice@example.com", "alice1").await;
+    let admin = admin_and_alice(&pool, &app).await;
 
     for path in [
         "/api/v1/admin/game-accounts/alice1/access-level",
@@ -1590,13 +1606,9 @@ async fn the_admin_api_never_raises_an_access_level() {
         );
     }
 
-    let levels: Vec<(i32,)> =
-        q("SELECT \"accessLevel\" FROM accounts WHERE lower(email) = 'alice@example.com'")
-            .fetch_all(&pool)
-            .await
-            .unwrap();
+    let levels = access_levels(&pool, "lower(email) = 'alice@example.com'").await;
     assert!(
-        levels.iter().all(|(l,)| *l == 0),
+        levels.iter().all(|&l| l == 0),
         "nothing may have been promoted: {levels:?}"
     );
 }
@@ -1624,12 +1636,9 @@ async fn an_admin_cannot_touch_a_peer_or_themself() {
         );
     }
 
-    let levels: Vec<(i32,)> = q("SELECT \"accessLevel\" FROM accounts WHERE login IS NULL")
-        .fetch_all(&pool)
-        .await
-        .unwrap();
+    let levels = access_levels(&pool, "login IS NULL").await;
     assert!(
-        levels.iter().all(|(l,)| *l == 100),
+        levels.iter().all(|&l| l == 100),
         "both admins must be untouched: {levels:?}"
     );
 }
@@ -1730,13 +1739,7 @@ async fn an_admin_can_force_verify_a_master() {
     .await;
     assert_eq!(verified.status, StatusCode::NO_CONTENT);
 
-    let is_verified: Option<i32> = scalar(
-        "SELECT is_verified FROM accounts WHERE login IS NULL AND email = 'alice@example.com'",
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(is_verified, Some(1));
+    assert_eq!(is_verified(&pool, "alice@example.com").await, Some(1));
 }
 
 /// Rows the login server auto-created carry no master email, so the master
@@ -1754,9 +1757,7 @@ async fn game_account_search_reaches_masterless_rows() {
     .await
     .unwrap();
 
-    let found = get(&app, "/api/v1/admin/game-accounts?q=orph", &admin).await;
-    assert_eq!(found.status, StatusCode::OK);
-    let body = found.body;
+    let body = get_ok(&app, "/api/v1/admin/game-accounts?q=orph", &admin).await;
     assert_eq!(body[0]["login"], "orphan1");
     assert_eq!(body[0]["email"], serde_json::Value::Null);
 }
@@ -1931,6 +1932,24 @@ async fn test_app_with_turnstile() -> (axum::Router, TestPool) {
     .await
 }
 
+/// alice's address and password sent to `/auth/{form}` with a captcha token.
+async fn alice_with_captcha(app: &axum::Router, form: &str, token: &str) -> Reply {
+    let body = serde_json::json!({
+        "email": "alice@example.com",
+        "password": "correct-horse",
+        "captchaToken": token,
+    });
+    post(app, &format!("/api/v1/auth/{form}"), "", body).await
+}
+
+/// alice without a captcha token was told, in `tokenless`, to render the
+/// widget; a token siteverify rejects does not let her into `form` either.
+async fn assert_captcha_wanted(app: &axum::Router, form: &str, tokenless: Reply) {
+    tokenless.assert_refused(StatusCode::TOO_MANY_REQUESTS, "captcha_required");
+    let rejected = alice_with_captcha(app, form, "stale-token").await;
+    rejected.assert_refused(StatusCode::FORBIDDEN, "captcha_failed");
+}
+
 /// `post`, with the client identity Cloudflare's tunnel would attach.
 async fn post_as_ip(app: &axum::Router, path: &str, ip: &str, body: serde_json::Value) -> Reply {
     let headers = [("CF-Connecting-IP", ip)];
@@ -1941,38 +1960,11 @@ async fn post_as_ip(app: &axum::Router, path: &str, ip: &str, body: serde_json::
 async fn register_demands_a_captcha_when_the_verifier_is_enabled() {
     let (app, _pool) = test_app_with_turnstile().await;
 
-    // No token at all: the SPA is told to render the widget.
     let missing = try_register(&app, "alice@example.com", "correct-horse").await;
-    assert_eq!(missing.status, StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(missing.code(), "captcha_required");
-
-    // A token siteverify rejects.
-    let bad = post(
-        &app,
-        "/api/v1/auth/register",
-        "",
-        serde_json::json!({
-            "email": "alice@example.com",
-            "password": "correct-horse",
-            "captchaToken": "stale-token",
-        }),
-    )
-    .await;
-    assert_eq!(bad.status, StatusCode::FORBIDDEN);
-    assert_eq!(bad.code(), "captcha_failed");
+    assert_captcha_wanted(&app, "register", missing).await;
 
     // A token siteverify accepts.
-    let good = post(
-        &app,
-        "/api/v1/auth/register",
-        "",
-        serde_json::json!({
-            "email": "alice@example.com",
-            "password": "correct-horse",
-            "captchaToken": "good-token",
-        }),
-    )
-    .await;
+    let good = alice_with_captcha(&app, "register", "good-token").await;
     assert_eq!(good.status, StatusCode::CREATED);
 }
 
@@ -2092,17 +2084,7 @@ async fn an_address_can_ask_for_ten_verification_mails_an_hour() {
 #[tokio::test]
 async fn throttled_login_demands_then_accepts_a_captcha() {
     let (app, _pool) = test_app_with_turnstile().await;
-    let registered = post(
-        &app,
-        "/api/v1/auth/register",
-        "",
-        serde_json::json!({
-            "email": "alice@example.com",
-            "password": "correct-horse",
-            "captchaToken": "good-token",
-        }),
-    )
-    .await;
+    let registered = alice_with_captcha(&app, "register", "good-token").await;
     assert_eq!(registered.status, StatusCode::CREATED);
 
     // Burn the login budget (5 in test_config) with wrong passwords.
@@ -2111,39 +2093,14 @@ async fn throttled_login_demands_then_accepts_a_captcha() {
         assert_eq!(attempt.status, StatusCode::UNAUTHORIZED);
     }
 
-    // Throttled and tokenless: the SPA's cue to render the widget.
+    // Throttled and tokenless, and a rejected token does not get past the
+    // limiter.
     let challenged = login(&app, "alice@example.com", "correct-horse").await;
-    assert_eq!(challenged.status, StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(challenged.code(), "captcha_required");
-
-    // A rejected token does not get past the limiter.
-    let bad = post(
-        &app,
-        "/api/v1/auth/login",
-        "",
-        serde_json::json!({
-            "email": "alice@example.com",
-            "password": "correct-horse",
-            "captchaToken": "stale-token",
-        }),
-    )
-    .await;
-    assert_eq!(bad.status, StatusCode::FORBIDDEN);
-    assert_eq!(bad.code(), "captcha_failed");
+    assert_captcha_wanted(&app, "login", challenged).await;
 
     // A good token buys the attempt; the right password then logs in and
     // resets the budget.
-    let assisted = post(
-        &app,
-        "/api/v1/auth/login",
-        "",
-        serde_json::json!({
-            "email": "alice@example.com",
-            "password": "correct-horse",
-            "captchaToken": "good-token",
-        }),
-    )
-    .await;
+    let assisted = alice_with_captcha(&app, "login", "good-token").await;
     assert_eq!(assisted.status, StatusCode::OK);
 
     // The reset is observable: the next plain login needs no captcha.
@@ -2891,6 +2848,14 @@ async fn a_server_that_is_down_is_named_not_mistaken_for_one_without_logs() {
     assert_eq!(search.status, StatusCode::BAD_GATEWAY);
 }
 
+/// Starts the audit log in a folder of its own.
+fn record_audit(name: &str) -> (ScratchRoot, commons::audit::AuditGuard) {
+    let root = ScratchRoot::new(name);
+    let config = commons::audit::AuditConfig::load_from(&root.slash());
+    let guard = commons::audit::init(&root.slash(), &config);
+    (root, guard)
+}
+
 /// The GM audit log under `root`, oldest record first. Drop the guard of
 /// `audit::init` before, so that everything is written.
 fn gmaudit_records(root: &ScratchRoot) -> Vec<serde_json::Value> {
@@ -2911,15 +2876,9 @@ fn gmaudit_records(root: &ScratchRoot) -> Vec<serde_json::Value> {
 
 #[tokio::test]
 async fn every_ban_is_attributed_in_gmaudit() {
-    let audit_root = ScratchRoot::new("bans-gmaudit");
-    let guard = commons::audit::init(
-        &audit_root.slash(),
-        &commons::audit::AuditConfig::load_from(&audit_root.slash()),
-    );
+    let (audit_root, guard) = record_audit("bans-gmaudit");
     let (app, pool) = test_app().await;
-    let admin = admin_master(&pool, &app, "admin@example.com").await;
-    verified_master(&pool, &app, "alice@example.com").await;
-    add_game_account(&pool, "alice@example.com", "alice1").await;
+    let admin = admin_and_alice(&pool, &app).await;
 
     let ban = serde_json::json!({ "ip": "1.2.3.4" });
     for (method, path, body) in [
@@ -2966,11 +2925,7 @@ async fn every_ban_is_attributed_in_gmaudit() {
 
 #[tokio::test]
 async fn every_search_is_attributed_in_gmaudit() {
-    let audit_root = ScratchRoot::new("logs-gmaudit");
-    let guard = commons::audit::init(
-        &audit_root.slash(),
-        &commons::audit::AuditConfig::load_from(&audit_root.slash()),
-    );
+    let (audit_root, guard) = record_audit("logs-gmaudit");
     let root = ScratchRoot::new("logs-gmaudit-data");
     write_game_log(&root);
     let (app, pool, _) = test_app_with_logs(&root, 2).await;

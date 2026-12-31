@@ -202,25 +202,26 @@ fn quest_q00111_elrokian_hunters_proof() {
     }
     let q = "Q00111_ElrokianHuntersProof";
     // Start (memo 1 / cond 1) and walk the intro dialog steps.
-    talk(&mut world, marquez, q);
-    event(&mut world, marquez, q, "32113-03.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    accept_quest(&mut world, marquez, q, "32113-03.html");
     talk(&mut world, mushika, q); // memo 1 → 2, cond 2
     assert_eq!(quest_cond(&world, 3001, q), Some(2));
-    event(&mut world, asamah, q, "32115-03.html"); // memo 2 → 3, cond 3
-    assert_eq!(quest_cond(&world, 3001, q), Some(3));
-    event(&mut world, marquez, q, "32113-15.html"); // memo 3 → 4, cond 4
-    assert_eq!(quest_cond(&world, 3001, q), Some(4));
+    let steps = [
+        (asamah, "32115-03.html", 3),  // memo 2 → 3
+        (marquez, "32113-15.html", 4), // memo 3 → 4
+    ];
+    walk_dialog(&mut world, q, &steps);
     // Diary stage: 49 + one kill topping to 50 → cond 5.
-    give_item(&mut world, 3001, 0x0111_0000, 8768, 49);
-    kill_mob(&mut world, NPC_OID + 10, 22196, 75, 0); // give_item_randomly roll_f64 (0.0 < 0.51)
-    assert_eq!(item_count(&world, 3001, 8768), 50, "diary tops to 50");
-    assert_eq!(quest_cond(&world, 3001, q), Some(5));
+    assert_last_kill_ends_step(
+        &mut world,
+        (q, 5),
+        (NPC_OID + 10, 22196, 75), // 0.0 < 0.51
+        (&[(0x0111_0000, 8768)], 50),
+        "diary tops to 50",
+    );
     // Marquez takes the diary (memo 4 → 5); then hands out the Expedition Letter.
     talk(&mut world, marquez, q);
     assert_eq!(item_count(&world, 3001, 8768), 0, "diary consumed");
-    event(&mut world, marquez, q, "32113-25.html"); // memo 5 → 6, cond 6, letter
-    assert_eq!(quest_cond(&world, 3001, q), Some(6));
+    walk_dialog(&mut world, q, &[(marquez, "32113-25.html", 6)]); // memo 5 → 6, letter
     assert_eq!(
         item_count(&world, 3001, 8769),
         1,
@@ -230,20 +231,28 @@ fn quest_q00111_elrokian_hunters_proof() {
     talk(&mut world, kirikachin, q);
     assert_eq!(quest_cond(&world, 3001, q), Some(7));
     assert_eq!(item_count(&world, 3001, 8769), 0, "letter consumed");
-    event(&mut world, kirikachin, q, "32116-04.html"); // memo 7 → 8 (cond stays 7)
-    event(&mut world, kirikachin, q, "32116-07.html"); // memo 8 → 9, cond 8
-    assert_eq!(quest_cond(&world, 3001, q), Some(8));
-    event(&mut world, asamah, q, "32115-06.html"); // memo 9 → 10, cond 9
-    assert_eq!(quest_cond(&world, 3001, q), Some(9));
-    event(&mut world, asamah, q, "32115-09.html"); // memo 10 → 11, cond 10
-    assert_eq!(quest_cond(&world, 3001, q), Some(10));
+    let steps = [
+        (kirikachin, "32116-04.html", 7), // memo 7 → 8 (cond stays 7)
+        (kirikachin, "32116-07.html", 8), // memo 8 → 9
+        (asamah, "32115-06.html", 9),     // memo 9 → 10
+        (asamah, "32115-09.html", 10),    // memo 10 → 11
+    ];
+    walk_dialog(&mut world, q, &steps);
     // Trophy stage: 9 claws + one kill to 10, with bone/skin already full → cond 11.
-    give_item(&mut world, 3001, 0x0111_1000, 8770, 9);
-    give_item(&mut world, 3001, 0x0111_2000, 8771, 10);
-    give_item(&mut world, 3001, 0x0111_3000, 8772, 10);
-    kill_mob(&mut world, NPC_OID + 11, 22200, 75, 0); // give_item_randomly roll_f64 (0.0 < 0.66)
-    assert_eq!(item_count(&world, 3001, 8770), 10, "claws top to 10");
-    assert_eq!(quest_cond(&world, 3001, q), Some(11));
+    assert_last_kill_ends_step(
+        &mut world,
+        (q, 11),
+        (NPC_OID + 11, 22200, 75), // 0.0 < 0.66
+        (
+            &[
+                (0x0111_1000, 8770),
+                (0x0111_2000, 8771),
+                (0x0111_3000, 8772),
+            ],
+            10,
+        ),
+        "claws top to 10",
+    );
     // Asamah forges the Practice Elrokian Trap (memo 11 → 12, cond 12, takes trophies).
     talk(&mut world, asamah, q);
     assert_eq!(quest_cond(&world, 3001, q), Some(12));
@@ -542,10 +551,8 @@ fn quest_q00037_make_formal_wear() {
         (cond(&world), item_count(&world, 3001, ICE_WINE)),
         (Some(4), 0)
     );
-    event(&mut world, jeremy, q, "31521-05.html");
-    assert_eq!(cond(&world), Some(5));
-    event(&mut world, leikar, q, "31520-05.html");
-    assert_eq!(cond(&world), Some(6));
+    let steps = [(jeremy, "31521-05.html", 5), (leikar, "31520-05.html", 6)];
+    walk_dialog(&mut world, q, &steps);
 
     event(&mut world, leikar, q, "31520-08.html");
     assert_eq!(cond(&world), Some(6), "no components yet");
@@ -591,9 +598,7 @@ fn quest_q00037_buttons_wait_for_their_step() {
         ],
     );
     let q = "Q00037_MakeFormalWear";
-    talk(&mut world, alexis, q);
-    event(&mut world, alexis, q, "30842-03.htm");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    accept_quest(&mut world, alexis, q, "30842-03.htm");
 
     give_item(&mut world, 3001, 0x0037_5000, DRESS_SHOES_BOX, 1);
     event(&mut world, leikar, q, "31520-12.html");
@@ -790,9 +795,7 @@ fn quest_q00033_make_a_pair_of_dress_shoes() {
     );
     let q = "Q00033_MakeAPairOfDressShoes";
     // No prerequisite.
-    talk(&mut world, woodley, q);
-    event(&mut world, woodley, q, "30838-03.htm");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    accept_quest(&mut world, woodley, q, "30838-03.htm");
     event(&mut world, leikar, q, "31520-02.html");
     event(&mut world, woodley, q, "30838-06.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
@@ -914,25 +917,30 @@ fn quest_q00125_the_name_of_evil_1() {
     event(&mut world, ulu, q, "32119-18.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(6), "Ulu solved → cond 6");
 
-    // Balu Kaimu puzzle T-O-O2-N → cond 7.
-    event(&mut world, balu, q, "T_Two");
-    event(&mut world, balu, q, "O_Two");
-    event(&mut world, balu, q, "O2_Two");
-    event(&mut world, balu, q, "N_Two");
-    event(&mut world, balu, q, "32120-17.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(7), "Balu solved → cond 7");
-
-    // Chuta Kaimu puzzle W-A-G-U → Epitaph, cond 8.
-    event(&mut world, chuta, q, "W_Three");
-    event(&mut world, chuta, q, "A_Three");
-    event(&mut world, chuta, q, "G_Three");
-    event(&mut world, chuta, q, "U_Three");
-    event(&mut world, chuta, q, "32121-18.html"); // Gazkh → Epitaph of Wisdom
-    assert_eq!(
-        quest_cond(&world, 3001, q),
-        Some(8),
-        "Chuta solved → cond 8"
-    );
+    // Balu Kaimu's puzzle, then Chuta's, whose last page turns the Gazkh into
+    // the Epitaph of Wisdom.
+    for (kaimu, word, page, step, label) in [
+        (
+            balu,
+            ["T_Two", "O_Two", "O2_Two", "N_Two"],
+            "32120-17.html",
+            7,
+            "Balu solved → cond 7",
+        ),
+        (
+            chuta,
+            ["W_Three", "A_Three", "G_Three", "U_Three"],
+            "32121-18.html",
+            8,
+            "Chuta solved → cond 8",
+        ),
+    ] {
+        for letter in word {
+            event(&mut world, kaimu, q, letter);
+        }
+        event(&mut world, kaimu, q, page);
+        assert_eq!(quest_cond(&world, 3001, q), Some(step), "{label}");
+    }
     assert_eq!(item_count(&world, 3001, EPITAPH), 1, "Epitaph of Wisdom");
     assert_eq!(
         item_count(&world, 3001, GAZKH_FRAGMENT),
@@ -961,13 +969,7 @@ fn quest_q00126_the_name_of_evil_2() {
     const BONE_POWDER: i32 = 8783;
     const ENCHANT_WEAPON_A: i32 = 729;
 
-    let asamah = NPC_OID;
-    let ulu = NPC_OID + 1;
-    let balu = NPC_OID + 2;
-    let chuta = NPC_OID + 3;
-    let grave = NPC_OID + 4;
-    let statue = NPC_OID + 5;
-    let mushika = NPC_OID + 6;
+    let [asamah, ulu, balu, chuta, grave, statue, mushika] = npc_oids();
     let (mut world, _rx) = quest_world(
         78,
         &[
@@ -1027,26 +1029,18 @@ fn quest_q00126_the_name_of_evil_2() {
     event(&mut world, grave, q, "DO_One");
     event(&mut world, grave, q, "FA2_One"); // DO + FA2 only → fail
     assert_eq!(cond(&world), Some(14), "an incomplete melody is rejected");
-    for note in ["DO_One", "MI_One", "FA_One", "SOL_One", "FA2_One"] {
-        event(&mut world, grave, q, note);
-    }
-    assert_eq!(cond(&world), Some(15), "melody 1 → cond 15");
-    // Melody 2.
-    for note in ["FA_Two", "SOL_Two", "TI_Two", "SOL2_Two", "FA2_Two"] {
-        event(&mut world, grave, q, note);
-    }
-    assert_eq!(cond(&world), Some(16), "melody 2 → cond 16");
-    // Melody 3.
-    for note in [
-        "SOL_Three",
-        "FA_Three",
-        "MI_Three",
-        "FA2_Three",
-        "MI2_Three",
+    // The first melody in full, then the two others.
+    for (melody, notes, step) in [
+        (1, "DO_One MI_One FA_One SOL_One FA2_One", 15),
+        (2, "FA_Two SOL_Two TI_Two SOL2_Two FA2_Two", 16),
+        (3, "SOL_Three FA_Three MI_Three FA2_Three MI2_Three", 17),
     ] {
-        event(&mut world, grave, q, note);
+        for note in notes.split(' ') {
+            event(&mut world, grave, q, note);
+        }
+        let label = format!("melody {melody} → cond {step}");
+        assert_eq!(cond(&world), Some(step), "{label}");
     }
-    assert_eq!(cond(&world), Some(17), "melody 3 → cond 17");
 
     // The grave raises the Bone Powder; on to the statue and back.
     event(&mut world, grave, q, "32122-7.html");
@@ -1170,10 +1164,8 @@ fn quest_q00032_an_obvious_lie() {
     );
 
     // Miki (cond 7), Gentler (cond 8).
-    event(&mut world, miki, q, "31706-05.html");
-    assert_eq!(cond(&world), Some(7));
-    event(&mut world, gentler, q, "30094-12.html");
-    assert_eq!(cond(&world), Some(8));
+    let steps = [(miki, "31706-05.html", 7), (gentler, "30094-12.html", 8)];
+    walk_dialog(&mut world, q, &steps);
 
     // Without Armor Fragments + Gems (Salvation's materials), no ears.
     event(&mut world, gentler, q, "cat");

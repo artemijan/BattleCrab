@@ -97,10 +97,7 @@ fn inventory_update_header_and_augment_block() {
     let changes = inventory::modified_changes(&world, 9900, &[sword]);
     inventory::send_inventory_update(&world, 9900, changes);
     let out = drain(&mut rx);
-    let iu = out
-        .iter()
-        .find(|p| p[0] == INVENTORY_UPDATE)
-        .expect("InventoryUpdate");
+    let iu = packet_of(&out, INVENTORY_UPDATE);
 
     let mut r = PacketReader::new(&iu[1..]);
     assert_eq!(r.read_u8(), Some(0));
@@ -125,10 +122,7 @@ fn inventory_update_writes_one_row_per_item() {
     assert_eq!(changes.len(), 2);
     inventory::send_inventory_update(&world, 9900, changes);
     let out = drain(&mut rx);
-    let iu = out
-        .iter()
-        .find(|p| p[0] == INVENTORY_UPDATE)
-        .expect("InventoryUpdate");
+    let iu = packet_of(&out, INVENTORY_UPDATE);
     let mut r = PacketReader::new(&iu[1..]);
     r.read_bytes(5);
     assert_eq!(r.read_i32(), Some(1), "one row");

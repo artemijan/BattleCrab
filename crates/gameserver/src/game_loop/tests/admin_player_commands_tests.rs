@@ -16,6 +16,13 @@ use network::server_packets::sm_ids;
 pub(super) const GM: i32 = 7001;
 pub(super) const PL: i32 = 7002;
 
+/// Teleports land on the exact point: Java's `teleToLocation(loc, true)`
+/// scatters the arrival.
+pub(super) fn no_teleport_scatter(world: &mut World) {
+    world.cfg.character.offset_on_teleport_enabled = false;
+    world.cfg.character.max_offset_on_teleport = 0;
+}
+
 /// A level-100 GM (client 1) at (1000, 1000, 0) and a plain player (client 2,
 /// "P7002") beside them, both drained. Teleports land on the exact point
 /// (`OffsetOnTeleport` off).
@@ -27,8 +34,7 @@ pub(super) fn gm_and_player() -> (
 ) {
     let (mut world, _db_tx, db_rx, _link) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
+    no_teleport_scatter(&mut world);
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));
@@ -41,6 +47,16 @@ pub(super) fn gm_and_player() -> (
 /// `//line` from client 1.
 pub(super) fn gm_cmd(world: &mut World, line: &str) {
     gm(world, 1, line);
+}
+
+/// The lines `//line` is answered with.
+pub(super) fn gm_answer(
+    world: &mut World,
+    gm: &mut UnboundedReceiver<bytes::Bytes>,
+    line: &str,
+) -> Vec<String> {
+    gm_cmd(world, line);
+    texts(&drain(gm))
 }
 
 /// A `confirmDlg="true"` command: issue it, then answer the dialog "yes".
@@ -153,10 +169,9 @@ fn set_hp_needs_a_target() {
 #[test]
 fn show_characters_needs_a_page() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
-    gm_cmd(&mut world, "show_characters");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Usage: //show_characters <page_number>"]
+        gm_answer(&mut world, &mut gm, "show_characters"),
+        ["Usage: //show_characters <page_number>"]
     );
     gm_cmd(&mut world, "show_characters 0");
     let html = served_any_html(&mut gm).expect("charlist.htm");
@@ -302,10 +317,7 @@ fn targetsay_npc_uses_npc_general() {
     drain(&mut gm);
     gm_cmd(&mut world, "targetsay hello  there");
     let pkts = drain(&mut gm);
-    let say = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SAY2)
-        .expect("CreatureSay");
+    let say = packet_of(&pkts, server_packets::opcodes::SAY2);
     let (oid, chat, _name, text, _) = parse_creature_say(say);
     assert_eq!((oid, chat), (900_001, 22));
     assert_eq!(text, "hello  there");

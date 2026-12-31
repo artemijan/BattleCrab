@@ -641,6 +641,15 @@ fn insert_valakas_skill(world: &mut World, id: i32, cast_range: i32) {
     });
 }
 
+/// Whom Valakas picks on a beat where every roll takes the first: of the
+/// candidates, and of the regular pool, which is skill 4681.
+fn first_victim(world: &mut World) -> i32 {
+    insert_valakas_skill(world, 4681, 40);
+    world.force_rolls([0, 0]);
+    valakas::handle_skill_task(world, VALAKAS_OID);
+    world.comp::<BossCombat>(VALAKAS_OID).actual_victim
+}
+
 /// **Valakas picks a living lair target and breathes on it.** At full HP and
 /// unsurrounded he draws from the regular pool; the first entry (4681) is short
 /// range, floored to 600, and the target is right on top of him, so he casts.
@@ -648,20 +657,11 @@ fn insert_valakas_skill(world: &mut World, id: i32, cast_range: i32) {
 fn valakas_casts_a_skill_at_a_lair_target() {
     let mut world = fighting_at(IN_LAIR);
     let _rx = ingame_player(&mut world, 7, PLAYER, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
-    insert_valakas_skill(&mut world, 4681, 40);
-    world.force_roll(0); // random target (only one alive)
-    world.force_roll(0); // regular-pool pick -> 4681
 
-    valakas::handle_skill_task(&mut world, VALAKAS_OID);
-
+    assert_eq!(first_victim(&mut world), PLAYER, "the target was recorded");
     assert!(
         world.objects.has_component::<Casting>(&VALAKAS_OID),
         "Valakas cast a breath skill at the lair target"
-    );
-    assert_eq!(
-        world.comp::<BossCombat>(VALAKAS_OID).actual_victim,
-        PLAYER,
-        "the target was recorded"
     );
 }
 
@@ -672,13 +672,8 @@ fn valakas_picks_a_visible_player_outside_the_lair() {
     let mut world = fighting_at(OPEN_FIELD);
     let (x, y, z) = OPEN_FIELD;
     let _rx = ingame_player(&mut world, 7, PLAYER, x + 50, y, z);
-    insert_valakas_skill(&mut world, 4681, 40);
-    world.force_rolls([0, 0]); // the one candidate; the regular pool's first
 
-    valakas::handle_skill_task(&mut world, VALAKAS_OID);
-
-    let victim = world.comp::<BossCombat>(VALAKAS_OID).actual_victim;
-    assert_eq!(victim, PLAYER);
+    assert_eq!(first_victim(&mut world), PLAYER);
     assert!(world.objects.has_component::<Casting>(&VALAKAS_OID));
 }
 
@@ -696,12 +691,8 @@ fn valakas_takes_a_servitor_and_skips_a_hidden_gm() {
     world.objects.add_components(&PLAYER, hidden);
     add_test_npc(&mut world, SUMMON, 12077, "Servitor", 5, x + 80, y, z);
     world.set_summon_owner(SUMMON, servitor_of(PLAYER));
-    insert_valakas_skill(&mut world, 4681, 40);
-    world.force_rolls([0, 0]);
 
-    valakas::handle_skill_task(&mut world, VALAKAS_OID);
-
-    let victim = world.comp::<BossCombat>(VALAKAS_OID).actual_victim;
+    let victim = first_victim(&mut world);
     assert_eq!(victim, SUMMON, "the only visible candidate is the servitor");
 }
 

@@ -39,6 +39,21 @@ fn a_single_target_debuff_lands_or_is_resisted_and_reports_it() {
     }
 }
 
+/// The land chances 3001 is told of when `target` resists their `skill`.
+fn chances_resisted(
+    world: &mut World,
+    a_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    target: i32,
+    skill: &Skill,
+) -> Vec<i32> {
+    world.force_rolls([95]); // a losing land roll
+    effects::apply_skill_effects(world, 3001, target, skill);
+    let resisted = |p: &&Vec<u8>| sysmsg_id(p) == Some(C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID as i16);
+    let sent = drain(a_rx);
+    let chances = sent.iter().filter(resisted);
+    chances.filter_map(|p| sysmsg_int(p)).collect()
+}
+
 /// **The debuff's `<trait>` meets the target's `DefenceTrait`.** The dist's
 /// stuns (Stun Attack 100, Shield Bash 352, …) declare `<trait>SHOCK`, which
 /// the parse test above pins; here the fixture debuff borrows that trait so the
@@ -65,27 +80,15 @@ fn a_shock_debuff_is_scaled_by_the_targets_shock_defence() {
     skill.trait_type = TraitType::Shock;
 
     // Unprotected: (35 - 5 + 3)·30 + 80 + 30 clamps to the 90 cap.
-    world.force_rolls([95]); // a losing land roll
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    let msgs = drain(&mut a_rx);
     assert!(
-        msgs.iter().any(|p| {
-            sysmsg_id(p) == Some(C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID as i16)
-                && sysmsg_int(p) == Some(90)
-        }),
+        chances_resisted(&mut world, &mut a_rx, npc_oid, &skill).contains(&90),
         "unprotected, the stun is offered at the 90 cap",
     );
 
     // Invulnerable to SHOCK: the same cast is offered at the 10 floor.
     merge_defence_traits(&mut world, npc_oid, &[(TraitType::Shock, 1.0)]);
-    world.force_rolls([95]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    let msgs = drain(&mut a_rx);
     assert!(
-        msgs.iter().any(|p| {
-            sysmsg_id(p) == Some(C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID as i16)
-                && sysmsg_int(p) == Some(0)
-        }),
+        chances_resisted(&mut world, &mut a_rx, npc_oid, &skill).contains(&0),
         "SHOCK invulnerability refuses the debuff outright",
     );
 }
@@ -186,19 +189,7 @@ fn an_attack_trait_buff_installs_and_removes_its_trait() {
 /// one exemption besides a skill's own HP cost) still lands.
 #[test]
 fn damage_block_refuses_incoming_hp_damage_except_a_dot() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-
-    // isMagic: needs a real magic casting speed, like the EnemyNot slice's
-    // own test found — a level-1 default (Fighter, class 0) stretches the
-    // nominal 4 s cast into minutes.
-    let mut chr = dummy_char(5801, "Shielded");
-    chr.class_id = 10;
-    chr.base_class_id = 10;
-    chr.skills = vec![(1418, 1, 0)];
-    let bundle = Player::from_char(&world.data, &chr);
-    let mut rx = ingame_bundle(&mut world, 1, vec![], bundle);
-    world.vitals_mut(5801).cur_mp = 200.0;
+    let (mut world, mut rx) = mystic_knowing(5801, 1418);
     drain(&mut rx);
 
     handle_action(&mut world, 1, &action_body(5801, 0)); // self-target

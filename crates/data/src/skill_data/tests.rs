@@ -41,9 +41,14 @@ fn named_xml(tag: &str, name: &str, params: &str) -> String {
 
 /// [`parse_str`] over these `<skill>`s.
 fn parse(skills: &str) -> SkillData {
+    SkillData::from_parsed(parsed(&format!("<list>{skills}</list>")))
+}
+
+/// What the parser makes of a whole skill file.
+fn parsed(xml: &str) -> ParsedSkills {
     let mut out = ParsedSkills::default();
-    parse_str(&format!("<list>{skills}</list>"), &mut out);
-    SkillData::from_parsed(out)
+    parse_str(xml, &mut out);
+    out
 }
 
 /// Skill 1 at its only level, with this body.
@@ -278,8 +283,7 @@ fn a_legacy_msg_id_conditions_block_adds_no_condition() {
             </effects>
         </skill>
     </list>"#;
-    let mut out = ParsedSkills::default();
-    parse_str(xml, &mut out);
+    let out = parsed(xml);
     let s = out.skills.get(&(1429, 1)).expect("parsed");
     assert_eq!(s.conditions, vec![skill::condition::SkillCondition::CallPc]);
     assert!(out.gaps.borrow().conditions.is_empty());
@@ -325,8 +329,7 @@ fn parses_wind_strike_shaped_skill() {
             </effects>
         </skill>
     </list>"#;
-    let mut out = ParsedSkills::default();
-    parse_str(xml, &mut out);
+    let out = parsed(xml);
 
     let l1 = out.skills.get(&(1177, 1)).expect("level 1 parsed");
     assert_eq!(l1.target_type, skill::target::TargetType::EnemyOnly);
@@ -379,8 +382,7 @@ fn skill_duration_list_overrides_abnormal_time() {
             <targetType>TARGET</targetType>
         </skill>
     </list>"#;
-    let mut out = ParsedSkills::default();
-    parse_str(xml, &mut out);
+    let out = parsed(xml);
     let mut sd = SkillData::from_parsed(out);
 
     let list = FxHashMap::from_iter([(1078, 7200), (9999, 7200), (9998, 7200)]);

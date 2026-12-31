@@ -25,11 +25,9 @@ fn admin_command_ignored_for_non_gm() {
 /// so it is denied.
 #[test]
 fn admin_command_access_denied_for_insufficient_level() {
-    let (mut world, ..) = admin_world();
     // Level 70 ("Admin") is a GM (isGM=true) but its childAccess chain runs
     // 70→60→…→0, never reaching 100, so a level-100 command is refused.
-    let mut rx = ingame_player_access(&mut world, 1, 5003, 70);
-    drain(&mut rx);
+    let (mut world, [mut rx]) = admin_world_with([(5003, 70)]);
 
     gm(&mut world, 1, "heal");
     let pkts = drain(&mut rx);
@@ -47,11 +45,7 @@ fn admin_command_access_denied_for_insufficient_level() {
 /// yet"; for anyone lower it "does not exist". A listed command runs.
 #[test]
 fn admin_unknown_and_known_commands_answer_differently() {
-    let (mut world, ..) = admin_world();
-    let mut master_rx = ingame_player_access(&mut world, 1, 5004, 100);
-    let mut admin_rx = ingame_player_access(&mut world, 2, 5005, 70);
-    drain(&mut master_rx);
-    drain(&mut admin_rx);
+    let (mut world, [mut master_rx, mut admin_rx]) = admin_world_with([(5004, 100), (5005, 70)]);
 
     gm(&mut world, 1, "totally_made_up");
     assert_eq!(
@@ -139,11 +133,7 @@ fn a_confirm_dialog_command_runs_once_on_yes_and_never_on_no() {
 /// the missing-file placeholder) through an `NpcHtmlMessage`.
 #[test]
 fn admin_menu_serves_main_page() {
-    let (mut world, ..) = admin_world();
-    // Point the datapack root at dist/game so the html file resolves.
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 6431, 100);
-    drain(&mut rx);
+    let (mut world, mut rx) = gm_with_pages(6431);
 
     gm(&mut world, 1, "admin");
     let pkts = drain(&mut rx);
@@ -317,23 +307,11 @@ fn admin_kill_without_target_warns() {
 /// not chat text — matching Java's `addExpSp`.
 #[test]
 fn admin_add_exp_sp_to_character_opens_menu() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
+    let (mut world, mut gm_rx) = gm_with_pages(7301);
     world.objects.add_components(&7301, TargetRef(Some(7301)));
-    if let Some(p) = world.objects.get_component_mut::<Player>(&7301) {
-        p.level = 20;
-        p.exp = 123456;
-        p.sp = 789;
-    }
-    drain(&mut gm_rx);
+    set_progress(&mut world, 7301, 20, 123456, 789);
 
-    gm(&mut world, 1, "add_exp_sp_to_character");
-    let pkts = drain(&mut gm_rx);
-    let html = pkts
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("expsp.htm sent as NpcHtmlMessage");
+    let html = window_of(&mut world, &mut gm_rx, "add_exp_sp_to_character");
     assert!(
         html.contains("admin_add_exp_sp"),
         "the Add/Remove button bypasses are present"
@@ -394,12 +372,7 @@ fn admin_gm_deactivates_own_access() {
 #[test]
 fn punishment_console_add_info_remove() {
     use model::punishment::{PunishmentAffect, PunishmentType};
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7501, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7502, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
+    let (mut world, mut gm_rx, _victim_rx) = gm_and_other_with_pages(7501, 7502);
 
     gm(&mut world, 1, "punishment");
     let html = served_html(&mut gm_rx).expect("punishment.htm served");
@@ -483,37 +456,39 @@ fn setcharquest_and_menu_roundtrip() {
         assert_eq!(st.state, model::quest::state::STARTED);
     }
     drain(&mut gm_rx);
-    // Java's menu is three pages deep, and the bare command lands on the first:
-    // buttons for CREATED/STARTED/COMPLETED/All, no quest list yet.
-    gm(&mut world, 1, &format!("charquestmenu {name}"));
-    let html = served_html(&mut gm_rx).expect("quest panel served");
-    assert!(
-        html.contains("Quest Menu for") && html.contains("admin_charquestmenu"),
-        "the landing menu, got: {html}"
-    );
-
-    // "All" (`3`) lists the quests, each linking to its own editor.
-    gm(&mut world, 1, &format!("charquestmenu {name} 3"));
-    let html = served_html(&mut gm_rx).expect("quest list served");
-    assert!(
-        html.contains("Full Quest List") && html.contains("Q00903_TheCallOfAntharas"),
-        "the quest is listed, got: {html}"
-    );
-
-    // The quest's own page carries its state and every var with Set/Del.
-    gm(
-        &mut world,
-        1,
-        &format!("charquestmenu {name} Q00903_TheCallOfAntharas"),
-    );
-    let html = served_html(&mut gm_rx).expect("quest editor served");
-    assert!(
-        html.contains("State: <font color=\"LEVEL\">STARTED")
-            && html.contains("<td>cond</td><td>3</td>")
-            && html.contains("admin_setcharquest")
-            && html.contains("Quest Complete"),
-        "the editor shows state, vars and the action buttons, got: {html}"
-    );
+    // Java's menu is three pages deep. The bare command lands on the first:
+    // buttons for CREATED/STARTED/COMPLETED/All, no quest list yet. "All" (`3`)
+    // lists the quests, each linking to its own editor, which carries the
+    // quest's state and every var with Set/Del.
+    let pages: [(&str, &str, &[&str]); 3] = [
+        (
+            "the landing menu",
+            "",
+            &["Quest Menu for", "admin_charquestmenu"],
+        ),
+        (
+            "the quest list",
+            " 3",
+            &["Full Quest List", "Q00903_TheCallOfAntharas"],
+        ),
+        (
+            "the quest's editor",
+            " Q00903_TheCallOfAntharas",
+            &[
+                "State: <font color=\"LEVEL\">STARTED",
+                "<td>cond</td><td>3</td>",
+                "admin_setcharquest",
+                "Quest Complete",
+            ],
+        ),
+    ];
+    for (page, argument, shown) in pages {
+        let command = format!("charquestmenu {name}{argument}");
+        let html = window_of(&mut world, &mut gm_rx, &command);
+        for text in shown {
+            assert!(html.contains(text), "{page} shows {text:?}, got: {html}");
+        }
+    }
 
     gm(
         &mut world,
@@ -539,11 +514,9 @@ fn char_info_of(pkts: Vec<Vec<u8>>, oid: i32) -> Option<Vec<u8>> {
 /// `WorldObject.isVisibleFor`'s `!isInvisible() || player.isGM()`.
 #[test]
 fn a_hidden_gm_is_described_only_to_a_gm() {
-    let (mut world, ..) = admin_world();
+    let (mut world, [mut gm_rx, mut watcher_rx, mut player_rx]) =
+        admin_world_with([(7911, 100), (7912, 100), (7913, 0)]);
     world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7911, 100);
-    let mut watcher_rx = ingame_player_access(&mut world, 2, 7912, 100);
-    let mut player_rx = ingame_player_access(&mut world, 3, 7913, 0);
     gm(&mut world, 1, "hide on");
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
@@ -569,11 +542,9 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
 #[test]
 fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     use data::model::skill::abnormal::STEALTH_CLIENT_ID;
-    let (mut world, ..) = admin_world();
+    let (mut world, [mut gm_rx, mut watcher_rx, mut mate_rx]) =
+        admin_world_with([(7921, 100), (7922, 100), (7923, 0)]);
     world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7921, 100);
-    let mut watcher_rx = ingame_player_access(&mut world, 2, 7922, 100);
-    let mut mate_rx = ingame_player_access(&mut world, 3, 7923, 0);
     make_party(&mut world, &[7921, 7923], LootRule::FindersKeepers);
     world.player_mut(7921).title = String::new();
     gm(&mut world, 1, "hide on");

@@ -3,6 +3,7 @@
 //! that leaves. Deterministic: no roll is drawn, no wall clock is read by what
 //! is asserted.
 
+use super::skills_tests::casting_skill_at_another;
 use super::*;
 use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::skills::{abnormal, cast};
@@ -23,6 +24,28 @@ const CASTER: i32 = 3901;
 const OTHER: i32 = 3902;
 /// Lightning, `nextAction CAST`; in the real skill table only.
 const LIGHTNING: i32 = 15484;
+
+/// 3001 clicked Wind Strike at a monster 700 away, past its range: the world,
+/// what the caster is sent, and the monster.
+pub(super) fn nuke_out_of_range() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
+    spawn_targeted_monster(&mut world, &mut a_rx, NPC_OID, 700);
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+    (world, a_rx, NPC_OID)
+}
+
+/// 3001, who was walking to cast, is casting now.
+#[track_caller]
+pub(super) fn assert_the_walk_became_a_cast(world: &World) {
+    assert!(
+        world.objects.has_component::<Casting>(&3001),
+        "cast starts on arrival"
+    );
+    assert!(
+        !world.objects.has_component::<Intent>(&3001),
+        "the walk-to-cast intent is consumed"
+    );
+}
 
 fn count(pkts: &[Vec<u8>], opcode: u8) -> usize {
     pkts.iter().filter(|p| p[0] == opcode).count()
@@ -113,12 +136,7 @@ fn a_far_cast_short_of_mp_walks_before_the_refusal() {
 /// `ActionFailed` and IDLE.
 #[test]
 fn a_cast_target_dead_on_arrival_fails_silently() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 3_702;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+    let (mut world, mut a_rx, npc_oid) = nuke_out_of_range();
     world.vitals_mut(npc_oid).dead = true;
     combat::player_cast_think(&mut world, 3001);
     assert!(
@@ -142,12 +160,7 @@ fn a_cast_target_dead_on_arrival_fails_silently() {
 /// remaining-time message.
 #[test]
 fn the_cast_arrival_refuses_a_reuse_without_use_magic_s_message() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 3_801;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+    let (mut world, mut a_rx, _) = nuke_out_of_range();
     assert!(world.objects.has_component::<Intent>(&3001), "walks first");
     let level = cast::known_skill_level(&world, 3001, 1177).unwrap();
     put_on_reuse(&mut world, 3001, 1177, level);
@@ -457,11 +470,7 @@ fn a_toggle_runs_trigger_cast_s_activate_skill() {
 #[test]
 fn a_forgotten_cast_target_aborts_only_an_unselected_cast() {
     for (label, selected) in [("nothing selected", false), ("still selected", true)] {
-        let (mut world, ..) = cast_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-        handle_action(&mut world, 1, &action_body(3002, 0));
-        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
+        let (mut world, [mut a_rx, _b_rx]) = casting_skill_at_another(1015, false);
         assert!(world.objects.has_component::<Casting>(&3001), "{label}");
         if !selected {
             combat::target::drop_target_notify(&mut world, 3001);
@@ -488,11 +497,7 @@ fn a_forgotten_cast_target_aborts_only_an_unselected_cast() {
 /// `teleToLocation`'s own `abortCast()` found the target still selected.
 #[test]
 fn a_teleport_aborts_a_cast_at_a_selected_target() {
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
+    let (mut world, [mut a_rx, _b_rx]) = casting_skill_at_another(1015, false);
     assert!(world.objects.has_component::<Casting>(&3001));
     drain(&mut a_rx);
 

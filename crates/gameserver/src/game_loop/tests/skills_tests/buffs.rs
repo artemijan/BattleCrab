@@ -2,6 +2,7 @@
 //! dances and toggles, relog survival, and transformation.
 
 use super::*;
+use crate::game_loop::tests::subclass_tests::sub_world;
 
 /// Defense Aura's shape: P. Def. +8 % for 20 s, 0.4 s to cast, 1 + 4 MP.
 const DEFENSE_AURA: i32 = 91;
@@ -252,12 +253,9 @@ fn a_buff_on_a_monster_pumps_it_and_shows_in_the_target_window() {
 fn buff_survives_relog_without_offline_countdown() {
     use crate::game_loop::skills::effects::{apply_skill_effects, restore_persisted_buffs};
 
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
     // `synthetic_buff` has `abnormal_time` 100 s; burn 30 s of it.
     let buff = synthetic_buff(9500, 2, "RELOG", 1, 1);
-    world.data.skill_data.insert_for_test(buff.clone());
+    let (mut world, _rx) = lone_caster_and(&buff);
     apply_skill_effects(&mut world, 3001, 3001, &buff);
     world.tick += 300;
 
@@ -276,11 +274,7 @@ fn buff_survives_relog_without_offline_countdown() {
     let _rx2 = ingame_caster(&mut world, 2, 3002, 0, 0);
     restore_persisted_buffs(&mut world, 3002, &[row]);
 
-    let restored = world
-        .objects
-        .get_component::<Buffs>(&3002)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == 9500).cloned())
-        .expect("buff restored");
+    let restored = buff_of(&world, 3002, 9500).expect("buff restored");
     assert_eq!(
         restored.skill_level, 2,
         "the stored level came back, not the skill's level 1"
@@ -372,10 +366,7 @@ fn a_buff_of_the_same_type_replaces_unless_it_is_weaker() {
     ] {
         let buff = synthetic_buff(id, level, "MYBUFF", level, 1);
         effects::apply_skill_effects(&mut world, 3001, 3001, &buff);
-        let landed: Vec<(i32, i32)> = world
-            .comp::<Buffs>(3001)
-            .0
-            .iter()
+        let landed: Vec<(i32, i32)> = buffs_on(&world, 3001)
             .map(|b| (b.skill_id, b.skill_level))
             .collect();
         assert_eq!(landed, [on], "{label}");
@@ -632,16 +623,6 @@ fn soul_guard_switched_on_and_off_leaves_mp_alone() {
     }
 }
 
-/// A world whose class table has a second class to take as a subclass.
-fn class_switch_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    let base = world.data.player_templates.get(0).unwrap().clone();
-    let mut other = base.clone();
-    other.class_id = 3;
-    world.data.player_templates = data::PlayerTemplateData::from_vec(vec![base, other]).into();
-    (world, db, l)
-}
-
 /// Java `setActiveClass` stores the outgoing class with
 /// `store(SUBCLASS_STORE_SKILL_COOLTIME)`: with the option off (the default)
 /// only the reuses are written, and a logout's buff rows are deleted by the
@@ -654,7 +635,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
     use crate::game_loop::character::subclass::{add_subclass, set_active_class};
     use data::model::components::skills::ClassBank;
 
-    let (mut world, mut db, _l) = class_switch_world();
+    let (mut world, mut db, _l) = sub_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     assert!(!world.cfg.character.subclass_store_skill_cooltime);
     world
@@ -680,10 +661,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
     assert!(set_active_class(&mut world, 3001, 1));
 
     assert!(
-        !world
-            .objects
-            .get_component::<Buffs>(&3001)
-            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 9500)),
+        !has_buff(&world, 3001, 9500),
         "the stale row's buff is not applied"
     );
     assert!(
@@ -707,7 +685,7 @@ fn a_class_switch_stores_and_restores_buffs_when_configured() {
     use crate::game_loop::skills::effects::apply_skill_effects;
     use data::model::components::skills::ClassBank;
 
-    let (mut world, mut db, _l) = class_switch_world();
+    let (mut world, mut db, _l) = sub_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world.cfg.character.subclass_store_skill_cooltime = true;
     // `synthetic_buff` lasts 100 s; 30 s of it are gone at the switch.
@@ -719,21 +697,14 @@ fn a_class_switch_stores_and_restores_buffs_when_configured() {
 
     assert!(set_active_class(&mut world, 3001, 1));
     assert!(
-        !world
-            .objects
-            .get_component::<Buffs>(&3001)
-            .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 9500)),
+        !has_buff(&world, 3001, 9500),
         "the base class's buff does not follow onto the subclass"
     );
     let _ = drain_db(&mut db);
 
     assert!(set_active_class(&mut world, 3001, 0));
 
-    let restored = world
-        .objects
-        .get_component::<Buffs>(&3001)
-        .and_then(|b| b.0.iter().find(|x| x.skill_id == 9500).cloned())
-        .expect("the buff is back with the base class");
+    let restored = buff_of(&world, 3001, 9500).expect("the buff is back with the base class");
     assert_eq!(restored.expires_at_tick - world.tick, 700);
     assert!(
         drain_db(&mut db).iter().any(|c| matches!(

@@ -225,10 +225,7 @@ fn an_empty_build_command_does_not_exist() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
     drain(&mut rx);
     gm(&mut world, 1, "");
-    let texts: Vec<String> = drain(&mut rx)
-        .iter()
-        .filter_map(|p| system_message_text(p))
-        .collect();
+    let texts = texts(&drain(&mut rx));
     assert!(
         texts.iter().any(|t| t == "The command '' does not exist!"),
         "{texts:?}"

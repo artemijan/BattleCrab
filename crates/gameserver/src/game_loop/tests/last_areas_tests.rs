@@ -144,13 +144,19 @@ fn collect(world: &mut World, maguen: i32) -> i32 {
     panic!("it shows no colour");
 }
 
-#[test]
-fn nemo_lends_a_maguen_for_a_trial() {
-    let (mut world, mut rx) = unhurt_world(85);
-    // The colour and the plasma's landing are rolled: seeded (unseeded, the
-    // plasma missed now and then under load).
+/// [`PLAYER`] of 85 before Nemo. A Maguen's colour and its plasma's landing are
+/// rolled, so the draw is seeded (unseeded, the plasma missed now and then
+/// under load).
+fn by_nemo() -> (World, Rx, i32) {
+    let (mut world, rx) = unhurt_world(85);
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let nemo = npc_here(&mut world, 32735);
+    (world, rx, nemo)
+}
+
+#[test]
+fn nemo_lends_a_maguen_for_a_trial() {
+    let (mut world, mut rx, nemo) = by_nemo();
     event(&mut world, nemo, "Nemo", "giveCollector");
     event(&mut world, nemo, "Nemo", "giveCollector");
     assert_eq!(item_count(&world, PLAYER, 15487), 1);
@@ -192,11 +198,7 @@ fn plasmas_become_powers_or_explode() {
         (vec![(1, 1), (2, 1)], false),
         (vec![(1, 2)], true),
     ] {
-        let (mut world, mut rx) = unhurt_world(85);
-        // The Maguen's colour and its plasma rolls are random; a fixed seed
-        // keeps the draw the same every run.
-        *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
-        let nemo = npc_here(&mut world, 32735);
+        let (mut world, mut rx, nemo) = by_nemo();
         event(&mut world, nemo, "Nemo", "summonMaguen");
         let maguen = living(&world, 18839)[0];
         pass(&mut world, 1);

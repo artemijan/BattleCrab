@@ -25,7 +25,7 @@
 
 use super::*;
 
-use data::npc_data::{DropGroup, NpcTemplate};
+use data::npc_data::{DropGroup, DropHolder, NpcTemplate};
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
 
@@ -136,12 +136,13 @@ mod java {
     /// at 1 where Java truncates; every rate on this dist is an integer, so the
     /// two agree over this grid and the difference is recorded rather than
     /// swept.
-    fn amount(rolls: &Rolls, drop: &DropHolder, rate: f64) -> i64 {
+    fn amount(rolls: &Rolls, drop: &DropHolder, cfg: &Cfg) -> i64 {
         let base = if drop.max > drop.min {
             drop.min + i64::from(rolls.next((drop.max - drop.min + 1) as i32))
         } else {
             drop.min
         };
+        let rate = rate(&cfg.by_id_amount, drop.item_id, cfg.death_amount);
         ((base as f64) * rate).round().max(1.0) as i64
     }
 
@@ -169,24 +170,50 @@ mod java {
         out
     }
 
-    fn gaps(t: &NpcTemplate, killer_level: i32, cfg: &Cfg) -> (f64, f64) {
-        let level_difference = f64::from(t.level - killer_level);
-        (
-            map(
-                level_difference,
-                -f64::from(cfg.adena_max_diff),
-                -f64::from(cfg.adena_min_diff),
+    /// The level-gap chance, in percent, of a line of this item.
+    fn level_gap_chance(t: &NpcTemplate, killer_level: i32, cfg: &Cfg, item_id: i32) -> f64 {
+        let (min_diff, max_diff, min_chance) = if item_id == ADENA {
+            (
+                cfg.adena_min_diff,
+                cfg.adena_max_diff,
                 cfg.adena_min_gap_chance,
-                100.0,
-            ),
-            map(
-                level_difference,
-                -f64::from(cfg.item_max_diff),
-                -f64::from(cfg.item_min_diff),
+            )
+        } else {
+            (
+                cfg.item_min_diff,
+                cfg.item_max_diff,
                 cfg.item_min_gap_chance,
-                100.0,
-            ),
+            )
+        };
+        map(
+            f64::from(t.level - killer_level),
+            -f64::from(max_diff),
+            -f64::from(min_diff),
+            min_chance,
+            100.0,
         )
+    }
+
+    /// What `dropOccurrenceCounter` starts at.
+    fn occurrences(t: &NpcTemplate, cfg: &Cfg) -> i32 {
+        if t.is_raid() {
+            cfg.occurrences_raid
+        } else {
+            cfg.occurrences_normal
+        }
+    }
+
+    /// The two lines both passes evict with; *when* they do is each pass's own:
+    /// `cachedItem = randomDrops.remove(0); calculatedDrops.remove(cachedItem);`
+    fn evict(
+        random_drops: &mut Vec<(i32, i64)>,
+        calculated_drops: &mut Vec<(i32, i64)>,
+    ) -> (i32, i64) {
+        let cached_item = random_drops.remove(0);
+        if let Some(pos) = calculated_drops.iter().position(|&d| d == cached_item) {
+            calculated_drops.remove(pos);
+        }
+        cached_item
     }
 
     /// `calculateGroupDrops`, written the way Java writes it — the counter,
@@ -224,15 +251,10 @@ mod java {
         cfg: &Cfg,
         rolls: &Rolls,
     ) -> Vec<(i32, i64)> {
-        let (adena_gap, item_gap) = gaps(t, killer_level, cfg);
-        let mut drop_occurrence_counter = if t.is_raid() {
-            cfg.occurrences_raid
-        } else {
-            cfg.occurrences_normal
-        };
-        let mut calculated_drops: Vec<(i32, i64)> = Vec::new();
-        let mut random_drops: Vec<(i32, i64)> = Vec::new();
-        let mut cached_item: Option<(i32, i64)> = None;
+        let mut drop_occurrence_counter = occurrences(t, cfg);
+        let mut calculated_drops = Vec::new();
+        let mut random_drops = Vec::new();
+        let mut cached_item = None;
         if drop_occurrence_counter > 0 {
             for group in &t.drop_groups {
                 let mut total_chance = 0.0;
@@ -254,20 +276,12 @@ mod java {
                         && !calculated_drops.is_empty()
                     {
                         if rate_chance == 1.0 && !random_drops.is_empty() {
-                            let item = random_drops.remove(0);
-                            if let Some(pos) = calculated_drops.iter().position(|&d| d == item) {
-                                calculated_drops.remove(pos);
-                            }
-                            cached_item = Some(item);
+                            cached_item = Some(evict(&mut random_drops, &mut calculated_drops));
                         }
                         drop_occurrence_counter = 1;
                     }
 
-                    let gap = if drop_item.item_id == ADENA {
-                        adena_gap
-                    } else {
-                        item_gap
-                    };
+                    let gap = level_gap_chance(t, killer_level, cfg, drop_item.item_id);
                     if rolls.next_f64() * 100.0 > gap {
                         continue;
                     }
@@ -279,14 +293,7 @@ mod java {
                     if roll >= group_item_chance {
                         continue;
                     }
-                    let drop = (
-                        drop_item.item_id,
-                        amount(
-                            rolls,
-                            drop_item,
-                            rate(&cfg.by_id_amount, drop_item.item_id, cfg.death_amount),
-                        ),
-                    );
+                    let drop = (drop_item.item_id, amount(rolls, drop_item, cfg));
 
                     // J, fixed (round 23): `groupItemChance` already carries
                     // the per-id rate; Java multiplies it in again here.
@@ -341,15 +348,10 @@ mod java {
         cfg: &Cfg,
         rolls: &Rolls,
     ) -> Vec<(i32, i64)> {
-        let (adena_gap, item_gap) = gaps(t, killer_level, cfg);
-        let mut drop_occurrence_counter = if t.is_raid() {
-            cfg.occurrences_raid
-        } else {
-            cfg.occurrences_normal
-        };
-        let mut calculated_drops: Vec<(i32, i64)> = Vec::new();
-        let mut random_drops: Vec<(i32, i64)> = Vec::new();
-        let mut cached_item: Option<(i32, i64)> = None;
+        let mut drop_occurrence_counter = occurrences(t, cfg);
+        let mut calculated_drops = Vec::new();
+        let mut random_drops = Vec::new();
+        let mut cached_item = None;
         if drop_occurrence_counter > 0 {
             for drop_item in list {
                 if drop_occurrence_counter == 0
@@ -357,19 +359,11 @@ mod java {
                     && !random_drops.is_empty()
                     && !calculated_drops.is_empty()
                 {
-                    let item = random_drops.remove(0);
-                    if let Some(pos) = calculated_drops.iter().position(|&d| d == item) {
-                        calculated_drops.remove(pos);
-                    }
-                    cached_item = Some(item);
+                    cached_item = Some(evict(&mut random_drops, &mut calculated_drops));
                     drop_occurrence_counter = 1;
                 }
 
-                let gap = if drop_item.item_id == ADENA {
-                    adena_gap
-                } else {
-                    item_gap
-                };
+                let gap = level_gap_chance(t, killer_level, cfg, drop_item.item_id);
                 if rolls.next_f64() * 100.0 > gap {
                     continue;
                 }
@@ -377,14 +371,7 @@ mod java {
                 if rolls.next_f64() * 100.0 >= drop_item.chance * rate_chance {
                     continue;
                 }
-                let drop = (
-                    drop_item.item_id,
-                    amount(
-                        rolls,
-                        drop_item,
-                        rate(&cfg.by_id_amount, drop_item.item_id, cfg.death_amount),
-                    ),
-                );
+                let drop = (drop_item.item_id, amount(rolls, drop_item, cfg));
 
                 let under_100 = match cfg.by_id_chance.get(&drop_item.item_id) {
                     Some(&item_chance) => drop_item.chance * item_chance < 100.0,
@@ -406,17 +393,31 @@ mod java {
     }
 }
 
+/// A monster of `level` with these ungrouped lines and `(chance, lines)`
+/// groups.
+fn dropper(
+    npc_id: i32,
+    level: i32,
+    ungrouped: Vec<DropHolder>,
+    groups: Vec<(f64, Vec<DropHolder>)>,
+) -> NpcTemplate {
+    let mut t = data::npc_data::default_template(npc_id);
+    t.level = level;
+    t.drop_list_death = ungrouped;
+    t.drop_groups = groups
+        .into_iter()
+        .map(|(chance, items)| DropGroup { chance, items })
+        .collect();
+    t
+}
+
 /// The templates under test, each aimed at one clause of the algorithm.
 fn templates() -> Vec<(&'static str, NpcTemplate)> {
-    let mut out = Vec::new();
-
     // A plain monster's list, in the dist's own shape: three rare items, adena
     // mid-list, then commons. Adena is the interesting line — its per-id
     // chance override (×50) puts it past 100 %, so Java never charges it to
     // the occurrence budget.
-    let mut plain = data::npc_data::default_template(90001);
-    plain.level = 20;
-    plain.drop_list_death = drop_lines([
+    let plain = drop_lines([
         (116, 1, 1, 7.027),
         (118, 1, 1, 5.579),
         (112, 1, 1, 2.092),
@@ -425,55 +426,42 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
         (1868, 1, 1, 6.222),
         (1867, 1, 1, 4.202),
     ]);
-    out.push(("plain monster", plain));
-
     // A 100 % line, which is outside the budget on both sides and must drop
     // whatever else happened.
-    let mut guaranteed = data::npc_data::default_template(90002);
-    guaranteed.level = 20;
-    guaranteed.drop_list_death =
-        drop_lines([(1060, 1, 1, 100.0), (116, 1, 1, 40.0), (118, 1, 1, 40.0)]);
-    out.push(("guaranteed line", guaranteed));
-
+    let guaranteed = drop_lines([(1060, 1, 1, 100.0), (116, 1, 1, 40.0), (118, 1, 1, 40.0)]);
     // Grouped drops, the Stakato Nest shape: two groups, several lines each,
     // where Java accumulates the chances inside a group and breaks after the
     // first payout.
-    let mut grouped = data::npc_data::default_template(90003);
-    grouped.level = 40;
-    grouped.drop_groups = vec![
-        DropGroup {
-            chance: 70.0,
-            items: drop_lines([(1342, 1, 1, 12.5), (1343, 1, 1, 25.0), (1344, 1, 2, 62.5)]),
-        },
-        DropGroup {
-            chance: 30.0,
-            items: drop_lines([(2000, 1, 1, 50.0), (2001, 1, 1, 50.0)]),
-        },
+    let grouped = vec![
+        (
+            70.0,
+            drop_lines([(1342, 1, 1, 12.5), (1343, 1, 1, 25.0), (1344, 1, 2, 62.5)]),
+        ),
+        (30.0, drop_lines([(2000, 1, 1, 50.0), (2001, 1, 1, 50.0)])),
     ];
-    out.push(("grouped", grouped));
-
     // Both lists at once: Java runs two independent budgets over them.
-    let mut mixed = data::npc_data::default_template(90004);
-    mixed.level = 40;
-    mixed.drop_groups = vec![DropGroup {
-        chance: 80.0,
-        items: drop_lines([(1342, 1, 1, 30.0), (1343, 1, 1, 70.0)]),
-    }];
-    mixed.drop_list_death =
-        drop_lines([(57, 100, 200, 80.0), (116, 1, 1, 30.0), (118, 1, 1, 30.0)]);
-    out.push(("grouped + ungrouped", mixed));
-
+    let mixed_group = vec![(80.0, drop_lines([(1342, 1, 1, 30.0), (1343, 1, 1, 70.0)]))];
+    let mixed_list = drop_lines([(57, 100, 200, 80.0), (116, 1, 1, 30.0), (118, 1, 1, 30.0)]);
     // A group carrying a per-id-rated line, which switches Java out of its
     // cumulative branch mid-group and stops it breaking.
-    let mut rated_group = data::npc_data::default_template(90005);
-    rated_group.level = 40;
-    rated_group.drop_groups = vec![DropGroup {
-        chance: 100.0,
-        items: drop_lines([(1342, 1, 1, 20.0), (6360, 1, 1, 1.5), (1343, 1, 1, 20.0)]),
-    }];
-    out.push(("group with a rated line", rated_group));
+    let rated_group = vec![(
+        100.0,
+        drop_lines([(1342, 1, 1, 20.0), (6360, 1, 1, 1.5), (1343, 1, 1, 20.0)]),
+    )];
 
-    out
+    vec![
+        ("plain monster", dropper(90001, 20, plain, vec![])),
+        ("guaranteed line", dropper(90002, 20, guaranteed, vec![])),
+        ("grouped", dropper(90003, 40, vec![], grouped)),
+        (
+            "grouped + ungrouped",
+            dropper(90004, 40, mixed_list, mixed_group),
+        ),
+        (
+            "group with a rated line",
+            dropper(90005, 40, vec![], rated_group),
+        ),
+    ]
 }
 
 fn drop_test_world() -> (World, i32) {

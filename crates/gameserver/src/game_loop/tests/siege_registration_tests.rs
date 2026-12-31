@@ -619,6 +619,20 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
     );
 }
 
+/// A live siege of [`CASTLE`] that `clan` attacks. The battlefield spans x
+/// −500..500; only its right part, from 100 on, is HQ ground.
+fn start_siege_with_hq_ground(world: &mut World, clan: i32) {
+    insert_siege_zone(world, CASTLE, -500, 500, -500, 500);
+    world.data.zone_data.insert(data::zone_data::Zone {
+        castle_id: CASTLE,
+        ..cuboid_zone(data::zone_data::ZoneKind::Hq, (100, 500), (-500, 500))
+    });
+    let mut siege = Siege::new(CASTLE);
+    siege.in_progress = true;
+    siege.add_clan(clan, SiegeClanType::Attacker);
+    world.sieges.insert(CASTLE, siege);
+}
+
 /// `BuildCampSkillCondition`'s last gate: a headquarters may only be planted
 /// inside one of the battlefield's marked HQ patches (`castle_hq.xml`, 19 of
 /// them across the castles). The zone kind was never parsed, so a base camp
@@ -630,17 +644,7 @@ fn a_headquarters_needs_an_hq_zone() {
 
     let (mut world, _tx, _db, _l) = test_world();
     world.id_pool = 0x6000_0000..0x6000_1000;
-    // The battlefield spans x −500..500; only its right half is HQ ground.
-    insert_siege_zone(&mut world, CASTLE, -500, 500, -500, 500);
-    world.data.zone_data.insert(data::zone_data::Zone {
-        castle_id: CASTLE,
-        ..cuboid_zone(data::zone_data::ZoneKind::Hq, (100, 500), (-500, 500))
-    });
-    // A live siege the clan is registered to attack.
-    let mut siege = Siege::new(CASTLE);
-    siege.in_progress = true;
-    siege.add_clan(CLAN, SiegeClanType::Attacker);
-    world.sieges.insert(CASTLE, siege);
+    start_siege_with_hq_ground(&mut world, CLAN);
     // The HQ flag NPC template.
     let mut t = data::npc_data::default_template(35062);
     t.type_name = "Npc".into();
@@ -815,15 +819,7 @@ fn the_headquarters_cast_is_refused_up_front() {
     const CLAN: i32 = 700;
 
     let (mut world, _tx, _db, _l) = test_world();
-    insert_siege_zone(&mut world, CASTLE, -500, 500, -500, 500);
-    world.data.zone_data.insert(data::zone_data::Zone {
-        castle_id: CASTLE,
-        ..cuboid_zone(data::zone_data::ZoneKind::Hq, (100, 500), (-500, 500))
-    });
-    let mut siege = Siege::new(CASTLE);
-    siege.in_progress = true;
-    siege.add_clan(CLAN, SiegeClanType::Attacker);
-    world.sieges.insert(CASTLE, siege);
+    start_siege_with_hq_ground(&mut world, CLAN);
     let _l_rx = ingame_player(&mut world, 1, LEADER, 0, 0, 0);
     let _m_rx = ingame_player(&mut world, 2, MEMBER, 200, 0, 0);
     for oid in [LEADER, MEMBER] {

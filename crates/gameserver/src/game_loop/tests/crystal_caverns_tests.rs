@@ -136,6 +136,21 @@ fn the_portal_shows_the_open_cavern() {
     }
 }
 
+/// Those standing in instance `id` of the NPCs a boss may come as.
+fn bosses(world: &World, id: i32, npc_ids: [i32; 4]) -> Vec<i32> {
+    npc_ids.iter().flat_map(|&b| alive(world, id, b)).collect()
+}
+
+/// [`PLAYER`] fights `boss` near death, which leaves the door shut, and kills
+/// it.
+#[track_caller]
+fn fell_behind_a_shut_door(world: &mut World, id: i32, boss: i32, door: i32) {
+    step_to(world, boss);
+    strike(world, boss, 0.9);
+    assert!(!door_open(world, id, door));
+    npc_do_die(world, boss, PLAYER);
+}
+
 #[test]
 fn the_coral_garden() {
     let (mut world, mut all) = seven(99);
@@ -179,15 +194,9 @@ fn the_coral_garden() {
         }
     }
     assert!(door_open(&world, id, 24240026));
-    let boss: Vec<i32> = [25799, 26116, 26115, 26114]
-        .iter()
-        .flat_map(|&b| alive(&world, id, b))
-        .collect();
+    let boss = bosses(&world, id, [25799, 26116, 26115, 26114]);
     assert_eq!(boss.len(), 1);
-    step_to(&mut world, boss[0]);
-    strike(&mut world, boss[0], 0.9);
-    assert!(!door_open(&world, id, 24240026));
-    npc_do_die(&mut world, boss[0], PLAYER);
+    fell_behind_a_shut_door(&mut world, id, boss[0], 24240026);
     assert!(minutes_left(&world, id) <= 5);
 }
 
@@ -262,15 +271,9 @@ fn the_emerald_square() {
         npc_do_die(&mut world, c, PLAYER);
     }
     assert!(door_open(&world, id, 24220005) && door_open(&world, id, 24220006));
-    let bosses: Vec<i32> = [25796, 26107, 26106, 26105]
-        .iter()
-        .flat_map(|&b| alive(&world, id, b))
-        .collect();
+    let bosses = bosses(&world, id, [25796, 26107, 26106, 26105]);
     assert_eq!(bosses.len(), 2);
-    step_to(&mut world, bosses[0]);
-    strike(&mut world, bosses[0], 0.9);
-    assert!(!door_open(&world, id, 24220006));
-    npc_do_die(&mut world, bosses[0], PLAYER);
+    fell_behind_a_shut_door(&mut world, id, bosses[0], 24220006);
     assert!(minutes_left(&world, id) > 20);
     let now = world.now_millis();
     assert!(
@@ -347,10 +350,7 @@ fn the_steam_corridor() {
         let off = f64::from(at.0 - out.0).hypot(f64::from(at.1 - out.1));
         assert!(off < 60.0, "{at:?} {out:?}");
     }
-    let kechi: Vec<i32> = [25797, 26113, 26112, 26111]
-        .iter()
-        .flat_map(|&b| alive(&world, id, b))
-        .collect();
+    let kechi = bosses(&world, id, [25797, 26113, 26112, 26111]);
     assert_eq!(kechi.len(), 1);
     npc_do_die(&mut world, kechi[0], PLAYER);
     assert!(minutes_left(&world, id) <= 5);

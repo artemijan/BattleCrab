@@ -96,14 +96,9 @@ fn breath_runs_out_then_drowning_damage_ticks_every_second() {
         .expect("SetupGauge for the breath bar");
     // objectId, color, currentTime, maxTime.
     assert_eq!(
-        i32::from_le_bytes(gauge[5..9].try_into().unwrap()),
-        2,
-        "cyan"
-    );
-    assert_eq!(
-        i32::from_le_bytes(gauge[9..13].try_into().unwrap()),
-        60_000,
-        "Stat.BREATH's 60 s default"
+        i32s(&gauge[5..13]),
+        [2, 60_000],
+        "cyan, and Stat.BREATH's 60 s default"
     );
 
     // 59 s under: still holding our breath.

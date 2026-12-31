@@ -172,6 +172,14 @@ fn pin_vars(db_rx: &mut db::CmdRx) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The PIN check answers OK, and nothing stops the character select.
+#[track_caller]
+fn assert_let_through(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
+    secondary_auth::handle_check(world, 9);
+    assert_eq!(drain(rx), vec![server_packets::ex_2nd_password_check(2)]);
+    assert!(!secondary_auth::gate_character_select(world, 9));
+}
+
 /// With `SecondaryAuth.xml` on, `CharacterSelect` opens the PIN window
 /// instead of selecting: NEW without a stored PIN. A forbidden or short PIN
 /// is a WRONG_PATTERN ack; a good one is stored hashed and acked. A wrong
@@ -237,12 +245,7 @@ fn the_pin_gates_character_select() {
     );
 
     // Authed: the check answers OK and the select is no longer stopped.
-    secondary_auth::handle_check(&mut world, 9);
-    assert_eq!(
-        drain(&mut rx),
-        vec![server_packets::ex_2nd_password_check(2)]
-    );
-    assert!(!secondary_auth::gate_character_select(&mut world, 9));
+    assert_let_through(&mut world, &mut rx);
 }
 
 /// The `maxAttempts`-th wrong PIN bans the account and the IP at the login
@@ -291,12 +294,7 @@ fn the_pin_is_off_by_default_and_lets_the_lobby_through() {
     let (mut world, ..) = admin_world();
     assert!(!world.cfg.secondary_auth.enabled);
     let mut rx = lobby(&mut world);
-    secondary_auth::handle_check(&mut world, 9);
-    assert_eq!(
-        drain(&mut rx),
-        vec![server_packets::ex_2nd_password_check(2)]
-    );
-    assert!(!secondary_auth::gate_character_select(&mut world, 9));
+    assert_let_through(&mut world, &mut rx);
 }
 
 /// `.changepassword` (registered with `AllowChangePassword`): the three

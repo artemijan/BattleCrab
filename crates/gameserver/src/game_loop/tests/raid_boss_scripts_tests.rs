@@ -38,56 +38,60 @@ fn balok_drains_a_warden_only_once() {
     assert!(health(&world, balok) < 0.3 + share * 0.9, "once");
 }
 
-/// Java's bands go by whole percent, tried from the top: at 60 % he is still
-/// in the first band, and only 59 % sends him off the second time.
-#[test]
-fn teredor_sixty_percent_is_still_the_first_band() {
+/// The raid at Teredor's nest, its guards dead: the world, what the player is
+/// sent, the instance and Teredor.
+fn raid_before_teredor() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     use super::teredor_tests::{clear, enter, walk_in};
-    use crate::game_loop::combat::target::is_targetable;
-    let (mut world, _rx, _) = raid();
+    let (mut world, rx, _) = raid();
     let id = enter(&mut world);
     walk_in(&mut world, (180490, -185147, -3505));
     let teredor = alive(&world, id, 25785)[0];
     walk_in(&mut world, (176192, -185232, -3792));
     clear(&mut world, id, 25801);
-    let beside = crate::game_loop::space::position::pos_of(&world, teredor).unwrap();
+    (world, rx, id, teredor)
+}
+
+/// The first party stands on the spot of `npc`, which it returns.
+fn party_beside(world: &mut World, npc: i32) -> (i32, i32, i32) {
+    let spot = crate::game_loop::space::position::pos_of(world, npc).unwrap();
     for member in &RAID[..7] {
-        crate::game_loop::space::position::set_position(&mut world, *member, beside);
+        crate::game_loop::space::position::set_position(world, *member, spot);
     }
+    spot
+}
+
+/// [`strike`] with the first party beside the boss, every roll a 99.
+fn strike_from_beside(world: &mut World, boss: i32, ratio: f64) {
+    party_beside(world, boss);
+    world.force_rolls([99; 4]);
+    strike(world, boss, ratio);
+    world.clear_forced_rolls();
+}
+
+/// Java's bands go by whole percent, tried from the top: at 60 % he is still
+/// in the first band, and only 59 % sends him off the second time.
+#[test]
+fn teredor_sixty_percent_is_still_the_first_band() {
+    use crate::game_loop::combat::target::is_targetable;
+    let (mut world, _rx, _, teredor) = raid_before_teredor();
     // `strike` lands one more point, so start a hair above 60 % for the
     // truncated percent to read 60 when the script sees it.
-    world.force_rolls([99; 4]);
-    strike(&mut world, teredor, 0.605);
-    world.clear_forced_rolls();
+    strike_from_beside(&mut world, teredor, 0.605);
     assert!(!is_targetable(&world, teredor), "first walk at 60 %");
     pass(&mut world, 31);
     assert!(is_targetable(&world, teredor));
-    let beside = crate::game_loop::space::position::pos_of(&world, teredor).unwrap();
-    for member in &RAID[..7] {
-        crate::game_loop::space::position::set_position(&mut world, *member, beside);
-    }
-    world.force_rolls([99; 4]);
-    strike(&mut world, teredor, 0.595);
-    world.clear_forced_rolls();
+    strike_from_beside(&mut world, teredor, 0.595);
     assert!(!is_targetable(&world, teredor), "second walk at 59 %");
 }
 
 /// The far poison is rolled on every blow, the one that sends him off too.
 #[test]
 fn teredor_far_poison_on_the_blow_that_sends_him_off() {
-    use super::teredor_tests::{clear, enter, walk_in};
+    use super::teredor_tests::clear;
     use crate::game_loop::combat::target::is_targetable;
     use crate::game_loop::space::position::{pos_of, set_position};
-    let (mut world, _rx, _) = raid();
-    let id = enter(&mut world);
-    walk_in(&mut world, (180490, -185147, -3505));
-    let teredor = alive(&world, id, 25785)[0];
-    walk_in(&mut world, (176192, -185232, -3792));
-    clear(&mut world, id, 25801);
-    let at = pos_of(&world, teredor).unwrap();
-    for member in &RAID[..7] {
-        set_position(&mut world, *member, at);
-    }
+    let (mut world, _rx, id, teredor) = raid_before_teredor();
+    let at = party_beside(&mut world, teredor);
     let far = (at.0 + 1000, at.1, at.2);
     set_position(&mut world, PLAYER, far);
     clear(&mut world, id, 18998);

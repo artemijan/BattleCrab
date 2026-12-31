@@ -30,15 +30,12 @@ fn skill(id: i32, effect: SkillEffect) -> Skill {
 }
 
 fn register(world: &mut World, id: i32, type_name: &str, clans: &[&str], help_range: i32) {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = type_name.into();
-    t.name = format!("Npc {id}");
-    t.level = 5;
-    t.base_hp_max = 500.0;
-    t.collision_radius = 10.0;
-    t.clans = clans.iter().map(|s| s.to_string()).collect();
-    t.clan_help_range = help_range;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(world, id, type_name, 5, 500.0, |t| {
+        t.name = format!("Npc {id}");
+        t.collision_radius = 10.0;
+        t.clans = clans.iter().map(|s| s.to_string()).collect();
+        t.clan_help_range = help_range;
+    });
 }
 
 /// The caster next to [`MOB`], an NPC of the class `type_name`.

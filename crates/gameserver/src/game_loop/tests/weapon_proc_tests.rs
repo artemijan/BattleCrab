@@ -27,45 +27,32 @@ fn proc_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
+/// The player casts `trigger` on themselves and the staff's proc rolls `roll`;
+/// the Focus level this leaves them with.
+fn focus_after_casting(world: &mut World, trigger: i32, roll: i32) -> Option<i32> {
+    let trigger = skill_by_id(world, trigger, 1).unwrap();
+    let kind = ItemSkillType::OnMagicSkill;
+    world.force_rolls([roll]);
+    apply_conditional_skills(world, PLAYER, PLAYER, Some(&trigger), kind);
+    world.clear_forced_rolls();
+    maybe_buff_level(world, PLAYER, FOCUS)
+}
+
 #[test]
 fn a_magic_proc_needs_its_chance_and_a_like_trigger() {
     let (mut world, mut rx) = proc_world();
-    let good = skill_by_id(&world, BLESSED_BODY, 1).unwrap();
-    let bad = skill_by_id(&world, WIND_STRIKE, 1).unwrap();
 
     // 20 %: a 20 misses.
-    world.force_rolls([20]);
-    apply_conditional_skills(
-        &mut world,
-        PLAYER,
-        PLAYER,
-        Some(&good),
-        ItemSkillType::OnMagicSkill,
-    );
-    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
+    let focus = focus_after_casting(&mut world, BLESSED_BODY, 20);
+    assert_eq!(focus, None);
 
     // A bad trigger never fires a good proc, whatever the roll.
-    world.force_rolls([0]);
-    apply_conditional_skills(
-        &mut world,
-        PLAYER,
-        PLAYER,
-        Some(&bad),
-        ItemSkillType::OnMagicSkill,
-    );
-    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
-    world.clear_forced_rolls();
+    let focus = focus_after_casting(&mut world, WIND_STRIKE, 0);
+    assert_eq!(focus, None);
 
     drain(&mut rx);
-    world.force_rolls([19]);
-    apply_conditional_skills(
-        &mut world,
-        PLAYER,
-        PLAYER,
-        Some(&good),
-        ItemSkillType::OnMagicSkill,
-    );
-    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), Some(3));
+    let focus = focus_after_casting(&mut world, BLESSED_BODY, 19);
+    assert_eq!(focus, Some(3));
     assert!(has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_ACTIVATED));
 }
 
@@ -90,17 +77,8 @@ fn a_critical_proc_fires_without_a_trigger_or_a_message() {
     world.data.item_data.insert_for_test(staff);
 
     // The magic procs are gone with the retype.
-    let good = skill_by_id(&world, BLESSED_BODY, 1).unwrap();
-    world.force_rolls([0]);
-    apply_conditional_skills(
-        &mut world,
-        PLAYER,
-        PLAYER,
-        Some(&good),
-        ItemSkillType::OnMagicSkill,
-    );
-    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
-    world.clear_forced_rolls();
+    let focus = focus_after_casting(&mut world, BLESSED_BODY, 0);
+    assert_eq!(focus, None);
 
     drain(&mut rx);
     apply_conditional_skills(
@@ -123,16 +101,8 @@ fn no_weapon_no_proc() {
         .unwrap()
         .object_id;
     world.bag_mut(PLAYER).unequip_item(staff);
-    let good = skill_by_id(&world, BLESSED_BODY, 1).unwrap();
-    world.force_rolls([0]);
-    apply_conditional_skills(
-        &mut world,
-        PLAYER,
-        PLAYER,
-        Some(&good),
-        ItemSkillType::OnMagicSkill,
-    );
-    assert_eq!(maybe_buff_level(&world, PLAYER, FOCUS), None);
+    let focus = focus_after_casting(&mut world, BLESSED_BODY, 0);
+    assert_eq!(focus, None);
 }
 
 /// Soul Berserker 10328, a toggle that needs a sword or a blunt.

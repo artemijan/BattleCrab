@@ -175,25 +175,13 @@ fn gordon_goes_for_a_cursed_weapon_wielder() {
 /// death-penalty gate).
 #[test]
 fn a_sin_eater_dying_in_a_duel_still_complains() {
-    use data::model::components::summons::PetOf;
     const OWNER: i32 = 8850;
     const PET: i32 = 9850;
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_player(&mut world, 1, OWNER, 0, 0, 0);
     add_test_npc(&mut world, PET, 12564, "Pet", 20, 30, 0, 0);
     world.set_summon_owner(PET, servitor_of(OWNER));
-    world.objects.add_components(
-        &PET,
-        PetOf {
-            collar_object_id: 0,
-            fed: 0,
-            max_fed: 0,
-            level: 20,
-            exp: 0,
-            sp: 0,
-            exp_before_death: 0,
-        },
-    );
+    world.objects.add_components(&PET, plain_pet(20));
     world
         .objects
         .add_components(&OWNER, model::components::social::DuelRef(1));
@@ -332,11 +320,7 @@ fn a_ferry_plays_its_sound_on_arrival_and_departure() {
 /// three minutes later comes the five-minute warning (1626).
 #[test]
 fn the_gludin_ferry_starts_with_the_five_minute_warning_three_minutes_after_boot() {
-    let (mut world, _tx, _db, _l) = test_world();
-    world.cfg.general.allow_boat = true;
-    let mut rx = ingame_player(&mut world, 1, 100, -95686, 150700, -3610);
-    drain(&mut rx);
-    boats::spawn_boats(&mut world);
+    let (mut world, mut rx) = super::ferry_ride_tests::on_the_gludin_dock_at_boot();
     assert!(!boat_said(&drain(&mut rx), 986), "no arrival line at boot");
 
     advance_ticks(&mut world, 1799);

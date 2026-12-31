@@ -10,16 +10,27 @@ const PLAYER: i32 = 4400;
 const CID: u32 = 1;
 const DIST: &str = data::DIST_GAME;
 /// A heavy, stackable, non-quest item to load the character up with.
-const BRICK: i32 = 9600;
+pub(super) const BRICK: i32 = 9600;
 
 fn weight_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = cast_test_world();
+    let mut made = cast_test_world();
+    load_brick(&mut made.0);
+    made
+}
+
+/// The brick's template.
+pub(super) fn register_brick(world: &mut World) {
     let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = BRICK;
     t.name = "Brick".into();
     t.weight = 1000;
     t.is_stackable = true;
     world.data.item_data.insert_for_test(t);
+}
+
+/// The brick, and what the weight penalties read.
+pub(super) fn load_brick(world: &mut World) {
+    register_brick(world);
     // The 4270 passive as the dist writes it: the level-4 rung halves nothing
     // and stops the character dead (`Speed -100%`).
     world.data.skill_data = dist::skills_owned();
@@ -27,7 +38,6 @@ fn weight_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     // so the CON-derived limit could not vary and the test below would be
     // asserting against a constant.
     world.data.stat_bonus = data::StatBonus::load_from(DIST).into();
-    (world, db, l)
 }
 
 fn carry(world: &mut World, count: i64) {

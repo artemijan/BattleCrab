@@ -25,6 +25,16 @@ fn sweep(scope: AffectScope, object: AffectObject, range: i32) -> Skill {
     }
 }
 
+/// The caster at the origin with a monster 50 away and a gate 100 away: the
+/// world, what the caster is sent, the monster and the gate.
+fn caster_mob_and_gate() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
+    let (mut world, out) = with_caster(cast_test_world().0, CASTER);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 50, 0, 0);
+    let door = test_door(9101, DoorOpenMethod::None);
+    let gate = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, door);
+    (world, out, NPC_OID, gate)
+}
+
 /// Castle 3's siege running over the whole test area.
 fn siege_on(world: &mut World) {
     insert_siege_zone(world, 3, -1000, 1000, -1000, 1000);
@@ -40,14 +50,7 @@ fn siege_on(world: &mut World) {
 /// alike.
 #[test]
 fn a_not_friend_sweep_hits_a_siege_gate() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, 1, CASTER, 0, 0);
-    let mob = NPC_OID;
-    add_test_npc(&mut world, mob, 20001, "Monster", 5, 50, 0, 0);
-    let gate = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(9101, DoorOpenMethod::None),
-    );
+    let (mut world, _out, mob, gate) = caster_mob_and_gate();
     let range = sweep(AffectScope::Range, AffectObject::NotFriend, 300);
     let point_blank = sweep(AffectScope::PointBlank, AffectObject::NotFriend, 300);
 
@@ -68,14 +71,7 @@ fn a_not_friend_sweep_hits_a_siege_gate() {
 /// opens with "Doors can't be attacked by NPCs", siege or not.
 #[test]
 fn a_monsters_not_friend_sweep_spares_the_gate() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, 1, CASTER, 0, 0);
-    let mob = NPC_OID;
-    add_test_npc(&mut world, mob, 20001, "Monster", 5, 50, 0, 0);
-    let gate = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(9101, DoorOpenMethod::None),
-    );
+    let (mut world, _out, mob, gate) = caster_mob_and_gate();
     siege_on(&mut world);
 
     let point_blank = sweep(AffectScope::PointBlank, AffectObject::NotFriend, 300);
@@ -116,14 +112,7 @@ fn a_friend_sweep_takes_a_standing_door() {
 /// sorts ahead of a monster at full HP.
 #[test]
 fn range_sort_by_hp_reads_a_doors_hp() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, 1, CASTER, 0, 0);
-    let mob = NPC_OID;
-    add_test_npc(&mut world, mob, 20001, "Monster", 5, 50, 0, 0);
-    let gate = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(9101, DoorOpenMethod::None),
-    );
+    let (mut world, _out, mob, gate) = caster_mob_and_gate();
     world.comp_mut::<model::door::Door>(gate).current_hp = 500;
     let skill = sweep(AffectScope::RangeSortByHp, AffectObject::All, 300);
     let hit = targets_affected(&mut world, CASTER, mob, &skill);

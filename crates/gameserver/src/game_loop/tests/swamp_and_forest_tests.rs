@@ -31,6 +31,15 @@ const CLOUD_BREAKER: i32 = 185;
 const FIGHTER: i32 = 88;
 const MAGE: i32 = 94;
 
+/// The player, put back at level 65, takes `quest` from the NPC, who gives it
+/// on the page `<npc>-04.htm`.
+fn take_from(world: &mut World, giver_oid: i32, quest: &str) {
+    let giver = game_loop::npc::npc_id_of(world, giver_oid).unwrap();
+    set_level(world, PLAYER, 65);
+    talk(world, giver_oid, quest);
+    event(world, giver_oid, quest, &format!("{giver}-04.htm"));
+}
+
 /// The letter, the vagabond, and 300 embryos that rise from the kills.
 fn chain(
     class: i32,
@@ -60,14 +69,7 @@ fn chain(
     event(&mut world, giver_oid, letter_q, &format!("{giver}-02.html"));
     assert!(quest_completed(&world, PLAYER, letter_q), "{letter_q}");
 
-    set_level(&mut world, PLAYER, 65);
-    talk(&mut world, giver_oid, vagabond_q);
-    event(
-        &mut world,
-        giver_oid,
-        vagabond_q,
-        &format!("{giver}-04.htm"),
-    );
+    take_from(&mut world, giver_oid, vagabond_q);
     let vagabond_oid = npc_here(&mut world, vagabond);
     talk(&mut world, vagabond_oid, vagabond_q);
     assert_eq!(
@@ -83,9 +85,7 @@ fn chain(
     );
     assert!(quest_completed(&world, PLAYER, vagabond_q), "{vagabond_q}");
 
-    set_level(&mut world, PLAYER, 65);
-    talk(&mut world, giver_oid, embryo_q);
-    event(&mut world, giver_oid, embryo_q, &format!("{giver}-04.htm"));
+    take_from(&mut world, giver_oid, embryo_q);
     kill(&mut world, monster);
     let risen = world.npcs_by_id.get(&embryo).cloned().unwrap_or_default();
     assert_eq!(risen.len(), 1, "{embryo_q}: a kill calls up an embryo");

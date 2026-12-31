@@ -2,6 +2,8 @@
 //! grade and weight penalties add to it in game and at login. Deterministic:
 //! no roll is drawn, no wall clock is read by what is asserted.
 
+use super::clan_passive_tests::{DAY, NIGHT, clan_in_game, knowing_shadow_sense};
+use super::weight_tests::{BRICK, load_brick};
 use super::*;
 use crate::game_loop::stats::{night_stats, options, passive_skills};
 use data::enums::UserInfoType;
@@ -13,7 +15,6 @@ use data::option_data::OptionEntry;
 const ME: i32 = 31_101;
 const ETC_STATUS_UPDATE: u8 = 0xF9;
 const SKILL_LIST: u8 = 0x5F;
-const BRICK: i32 = 9600;
 const RUNE: i32 = 9601;
 
 /// The mask bytes `broadcastModifiedStats` builds: SLOTS + ENCHANTLEVEL and
@@ -79,15 +80,7 @@ fn a_passive_pump_sends_only_the_changed_blocks() {
 #[test]
 fn the_night_flip_sends_the_stats_block() {
     const OID: i32 = 2902;
-    const SHADOW_SENSE: i32 = 294;
-    /// Game-minute 0 (night) and 06:00 (day), in real milliseconds.
-    const NIGHT: i64 = 0;
-    const DAY: i64 = 360 * 10_000;
-    let (mut world, ..) = cast_test_world();
-    world.data.skill_data = dist::skills_owned();
-    let mut rx = ingame_caster(&mut world, 1, OID, 0, 0);
-    world.comp_mut::<SkillBook>(OID).0.insert(SHADOW_SENSE, 1);
-    world.forced_now_millis = Some(DAY);
+    let (mut world, mut rx) = knowing_shadow_sense(OID);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
     drain(&mut rx);
 
@@ -151,14 +144,7 @@ fn a_clan_passive_sends_only_the_changed_blocks() {
         .data
         .skill_data
         .insert_for_test(passive(29_002, Stat::PhysicalAttack));
-    let mut a = ingame_player(&mut world, 1, LEADER, 0, 0, 0);
-    let mut b = ingame_player(&mut world, 2, MEMBER, 40, 0, 0);
-    let mut clan = test_clan(CLAN_ID, LEADER);
-    clan.members = vec![clan_leader(LEADER), clan_member_p(MEMBER)];
-    world.clans.insert(CLAN_ID, clan);
-    for oid in [LEADER, MEMBER] {
-        world.player_mut(oid).clan_id = CLAN_ID;
-    }
+    let [mut a, mut b] = clan_in_game(&mut world, CLAN_ID, LEADER, MEMBER);
     drain(&mut a);
     drain(&mut b);
 
@@ -172,18 +158,6 @@ fn a_clan_passive_sends_only_the_changed_blocks() {
 }
 
 // --- The grade and weight penalties -------------------------------------------
-
-/// A stackable of weight 1000, and what weight penalties read.
-fn load_brick(world: &mut World) {
-    let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = BRICK;
-    t.name = "Brick".into();
-    t.weight = 1000;
-    t.is_stackable = true;
-    world.data.item_data.insert_for_test(t);
-    world.data.skill_data = dist::skills_owned();
-    world.data.stat_bonus = data::StatBonus::load_from(data::DIST_GAME).into();
-}
 
 /// The dist's items and skills, and a rune whose passive lifts expertise a
 /// grade.
@@ -300,8 +274,21 @@ fn log_in(world: &mut World, items: Vec<data::model::char_data::ItemRow>) -> Vec
     drain(&mut out_rx)
 }
 
-fn etc_status_updates(pkts: &[Vec<u8>]) -> Vec<&Vec<u8>> {
-    pkts.iter().filter(|p| p[0] == ETC_STATUS_UPDATE).collect()
+/// The one `EtcStatusUpdate` of the login.
+#[track_caller]
+fn burst_etc_status(pkts: &[Vec<u8>]) -> &[u8] {
+    let sent = count_opcode(pkts, ETC_STATUS_UPDATE);
+    assert_eq!(sent, 1, "the burst's EtcStatusUpdate only");
+    packet_of(pkts, ETC_STATUS_UPDATE)
+}
+
+/// The weapon and armour grade penalties after a login: those kept, and those
+/// its one `EtcStatusUpdate` shows.
+#[track_caller]
+fn grade_penalty(world: &World, pkts: &[Vec<u8>]) -> ((i32, i32), (u8, u8)) {
+    let kept = world.comp::<ExpertisePenalty>(ME);
+    let etc = burst_etc_status(pkts);
+    ((kept.weapon, kept.armor), (etc[6], etc[7]))
 }
 
 /// Every `UserInfo` of the login is a full one (no `broadcastModifiedStats`).
@@ -332,11 +319,7 @@ fn a_grade_penalty_at_login_rides_the_enter_world_burst() {
     // A D-grade Bastard Sword in the right hand.
     let pkts = log_in(&mut world, vec![paperdoll_row(0x3100_0001, 69, 5)]);
 
-    let ep = *world.comp::<ExpertisePenalty>(ME);
-    assert_eq!((ep.weapon, ep.armor), (1, 0));
-    let etc = etc_status_updates(&pkts);
-    assert_eq!(etc.len(), 1, "the burst's EtcStatusUpdate only");
-    assert_eq!((etc[0][6], etc[0][7]), (1, 0));
+    assert_eq!(grade_penalty(&world, &pkts), ((1, 0), (1, 0)));
     let lists: Vec<_> = pkts.iter().filter(|p| p[0] == SKILL_LIST).collect();
     assert!(!lists.is_empty());
     assert!(lists.iter().all(|p| skill_list_has(p, 6209, 1)));
@@ -359,9 +342,8 @@ fn a_weight_band_at_login_rides_the_enter_world_burst() {
 
     let wp = *world.comp::<WeightPenalty>(ME);
     assert_eq!((wp.level, wp.overloaded), (4, true));
-    let etc = etc_status_updates(&pkts);
-    assert_eq!(etc.len(), 1, "the burst's EtcStatusUpdate only");
-    assert_eq!(i32::from_le_bytes(etc[0][2..6].try_into().unwrap()), 4);
+    let etc = burst_etc_status(&pkts);
+    assert_eq!(i32_at(etc, 2), 4);
     let lists: Vec<_> = pkts.iter().filter(|p| p[0] == SKILL_LIST).collect();
     assert_eq!(lists.len(), 1);
     assert!(skill_list_has(lists[0], 4270, 4));
@@ -387,11 +369,7 @@ fn an_expertise_rune_at_login_is_in_place_before_the_penalty() {
         ],
     );
 
-    let ep = *world.comp::<ExpertisePenalty>(ME);
-    assert_eq!((ep.weapon, ep.armor), (0, 0));
-    let etc = etc_status_updates(&pkts);
-    assert_eq!(etc.len(), 1, "the burst's EtcStatusUpdate only");
-    assert_eq!((etc[0][6], etc[0][7]), (0, 0));
+    assert_eq!(grade_penalty(&world, &pkts), ((0, 0), (0, 0)));
     let lists: Vec<_> = pkts.iter().filter(|p| p[0] == SKILL_LIST).collect();
     assert_eq!(lists.len(), 1, "the burst's SkillList only");
     assert!(skill_list_has(lists[0], 17569, 1));

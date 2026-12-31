@@ -162,25 +162,34 @@ fn a_broadcasting_tower_shows_its_observation_pages() {
     );
 }
 
-/// `RespawnTask`: the run that says "1" raises the fallen — nine seconds
-/// after the death, not ten.
-#[test]
-fn the_cube_raises_the_fallen_with_its_last_count() {
+/// A cube of two under way in which one has just killed the other, who is
+/// returned.
+pub(super) fn fallen_in_the_cube() -> (World, i32) {
     let (mut world, _, who, _rx) = cube(2);
     clock(&mut world, KrateisClock::Close);
     clock(&mut world, KrateisClock::Prepare);
     advance_ticks(&mut world, 111);
     let (a, b) = (who[0], who[1]);
     player_do_die(&mut world, b, a);
-    let land = |world: &mut World| {
-        let client = crate::game_loop::helpers::client_for_player(world, b).unwrap();
-        crate::game_loop::death::handle_appearing(world, client);
-    };
+    (world, b)
+}
+
+/// `player`'s client reports that it has loaded where they were sent.
+pub(super) fn arrive(world: &mut World, player: i32) {
+    let client = crate::game_loop::helpers::client_for_player(world, player).unwrap();
+    crate::game_loop::death::handle_appearing(world, client);
+}
+
+/// `RespawnTask`: the run that says "1" raises the fallen — nine seconds
+/// after the death, not ten.
+#[test]
+fn the_cube_raises_the_fallen_with_its_last_count() {
+    let (mut world, b) = fallen_in_the_cube();
     advance_ticks(&mut world, 85);
-    land(&mut world);
+    arrive(&mut world, b);
     assert!(is_dead(&world, b), "still counting");
     advance_ticks(&mut world, 7);
-    land(&mut world);
+    arrive(&mut world, b);
     assert!(!is_dead(&world, b), "up with the 1");
 }
 

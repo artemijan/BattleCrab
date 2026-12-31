@@ -1,6 +1,7 @@
 //! Earth Wyrm Trasken's cave, Daichir at its door, and quest 759.
 
 use super::anakim_and_lilith_tests::gather;
+use super::helios_tests::{assert_led_by_its_leader, assert_shut_while_busy};
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::in_zone;
@@ -107,12 +108,8 @@ fn daichir_refuses_until_the_raid_is_right() {
     set_level(&mut world, RAID[9], 84);
     assert!(page_after(&mut world, &mut rx, ask).contains("85 Lvl"));
     set_level(&mut world, RAID[9], 99);
-    world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
-    assert!(page_after(&mut world, &mut rx, ask).contains("Association Leader"));
-    world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
-    grand_boss::set_status(&mut world, TRASKEN, 3);
-    assert!(page_after(&mut world, &mut rx, ask).contains("too late"));
-    grand_boss::set_status(&mut world, TRASKEN, 0);
+    assert_led_by_its_leader(&mut world, &mut rx, ask);
+    assert_shut_while_busy(&mut world, &mut rx, TRASKEN, &[(3, "too late")], ask);
 
     event(&mut world, daichir, "Daichir", "enterEarthWyrnCave");
     appear(&mut world);

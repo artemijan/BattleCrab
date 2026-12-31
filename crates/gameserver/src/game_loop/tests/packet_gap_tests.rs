@@ -39,15 +39,28 @@ fn the_skill_list_can_be_re_requested_for_oneself_only() {
 pub(super) fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
     let clan = Clan {
         level: 0,
-        members: members.iter().map(|&o| clan_member_p(o)).collect(),
         ..test_clan(clan_id, members[0])
     };
+    found_clan(world, clan, members);
+}
+
+/// Puts `clan` in the world, with `members` on its roster and, those who are
+/// online, in it.
+pub(super) fn found_clan(world: &mut World, mut clan: Clan, members: &[i32]) {
+    let clan_id = clan.id;
+    clan.members = members.iter().map(|&o| clan_member_p(o)).collect();
     world.clans.insert(clan_id, clan);
     for &oid in members {
         if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
             p.clan_id = clan_id;
         }
     }
+}
+
+/// Client 1 gives the member `name` the title `title`.
+fn give_title(world: &mut World, name: &str, title: &str) {
+    let body = [name_body(name), name_body(title)].concat();
+    send(world, 1, cop::REQUEST_GIVE_NICK_NAME, body);
 }
 
 /// **`RequestPledgeMemberList` (0x4D) resends the roster; a clanless player is
@@ -319,10 +332,7 @@ fn granting_a_title_needs_clan_level_three() {
     world.player_mut(3001).clan_leader = true;
     drain(&mut rx);
 
-    let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&name_body("P3002"));
-    body.extend_from_slice(&name_body("Recruit"));
-    on_packet(&mut world, 1, body);
+    give_title(&mut world, "P3002", "Recruit");
 
     assert_eq!(world.player(3002).title, "", "no title at clan level 0");
     assert!(
@@ -333,10 +343,7 @@ fn granting_a_title_needs_clan_level_three() {
 
     // Raise the clan to 3 and the same grant lands — on the *member*.
     world.clans.get_mut(&5000).unwrap().level = 3;
-    let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&name_body("P3002"));
-    body.extend_from_slice(&name_body("Recruit"));
-    on_packet(&mut world, 1, body);
+    give_title(&mut world, "P3002", "Recruit");
     assert_eq!(world.player(3002).title, "Recruit");
 }
 
@@ -351,10 +358,7 @@ fn a_title_target_must_be_a_clan_member() {
     world.player_mut(3001).clan_leader = true;
     drain(&mut rx);
 
-    let mut body = vec![cop::REQUEST_GIVE_NICK_NAME];
-    body.extend_from_slice(&name_body("P3002"));
-    body.extend_from_slice(&name_body("Outsider"));
-    on_packet(&mut world, 1, body);
+    give_title(&mut world, "P3002", "Outsider");
 
     assert_eq!(world.player(3002).title, "");
     assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER));

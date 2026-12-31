@@ -3,17 +3,27 @@
 
 use super::*;
 
+/// Client 1 deposits or withdraws, as `opcode` says, `count` of one stack.
+fn move_stored(world: &mut World, opcode: u8, item_oid: i32, count: i64) {
+    let list = packet_body(&[&1, &item_oid, &count]);
+    send(world, 1, opcode, list);
+}
+
+/// The adena row of `oid`'s save with this `loc`.
+fn saved_adena(world: &World, oid: i32, loc: &str) -> Option<i64> {
+    let save = build_save_data(world, oid).expect("save");
+    let mut rows = save.items.iter();
+    rows.find(|r| r.item_id == 57 && r.loc == loc)
+        .map(|r| r.count)
+}
+
 /// Warehouse deposit → the item moves inventory→warehouse; withdraw moves it
 /// back; and the save gathers both containers with the right `loc`s (so a
 /// deposit survives relog).
 #[test]
 fn warehouse_deposit_withdraw_and_persist() {
     use data::model::inventory::Warehouse;
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0100;
-    let mut rx = ingame_player_access(&mut world, 1, 9400, 0);
-    drain(&mut rx);
+    let (mut world, [_rx]) = players_with_items([(9400, 0)]);
     inventory::add_inventory_item(&mut world, 9400, 57, 1000).expect("adena");
     stand_at_warehouse_keeper(&mut world, 9400, NPC_OID);
     warehouse::set_active(
@@ -26,28 +36,18 @@ fn warehouse_deposit_withdraw_and_persist() {
     let adena_oid = item_oid(&world, 9400, 57);
 
     // Deposit 400.
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::SEND_WARE_HOUSE_DEPOSIT_LIST);
-    w.write_i32(1);
-    w.write_i32(adena_oid);
-    w.write_i64(400);
-    on_packet(&mut world, 1, w.into_bytes());
+    move_stored(
+        &mut world,
+        cop::SEND_WARE_HOUSE_DEPOSIT_LIST,
+        adena_oid,
+        400,
+    );
     assert_eq!(inv_adena(&world), 570, "400 and the 30 fee left inventory");
     assert_eq!(wh_adena(&world), 400, "400 in warehouse");
 
     // The whole persisted set carries both containers with distinct locs.
-    let save = build_save_data(&world, 9400).expect("save");
-    let inv_row = save
-        .items
-        .iter()
-        .find(|r| r.item_id == 57 && r.loc == "INVENTORY")
-        .expect("inv adena row");
-    let wh_row = save
-        .items
-        .iter()
-        .find(|r| r.item_id == 57 && r.loc == "WAREHOUSE")
-        .expect("wh adena row");
-    assert_eq!((inv_row.count, wh_row.count), (570, 400));
+    let saved = ["INVENTORY", "WAREHOUSE"].map(|loc| saved_adena(&world, 9400, loc));
+    assert_eq!(saved, [Some(570), Some(400)]);
 
     // Withdraw 150 back.
     let wh_oid = world
@@ -58,13 +58,8 @@ fn warehouse_deposit_withdraw_and_persist() {
         .find(|it| it.item_id == 57)
         .unwrap()
         .object_id;
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST);
-    w.write_i32(1);
-    w.write_i32(wh_oid);
-    w.write_i64(150);
     world.tick += 20; // past the transaction flood protector
-    on_packet(&mut world, 1, w.into_bytes());
+    move_stored(&mut world, cop::SEND_WARE_HOUSE_WITH_DRAW_LIST, wh_oid, 150);
     assert_eq!(wh_adena(&world), 250, "150 withdrawn");
     assert_eq!(inv_adena(&world), 720, "back in inventory");
 }
@@ -135,11 +130,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
 #[test]
 fn freight_withdraw_and_persist() {
     use data::model::inventory::Freight;
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0100;
-    let mut rx = ingame_player_access(&mut world, 1, 9600, 0);
-    drain(&mut rx);
+    let (mut world, [_rx]) = players_with_items([(9600, 0)]);
 
     // Seed 300 adena into the freight (as if sent by another character).
     let fr_oid = world.alloc_object_id().unwrap();
@@ -155,15 +146,7 @@ fn freight_withdraw_and_persist() {
     // package_withdraw → active = freight, window opens.
     stand_at_warehouse_keeper(&mut world, 9600, NPC_OID);
     warehouse::open_freight_withdraw(&mut world, 1);
-    let withdraw = {
-        let mut w = PacketWriter::new();
-        w.write_u8(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST);
-        w.write_i32(1);
-        w.write_i32(fr_oid);
-        w.write_i64(120);
-        w.into_bytes()
-    };
-    on_packet(&mut world, 1, withdraw);
+    move_stored(&mut world, cop::SEND_WARE_HOUSE_WITH_DRAW_LIST, fr_oid, 120);
 
     assert_eq!(
         world.comp::<Freight>(9600).0.count_of(57),
@@ -177,17 +160,10 @@ fn freight_withdraw_and_persist() {
     );
 
     // Persisted with its own loc alongside inventory + warehouse.
-    let save = build_save_data(&world, 9600).expect("save");
-    let fr_row = save
-        .items
-        .iter()
-        .find(|r| r.item_id == 57 && r.loc == "FREIGHT")
-        .expect("freight row");
-    assert_eq!(fr_row.count, 180);
-    assert!(
-        save.items
-            .iter()
-            .any(|r| r.item_id == 57 && r.loc == "INVENTORY" && r.count == 120),
+    assert_eq!(saved_adena(&world, 9600, "FREIGHT"), Some(180));
+    assert_eq!(
+        saved_adena(&world, 9600, "INVENTORY"),
+        Some(120),
         "inventory row"
     );
 }
@@ -453,11 +429,7 @@ fn freight_reaches_a_recipient_who_is_here_without_a_client() {
     let (mut world, _rx, mut db) = freight_sender(9918, &[(10649, 10)]);
     let feather = item_oid(&world, 9918, 10649);
     let _alt = ingame_player(&mut world, 2, 9919, 0, 0, 0);
-    world
-        .comp_mut::<model::components::combat::AttackState>(9919)
-        .stance_until_tick = world.tick + 100;
-    on_disconnect(&mut world, 2);
-    assert!(world.objects.has_component::<Player>(&9919), "lingers");
+    drop_while_fighting(&mut world, 2, 9919, 100);
     drain_db(&mut db);
 
     send_package(&mut world, 9919, &[(feather, 4)]);

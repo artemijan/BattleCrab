@@ -328,52 +328,47 @@ fn q562_gatekeepers_recommend_the_mission() {
         assert_eq!(quest_recommendation_page(&world, gatekeeper, PLAYER), None);
     }
 
-    event(&mut world, penny, Q562, "34413-09.html");
-    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(2));
-    assert_eq!(
-        quest_recommendation_page(&world, 30848, PLAYER),
-        Some("30848-Q561-Q562")
-    );
-    assert_eq!(quest_recommendation_page(&world, 30256, PLAYER), None);
-    drain(&mut rx);
-    show_chat_window(&mut world, 1, bella, 0);
-    let own = served_html(&mut rx).unwrap_or_default();
-    assert!(own.contains("showTeleports"), "her own talk_page: {own}");
-
-    event(&mut world, elisa, Q562, "30848-02.html");
-    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(3));
-    assert_eq!(quest_recommendation_page(&world, 30848, PLAYER), None);
-    assert_eq!(
-        quest_recommendation_page(&world, 30256, PLAYER),
-        Some("30256-Q562")
-    );
-    assert_eq!(quest_recommendation_page(&world, 30134, PLAYER), None);
-    drain(&mut rx);
-    show_chat_window(&mut world, 1, bella, 0);
-    let recommended = served_html(&mut rx).unwrap_or_default();
-    assert!(
-        recommended.contains("teleporter/30256-Q562-1.htm"),
-        "the mission's talk_page: {recommended}"
-    );
-
-    event(&mut world, bella, Q562, "30256-03.html");
-    assert_eq!(quest_cond(&world, PLAYER, Q562), Some(4));
-    assert_eq!(quest_recommendation_page(&world, 30256, PLAYER), None);
-    assert_eq!(
-        quest_recommendation_page(&world, 30848, PLAYER),
-        Some("30848-Q561-Q562")
-    );
-    assert_eq!(
-        quest_recommendation_page(&world, 30134, PLAYER),
-        Some("30134-Q562")
-    );
-    drain(&mut rx);
-    show_chat_window(&mut world, 1, device, 0);
-    let recommended = served_html(&mut rx).unwrap_or_default();
-    assert!(
-        recommended.contains("teleporter/30134-Q562-1.htm"),
-        "the mission's talk_page: {recommended}"
-    );
+    // The step that moves the mission on, its cond, what Elisa, Bella and the
+    // device then recommend, and the page one of them opens with.
+    for (npc, reply, cond, recommended, asked, opens_with) in [
+        (
+            penny,
+            "34413-09.html",
+            2,
+            [Some("30848-Q561-Q562"), None, None],
+            bella,
+            // Her own page.
+            "showTeleports",
+        ),
+        (
+            elisa,
+            "30848-02.html",
+            3,
+            [None, Some("30256-Q562"), None],
+            bella,
+            "teleporter/30256-Q562-1.htm",
+        ),
+        (
+            bella,
+            "30256-03.html",
+            4,
+            [Some("30848-Q561-Q562"), None, Some("30134-Q562")],
+            device,
+            "teleporter/30134-Q562-1.htm",
+        ),
+    ] {
+        event(&mut world, npc, Q562, reply);
+        assert_eq!(quest_cond(&world, PLAYER, Q562), Some(cond), "{reply}");
+        assert_eq!(
+            [30848, 30256, 30134].map(|npc_id| quest_recommendation_page(&world, npc_id, PLAYER)),
+            recommended,
+            "{reply}"
+        );
+        drain(&mut rx);
+        show_chat_window(&mut world, 1, asked, 0);
+        let page = served_html(&mut rx).unwrap_or_default();
+        assert!(page.contains(opens_with), "after {reply}: {page}");
+    }
 
     talk(&mut world, device, Q562);
     assert_eq!(quest_cond(&world, PLAYER, Q562), Some(5));

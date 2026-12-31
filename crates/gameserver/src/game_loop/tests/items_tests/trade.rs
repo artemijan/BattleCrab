@@ -99,13 +99,7 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
 /// and a buyer purchases — items move seller→buyer, adena buyer→seller.
 #[test]
 fn private_store_sell_and_buy() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0200;
-    let mut seller_rx = ingame_player_access(&mut world, 1, 9600, 0);
-    let mut buyer_rx = ingame_player_access(&mut world, 2, 9601, 0);
-    drain(&mut seller_rx);
-    drain(&mut buyer_rx);
+    let (mut world, [_seller_rx, _buyer_rx]) = players_with_items([(9600, 0), (9601, 0)]);
     // Seller has 10 Crystal (D); buyer has 1000 adena.
     inventory::add_inventory_item(&mut world, 9600, 1458, 10).unwrap();
     inventory::add_inventory_item(&mut world, 9601, 57, 1000).unwrap();
@@ -149,13 +143,7 @@ fn private_store_sell_and_buy() {
 /// confirm → the offered items swap.
 #[test]
 fn player_trade_swaps_items() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0200;
-    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
-    let mut b_rx = ingame_player_access(&mut world, 2, 9701, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [_a_rx, _b_rx]) = players_with_items([(9700, 0), (9701, 0)]);
     inventory::add_inventory_item(&mut world, 9700, 1458, 10).unwrap(); // A: Crystal D
     inventory::add_inventory_item(&mut world, 9701, 1459, 10).unwrap(); // B: Crystal C
     let a_oid = item_oid(&world, 9700, 1458);
@@ -224,11 +212,7 @@ fn player_trade_swaps_items() {
 fn trade_offers_follow_java_add_rules() {
     use commons::network::PacketReader;
 
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0200;
-    let mut a_rx = ingame_player_access(&mut world, 1, 9700, 0);
-    let mut b_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let (mut world, [mut a_rx, mut b_rx]) = players_with_items([(9700, 0), (9701, 0)]);
     inventory::add_inventory_item(&mut world, 9700, 1458, 10).unwrap(); // Crystal D
     let crystal = item_oid(&world, 9700, 1458);
     let offered = |world: &World| {
@@ -288,30 +272,6 @@ fn trade_offers_follow_java_add_rules() {
     );
 }
 
-/// Build a `SetPrivateStoreListBuy` body: the wanted lines, keyed by item id
-/// with the client's enchant/augment/element tail and empty ensoul arrays.
-fn set_buy_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::SET_PRIVATE_STORE_LIST_BUY);
-    w.write_i32(lines.len() as i32);
-    for &(item_id, count, price) in lines {
-        w.write_i32(item_id);
-        w.write_i16(0); // enchant
-        w.write_i16(0); // unknown
-        w.write_i64(count);
-        w.write_i64(price);
-        w.write_i32(0); // augment option 1
-        w.write_i32(0); // augment option 2
-        for _ in 0..8 {
-            w.write_i16(0); // attack element + six defences
-        }
-        w.write_i32(0); // visual id
-        w.write_u8(0); // soul-crystal options
-        w.write_u8(0); // special soul-crystal options
-    }
-    w.into_bytes()
-}
-
 /// `SetPrivateStoreListSell`: open a sell store, or a package one.
 fn set_sell_list(package: bool, lines: &[(i32, i64, i64)]) -> Vec<u8> {
     let package = i32::from(package);
@@ -333,43 +293,38 @@ fn offer(world: &mut World, client_id: u32, object_id: i32, count: i64) {
 /// Build a `RequestPrivateStoreSell` body: the store owner and the offered
 /// lines, with the soul-crystal/SA tails empty.
 fn store_sell_body(store_player: i32, lines: &[(i32, i32, i64, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PRIVATE_STORE_SELL);
-    w.write_i32(store_player);
-    w.write_i32(lines.len() as i32);
-    for &(object_id, item_id, count, price) in lines {
-        w.write_i32(object_id);
-        w.write_i32(item_id);
-        w.write_i16(0); // enchant
-        w.write_i16(0); // unknown
-        w.write_i64(count);
-        w.write_i64(price);
-        w.write_i32(0); // visual
-        w.write_i32(0); // option 1
-        w.write_i32(0); // option 2
-        w.write_u8(0); // soul-crystal options
-        w.write_u8(0); // SA effects
-    }
-    w.into_bytes()
+    // The enchant and an unknown short; the visual id and two options; the
+    // counts of soul-crystal options and SA effects.
+    let (shorts, ints, counts) = ((0i16, 0i16), (0i32, 0i32, 0i32), (0u8, 0u8));
+    let lines = lines.iter().map(|&(object_id, item_id, count, price)| {
+        packet_body(&[
+            &(object_id, item_id),
+            &shorts,
+            &(count, price),
+            &ints,
+            &counts,
+        ])
+    });
+    let mut body = packet_body(&[
+        &cop::REQUEST_PRIVATE_STORE_SELL,
+        &store_player,
+        &(lines.len() as i32),
+    ]);
+    lines.for_each(|line| body.extend(line));
+    body
 }
 
 /// A private **buy** store: the owner posts what they want, a customer sells
 /// into it — items customer→owner, adena owner→customer.
 #[test]
 fn private_buy_store_takes_items_and_pays_out() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0200;
-    let mut owner_rx = ingame_player_access(&mut world, 1, 9610, 0);
-    let mut seller_rx = ingame_player_access(&mut world, 2, 9611, 0);
-    drain(&mut owner_rx);
-    drain(&mut seller_rx);
+    let (mut world, [_owner_rx, _seller_rx]) = players_with_items([(9610, 0), (9611, 0)]);
     // The buyer has 1000 adena to spend; the seller has 10 D-grade crystals.
     inventory::add_inventory_item(&mut world, 9610, 57, 1000).unwrap();
     inventory::add_inventory_item(&mut world, 9611, 1458, 10).unwrap();
 
     // Wanted: 4 crystals at 100 adena each (400 total, affordable).
-    on_packet(&mut world, 1, set_buy_list(&[(1458, 4, 100)]));
+    on_packet(&mut world, 1, buy_store_packet(&[(1458, 4, 100)]));
     assert_eq!(world.player(9610).store_type, 3, "the buy store is open");
 
     // The customer offers ten, but only four are wanted — the rest stay put.
@@ -396,7 +351,7 @@ fn private_buy_store_takes_items_and_pays_out() {
     );
 
     // Re-open a smaller store and fill it in two goes.
-    on_packet(&mut world, 1, set_buy_list(&[(1458, 4, 100)]));
+    on_packet(&mut world, 1, buy_store_packet(&[(1458, 4, 100)]));
     world.tick += 20; // past the Transaction flood protector
     on_packet(&mut world, 2, store_sell_body(9610, &[(1, 1458, 3, 100)]));
     let seller_inv = world.bag(9611);
@@ -442,7 +397,7 @@ fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
     drain(&mut rx);
 
     // 10 × 100 = 1000 adena wanted, but only 100 in the purse.
-    on_packet(&mut world, 1, set_buy_list(&[(1458, 10, 100)]));
+    on_packet(&mut world, 1, buy_store_packet(&[(1458, 10, 100)]));
     assert_eq!(world.player(9612).store_type, 0, "the store never opened");
     assert!(
         has_sm(
@@ -454,14 +409,14 @@ fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
 
     give_item(&mut world, 9612, 9613, 57, 1_000_000);
     let five = crystals.map(|id| (id, 1, 100));
-    on_packet(&mut world, 1, set_buy_list(&five));
+    on_packet(&mut world, 1, buy_store_packet(&five));
     assert_eq!(
         world.player(9612).store_type,
         0,
         "five lines is one over the limit"
     );
 
-    on_packet(&mut world, 1, set_buy_list(&five[..4]));
+    on_packet(&mut world, 1, buy_store_packet(&five[..4]));
     assert_eq!(world.player(9612).store_type, 3, "four lines is fine");
 }
 
@@ -473,11 +428,7 @@ fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
 fn package_store_is_all_or_nothing() {
     use data::model::components::commerce::PrivateStore;
 
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4300_0000..0x4300_0200;
-    let mut seller_rx = ingame_player_access(&mut world, 1, 9700, 0);
-    let mut buyer_rx = ingame_player_access(&mut world, 2, 9701, 0);
+    let (mut world, [mut seller_rx, mut buyer_rx]) = players_with_items([(9700, 0), (9701, 0)]);
     // Two distinct items so the package has two lines.
     inventory::add_inventory_item(&mut world, 9700, 1458, 5).unwrap(); // Crystal (D)
     inventory::add_inventory_item(&mut world, 9700, 1459, 5).unwrap(); // Crystal (C)
@@ -670,9 +621,8 @@ fn buy_manage_window_lists_unique_available_items() {
     let lines: Vec<(i32, i32)> = windows[1][10..]
         .chunks(43 + 8)
         .map(|line| {
-            let mut r = PacketReader::new(line);
-            assert_eq!(r.read_u8().unwrap(), 0, "no optional blocks");
-            (r.read_i32().unwrap(), r.read_i32().unwrap())
+            assert_eq!(line[0], 0, "no optional blocks");
+            (i32_at(line, 1), i32_at(line, 5))
         })
         .collect();
     assert_eq!(

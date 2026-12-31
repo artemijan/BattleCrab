@@ -12,6 +12,7 @@
 //! (`npc_<id>_Link <page>`, the fisherman manuals, warehouse and pet-manager
 //! info pages, craft and skill-enchant help: 73 files).
 
+use super::npc_tests::{assert_shows, window_after};
 use super::*;
 
 const DIST: &str = data::DIST_GAME;
@@ -195,18 +196,23 @@ fn player_help_refuses_a_traversal_path() {
     );
 }
 
+/// A player beside a fisherman, on the datapack's pages and zones.
+fn by_a_fisherman() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _db_rx, rx) = npc_world(FISHERMAN_ID);
+    world.data.root = DIST.to_string();
+    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
+    (world, rx)
+}
+
 /// `bypasshandlers/TerritoryStatus` — the "local lord and tax rate" button that
 /// 254 of the dist's folk htmls carry. Unowned castle → the no-clan page.
 #[test]
 fn territory_status_answers_for_an_unowned_castle() {
-    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    world.data.root = DIST.to_string();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
+    let (mut world, mut rx) = by_a_fisherman();
     drain(&mut rx);
 
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_TerritoryStatus"));
-
-    let html = served_html(&mut rx).expect("the page opens");
+    let command = format!("npc_{NPC_OID}_TerritoryStatus");
+    let html = window_after(&mut world, &mut rx, &command);
     // `territorynoclan.htm` — Java's other branch, and it words itself
     // differently from the owned page.
     assert!(
@@ -224,9 +230,7 @@ fn territory_status_answers_for_an_unowned_castle() {
 /// rate and kingdom in.
 #[test]
 fn territory_status_names_the_lord_of_an_owned_castle() {
-    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    world.data.root = DIST.to_string();
-    world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
+    let (mut world, mut rx) = by_a_fisherman();
     // The NPC sits at (0,0,0); `findNearestCastle` picks whichever that is.
     let castle_id = world.data.zone_data.nearest_castle_at(0, 0, 0).unwrap();
     world.castles = vec![castle_row(castle_id, "Giran")];
@@ -243,12 +247,16 @@ fn territory_status_names_the_lord_of_an_owned_castle() {
     world.clans.insert(900, clan);
     drain(&mut rx);
 
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_TerritoryStatus"));
-
-    let html = served_html(&mut rx).expect("the page opens");
-    assert!(html.contains("Lordy"), "the lord is named: {html}");
-    assert!(html.contains("Holders"), "and their clan: {html}");
-    assert!(html.contains("Giran"), "and the castle: {html}");
+    let command = format!("npc_{NPC_OID}_TerritoryStatus");
+    let html = window_after(&mut world, &mut rx, &command);
+    assert_shows(
+        &html,
+        &[
+            ("Lordy", "the lord is named"),
+            ("Holders", "and their clan"),
+            ("Giran", "and the castle"),
+        ],
+    );
     for token in [
         "%castlename%",
         "%clanname%",

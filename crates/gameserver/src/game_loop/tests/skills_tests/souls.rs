@@ -82,6 +82,14 @@ fn soul_mastery_absorbs_a_soul_from_a_big_enough_exp_gain() {
     ));
 }
 
+/// 5603's souls once they have cast Life to Soul (502) with full vitals.
+fn souls_after_life_to_soul(world: &mut World) -> i32 {
+    fill_vitals(world, 5603);
+    handle_request_magic_skill_use(world, 1, &magic_skill_use_body(502, false));
+    advance_world(world, 20); // hitTime 900 ms
+    souls(world, 5603)
+}
+
 /// Life to Soul (502): `OpSoulMax` gates it on room below `MAX_SOULS`, and its
 /// `FocusSouls` adds one. With no Soul Mastery `MAX_SOULS` is 0, so it is
 /// refused outright; at the cap it is refused too.
@@ -91,23 +99,17 @@ fn life_to_soul_fills_souls_until_op_soul_max_refuses() {
     world.data = dist::game_data_owned();
     let _rx = ingame_player_access(&mut world, 1, 5603, 0);
     learn(&mut world, 5603, &[(502, 1)]);
-    fill_vitals(&mut world, 5603);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(502, false));
-    advance_world(&mut world, 20);
-    assert_eq!(souls(&world, 5603), 0, "MAX_SOULS 0: OpSoulMax refuses");
+    let after = souls_after_life_to_soul(&mut world);
+    assert_eq!(after, 0, "MAX_SOULS 0: OpSoulMax refuses");
 
     learn(&mut world, 5603, &[(467, 1)]);
-    fill_vitals(&mut world, 5603);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(502, false));
-    advance_world(&mut world, 20); // hitTime 900 ms
-    assert_eq!(souls(&world, 5603), 1, "FocusSouls charge 1");
+    let after = souls_after_life_to_soul(&mut world);
+    assert_eq!(after, 1, "FocusSouls charge 1");
 
     set_souls(&mut world, 5603, 5);
     advance_world(&mut world, 120); // reuse 11 s
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(502, false));
-    advance_world(&mut world, 20);
-    assert_eq!(souls(&world, 5603), 5, "at the cap: refused");
+    let after = souls_after_life_to_soul(&mut world);
+    assert_eq!(after, 5, "at the cap: refused");
 }
 
 /// `FocusSouls` itself: tops up to the cap rather than past it, and at the cap

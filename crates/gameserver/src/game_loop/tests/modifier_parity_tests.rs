@@ -480,17 +480,9 @@ fn a_physical_skill_casts_at_the_weapons_attack_speed() {
 fn the_counter_attack_reads_the_defenders_table_java_side_up() {
     /// Power Strike — `castRange` 40, `magicType` 0, no `<trait>`.
     const MELEE_SKILL: i32 = 3;
-    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let (mut world, attacker, counterer) = world_with_two_actors();
     world.data.skill_data = dist::skills_owned();
 
-    let (attacker, counterer) = (3001, 3002);
-    for (oid, name) in [(attacker, "Attacker"), (counterer, "Counterer")] {
-        let chr = dummy_char(oid, name);
-        crate::game_loop::client::lobby::enter_world::spawn_into(
-            Player::from_char(&world.data, &chr),
-            &mut world,
-        );
-    }
     for oid in [attacker, counterer] {
         let cs = world.comp_mut::<CombatStats>(oid);
         cs.p_atk = 100.0;

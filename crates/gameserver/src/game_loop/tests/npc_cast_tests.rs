@@ -49,6 +49,20 @@ pub(super) fn nuke() -> Skill {
     npc_skill(NUKE, "Nuke", vec![magic_damage()])
 }
 
+/// A heal the mob casts on itself.
+pub(super) fn self_heal() -> Skill {
+    Skill {
+        effect_point: 100,
+        target_type: TargetType::Self_,
+        cast_range: -1,
+        ..npc_skill(
+            MOB_HEAL,
+            "Mob Heal",
+            vec![SkillEffect::Heal { power: 100.0 }],
+        )
+    }
+}
+
 /// A buff the mob casts on itself.
 fn might() -> Skill {
     Skill {
@@ -214,31 +228,9 @@ fn mage_mob_casts_at_its_target_and_deals_damage() {
         hp_after < hp_before,
         "mob's nuke should have damaged the player ({hp_before} → {hp_after})"
     );
-    let packets = drain(&mut out);
     assert!(
-        packets
-            .iter()
-            .any(|p| p.first() == Some(&server_packets::opcodes::MAGIC_SKILL_USE)),
+        has_opcode(&drain(&mut out), server_packets::opcodes::MAGIC_SKILL_USE),
         "the client must see MagicSkillUse so the mob plays its cast animation"
-    );
-}
-fn set_moving(world: &mut World, oid: i32) {
-    world.objects.add_components(
-        &oid,
-        Movement(model::movement::MoveData {
-            start_x: 100,
-            start_y: 0,
-            start_z: 0,
-            dest_x: 900,
-            dest_y: 0,
-            dest_z: 0,
-            start_tick: world.tick,
-            total_ticks: 100,
-            speed: 0.0,
-            geo_path: None,
-            progress: None,
-            last_broadcast_tick: None,
-        }),
     );
 }
 fn set_casting(world: &mut World, oid: i32) {
@@ -255,7 +247,7 @@ fn a_fighter_mob_does_not_cast_while_moving() {
     certain_skill_chance(&mut world);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    set_moving(&mut world, NPC_OID);
+    set_walking(&mut world, NPC_OID, 100, 900, 100);
 
     let cast_started = try_cast(&mut world, NPC_OID, PLAYER);
 
@@ -300,7 +292,7 @@ fn a_mob_immobilizes_a_moving_target_and_mutes_a_casting_one() {
 
     assert_eq!(chosen(|_| {}), NUKE, "an idle target: by range");
     assert_eq!(
-        chosen(|world| set_moving(world, PLAYER)),
+        chosen(|world| set_walking(world, PLAYER, 100, 900, 100)),
         HOLD,
         "a running target is held"
     );
@@ -323,7 +315,7 @@ fn mage_mob_does_not_cast_while_running() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    set_moving(&mut world, NPC_OID);
+    set_walking(&mut world, NPC_OID, 100, 900, 100);
 
     try_cast(&mut world, NPC_OID, PLAYER);
 
@@ -447,16 +439,7 @@ fn a_mob_does_not_cast_what_it_cannot_or_need_not() {
 
 #[test]
 fn heal_is_skipped_at_full_hp_and_taken_when_wounded() {
-    let mut heal = npc_skill(
-        MOB_HEAL,
-        "Mob Heal",
-        vec![SkillEffect::Heal { power: 100.0 }],
-    );
-    heal.effect_point = 100;
-    heal.is_debuff = false;
-    heal.target_type = TargetType::Self_;
-    heal.cast_range = -1;
-    let (mut world, _db, _l) = mob_world(&[heal]);
+    let (mut world, _db, _l) = mob_world(&[self_heal()]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
 

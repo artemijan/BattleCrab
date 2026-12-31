@@ -21,18 +21,36 @@ fn off_by(world: &World, npc: i32, from: (i32, i32, i32), (dx, dy): (i32, i32)) 
     pos_of(world, npc).is_some_and(|p| (p.0 - from.0, p.1 - from.1) == (dx, dy))
 }
 
+/// Stands the first party mate 1500 from the player, whose spot it returns.
+fn mate_out_of_reach(world: &mut World) -> (i32, i32, i32) {
+    let p = pos_of(world, PLAYER).unwrap();
+    stand(world, MATE, (p.0 + 1500, p.1, p.2));
+    p
+}
+
+/// The player asks `npc` for an instance of `script` and stays outside.
+/// Returns what they are told.
+#[track_caller]
+fn refused_entry(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc: i32,
+    script: &str,
+) -> Vec<Vec<u8>> {
+    drain(rx);
+    event(world, npc, script, "enterInstance");
+    assert_eq!(instance_of(world, PLAYER), 0, "{script}: not let in");
+    drain(rx)
+}
+
 /// The Command Post asks of the party in its own words: "must go closer to
 /// Gatekeeper Spirit." and, for one not due yet, the other-instance message.
 #[test]
 fn the_command_post_speaks_its_own_words() {
     let (mut world, mut all) = seven(103);
     let devianne = npc_here(&mut world, 34089);
-    let p = pos_of(&world, PLAYER).unwrap();
-    stand(&mut world, MATE, (p.0 + 1500, p.1, p.2));
-    drain(&mut all[0]);
-    event(&mut world, devianne, "CommandPost", "enterInstance");
-    assert_eq!(instance_of(&world, PLAYER), 0);
-    let pkts = drain(&mut all[0]);
+    let p = mate_out_of_reach(&mut world);
+    let pkts = refused_entry(&mut world, &mut all[0], devianne, "CommandPost");
     assert!(
         pkts.iter()
             .any(|p| contains_utf16(p, "must go closer to Gatekeeper Spirit."))
@@ -42,10 +60,7 @@ fn the_command_post_speaks_its_own_words() {
     stand(&mut world, MATE, p);
     let until = world.now_millis() + 3_600_000;
     world.instances.set_reenter_penalty(MATE + 1, 259, until);
-    drain(&mut all[0]);
-    event(&mut world, devianne, "CommandPost", "enterInstance");
-    assert_eq!(instance_of(&world, PLAYER), 0);
-    let pkts = drain(&mut all[0]);
+    let pkts = refused_entry(&mut world, &mut all[0], devianne, "CommandPost");
     let other_zone =
         sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON;
     assert!(has_system_message(&pkts, other_zone));
@@ -57,17 +72,8 @@ fn the_command_post_speaks_its_own_words() {
 fn ashen_shadow_keeps_its_words() {
     let (mut world, mut all) = seven(103);
     let neti = npc_here(&mut world, 34095);
-    let p = pos_of(&world, PLAYER).unwrap();
-    stand(&mut world, MATE, (p.0 + 1500, p.1, p.2));
-    drain(&mut all[0]);
-    event(
-        &mut world,
-        neti,
-        "AshenShadowRevolutionaries",
-        "enterInstance",
-    );
-    assert_eq!(instance_of(&world, PLAYER), 0);
-    let pkts = drain(&mut all[0]);
+    mate_out_of_reach(&mut world);
+    let pkts = refused_entry(&mut world, &mut all[0], neti, "AshenShadowRevolutionaries");
     assert!(pkts.iter().any(|p| contains_utf16(p, "must come closer.")));
 }
 

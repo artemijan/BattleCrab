@@ -756,7 +756,7 @@ fn mysterious_scent_level_refusal_shows_nothing() {
     let no_quest = ("data/html/noquest.htm", "<html>no quest</html>");
     let refusal = format!("data/scripts/quests/{Q468}/32892-00a.html");
     let mut answer = |files: &[(&str, &str)]| {
-        crate::game_loop::testutils::with_datapack_files(files, |root| {
+        data::dist::with_datapack_files(files, |root| {
             world.data.root = root.to_string();
             drain(&mut rx);
             talk(&mut world, selina, Q468);

@@ -6,6 +6,7 @@
 //! daily (491); the Judicator transfer (61), the Varka and Ketra dailies
 //! (764, 765) and Rooney's lavasauruses (901).
 
+use super::sakum_tests::kill_each;
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, kill, kill_until, letter, new_day, npc_here, stand_at, ti_world,
@@ -181,14 +182,20 @@ fn q551_olympiad_starter() {
     assert_eq!(item_count(&world, PLAYER, 21874), 5);
 }
 
-/// 553: a loss takes the streak back; ten wins in a row pay in full.
-#[test]
-fn q553_olympiad_undefeated() {
-    let (mut world, _rx) = ti_world(76);
+/// A noble who has just taken 553 from the Olympiad manager, and that manager.
+fn noble_on_q553() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx) = ti_world(76);
     ennoble(&mut world);
     let manager = npc_here(&mut world, MANAGER);
     talk(&mut world, manager, Q553);
     event(&mut world, manager, Q553, "31688-03.html");
+    (world, rx, manager)
+}
+
+/// 553: a loss takes the streak back; ten wins in a row pay in full.
+#[test]
+fn q553_olympiad_undefeated() {
+    let (mut world, _rx, manager) = noble_on_q553();
     for _ in 0..4 {
         match_result(&mut world, true);
     }
@@ -210,11 +217,7 @@ fn q553_olympiad_undefeated() {
 fn q553_counts_a_won_olympiad_match() {
     use data::model::olympiad::{DEFAULT_POINTS, MatchState, NobleStats};
     const RIVAL: i32 = 7402;
-    let (mut world, _rx) = ti_world(76);
-    ennoble(&mut world);
-    let manager = npc_here(&mut world, MANAGER);
-    talk(&mut world, manager, Q553);
-    event(&mut world, manager, Q553, "31688-03.html");
+    let (mut world, _rx, _) = noble_on_q553();
     assert_eq!(quest_cond(&world, PLAYER, Q553), Some(1));
 
     let _rival_rx = ingame_player(&mut world, 2, RIVAL, 600, 600, 0);
@@ -532,11 +535,8 @@ fn q10370_to_q10372_gerkenshtein() {
     event(&mut world, gerkenshtein, Q10371, "33648-08.html");
     assert_eq!(item_count(&world, PLAYER, 57), adena, "F200: not yet");
     event(&mut world, gerkenshtein, Q10371, "33648-04.htm");
-    for (id, n) in [(23181, 12), (23182, 12), (23183, 8), (23184, 8), (23185, 5)] {
-        for _ in 0..n {
-            kill(&mut world, id);
-        }
-    }
+    let hunt = [(23181, 12), (23182, 12), (23183, 8), (23184, 8), (23185, 5)];
+    kill_each(&mut world, &hunt);
     assert_eq!(quest_cond(&world, PLAYER, Q10371), Some(2));
     let adena = item_count(&world, PLAYER, 57);
     event(&mut world, gerkenshtein, Q10371, "33648-08.html");

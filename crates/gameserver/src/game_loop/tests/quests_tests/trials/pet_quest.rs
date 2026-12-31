@@ -8,26 +8,21 @@ use super::super::*;
 /// one-time.
 #[test]
 fn quest_q00210_wolf_pet_chain() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_quest_items(&mut world, &[(2375, "Wolf Collar", false)]);
+    let [lundy, bella, bynn, sydnia] = npc_oids();
+    let (mut world, _rx) = quest_world(
+        15,
+        &[
+            (lundy, 30827),
+            (bella, 30256),
+            (bynn, 30335),
+            (sydnia, 30321),
+        ],
+        &[(2375, "Wolf Collar", false)],
+    );
     world.id_pool = 0x3000_0000..0x3000_0100; // the reward allocates the collar's oid
-    let (lundy, bella, bynn, sydnia) = (NPC_OID, NPC_OID + 1, NPC_OID + 2, NPC_OID + 3);
-    add_test_npc(&mut world, lundy, 30827, "Folk", 5, 100, 0, 0);
-    add_test_npc(&mut world, bella, 30256, "Folk", 5, 120, 0, 0);
-    add_test_npc(&mut world, bynn, 30335, "Folk", 5, 140, 0, 0);
-    add_test_npc(&mut world, sydnia, 30321, "Folk", 5, 160, 0, 0);
-    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    set_level(&mut world, 3001, 15);
-    drain_db(&mut db_rx);
 
     let q = "Q00210_ObtainAWolfPet";
-    talk(&mut world, lundy, q);
-    event(&mut world, lundy, q, "30827-03.htm");
-    assert_eq!(
-        quest_cond(&world, 3001, q),
-        Some(1),
-        "Lundy started the quest"
-    );
+    accept_quest(&mut world, lundy, q, "30827-03.htm");
 
     // An out-of-order click is refused: Bynn (cond 2) while still at cond 1.
     event(&mut world, bynn, q, "30335-02.html");
@@ -37,12 +32,12 @@ fn quest_q00210_wolf_pet_chain() {
         "cond guard holds — no skipping ahead"
     );
 
-    event(&mut world, bella, q, "30256-03.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(2));
-    event(&mut world, bynn, q, "30335-02.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(3));
-    event(&mut world, sydnia, q, "30321-02.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(4));
+    let steps = [
+        (bella, "30256-03.html", 2),
+        (bynn, "30335-02.html", 3),
+        (sydnia, "30321-02.html", 4),
+    ];
+    walk_dialog(&mut world, q, &steps);
 
     assert_eq!(
         item_count(&world, 3001, 2375),

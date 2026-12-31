@@ -6,6 +6,7 @@
 //! that is 1793 `<active_skill>` rows and 688 triggers (240 attack, 240
 //! critical, 208 magic).
 
+use super::trigger_skill_tests::{MOB_ID, trigger_world};
 use super::*;
 
 use crate::game_loop::commerce::multisell;
@@ -19,7 +20,6 @@ use data::option_data::{OptionEntry, OptionSkillType, OptionTrigger};
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
-const MOB_ID: i32 = 48000;
 const MOB_OID: i32 = NPC_OID;
 /// The skill an option grants as an *active* (Mana Burn's shape).
 const ACTIVE: i32 = 9910;
@@ -27,14 +27,7 @@ const ACTIVE: i32 = 9910;
 const PROC: i32 = 9911;
 
 fn augment_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    let mut t = data::npc_data::default_template(MOB_ID);
-    t.type_name = "Monster".into();
-    t.name = "Dummy".into();
-    t.level = 5;
-    t.base_hp_max = 5000.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
+    let (mut world, db, l) = trigger_world();
 
     // Both skills are plain 60s buffs, so "did it land" is "is it up". The
     // proc is `TARGET`: it lands on whoever the bearer has selected.

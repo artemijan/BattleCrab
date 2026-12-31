@@ -120,36 +120,26 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
     // baseMod = (magicLevel − targetLevel + 3) × lvlBonusRate + activateRate + 30.
     // With lvlBonusRate 0 the level gap drops out: 0 + 50 + 30 = 80, inside the
     // 10–90 clamp so it passes through untouched.
-    let base = calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default());
-    assert!((base - 80.0).abs() < 1e-9, "un-clamped baseMod: {base}");
-
-    // The stat term is subtracted *inside* baseMod, so it moves the pre-clamp
-    // value one-for-one.
-    let stat_20 =
-        calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, 20.0, 1.0, Default::default());
-    assert!((stat_20 - 60.0).abs() < 1e-9, "80 − 20: {stat_20}");
-    // …and it is subject to the clamp, unlike the chain term below: 80 − 75 = 5
-    // is floored back up to 10.
-    let stat_75 =
-        calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, 75.0, 1.0, Default::default());
-    assert!((stat_75 - 10.0).abs() < 1e-9, "floored at 10: {stat_75}");
-
-    // The chain term multiplies *after* the clamp.
-    assert!(
-        (calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, 0.0, 0.6, Default::default()) - 48.0)
-            .abs()
-            < 1e-9
-    );
-    assert!(
-        (calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, 0.0, 0.3, Default::default()) - 24.0)
-            .abs()
-            < 1e-9
-    );
-    assert_eq!(
-        calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, 0.0, 0.0, Default::default()),
-        0.0,
-        "a level-3 chain is a hard 0"
-    );
+    let rate = |stat_term, chain| {
+        let no_ranges = Default::default();
+        calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, stat_term, chain, no_ranges)
+    };
+    for (stat_term, chain, expected, why) in [
+        (0.0, 1.0, 80.0, "un-clamped baseMod"),
+        // The stat term is subtracted *inside* baseMod, so it moves the
+        // pre-clamp value one-for-one…
+        (20.0, 1.0, 60.0, "80 − 20"),
+        // …and it is subject to the clamp, unlike the chain term below:
+        // 80 − 75 = 5 is floored back up to 10.
+        (75.0, 1.0, 10.0, "floored at 10"),
+        // The chain term multiplies *after* the clamp.
+        (0.0, 0.6, 48.0, "80 × 0.6"),
+        (0.0, 0.3, 24.0, "80 × 0.3"),
+    ] {
+        let got = rate(stat_term, chain);
+        assert!((got - expected).abs() < 1e-9, "{why}: {got}");
+    }
+    assert_eq!(rate(0.0, 0.0), 0.0, "a level-3 chain is a hard 0");
 
     // The distinction that matters: start from a rate the **floor already
     // rescued** — lvlBonusRate 2 against a level-90 target gives

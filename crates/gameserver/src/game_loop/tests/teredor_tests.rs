@@ -154,6 +154,13 @@ fn teredor_and_q459() {
     assert!(talk_page(&mut world, &mut rx, filaur, Q459).contains("Vicious one"));
 }
 
+#[track_caller]
+fn assert_no_longer_eggs(world: &World, hatched: &[i32], what: &str) {
+    for &egg in hatched {
+        assert_ne!(game_loop::npc::npc_id_of(world, egg), Some(EGG), "{what}");
+    }
+}
+
 #[test]
 fn the_eggs_of_teredor_and_q460() {
     let (mut world, mut rx, _) = raid();
@@ -177,9 +184,7 @@ fn the_eggs_of_teredor_and_q460() {
     walk_in(&mut world, nest);
     assert!(alive(&world, id, BEETLE).len() >= beetles + 3);
     pass(&mut world, 31);
-    for egg in before {
-        assert_ne!(game_loop::npc::npc_id_of(&world, egg), Some(EGG), "hatched");
-    }
+    assert_no_longer_eggs(&world, &before, "hatched");
 
     // A beetle hatches those that have seen somebody.
     let nest = (185280, -184032, -3312);
@@ -199,9 +204,7 @@ fn the_eggs_of_teredor_and_q460() {
     assert!(!near.is_empty());
     handle_creature_see_sweep(&mut world);
     pass(&mut world, 5);
-    for egg in near {
-        assert_ne!(game_loop::npc::npc_id_of(&world, egg), Some(EGG), "hatched");
-    }
+    assert_no_longer_eggs(&world, &near, "hatched");
 
     // One left alone wakes after three to five minutes; a broken one does not.
     let nest = (186860, -185000, -3254);
@@ -230,9 +233,7 @@ fn the_eggs_of_teredor_and_q460() {
     walk_in(&mut world, beside);
     pass(&mut world, 301);
     assert!(alive(&world, id, AWAKENED).len() >= seen.len());
-    for egg in seen {
-        assert_ne!(game_loop::npc::npc_id_of(&world, egg), Some(EGG), "awake");
-    }
+    assert_no_longer_eggs(&world, &seen, "awake");
 
     // The fragments go to whoever has the quest, whoever broke the egg (F230).
     for egg in alive(&world, id, EGG) {

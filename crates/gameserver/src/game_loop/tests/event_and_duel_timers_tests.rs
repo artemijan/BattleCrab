@@ -72,24 +72,11 @@ fn party_duel_accepted(world: &mut World) {
     let _ra2 = ingame_caster(world, 2, 2002, 50, 0);
     let _rb = ingame_caster(world, 3, 2003, 100, 0);
     let _rb2 = ingame_caster(world, 4, 2004, 150, 0);
-    for oid in [2001, 2002, 2003, 2004] {
-        let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
+    heal_up(world, &[2001, 2002, 2003, 2004]);
     for party in [[2001, 2002], [2003, 2004]] {
         make_party(world, &party, LootRule::FindersKeepers);
     }
-    let name = world.player(2003).name.clone();
-    let mut w = PacketWriter::new();
-    w.write_string(&name);
-    w.write_i32(1);
-    duel::handle_request_duel_start(world, 1, &w.into_bytes());
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(0);
-    w.write_i32(1);
-    duel::handle_request_duel_answer(world, 3, &w.into_bytes());
+    accepted_challenge(world, 2003, 3, true);
 }
 
 /// `teleportPlayers`: each team lands on a spot of its half of the arena

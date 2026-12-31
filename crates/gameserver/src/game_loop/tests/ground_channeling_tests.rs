@@ -47,6 +47,20 @@ fn volcano_like(id: i32) -> Skill {
     }
 }
 
+/// The caster at the origin, knowing [`volcano_like`] `skill_id` and with MP to
+/// spare, and a monster of 100 000 HP at `mob_x`.
+fn volcano_caster_and_mob(
+    skill_id: i32,
+    mob_x: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, out) = with_caster(cast_test_world().0, CASTER);
+    learn_skill(&mut world, CASTER, &volcano_like(skill_id));
+    world.vitals_mut(CASTER).cur_mp = 10_000.0;
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, mob_x, 0, 0);
+    set_hp_pool(&mut world, NPC_OID, 100_000.0, 100_000);
+    (world, out, NPC_OID)
+}
+
 /// The ex-0x41 body: `x, y, z, skillId, ctrl(int), shift(byte)`.
 fn ground_body(x: i32, y: i32, z: i32, skill_id: i32, shift: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -148,18 +162,7 @@ fn the_ground_sweep_excludes_the_caster() {
 /// world ticks deal no more damage.
 #[test]
 fn ticks_stop_when_the_cast_ends() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let skill = volcano_like(9201);
-    learn_skill(&mut world, CASTER, &skill);
-    let mob = NPC_OID;
-    add_test_npc(&mut world, mob, 20001, "Monster", 5, 500, 0, 0);
-    world.vitals_mut(CASTER).cur_mp = 10_000.0;
-    {
-        let v = world.vitals_mut(mob);
-        v.max_hp = 100_000;
-        v.cur_hp = 100_000.0;
-    }
+    let (mut world, _out, mob) = volcano_caster_and_mob(9201, 500);
 
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9201, false));
     // Run far past the full cast (hit ≈ 1 s + cancel 2866 ms ≈ 39 ticks).
@@ -183,19 +186,8 @@ fn ticks_stop_when_the_cast_ends() {
 /// re-sweeps the scope every time instead of freezing the target list.
 #[test]
 fn a_mob_walking_in_mid_channel_burns() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let skill = volcano_like(9202);
-    learn_skill(&mut world, CASTER, &skill);
-    let latecomer = NPC_OID;
     // Starts outside the 200 circle around (500, 0)…
-    add_test_npc(&mut world, latecomer, 20001, "Monster", 5, 850, 0, 0);
-    {
-        let v = world.vitals_mut(latecomer);
-        v.max_hp = 100_000;
-        v.cur_hp = 100_000.0;
-    }
-    world.vitals_mut(CASTER).cur_mp = 10_000.0;
+    let (mut world, _out, latecomer) = volcano_caster_and_mob(9202, 850);
 
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9202, false));
     advance_ticks(&mut world, 5);

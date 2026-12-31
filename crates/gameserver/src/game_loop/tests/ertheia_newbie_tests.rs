@@ -593,24 +593,12 @@ fn q10745_runs_the_karaphon_habitat() {
     teleport_by(&mut world, dolkin);
 
     // Back at cond 1 (by hand), the penalty still bars the way.
-    {
-        let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
-        qs.0.get_mut(Q10745)
-            .unwrap()
-            .vars
-            .insert("cond".into(), "1".into());
-    }
+    set_quest_var(&mut world, PLAYER, Q10745, "cond", "1");
     drain(&mut rx);
     event(&mut world, dolkin, "KaraphonHabitat", "enter_instance");
     assert!(has_sm(&drain(&mut rx), 2100), "may not re-enter yet");
     assert!(world.instances.allowed_instance_of(PLAYER).is_none());
-    {
-        let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
-        qs.0.get_mut(Q10745)
-            .unwrap()
-            .vars
-            .insert("cond".into(), "2".into());
-    }
+    set_quest_var(&mut world, PLAYER, Q10745, "cond", "2");
 
     event(&mut world, dolkin, Q10745, "33954-05.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10745), Some(3));

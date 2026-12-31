@@ -27,6 +27,12 @@ fn gated_world() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
+/// `oid` becomes a GM (access 100) of the datapack's admin table.
+fn make_gm(world: &mut World, oid: i32) {
+    world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
+    world.player_mut(oid).access_level = 100;
+}
+
 /// `AllowDiscardItem` (**True** here) gates `RequestDropItem` wholesale, and
 /// Java exempts a GM (`!isGM()`).
 #[test]
@@ -42,8 +48,7 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
         let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
         give_item(&mut world, 100, 90_101, ADENA, 10);
         if is_gm {
-            world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-            world.player_mut(100).access_level = 100;
+            make_gm(&mut world, 100);
         }
         drain(&mut rx);
 
@@ -192,8 +197,7 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
         let mut far_rx = ingame_player(&mut world, 2, 101, far.0, far.1, 0);
         let mut near_rx = ingame_player(&mut world, 3, 102, 83_410, 148_510, -3_400);
         if is_gm {
-            world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-            world.player_mut(100).access_level = 100;
+            make_gm(&mut world, 100);
         }
         // Trade needs level 20 (Java's own literal).
         for oid in [100, 101, 102] {
@@ -276,8 +280,7 @@ fn minimum_chat_level_gates_general_and_shout_with_their_own_messages() {
         let mut listener_rx = ingame_player(&mut world, 2, 101, 83_410, 148_510, -3_400);
         set_level(&mut world, 100, level);
         if is_gm {
-            world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
-            world.player_mut(100).access_level = 100;
+            make_gm(&mut world, 100);
         }
         drain(&mut rx);
         drain(&mut listener_rx);

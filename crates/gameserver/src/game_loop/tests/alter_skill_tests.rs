@@ -79,6 +79,17 @@ fn offer(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32)> {
     })
 }
 
+/// The victim, free of the last push, is pushed again; the offer this brings.
+fn offer_after_another_push(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+) -> Option<(i32, i32, i32)> {
+    use data::model::components::combat::KnockbackLock;
+    world.objects.remove_component::<KnockbackLock>(&VICTIM);
+    effects::apply_skill_effects(world, CASTER, VICTIM, &shove());
+    offer(rx)
+}
+
 /// A push offers the Sigel knock-back chain skill (10250) for 3 seconds, and
 /// the offer is withdrawn when the time runs out.
 #[test]
@@ -105,27 +116,18 @@ fn only_awakened_players_targeting_the_victim_are_offered() {
 
     world.objects.add_components(&ALLY, TargetRef(Some(VICTIM)));
     world.player_mut(ALLY).class_id = 88;
-    world
-        .objects
-        .remove_component::<data::model::components::combat::KnockbackLock>(&VICTIM);
-    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
-    assert_eq!(offer(&mut rx), None, "a fourth-class Duelist");
+    let offered = offer_after_another_push(&mut world, &mut rx);
+    assert_eq!(offered, None, "a fourth-class Duelist");
 
     let p = world.player_mut(ALLY);
     (p.class_id, p.race) = (PHOENIX_KNIGHT, 6);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::KnockbackLock>(&VICTIM);
-    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
-    assert_eq!(offer(&mut rx), None, "an Ertheia");
+    let offered = offer_after_another_push(&mut world, &mut rx);
+    assert_eq!(offered, None, "an Ertheia");
 
     world.player_mut(ALLY).race = 0;
     world.objects.add_components(&ALLY, AlterSkillActive);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::KnockbackLock>(&VICTIM);
-    effects::apply_skill_effects(&mut world, CASTER, VICTIM, &shove());
-    assert_eq!(offer(&mut rx), None, "an offer already up");
+    let offered = offer_after_another_push(&mut world, &mut rx);
+    assert_eq!(offered, None, "an offer already up");
 }
 
 /// F25: a chain skill still cooling down is not offered.

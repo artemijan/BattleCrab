@@ -58,10 +58,7 @@ fn a_starving_pet_stays_unfed_or_leaves_on_a_roll_under_30() {
     use server_packets::sm_ids;
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_food(&mut world, 100);
-    let pet_oid = plain_wolf(&mut world);
-    put_food_in_pet(&mut world, 2);
-    world.comp_mut::<PetOf>(pet_oid).fed = 4;
+    let pet_oid = wolf_with_food(&mut world, 4);
     drain(&mut rx);
 
     world.force_roll(30);

@@ -262,12 +262,7 @@ fn the_window_is_refreshed_after_an_attempt() {
         1000,
         "its SP price"
     );
-    assert_eq!(i32::from_le_bytes(detail[23..27].try_into().unwrap()), 90);
-    assert_eq!(
-        i32::from_le_bytes(detail[27..31].try_into().unwrap()),
-        2,
-        "codex + adena"
-    );
+    assert_eq!(i32s(&detail[23..31]), [90, 2], "the chance, codex + adena");
 }
 
 /// At the route's last step the refreshed detail stays on that step.
@@ -284,6 +279,19 @@ fn the_refreshed_detail_stops_at_the_last_step() {
     assert_eq!(i16::from_le_bytes([detail[13], detail[14]]), 1005);
 }
 
+/// The `ExEnchantSkillInfoDetail` answering a look at step `sub` of the skill
+/// with the enchant type `ty`.
+fn info_detail(
+    world: &mut World,
+    out: &mut UnboundedReceiver<bytes::Bytes>,
+    ty: i32,
+    sub: i16,
+) -> Option<Vec<u8>> {
+    let body = enchant_body(ty, SKILL, 40, sub);
+    enchant::handle_request_enchant_skill_info_detail(world, CID, &body);
+    drain(out).into_iter().find(|p| is_ex(p, 0x5F))
+}
+
 /// `RequestExEnchantSkillInfoDetail` answers any in-range type — UNTRAIN
 /// included — and sends the bare header when the step has no cost row.
 #[test]
@@ -294,35 +302,18 @@ fn info_detail_answers_untrain_and_unknown_steps() {
 
     // UNTRAIN (ordinal 2): the row lists nothing for it — SP 0, chance 100,
     // no items.
-    enchant::handle_request_enchant_skill_info_detail(
-        &mut world,
-        CID,
-        &enchant_body(2, SKILL, 40, 1002),
-    );
-    let pkts = drain(&mut out);
-    let detail = pkts.iter().find(|p| is_ex(p, 0x5F)).expect("answered");
+    let detail = info_detail(&mut world, &mut out, 2, 1002).expect("answered");
     assert_eq!(i32::from_le_bytes(detail[3..7].try_into().unwrap()), 2);
     assert_eq!(i64::from_le_bytes(detail[15..23].try_into().unwrap()), 0);
     assert_eq!(i32::from_le_bytes(detail[23..27].try_into().unwrap()), 100);
     assert_eq!(i32::from_le_bytes(detail[27..31].try_into().unwrap()), 0);
 
     // Step 9 has no cost row here: the four header fields and nothing else.
-    enchant::handle_request_enchant_skill_info_detail(
-        &mut world,
-        CID,
-        &enchant_body(0, SKILL, 40, 1009),
-    );
-    let pkts = drain(&mut out);
-    let detail = pkts.iter().find(|p| is_ex(p, 0x5F)).expect("answered");
+    let detail = info_detail(&mut world, &mut out, 0, 1009).expect("answered");
     assert_eq!(detail.len(), 15, "opcode + type, skill id, level, sub");
 
     // An ordinal past the enum is not answered.
-    enchant::handle_request_enchant_skill_info_detail(
-        &mut world,
-        CID,
-        &enchant_body(5, SKILL, 40, 1002),
-    );
-    assert!(!drain(&mut out).iter().any(|p| is_ex(p, 0x5F)));
+    assert_eq!(info_detail(&mut world, &mut out, 5, 1002), None);
 }
 
 /// Only NORMAL and BLESSED failures carry a message; an IMMORTAL failure
@@ -353,6 +344,12 @@ fn an_immortal_failure_has_no_message() {
     ));
 }
 
+/// The step the skill is at after an attempt at `sub` rolling `roll`.
+fn step_after(world: &mut World, ty: i32, sub: i16, roll: i32) -> i32 {
+    enchant(world, ty, sub, roll);
+    enchant_sub_level(world, CASTER, SKILL)
+}
+
 /// A NORMAL failure drops the route to the row's `enchantFailLevel`; a
 /// BLESSED failure keeps the current step.
 #[test]
@@ -370,19 +367,16 @@ fn failure_modes_normal_resets_blessed_keeps() {
 
     // Roll 99, over the 90 % chance: failure. NORMAL: back to the route's
     // step 3 (`enchantFailLevel`).
-    enchant(&mut world, 0, 1005, 99);
     assert_eq!(
-        enchant_sub_level(&world, CASTER, SKILL),
+        step_after(&mut world, 0, 1005, 99),
         1003,
         "NORMAL fail drops to the fail step"
     );
 
     // Back to +4, then fail a BLESSED: the step must survive.
-    enchant(&mut world, 0, 1004, 0);
-    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1004);
-    enchant(&mut world, 1, 1005, 99);
+    assert_eq!(step_after(&mut world, 0, 1004, 0), 1004);
     assert_eq!(
-        enchant_sub_level(&world, CASTER, SKILL),
+        step_after(&mut world, 1, 1005, 99),
         1004,
         "BLESSED fail keeps the step"
     );
@@ -447,14 +441,12 @@ fn sp_is_checked_before_the_items_are_taken() {
 fn a_roll_at_the_chance_fails() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter(&mut world);
-    enchant(&mut world, 0, 1001, 90); // chance 90
     assert_eq!(
-        enchant_sub_level(&world, CASTER, SKILL),
+        step_after(&mut world, 0, 1001, 90),
         0,
-        "90 is not below 90"
+        "90 is not below the chance of 90"
     );
-    enchant(&mut world, 0, 1001, 89);
-    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1001);
+    assert_eq!(step_after(&mut world, 0, 1001, 89), 1001);
 }
 
 /// A failed route change resets like a NORMAL failure, to the route's fail

@@ -2,6 +2,21 @@
 //! one off, and end-effect firing.
 
 use super::*;
+use data::model::skill::NextAction;
+
+/// The caster with a level-20 monster 60 away.
+fn caster_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, out) = with_caster(cc2_world().0, CASTER);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 60, 0, 0);
+    (world, out, NPC_OID)
+}
+
+/// A skill whose `<nextAction>` is `next`.
+fn next_action_skill(id: i32, next: NextAction) -> Skill {
+    let mut skill = cc_skill(id, SkillEffect::Root, "ROOT");
+    skill.next_action = next;
+    skill
+}
 
 /// `<nextAction>ATTACK`, `SkillCaster.finishSkill`'s "attack target after skill
 /// use" block: a finished cast leaves the caster attacking its target. Without
@@ -9,12 +24,8 @@ use super::*;
 /// the ATTACK arm asks `!_shiftPressed`.
 #[test]
 fn a_next_action_attack_cast_starts_the_attack_unless_shift_is_held() {
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mob = NPC_OID;
-    add_test_npc(&mut world, mob, 20001, "Monster", 20, 60, 0, 0);
-    let mut strike = cc_skill(9450, SkillEffect::Root, "ROOT");
-    strike.next_action = model::skill::NextAction::Attack;
+    let (mut world, _out, mob) = caster_and_mob();
+    let strike = next_action_skill(9450, NextAction::Attack);
     world.data.skill_data.insert_for_test(strike);
 
     let attacks = |world: &World| {
@@ -38,13 +49,8 @@ fn a_next_action_attack_cast_starts_the_attack_unless_shift_is_held() {
 /// while casting.
 #[test]
 fn finishing_a_next_action_cast_casts_the_skill_again() {
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mob = NPC_OID;
-    add_test_npc(&mut world, mob, 20001, "Monster", 20, 60, 0, 0);
-
-    let mut spike = cc_skill(9451, SkillEffect::Root, "ROOT");
-    spike.next_action = model::skill::NextAction::Cast;
+    let (mut world, _out, mob) = caster_and_mob();
+    let spike = next_action_skill(9451, NextAction::Cast);
     learn_skill(&mut world, CASTER, &spike);
     let casting = |world: &World| {
         world

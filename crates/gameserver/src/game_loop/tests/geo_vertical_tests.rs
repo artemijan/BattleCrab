@@ -22,14 +22,11 @@ const PLAYER: i32 = 3001;
 const CID: u32 = 1;
 
 fn aggressive_template(world: &mut World, aggro_range: i32) {
-    let mut t = data::npc_data::default_template(MOB_ID);
-    t.type_name = "Monster".into();
-    t.name = "Cliff Stalker".into();
-    t.level = 20;
-    t.is_aggressive = true;
-    t.aggro_range = aggro_range;
-    t.base_hp_max = 500.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(world, MOB_ID, "Monster", 20, 500.0, |t| {
+        t.name = "Cliff Stalker".into();
+        t.is_aggressive = true;
+        t.aggro_range = aggro_range;
+    });
 }
 
 /// Put a mob straight into the attack loop on `target`, as if it had been
@@ -62,6 +59,32 @@ pub(crate) fn observe_paths(world: &mut World) -> std::sync::mpsc::Receiver<Path
     let (tx, rx) = std::sync::mpsc::channel();
     world.path = tx;
     rx
+}
+
+/// A mob fighting [`PLAYER`] ten cells away for one think, `barrier` being the
+/// column of cells between them. Returns the world, what the player was sent
+/// and the routes asked for.
+fn think_across(
+    barrier: impl Fn(i32, i32) -> (i16, u8),
+) -> (World, Vec<Vec<u8>>, Vec<PathRequest>) {
+    let (mut world, _db, _l) = combat_test_world();
+    aggressive_template(&mut world, 300);
+
+    let mut engine = geo::GeoEngine::empty();
+    engine.set_region(11, 10, geo::synthetic_region(barrier));
+    let engine = Arc::new(engine);
+    world.geo = engine.clone();
+    let prx = observe_paths(&mut world);
+
+    let (mx, my) = cell_world(&engine, 5, 5);
+    let (px, py) = cell_world(&engine, 15, 5);
+    let mut rx = ingame_player(&mut world, CID, PLAYER, px, py, 0);
+    add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, mx, my, 0);
+    force_attack(&mut world, NPC_OID, PLAYER);
+    drain(&mut rx);
+
+    advance_world(&mut world, 10); // one think
+    (world, drain(&mut rx), requests(&prx))
 }
 
 // ---------------------------------------------------------------------------
@@ -102,48 +125,36 @@ fn the_aggro_range_is_a_3d_sphere_not_a_cylinder() {
     );
 }
 
-/// `thinkAttack`'s geodata gate: a mob whose hated target is behind a tall
-/// wall neither swings nor walks through it — it asks the path worker for a
-/// route to the target (Java `moveTo(target)`) and stands until one arrives.
-#[test]
-fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
-    let (mut world, _db, _l) = combat_test_world();
-    aggressive_template(&mut world, 300);
-
-    let mut engine = geo::GeoEngine::empty();
-    engine.set_region(11, 10, geo::synthetic_region(geo::wall_column));
-    let engine = Arc::new(engine);
-    world.geo = engine.clone();
-    let prx = observe_paths(&mut world);
-
-    let (mx, my) = cell_world(&engine, 5, 5);
-    let (px, py) = cell_world(&engine, 15, 5);
-    let mut rx = ingame_player(&mut world, CID, PLAYER, px, py, 0);
-    add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, mx, my, 0);
-    force_attack(&mut world, NPC_OID, PLAYER);
-    drain(&mut rx);
-
-    advance_world(&mut world, 10); // one think
-
-    let packets = drain(&mut rx);
-    assert_eq!(
-        attack_packets(&packets, NPC_OID),
-        0,
-        "no swing through the wall"
-    );
+/// The mob of [`think_across`] walks nowhere: it has asked the path worker for
+/// one route.
+#[track_caller]
+fn assert_waits_for_a_route(world: &World, reqs: &[PathRequest]) {
     assert!(
         world.objects.get_component::<Movement>(&NPC_OID).is_none(),
-        "no straight-line walk into the wall either"
+        "no straight-line walk into the barrier"
     );
     assert!(
         world.objects.has_component::<PathWait>(&NPC_OID),
         "the mob asked the path worker for a route instead"
     );
-    let reqs = requests(&prx);
     assert_eq!(reqs.len(), 1);
+}
+
+/// `thinkAttack`'s geodata gate: a mob whose hated target is behind a tall
+/// wall neither swings nor walks through it — it asks the path worker for a
+/// route to the target (Java `moveTo(target)`) and stands until one arrives.
+#[test]
+fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
+    let (world, packets, reqs) = think_across(geo::wall_column);
+    assert_eq!(
+        attack_packets(&packets, NPC_OID),
+        0,
+        "no swing through the wall"
+    );
+    assert_waits_for_a_route(&world, &reqs);
     assert_eq!(
         reqs[0].to,
-        (px, py, 0),
+        at(&world, PLAYER),
         "the route is aimed at the target itself (`moveTo(target)`)"
     );
 }
@@ -155,48 +166,15 @@ fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
 /// no geodata at all.
 #[test]
 fn a_chase_with_sight_but_no_walkable_line_asks_for_a_route() {
-    let (mut world, _db, _l) = combat_test_world();
-    aggressive_template(&mut world, 300);
-
-    let mut engine = geo::GeoEngine::empty();
-    engine.set_region(
-        11,
-        10,
-        // a fence: seen over, not stepped through
-        geo::synthetic_region(geo::fence_column),
-    );
-    let engine = Arc::new(engine);
-    world.geo = engine.clone();
-    let prx = observe_paths(&mut world);
-
-    let (mx, my) = cell_world(&engine, 5, 5);
-    let (px, py) = cell_world(&engine, 15, 5);
-    let mut rx = ingame_player(&mut world, CID, PLAYER, px, py, 0);
-    add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, mx, my, 0);
-    force_attack(&mut world, NPC_OID, PLAYER);
-    drain(&mut rx);
-
-    advance_world(&mut world, 10);
-
-    let packets = drain(&mut rx);
+    // A fence: seen over, not stepped through.
+    let (world, packets, reqs) = think_across(geo::fence_column);
     assert_eq!(attack_packets(&packets, NPC_OID), 0, "out of reach");
     assert_eq!(
-        packets
-            .iter()
-            .filter(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN)
-            .count(),
+        count_opcode(&packets, server_packets::opcodes::MOVE_TO_PAWN),
         0,
         "the client must not be told to chase through the fence"
     );
-    assert!(
-        world.objects.get_component::<Movement>(&NPC_OID).is_none(),
-        "no server-side straight chase either"
-    );
-    assert!(
-        world.objects.has_component::<PathWait>(&NPC_OID),
-        "the chase re-routed through the path worker"
-    );
-    assert_eq!(requests(&prx).len(), 1);
+    assert_waits_for_a_route(&world, &reqs);
 }
 
 /// `AggroInfo.checkHate`: a hated target that left the NPC's 3×3

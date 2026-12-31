@@ -270,6 +270,14 @@ fn orfen_respawns_at_a_rolled_roaming_point() {
     }
 }
 
+/// Whether Orfen's third line, which names who she pulled, was among the
+/// packets waiting in `rx`.
+pub(super) fn heard_the_third_line(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
+    drain(rx)
+        .iter()
+        .any(|p| p[0] == 0x30 && p.windows(4).any(|w| w == 1_000_030i32.to_le_bytes()))
+}
+
 /// `onSkillSee`: a skill with a positive effect point, seen within 1000, one
 /// time in five pulls the caster onto Orfen with a line naming them.
 #[test]
@@ -294,9 +302,7 @@ fn a_seen_buff_pulls_the_caster_onto_orfen() {
     orfen::on_skill_seen(&mut world, ORFEN_OID, PLAYER, false, HOSTILE, 1);
     assert_eq!(pos(&world, PLAYER), (0, 0), "pulled onto her");
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == 0x30 && p.windows(4).any(|w| w == 1_000_030i32.to_le_bytes())),
+        heard_the_third_line(&mut rx),
         "the third line, naming the caster"
     );
 }

@@ -7,6 +7,15 @@ fn sent(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(u8, Option<i16>)> {
     drain(rx).iter().map(|p| (p[0], sysmsg_id(p))).collect()
 }
 
+/// `SkillCoolTime` as client 1 is answered: the count, then four ints a skill.
+#[track_caller]
+fn cool_time_list(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i32> {
+    on_packet(world, 1, vec![cop::REQUEST_SKILL_COOL_TIME]);
+    let pkt = rx.try_recv().unwrap();
+    assert_eq!(pkt[0], server_packets::opcodes::SKILL_COOL_TIME);
+    i32s(&pkt[1..])
+}
+
 fn said(id: i16) -> (u8, Option<i16>) {
     (server_packets::opcodes::SYSTEM_MESSAGE, Some(id))
 }
@@ -193,12 +202,9 @@ fn skill_cool_time_lists_remaining_reuse() {
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
     drain(&mut a_rx);
 
-    on_packet(&mut world, 1, vec![cop::REQUEST_SKILL_COOL_TIME]);
-    let pkt = a_rx.try_recv().unwrap();
-    assert_eq!(pkt[0], server_packets::opcodes::SKILL_COOL_TIME);
     assert_eq!(
-        i32::from_le_bytes(pkt[1..5].try_into().unwrap()),
-        0,
+        cool_time_list(&mut world, &mut a_rx),
+        [0],
         "Slow Aura has no reuse delay"
     );
 
@@ -214,25 +220,10 @@ fn skill_cool_time_lists_remaining_reuse() {
             total_ms: 10_000,
         },
     );
-    on_packet(&mut world, 1, vec![cop::REQUEST_SKILL_COOL_TIME]);
-    let pkt = a_rx.try_recv().unwrap();
-    assert_eq!(pkt[0], server_packets::opcodes::SKILL_COOL_TIME);
-    assert_eq!(i32::from_le_bytes(pkt[1..5].try_into().unwrap()), 1);
-    assert_eq!(i32::from_le_bytes(pkt[5..9].try_into().unwrap()), 1177);
     assert_eq!(
-        i32::from_le_bytes(pkt[9..13].try_into().unwrap()),
-        1,
-        "known level"
-    );
-    assert_eq!(
-        i32::from_le_bytes(pkt[13..17].try_into().unwrap()),
-        10,
-        "total seconds"
-    );
-    assert_eq!(
-        i32::from_le_bytes(pkt[17..21].try_into().unwrap()),
-        6,
-        "remaining seconds"
+        cool_time_list(&mut world, &mut a_rx),
+        [1, 1177, 1, 10, 6],
+        "one: the skill, its known level, total and remaining seconds"
     );
 }
 
@@ -266,20 +257,9 @@ fn shared_reuse_group_blocks_sibling_skill() {
     // Cast the first: MagicSkillUse carries group 9000 + the 2000 ms
     // delay, and the reuse lands under the group key, not the skill id.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(7001, false));
-    let msu = drain(&mut a_rx)
-        .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
-        .expect("MagicSkillUse broadcast");
-    assert_eq!(
-        i32::from_le_bytes(msu[25..29].try_into().unwrap()),
-        9000,
-        "reuse group"
-    );
-    assert_eq!(
-        i32::from_le_bytes(msu[29..33].try_into().unwrap()),
-        2000,
-        "reuse delay"
-    );
+    let sent = drain(&mut a_rx);
+    let msu = packet_of(&sent, server_packets::opcodes::MAGIC_SKILL_USE);
+    assert_eq!(i32s(&msu[25..33]), [9000, 2000], "reuse group and delay");
     let reuses = &world.comp::<Reuses>(3001).0;
     assert!(reuses.contains_key(&9000) && !reuses.contains_key(&7001));
 
@@ -296,29 +276,10 @@ fn shared_reuse_group_blocks_sibling_skill() {
     );
 
     // SkillCoolTime reports the group id, cast level, 2 s total/remaining.
-    on_packet(&mut world, 1, vec![cop::REQUEST_SKILL_COOL_TIME]);
-    let pkt = a_rx.try_recv().unwrap();
-    assert_eq!(pkt[0], server_packets::opcodes::SKILL_COOL_TIME);
-    assert_eq!(i32::from_le_bytes(pkt[1..5].try_into().unwrap()), 1);
     assert_eq!(
-        i32::from_le_bytes(pkt[5..9].try_into().unwrap()),
-        9000,
-        "group id, not skill id"
-    );
-    assert_eq!(
-        i32::from_le_bytes(pkt[9..13].try_into().unwrap()),
-        1,
-        "cast level"
-    );
-    assert_eq!(
-        i32::from_le_bytes(pkt[13..17].try_into().unwrap()),
-        2,
-        "total seconds"
-    );
-    assert_eq!(
-        i32::from_le_bytes(pkt[17..21].try_into().unwrap()),
-        2,
-        "remaining seconds"
+        cool_time_list(&mut world, &mut a_rx),
+        [1, 9000, 1, 2, 2],
+        "one: the group id and not the skill's, the cast level, total and remaining seconds"
     );
 }
 

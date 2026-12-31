@@ -34,6 +34,16 @@ fn place_dragged_mob(
     MOB
 }
 
+/// The player has dragged a mob of the kind `type_name` from the origin to `x`,
+/// and it thinks once. Returns what the player is sent.
+fn drag_and_think(world: &mut World, type_name: &str, x: i32) -> UnboundedReceiver<bytes::Bytes> {
+    let mut rx = ingame_caster(world, 1, PLAYER, x, 0);
+    place_dragged_mob(world, type_name, (x, 0), (0, 0, 0), 0);
+    drain(&mut rx);
+    ai::npc_ai_tick(world);
+    rx
+}
+
 fn hurt(world: &mut World, oid: i32) {
     let v = world.vitals_mut(oid);
     v.cur_hp = 10.0;
@@ -71,13 +81,9 @@ fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
 /// It is not moved there: it is still where the leash caught it.
 #[test]
 fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
+    let (mut world, ..) = combat_test_world();
     // 2000 from home, leash is 1500.
-    place_dragged_mob(&mut world, "Monster", (2000, 0), (0, 0, 0), 0);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
+    let _rx = drag_and_think(&mut world, "Monster", 2000);
 
     assert_eq!(at(&world, MOB), (2000, 0, 0), "no teleport");
     assert!(walking_home(&world, MOB, (0, 0)), "MOVE_TO the spawn");
@@ -136,12 +142,8 @@ fn the_leash_spares_the_near_the_exempt_and_the_disabled() {
 /// fixture config (Java's code default), on in this dist's `NPC.ini`.
 #[test]
 fn a_raid_leashes_only_when_the_raid_flag_is_set() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 5000, 0);
-    place_dragged_mob(&mut world, "RaidBoss", (5000, 0), (0, 0, 0), 0);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
+    let (mut world, ..) = combat_test_world();
+    let _rx = drag_and_think(&mut world, "RaidBoss", 5000);
     assert!(
         !walking_home(&world, MOB, (0, 0)),
         "raids exempt by default"
@@ -162,11 +164,7 @@ fn a_raid_leashes_only_when_the_raid_flag_is_set() {
 fn restore_life_off_sends_the_mob_home_hurt() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     world.cfg.npc.aggro_distance_check_restore_life = false;
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 2000, 0);
-    place_dragged_mob(&mut world, "Monster", (2000, 0), (0, 0, 0), 0);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
+    let _rx = drag_and_think(&mut world, "Monster", 2000);
 
     assert!(walking_home(&world, MOB, (0, 0)), "still goes home");
     assert_eq!(world.vitals(MOB).cur_hp, 10.0, "but keeps its wounds");

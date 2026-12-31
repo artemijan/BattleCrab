@@ -184,10 +184,7 @@ fn admin_castlemanage_registers_and_removes_attackers() {
     let (mut world, mut db_rx, mut rx, mut leader_rx) = castlemanage_world();
     drain(&mut rx);
     gm(&mut world, 1, "castlemanage 3 startSiege");
-    let msgs: Vec<String> = drain(&mut rx)
-        .iter()
-        .filter_map(|p| sysmsg_text(p))
-        .collect();
+    let msgs = sm_texts(&drain(&mut rx));
     assert!(
         msgs.iter().any(|t| t.contains("not registered any clan")),
         "siege needs an attacker"
@@ -286,13 +283,8 @@ fn clan_changeleader_swaps_leader() {
     let mut old_rx = ingame_player_access(&mut world, 2, 7602, 0);
     let mut new_rx = ingame_player_access(&mut world, 3, 7603, 0);
     // Clan 600: 7602 leads, 7603 is a member.
-    let mut clan = test_clan(600, 7602);
     // `getClanMember(objectId)`: the new leader must be on the roster.
-    clan.members = vec![clan_member_p(7602), clan_member_p(7603)];
-    world.clans.insert(600, clan);
-    for oid in [7602, 7603] {
-        world.player_mut(oid).clan_id = 600;
-    }
+    found_clan(&mut world, test_clan(600, 7602), &[7602, 7603]);
     let old_leader = world.player_mut(7602);
     old_leader.clan_leader = true;
     old_leader.clan_privs = model::clan::ALL_CLAN_PRIVILEGES;

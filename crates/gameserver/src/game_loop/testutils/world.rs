@@ -470,20 +470,7 @@ pub(crate) fn test_door(
 pub(crate) fn shop_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     // A stackable potion the shop sells in bulk.
-    world
-        .data
-        .item_data
-        .insert_for_test(data::item_data::template::ItemTemplate {
-            item_id: 1061,
-            name: "Greater Healing Potion".into(),
-            kind: data::item_data::kinds::ItemKind::Etc,
-            body_part: 0,
-            is_stackable: true,
-            type1: 4,
-            type2: 5,
-            is_quest_item: false,
-            ..data::item_data::template::ItemTemplate::for_test()
-        });
+    insert_etc_item(&mut world, 1061, "Greater Healing Potion");
     world
         .data
         .buy_lists
@@ -496,11 +483,17 @@ pub(crate) fn shop_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>
             ],
         });
     add_test_npc(&mut world, NPC_OID, 30001, "Merchant", 5, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    inventory::add_inventory_item(&mut world, 3001, 57, 1000);
-    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    drain(&mut rx);
+    let rx = customer_with(&mut world, 1000);
     (world, db_rx, rx)
+}
+
+/// The player 3001 holding `adena`, who has clicked the merchant `NPC_OID`.
+pub(crate) fn customer_with(world: &mut World, adena: i64) -> UnboundedReceiver<bytes::Bytes> {
+    let mut rx = ingame_player(world, 1, 3001, 0, 0, 0);
+    inventory::add_inventory_item(world, 3001, 57, adena);
+    handle_action(world, 1, &action_body(NPC_OID, 0));
+    drain(&mut rx);
+    rx
 }
 
 /// A datapack-backed world (real `AdminData`) so `is_gm`/access gating and the
@@ -604,4 +597,31 @@ pub(crate) fn set_flood_config(world: &mut World, ini: &str) {
     world.cfg.flood_protector = FloodProtectorsConfig::from_parser(
         &PropertiesParser::from_content("FloodProtector.ini", ini),
     );
+}
+
+/// [`combat_test_world`] with these `(npc id, type, level, HP)` made up, each
+/// `radius` wide.
+pub(crate) fn combat_world_of<const N: usize>(
+    radius: f64,
+    npcs: [(i32, &str, i32, f64); N],
+) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let (mut world, db, l) = combat_test_world();
+    for (id, type_name, level, hp) in npcs {
+        register_npc_with(&mut world, id, type_name, level, hp, |t| {
+            t.collision_radius = radius;
+        });
+    }
+    (world, db, l)
+}
+
+/// Each `(object id, access level)` on clients 1 and up, where the datapack's
+/// items can be made; nothing waits in their queues.
+pub(crate) fn players_with_items<const N: usize>(
+    players: [(i32, i32); N],
+) -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    let queues = enter_with_access(&mut world, players);
+    (world, queues)
 }

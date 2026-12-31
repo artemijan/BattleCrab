@@ -67,6 +67,19 @@ fn at_gereth(level: i32, cond: i32) -> (World, UnboundedReceiver<bytes::Bytes>, 
     (world, rx, gereth)
 }
 
+/// Kain, asked how things stand, shows the page `file`.
+#[track_caller]
+fn assert_kains_page(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    kain: i32,
+    file: &str,
+) {
+    drain(rx);
+    click(world, kain, CHAMBER, "status");
+    assert_eq!(served_html(rx), Some(chamber_page(file, kain)));
+}
+
 /// Kain's farewell (`exit`, cond 17) waits for the wizard's last page: Java
 /// offered it from status 5, before the Grail, and a player who took it left
 /// without the Atelia Queen Navari asks for.
@@ -86,24 +99,14 @@ fn kains_farewell_waits_for_the_wizard() {
     let kain = in_world(&world, id, KAIN)[0];
 
     world.instances.set_status(id, 5);
-    drain(&mut rx);
-    click(&mut world, kain, CHAMBER, "status");
-    assert_eq!(
-        served_html(&mut rx),
-        Some(chamber_page("31639-01.html", kain))
-    );
+    assert_kains_page(&mut world, &mut rx, kain, "31639-01.html");
     click(&mut world, kain, CHAMBER, "exit");
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(16));
     advance_ticks(&mut world, 31);
     assert_eq!(game_loop::helpers::instance_of(&world, PLAYER), id);
 
     world.instances.set_status(id, 6);
-    drain(&mut rx);
-    click(&mut world, kain, CHAMBER, "status");
-    assert_eq!(
-        served_html(&mut rx),
-        Some(chamber_page("31639-02.html", kain))
-    );
+    assert_kains_page(&mut world, &mut rx, kain, "31639-02.html");
     click(&mut world, kain, CHAMBER, "exit");
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(17));
 }
@@ -112,19 +115,20 @@ fn kains_farewell_waits_for_the_wizard() {
 /// when the chamber lets the player in.
 #[test]
 fn the_chamber_entry_sets_cond_16_only_when_it_lets_in() {
-    // Past Gereth: nothing happens.
-    let (mut world, _rx, gereth) = at_gereth(85, 17);
-    click(&mut world, gereth, CHAMBER, "enterInstance");
-    assert!(world.instances.allowed_instance_of(PLAYER).is_none());
-    assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(17));
-    assert_eq!(item_count(&world, PLAYER, PROPHECY_MACHINE), 1);
-
-    // Refused by the template's level 85: the step and the machine stay.
-    let (mut world, _rx, gereth) = at_gereth(84, 14);
-    click(&mut world, gereth, CHAMBER, "enterInstance");
-    assert!(world.instances.allowed_instance_of(PLAYER).is_none());
-    assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(14));
-    assert_eq!(item_count(&world, PLAYER, PROPHECY_MACHINE), 1);
+    // Outside, the step and the machine stay.
+    for (label, level, cond) in [
+        ("past Gereth", 85, 17),
+        ("refused by the template's level 85", 84, 14),
+    ] {
+        let (mut world, _rx, gereth) = at_gereth(level, cond);
+        click(&mut world, gereth, CHAMBER, "enterInstance");
+        let entered = world.instances.allowed_instance_of(PLAYER);
+        assert!(entered.is_none(), "{label}");
+        let step = quest_cond(&world, PLAYER, Q10753);
+        assert_eq!(step, Some(cond), "{label}");
+        let machines = item_count(&world, PLAYER, PROPHECY_MACHINE);
+        assert_eq!(machines, 1, "{label}");
+    }
 }
 
 /// The Vanguard Member's entry sets cond 5 only when the player gets in.

@@ -9,7 +9,6 @@ use data::model::SubClass;
 use data::model::inventory::OpenSlots;
 
 const ME: i32 = 41_101;
-const ITEM_LIST: u8 = 0x11;
 const SWORD: i32 = 2551;
 
 /// `PathFindBuffers` keeps file order, and one bad entry leaves no buffer.
@@ -191,11 +190,7 @@ fn strict_dualbox_splits_by_route_trace() {
 fn item_list_t1s(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<u8> {
     crate::game_loop::items::handle_request_item_list(world, 1);
     let out = drain(rx);
-    let list = out
-        .iter()
-        .filter(|p| p[0] == ITEM_LIST)
-        .nth(1)
-        .expect("ItemList phase 2");
+    let list = item_availability_tests::item_list_phase_2(&out);
     let mut r = PacketReader::new(&list[1..]);
     r.read_bytes(1 + 4);
     let n = r.read_i32().unwrap();

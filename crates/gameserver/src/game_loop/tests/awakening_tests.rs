@@ -277,23 +277,29 @@ fn striking_out_of_turn_rouses_the_first_room() {
     assert_eq!(alive(&world, id, POWER_SOURCES[0]).len(), 1);
 }
 
+/// Into Harnak and on to the Wraith struck below half HP, which brings out the
+/// seals in two ticks. Returns the instance.
+pub(super) fn wraith_at_half_hp(world: &mut World) -> i32 {
+    let id = enter_harnak(world);
+    // Skip ahead to the second room cleared.
+    advance_ticks(world, 101);
+    world.instances.set_status(id, 2);
+    let wave = i64::from(KRAKIA_BATHUS);
+    world.instances.set_var(id, "waveNpcId", wave);
+    let wraith = at_the_wraith(world, id);
+    // One message per strike: below 80, below 60, then the seals.
+    for hp in [70.0, 55.0, 45.0] {
+        strike_at(world, wraith, hp);
+    }
+    id
+}
+
 /// The Wraith at half HP exposes the seals on a 60 s clock; letting it run
 /// out clears the room and ends the instance.
 #[test]
 fn the_seal_clock_running_out_fails_the_instance() {
     let (mut world, _rx) = started_at_cond_2();
-    let id = enter_harnak(&mut world);
-    // Skip ahead to the second room cleared.
-    advance_ticks(&mut world, 101);
-    world.instances.set_status(id, 2);
-    world
-        .instances
-        .set_var(id, "waveNpcId", i64::from(KRAKIA_BATHUS));
-    let wraith = at_the_wraith(&mut world, id);
-    // One message per strike: below 80, below 60, then the seals.
-    for hp in [70.0, 55.0, 45.0] {
-        strike_at(&mut world, wraith, hp);
-    }
+    let id = wraith_at_half_hp(&mut world);
     assert_eq!(status(&world, id), 4);
     // The first room's Krakia Bathus is still standing in this shortcut.
     let before = alive(&world, id, KRAKIA_BATHUS).len();
@@ -458,6 +464,25 @@ fn an_earth_lord_awakens_as_feoh() {
     assert!(knows(&world, COUNTER_CRITICAL, PLAYER));
 }
 
+/// The master answers with `page`, and the awakening dialog accepted all the
+/// same leaves the player `class` and the scroll in the bag.
+#[track_caller]
+fn assert_turned_away(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    master: i32,
+    page: &str,
+    class: i32,
+) {
+    drain(rx);
+    event_beside(world, master, MASTER, "awakening");
+    let shown = served_html(rx).unwrap_or_default();
+    assert_eq!(shown, master_page(page, master));
+    quests::dispatch::handle_request_change_to_awakened_class(world, 1, &1i32.to_le_bytes());
+    assert_eq!(class_id(world, PLAYER), class);
+    assert_eq!(item_count(world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
+}
+
 /// A retired support class does not awaken: the masters send it to Raina.
 #[test]
 fn a_retired_support_does_not_awaken() {
@@ -466,15 +491,7 @@ fn a_retired_support_does_not_awaken() {
     set_level_race_class(&mut world, PLAYER, 85, 0, HIEROPHANT);
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
     let iss = spawn(&mut world, 33402);
-    drain(&mut rx);
-    event_beside(&mut world, iss, MASTER, "awakening");
-    assert_eq!(
-        served_html(&mut rx).unwrap_or_default(),
-        master_page("retired_class.htm", iss)
-    );
-    quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
-    assert_eq!(class_id(&world, PLAYER), HIEROPHANT);
-    assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
+    assert_turned_away(&mut world, &mut rx, iss, "retired_class.htm", HIEROPHANT);
 }
 
 /// `AwakeningEnabled = False`: the master, the quest and an accepted dialog
@@ -494,13 +511,5 @@ fn closed_awakening_leaves_a_fourth_class_as_it_is() {
 
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
     let tyrr = spawn(&mut world, TYRR_MASTER);
-    drain(&mut rx);
-    event_beside(&mut world, tyrr, MASTER, "awakening");
-    assert_eq!(
-        served_html(&mut rx).unwrap_or_default(),
-        master_page("awakening_closed.htm", tyrr)
-    );
-    quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
-    assert_eq!(class_id(&world, PLAYER), DUELIST);
-    assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
+    assert_turned_away(&mut world, &mut rx, tyrr, "awakening_closed.htm", DUELIST);
 }

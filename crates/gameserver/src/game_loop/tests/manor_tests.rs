@@ -46,6 +46,33 @@ fn add_sowable_mob(world: &mut World, npc_id: i32, level: i32) {
     add_test_npc(world, NPC_OID, npc_id, "Monster", level, 0, 0, 0);
 }
 
+/// [`chamberlain_world`] with the manor open and `seed` in its catalogue.
+fn manor_world(seed: Seed) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = chamberlain_world();
+    world.cfg.general.allow_manor = true;
+    world.data.manor.insert_for_test(seed);
+    (world, rx)
+}
+
+/// Gludio's level-10 seed 5016, which grows into crop 5073.
+fn gludio_seed() -> Seed {
+    seed(1, 5016, 5073, 10)
+}
+
+/// The mob at [`NPC_OID`] as the Seed item handler leaves it before the Sow
+/// skill: seed 5016, thrown by player 100.
+fn flag_with_seed(world: &mut World) -> &mut data::model::npc::Npc {
+    let npc = world.comp_mut::<data::model::npc::Npc>(NPC_OID);
+    npc.seed_id = 5016;
+    npc.seeder_object_id = 100;
+    npc
+}
+
+/// The seed the mob at [`NPC_OID`] is flagged with, 0 for none.
+fn seed_on_the_mob(world: &World) -> i32 {
+    world.comp::<data::model::npc::Npc>(NPC_OID).seed_id
+}
+
 /// **Sow a seed on a monster, then harvest the crop from its corpse.** A
 /// successful `Sow` marks the mob seeded and stashes the crop; a successful
 /// `Harvesting` on the dead mob hands it over (and clears it).
@@ -55,20 +82,13 @@ fn sow_then_harvest_yields_the_crop() {
     use data::model::components::stats::Vitals;
     use data::model::npc::Npc;
 
-    let (mut world, mut rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10)); // seed 5016 → crop 5073, lvl 10
+    let (mut world, mut rx) = manor_world(gludio_seed());
     add_stackable_item(&mut world, 5073, 50);
     add_stackable_item(&mut world, 5016, 10);
     inventory::add_inventory_item(&mut world, 100, 5016, 2);
     add_sowable_mob(&mut world, 45001, 10);
 
-    // The Seed item handler flags the mob (seed + seeder) before the Sow skill.
-    {
-        let npc = world.comp_mut::<Npc>(NPC_OID);
-        npc.seed_id = 5016;
-        npc.seeder_object_id = 100;
-    }
+    flag_with_seed(&mut world);
     // Sow: a forced roll of 0 is under any positive chance → success.
     world.force_roll(0);
     drain(&mut rx);
@@ -125,19 +145,13 @@ fn harvest_refused_when_not_the_seeder() {
 
     use data::model::npc::Npc;
 
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
+    let (mut world, _rx) = manor_world(gludio_seed());
     add_stackable_item(&mut world, 5073, 50);
     add_sowable_mob(&mut world, 45001, 10);
     // Already sown+seeded by player 100, and dead.
-    {
-        let npc = world.comp_mut::<Npc>(NPC_OID);
-        npc.seed_id = 5016;
-        npc.seeder_object_id = 100;
-        npc.seeded = true;
-        npc.harvest_item = Some((5073, 1));
-    }
+    let npc = flag_with_seed(&mut world);
+    npc.seeded = true;
+    npc.harvest_item = Some((5073, 1));
     world.vitals_mut(NPC_OID).dead = true;
 
     // A different, real player (999, not the seeder) tries to harvest.
@@ -173,6 +187,11 @@ fn add_stackable_item(world: &mut World, item_id: i32, price: i64) {
     world.data.item_data.insert_for_test(t);
 }
 
+/// How many of seed 5016 Gludio still sells this period.
+fn seeds_in_stock(world: &World) -> i64 {
+    world.manor.seed_product(1, 5016, false).unwrap().amount
+}
+
 /// A player buys seeds at a Manor Manager: adena leaves, the seeds arrive, and
 /// the manor's current-period stock drops by the amount bought. Audit 3.1: they
 /// come with "You have obtained" (`addItem(BUY, …, true)`), and the total with
@@ -194,11 +213,8 @@ fn buy_seed_trades_adena_for_seeds_and_decrements_stock() {
 
         assert_eq!(inv_count(&world, 5016), 5, "owned {owned}: the seeds");
         assert_eq!(adena_of(&world, 100), 950, "owned {owned}: 50 was taken");
-        assert_eq!(
-            world.manor.seed_product(1, 5016, false).unwrap().amount,
-            495,
-            "owned {owned}: the manor's stock dropped by 5"
-        );
+        let stock = seeds_in_stock(&world);
+        assert_eq!(stock, 495, "owned {owned}: the manor's stock dropped by 5");
         let out = drain(&mut rx);
         assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S2_S1));
         assert!(has_sm(&out, sm_ids::S1_ADENA_DISAPPEARED));
@@ -465,26 +481,19 @@ fn manor_menu_select_requests_3_and_4_send_live_state() {
     );
     world.objects.add_components(&100, LastFolkNpc(701));
 
-    // Request 3 → ExShowSeedInfo (0x23), one seed line.
-    bypass(&mut world, 1, "manor_menu_select?ask=3&state=-1&time=0");
-    let pkt = find_ex_opcode(&mut rx, 0x23).expect("ExShowSeedInfo sent");
-    // [0xFE][0x23 0x00][hide][manorId i32][unknown i32][count i32]…
-    assert_eq!(i32::from_le_bytes(pkt[12..16].try_into().unwrap()), 1);
-    assert_eq!(
-        i32::from_le_bytes(pkt[16..20].try_into().unwrap()),
-        5016,
-        "the seed id"
-    );
-
-    // Request 4 → ExShowCropInfo (0x24), one crop line.
-    bypass(&mut world, 1, "manor_menu_select?ask=4&state=-1&time=0");
-    let pkt = find_ex_opcode(&mut rx, 0x24).expect("ExShowCropInfo sent");
-    assert_eq!(i32::from_le_bytes(pkt[12..16].try_into().unwrap()), 1);
-    assert_eq!(
-        i32::from_le_bytes(pkt[16..20].try_into().unwrap()),
-        5073,
-        "the crop id"
-    );
+    // Request 3 → ExShowSeedInfo (0x23), request 4 → ExShowCropInfo (0x24), one
+    // line each.
+    for (ask, packet, name, listed) in [
+        (3, 0x23, "ExShowSeedInfo", 5016),
+        (4, 0x24, "ExShowCropInfo", 5073),
+    ] {
+        let button = format!("manor_menu_select?ask={ask}&state=-1&time=0");
+        bypass(&mut world, 1, &button);
+        let pkt = find_ex_opcode(&mut rx, packet).unwrap_or_else(|| panic!("{name} sent"));
+        // [0xFE][0x23 or 0x24, 0x00][hide][manorId i32][unknown i32][count i32]…
+        assert_eq!(i32_at(&pkt, 12), 1, "{name}: one line");
+        assert_eq!(i32_at(&pkt, 16), listed, "{name}: the seed or crop id");
+    }
 }
 
 /// **The manor state loads at boot, grouped by castle/period and filtered to
@@ -569,12 +578,7 @@ fn manor_state_loads_at_boot() {
 /// then continues MAINTENANCE → MODIFIABLE → APPROVED.
 #[test]
 fn mode_cycle_rolls_owned_castle_production() {
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world
-        .data
-        .manor
-        .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
+    let (mut world, _rx) = manor_world(seed_full(1, 90001, 91001, 10, 8100, 8100));
     own_castle(&mut world, 1); // clan 500 owns Gludio
     // Owner set up next-period seed production; current is empty.
     world.manor.set_next_seed_production(1, vec![SEEDS]);
@@ -700,11 +704,7 @@ fn manor_setup_views_gated_by_period() {
     bypass(&mut world, 1, "manor_menu_select?ask=7&state=-1&time=0");
     let pkt = find_ex_opcode(&mut rx, 0x26).expect("ExShowSeedSetting sent when modifiable");
     // [0xFE][0x26 0x00][manorId i32][size i32]…
-    assert_eq!(
-        i32::from_le_bytes(pkt[7..11].try_into().unwrap()),
-        1,
-        "one seed line"
-    );
+    assert_eq!(i32_at(&pkt, 7), 1, "one seed line");
 
     bypass(&mut world, 1, "manor_menu_select?ask=8&state=-1&time=0");
     assert!(
@@ -719,12 +719,7 @@ fn manor_setup_views_gated_by_period() {
 /// modifiable period** (Java's `!isModifiablePeriod` → ActionFailed).
 #[test]
 fn request_set_seed_writes_next_period() {
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world
-        .data
-        .manor
-        .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
+    let (mut world, _rx) = manor_world(seed_full(1, 90001, 91001, 10, 8100, 8100));
     own_castle(&mut world, 1);
     world.objects.add_components(&100, LastFolkNpc(701));
     let mut w = PacketWriter::new();
@@ -764,11 +759,7 @@ fn request_set_seed_writes_next_period() {
 /// Sow skill never runs. Inside the right territory the same use flags it.
 #[test]
 fn sowing_is_gated_on_the_seeds_own_territory() {
-    use data::model::npc::Npc;
-
-    let (mut world, _rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10)); // a Gludio seed
+    let (mut world, _rx) = manor_world(gludio_seed());
     add_sowable_mob(&mut world, 45001, 10);
     let seed_oid = give_seed_item_targeting_the_mob(&mut world);
 
@@ -776,11 +767,8 @@ fn sowing_is_gated_on_the_seeds_own_territory() {
     insert_tax_zone_for(&mut world, 2);
     items::handle_use_item(&mut world, 1, &use_item_body(seed_oid));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Npc>(&NPC_OID)
-            .map(|n| n.seed_id),
-        Some(0),
+        seed_on_the_mob(&world),
+        0,
         "the mob was never flagged with the seed"
     );
 
@@ -789,11 +777,8 @@ fn sowing_is_gated_on_the_seeds_own_territory() {
     insert_tax_zone_for(&mut world, 1);
     items::handle_use_item(&mut world, 1, &use_item_body(seed_oid));
     assert_eq!(
-        world
-            .objects
-            .get_component::<Npc>(&NPC_OID)
-            .map(|n| n.seed_id),
-        Some(5016),
+        seed_on_the_mob(&world),
+        5016,
         "sown inside its own castle's territory"
     );
 }
@@ -1043,6 +1028,14 @@ fn approving_needs_the_money_and_the_warehouse_room() {
     }
 }
 
+/// What `//manor` shows the GM on client 1.
+#[track_caller]
+fn manor_page(world: &mut World, gm_rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
+    drain(gm_rx);
+    gm(world, 1, "manor");
+    raw_html(gm_rx).expect("the manor page")
+}
+
 /// **`//manor` shows the period state and each castle's bill.** Java's
 /// `AdminManor` is a read-only page; the parts worth pinning are that the two
 /// costs come from the *current* and *next* period lists (they differ), the
@@ -1081,11 +1074,8 @@ fn the_manor_admin_page_reports_the_period_and_the_costs() {
         }],
     );
     world.manor.set_mode(ManorMode::Approved);
-    drain(&mut gm_rx);
 
-    gm(&mut world, 1, "manor");
-
-    let page = raw_html(&mut gm_rx).expect("the manor page");
+    let page = manor_page(&mut world, &mut gm_rx);
     assert!(
         page.contains("APPROVED"),
         "the bare enum name, as Java sends"
@@ -1159,11 +1149,7 @@ fn a_refused_seed_purchase_changes_nothing() {
 
         assert_eq!(inv_count(&world, 5016), 0, "{label}: seeds delivered");
         assert_eq!(adena_of(&world, 100), 1_000, "{label}: adena taken");
-        assert_eq!(
-            world.manor.seed_product(1, 5016, false).unwrap().amount,
-            500,
-            "{label}: the stock"
-        );
+        assert_eq!(seeds_in_stock(&world), 500, "{label}: the stock");
         let out = drain(&mut rx);
         assert_eq!(sm_ids_of(&out), Vec::from_iter(told), "{label}: told");
         if told.is_none() {
@@ -1328,11 +1314,7 @@ fn the_manor_manager_lists_the_players_crops() {
     inventory::add_inventory_item(&mut world, 100, 5073, 7);
     bypass(&mut world, 1, "manor_menu_select?ask=2&state=-1&time=0");
     let pkt = find_ex_opcode(&mut rx, 0x2C).expect("ExShowSellCropList");
-    assert_eq!(
-        i32::from_le_bytes(pkt[7..11].try_into().unwrap()),
-        1,
-        "one crop"
-    );
+    assert_eq!(i32_at(&pkt, 7), 1, "one crop");
     // …crop id, then the manor's offer and, last, the count of the first
     // instance in the bag (`getItemByItemId`).
     let first = world
@@ -1340,17 +1322,13 @@ fn the_manor_manager_lists_the_players_crops() {
         .get_component::<data::model::inventory::Inventory>(&100)
         .and_then(|i| i.first_of_item(5073).map(|it| (it.object_id, it.count)))
         .unwrap();
-    assert_eq!(i32::from_le_bytes(pkt[11..15].try_into().unwrap()), first.0);
-    assert_eq!(i32::from_le_bytes(pkt[15..19].try_into().unwrap()), 5073);
+    assert_eq!(i32_at(&pkt, 11), first.0);
+    assert_eq!(i32_at(&pkt, 15), 5073);
     assert_eq!(
         i64::from_le_bytes(pkt[pkt.len() - 8..].try_into().unwrap()),
         first.1
     );
-    assert_eq!(
-        i32::from_le_bytes(pkt[33..37].try_into().unwrap()),
-        1,
-        "this manor"
-    );
+    assert_eq!(i32_at(&pkt, 33), 1, "this manor");
     assert_eq!(
         i64::from_le_bytes(pkt[37..45].try_into().unwrap()),
         100,
@@ -1557,11 +1535,8 @@ fn the_manor_admin_page_reports_a_disabled_manor() {
     world.data.root = data::DIST_GAME.to_string();
     world.castles = vec![castle_row(1, "Gludio")];
     world.manor.set_mode(ManorMode::Disabled);
-    drain(&mut gm_rx);
 
-    gm(&mut world, 1, "manor");
-
-    let page = raw_html(&mut gm_rx).expect("the manor page");
+    let page = manor_page(&mut world, &mut gm_rx);
     assert!(
         page.contains("<font color=FF9900>DISABLED</font>"),
         "{page}"
@@ -1700,15 +1675,9 @@ fn sowing_needs_the_seed_in_the_bag() {
     use crate::game_loop::skills::effects::gathering::apply_sow;
     use data::model::npc::Npc;
 
-    let (mut world, mut rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
+    let (mut world, mut rx) = manor_world(gludio_seed());
     add_sowable_mob(&mut world, 45001, 10);
-    {
-        let npc = world.comp_mut::<Npc>(NPC_OID);
-        npc.seed_id = 5016;
-        npc.seeder_object_id = 100;
-    }
+    flag_with_seed(&mut world);
     world.force_roll(0);
     drain(&mut rx);
 
@@ -1728,17 +1697,8 @@ fn sowing_needs_the_seed_in_the_bag() {
 /// target, and the seed is not set on it.
 #[test]
 fn a_raid_boss_is_unavailable_for_seeding() {
-    use data::model::npc::Npc;
-
-    let (mut world, mut rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
-    let mut t = data::npc_data::default_template(45002);
-    t.type_name = "RaidBoss".into();
-    t.level = 10;
-    t.base_hp_max = 100.0;
-    t.base_mp_max = 30.0;
-    world.data.npc_data.insert_for_test(t);
+    let (mut world, mut rx) = manor_world(gludio_seed());
+    register_npc_vitals(&mut world, 45002, "RaidBoss", 10, 100.0, 30.0);
     add_test_npc(&mut world, NPC_OID, 45002, "RaidBoss", 10, 0, 0, 0);
     let seed_oid = give_seed_item_targeting_the_mob(&mut world);
     drain(&mut rx);
@@ -1749,13 +1709,7 @@ fn a_raid_boss_is_unavailable_for_seeding() {
         &drain(&mut rx),
         sm_ids::THE_TARGET_IS_UNAVAILABLE_FOR_SEEDING
     ));
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Npc>(&NPC_OID)
-            .map(|n| n.seed_id),
-        Some(0)
-    );
+    assert_eq!(seed_on_the_mob(&world), 0);
 }
 
 /// Audit 4.3: **the sow chance never drops below 1 %**: a mob far above the
@@ -1766,17 +1720,11 @@ fn a_far_out_of_band_sow_still_has_its_one_percent() {
     use data::model::npc::Npc;
 
     for (roll, sown) in [(0, true), (1, false)] {
-        let (mut world, _rx) = chamberlain_world();
-        world.cfg.general.allow_manor = true;
-        world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
+        let (mut world, _rx) = manor_world(gludio_seed());
         add_stackable_item(&mut world, 5016, 10);
         inventory::add_inventory_item(&mut world, 100, 5016, 1);
         add_sowable_mob(&mut world, 45001, 80);
-        {
-            let npc = world.comp_mut::<Npc>(NPC_OID);
-            npc.seed_id = 5016;
-            npc.seeder_object_id = 100;
-        }
+        flag_with_seed(&mut world);
         world.force_roll(roll);
 
         apply_sow(&mut world, 100, NPC_OID);
@@ -1793,20 +1741,12 @@ fn sown_corpse_world(
     seeded: bool,
     harvest: i64,
 ) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    use data::model::npc::Npc;
-
-    let (mut world, mut rx) = chamberlain_world();
-    world.cfg.general.allow_manor = true;
-    world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
+    let (mut world, mut rx) = manor_world(gludio_seed());
     add_stackable_item(&mut world, 5073, 50);
     add_sowable_mob(&mut world, 45001, level);
-    {
-        let npc = world.comp_mut::<Npc>(NPC_OID);
-        npc.seed_id = 5016;
-        npc.seeder_object_id = 100;
-        npc.seeded = seeded;
-        npc.harvest_item = seeded.then_some((5073, harvest));
-    }
+    let npc = flag_with_seed(&mut world);
+    npc.seeded = seeded;
+    npc.harvest_item = seeded.then_some((5073, harvest));
     world.vitals_mut(NPC_OID).dead = true;
     world.player_mut(100).level = 10;
     drain(&mut rx);

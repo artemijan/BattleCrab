@@ -287,6 +287,17 @@ fn channel_and_a_solo_player(world: &mut World) -> Vec<UnboundedReceiver<bytes::
     rxs
 }
 
+/// The matching room's window was sent: its info and its member list.
+#[track_caller]
+fn assert_sees_the_room(pkts: &[Vec<u8>]) {
+    for (sub, what) in [
+        (opcodes::EX_MPCC_ROOM_INFO, "the room info"),
+        (opcodes::EX_MPCC_ROOM_MEMBER, "the member list"),
+    ] {
+        assert!(pkts.iter().any(|p| is_ex(p, sub)), "{what}");
+    }
+}
+
 /// Only the channel's leader has the matching screen; opening it creates the
 /// channel's room, which the party-room browser does not show.
 #[test]
@@ -308,16 +319,7 @@ fn opening_the_board_creates_the_channels_room() {
         &leader_pkts,
         sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED
     ));
-    assert!(
-        leader_pkts
-            .iter()
-            .any(|p| is_ex(p, opcodes::EX_MPCC_ROOM_INFO))
-    );
-    assert!(
-        leader_pkts
-            .iter()
-            .any(|p| is_ex(p, opcodes::EX_MPCC_ROOM_MEMBER))
-    );
+    assert_sees_the_room(&leader_pkts);
     // `CommandChannelMatchingRoom`'s constructor runs `addMember(leader)`
     // (room info, member list) before `onRoomCreation`'s message.
     let at = |found: &dyn Fn(&Vec<u8>) -> bool| leader_pkts.iter().position(found);
@@ -381,16 +383,7 @@ fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
         &int_body(room_id),
     );
     let joiner_pkts = drain(&mut rxs[4]);
-    assert!(
-        joiner_pkts
-            .iter()
-            .any(|p| is_ex(p, opcodes::EX_MPCC_ROOM_INFO))
-    );
-    assert!(
-        joiner_pkts
-            .iter()
-            .any(|p| is_ex(p, opcodes::EX_MPCC_ROOM_MEMBER))
-    );
+    assert_sees_the_room(&joiner_pkts);
     let leader_pkts = drain(&mut rxs[0]);
     assert!(
         leader_pkts
@@ -479,6 +472,19 @@ fn spawn_dropper(world: &mut World, npc_oid: i32, npc_id: i32, type_name: &str, 
     add_test_npc(world, npc_oid, npc_id, type_name, 20, 0, 0, 0);
 }
 
+/// `killer` strikes `npc` dead: the one drop on the ground and its row.
+#[track_caller]
+fn kill_for_the_drop(
+    world: &mut World,
+    npc: i32,
+    killer: i32,
+) -> (i32, model::components::commerce::GroundItem) {
+    combat::npc_receive_damage(world, npc, killer, 1_000_000.0, combat::DamageHit::SKILL);
+    let ground = the_ground_item(world);
+    let item = world.comp::<model::components::commerce::GroundItem>(ground);
+    (ground, item.clone())
+}
+
 fn the_ground_item(world: &World) -> i32 {
     let ids: Vec<i32> = world
         .ground_item_regions
@@ -529,17 +535,7 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
 
     // Kill: the drop lands on the ground (AutoLootRaids=False beats
     // AutoLoot=True) owned by the CC leader.
-    combat::npc_receive_damage(
-        &mut world,
-        9100,
-        3004,
-        1_000_000.0,
-        combat::DamageHit::SKILL,
-    );
-    let ground = the_ground_item(&world);
-    let g = world
-        .comp::<model::components::commerce::GroundItem>(ground)
-        .clone();
+    let (ground, g) = kill_for_the_drop(&mut world, 9100, 3004);
     assert_eq!(g.owner_id, 3001, "owned by the CC leader");
     assert!(g.owner_until_tick > world.tick);
     for rx in &mut rxs {
@@ -583,17 +579,7 @@ fn ordinary_drop_is_killer_protected_for_15s() {
     drain(&mut killer_rx);
     drain(&mut stranger_rx);
 
-    combat::npc_receive_damage(
-        &mut world,
-        9101,
-        3001,
-        1_000_000.0,
-        combat::DamageHit::SKILL,
-    );
-    let ground = the_ground_item(&world);
-    let g = world
-        .comp::<model::components::commerce::GroundItem>(ground)
-        .clone();
+    let (ground, g) = kill_for_the_drop(&mut world, 9101, 3001);
     assert_eq!(g.owner_id, 3001, "killer-owned");
     assert_eq!(g.owner_until_tick, world.tick + 150, "15 s protection");
 

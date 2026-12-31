@@ -374,17 +374,7 @@ fn a_stop_during_a_path_search_drops_the_search() {
     let (tx, paths) = std::sync::mpsc::channel();
     world.path = tx;
     let mut rx = ingame_player(&mut world, 1, ME, 8, 16_008, 0);
-    let item = crate::game_loop::items::ground_items::spawn_ground_item(
-        &mut world,
-        57,
-        3,
-        0,
-        400,
-        16_008,
-        0,
-        0,
-        crate::game_loop::items::ground_items::DropSource::Player,
-    );
+    let item = drop_on_ground(&mut world, 57, 3, (400, 16_008, 0));
     combat::start_pickup_intent(&mut world, ME, item);
     let to = paths.try_recv().expect("the fence: a search").to;
     let seq = world.comp::<PathWait>(ME).seq;

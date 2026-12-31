@@ -4,12 +4,13 @@
 
 mod common;
 
-use common::{SimGameServer, connect_with_key, login, start_server, test_config};
-use commons::crypt::{NewCrypt, verify_password};
+use common::{
+    Client, HEXID, SimGameServer, TestServer, assert_login_fail, game_server_auth, login, login_ok,
+    request_server_list, send_registration, start_server, test_config,
+};
+use commons::crypt::verify_password;
 use commons::network::{PacketReader, PacketWriter};
-use loginserver::gs_table::hexid_from_string;
 
-const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
 const HEXID2: &str = "-0011223344556677889900aabbccddee";
 
 async fn register_game_server(gs_addr: std::net::SocketAddr) -> SimGameServer {
@@ -19,33 +20,62 @@ async fn register_game_server(gs_addr: std::net::SocketAddr) -> SimGameServer {
 async fn register_game_server_as(
     gs_addr: std::net::SocketAddr,
     desired_id: u8,
-    hexid_str: &str,
+    hexid: &str,
 ) -> SimGameServer {
-    let mut new_key = [0u8; 16];
-    new_key[0] = 0x37;
-    for (i, b) in new_key.iter_mut().enumerate().skip(1) {
-        *b = (i as u8).wrapping_mul(53).wrapping_add(7);
-    }
-    let mut gs = connect_with_key(gs_addr, &new_key).await;
-    gs.crypt = NewCrypt::new(&new_key);
-
-    let hexid = hexid_from_string(hexid_str).unwrap();
-    let mut w = PacketWriter::new();
-    w.write_u8(0x01);
-    w.write_u8(desired_id);
-    w.write_u8(1); // acceptAlternateId — allow a dynamic id for a new hexid
-    w.write_u8(0);
-    w.write_i16(7777);
-    w.write_i32(1000);
-    w.write_i32(hexid.len() as i32);
-    w.write_bytes(&hexid);
-    w.write_i32(1);
-    w.write_string("0.0.0.0/0");
-    w.write_string("127.0.0.1");
-    gs.send(w.into_bytes()).await;
-    let resp = gs.recv().await.expect("no AuthResponse");
+    // An alternate id is fine: a dynamic one, for a new hexid.
+    let auth = game_server_auth(desired_id, true, 7777, 1000);
+    let (gs, resp) = send_registration(gs_addr, auth, hexid).await;
     assert_eq!(resp[0], 0x02);
     gs
+}
+
+/// A registered game server, and a client whose login created `account`.
+async fn with_logged_in(account: &str, password: &str) -> (TestServer, SimGameServer, Client) {
+    let server = start_server(test_config()).await;
+    let gs = register_game_server(server.gs_addr).await;
+    let (client, reply) = login(server.addr, account, password).await;
+    assert_eq!(reply[0], 0x03, "LoginOk");
+    (server, gs, client)
+}
+
+/// `ReplyCharacters`: `account` has `count` characters, none pending deletion.
+fn reply_characters(account: &str, count: u8) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x08);
+    w.write_string(account);
+    w.write_u8(count);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// `RequestTempBan` of `account` and the address `ip`.
+fn request_temp_ban(account: &str, ip: &str, until: i64, reason: Option<&str>) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0A);
+    w.write_string(account);
+    w.write_string(ip);
+    w.write_i64(until);
+    w.write_u8(u8::from(reason.is_some()));
+    if let Some(reason) = reason {
+        w.write_string(reason);
+    }
+    w.into_bytes()
+}
+
+/// `MyChar` of the account `pwuser` changes its password. Returns what the
+/// player is told.
+async fn change_password(gs: &mut SimGameServer, current: &str, new: &str) -> String {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0B);
+    for text in ["pwuser", "MyChar", current, new] {
+        w.write_string(text);
+    }
+    gs.send(w.into_bytes()).await;
+    let resp = gs.recv().await.expect("no ChangePasswordResponse");
+    let mut r = PacketReader::new(&resp);
+    assert_eq!(r.read_u8().unwrap(), 0x06, "ChangePasswordResponse opcode");
+    assert_eq!(r.read_string().unwrap(), "MyChar");
+    r.read_string().unwrap()
 }
 
 #[tokio::test]
@@ -55,9 +85,7 @@ async fn reply_characters_lands_in_server_list() {
 
     // Typed in mixed case: everything after the login goes by the lowercase name.
     let (mut client, reply) = login(server.addr, "CharUser", "pw").await;
-    assert_eq!(reply[0], 0x03, "LoginOk");
-    let ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
-    let ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
+    let login_key = login_ok(&reply);
 
     // The LS should have asked us for characters on login (RequestCharacters).
     let req = gs.recv().await.expect("no RequestCharacters");
@@ -66,26 +94,14 @@ async fn reply_characters_lands_in_server_list() {
     assert_eq!(r.read_string().unwrap(), "charuser");
 
     // Reply: 3 characters, none pending deletion.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x08);
-    w.write_string("charuser");
-    w.write_u8(3);
-    w.write_u8(0);
-    gs.send(w.into_bytes()).await;
+    gs.send(reply_characters("charuser", 3)).await;
     common::wait_until("the character count arrives", async || {
         server.controller.chars_on_servers("charuser").await.0
     })
     .await;
 
     // RequestServerList → char count block present.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_i32(ok1);
-    w.write_i32(ok2);
-    client.send(&w.into_bytes()).await;
-
-    let list = client.recv().await.expect("no ServerList");
-    assert_eq!(list[0], 0x04);
+    let list = client.server_list(login_key).await;
     let count = list[1] as usize;
     // layout: 1 opcode + 1 count + 1 lastServer + count*21 + 2 (0xA4) + chars pairs
     let chars_block = 3 + count * 21 + 2;
@@ -108,9 +124,7 @@ async fn server_list_waits_for_all_connected_gameservers() {
     let mut gs2 = register_game_server_as(server.gs_addr, 2, HEXID2).await;
 
     let (mut client, reply) = login(server.addr, "twogs", "pw").await;
-    assert_eq!(reply[0], 0x03, "LoginOk");
-    let ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
-    let ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
+    let login_key = login_ok(&reply);
 
     // Both servers are asked for the account's characters.
     let req1 = gs1.recv().await.expect("no RequestCharacters on gs1");
@@ -119,12 +133,7 @@ async fn server_list_waits_for_all_connected_gameservers() {
     assert_eq!(req2[0], 0x05);
 
     // Server 1 answers immediately (3 chars); server 2 stays silent for now.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x08);
-    w.write_string("twogs");
-    w.write_u8(3);
-    w.write_u8(0);
-    gs1.send(w.into_bytes()).await;
+    gs1.send(reply_characters("twogs", 3)).await;
     common::wait_until("server 1's count arrives", async || {
         server
             .controller
@@ -137,22 +146,12 @@ async fn server_list_waits_for_all_connected_gameservers() {
 
     // The client asks for the server list while server 2 hasn't replied. The
     // login must wait (its 500 ms window), not send with only server 1's count.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_i32(ok1);
-    w.write_i32(ok2);
-    client.send(&w.into_bytes()).await;
+    client.send(&request_server_list(login_key)).await;
 
     // Now server 2 answers (5 chars) — inside the wait window.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x08);
-    w.write_string("twogs");
-    w.write_u8(5);
-    w.write_u8(0);
-    gs2.send(w.into_bytes()).await;
+    gs2.send(reply_characters("twogs", 5)).await;
 
-    let list = client.recv().await.expect("no ServerList");
-    assert_eq!(list[0], 0x04);
+    let list = client.recv_server_list().await;
     let count = list[1] as usize;
     assert_eq!(count, 2, "both game servers listed");
     let chars_block = 3 + count * 21 + 2;
@@ -167,26 +166,11 @@ async fn server_list_waits_for_all_connected_gameservers() {
 
 #[tokio::test]
 async fn temp_ban_writes_account_data_and_bans_ip() {
-    let server = start_server(test_config()).await;
-    let mut gs = register_game_server(server.gs_addr).await;
+    let (server, mut gs, _c) = with_logged_in("hacker", "pw").await;
 
-    // Create the account first.
-    let (_c, reply) = login(server.addr, "hacker", "pw").await;
-    assert_eq!(reply[0], 0x03);
-
-    let ban_until = (std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_millis() as i64)
-        + 3_600_000;
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0A);
-    w.write_string("hacker");
-    w.write_string("127.0.0.1");
-    w.write_i64(ban_until);
-    w.write_u8(1);
-    w.write_string("cheating");
-    gs.send(w.into_bytes()).await;
+    let ban_until = commons::util::now_millis() + 3_600_000;
+    let ban = request_temp_ban("hacker", "127.0.0.1", ban_until, Some("cheating"));
+    gs.send(ban).await;
     // The last thing the packet does is to ban the address.
     common::wait_until("the address is banned", async || {
         server.controller.is_banned("127.0.0.1").await
@@ -199,8 +183,7 @@ async fn temp_ban_writes_account_data_and_bans_ip() {
     // RequestTempBan also IP-bans the reported address (Java behavior), so a
     // new connection is refused: LoginFail(REASON_NOT_AUTHED).
     let (_c, first) = login(server.addr, "anyone", "pw").await;
-    assert_eq!(first[0], 0x01, "LoginFail opcode");
-    assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED — IP banned by temp ban");
+    assert_login_fail(&first, 0x06, "REASON_NOT_AUTHED — IP banned by temp ban");
 
     // Stored on the ban list, ending when the game server said the account's
     // ban ends (Java would have banned the address for decades).
@@ -228,13 +211,8 @@ async fn bans_from_a_game_server_are_recorded() {
         gs.send(w.into_bytes()).await;
     }
     let ban_until = commons::util::now_millis() + 3_600_000;
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0A); // RequestTempBan
-    w.write_string("hacker");
-    w.write_string("10.0.0.9");
-    w.write_i64(ban_until);
-    w.write_u8(0);
-    gs.send(w.into_bytes()).await;
+    gs.send(request_temp_ban("hacker", "10.0.0.9", ban_until, None))
+        .await;
     // The last thing the packets do is to ban the address.
     common::wait_until("the address is banned", async || {
         server.controller.is_banned("10.0.0.9").await
@@ -263,50 +241,21 @@ async fn bans_from_a_game_server_are_recorded() {
 
 #[tokio::test]
 async fn change_password_roundtrip() {
-    let server = start_server(test_config()).await;
-    let mut gs = register_game_server(server.gs_addr).await;
-
-    let (_c, reply) = login(server.addr, "pwuser", "oldpass").await;
-    assert_eq!(reply[0], 0x03);
+    let (server, mut gs, _c) = with_logged_in("pwuser", "oldpass").await;
     // Drain the RequestCharacters the LS sent on login.
     let req = gs.recv().await.expect("no RequestCharacters");
     assert_eq!(req[0], 0x05);
 
     // GS reports the account in-game (ChangePassword requires that).
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
-    w.write_i16(1);
-    w.write_string("pwuser");
-    gs.send(w.into_bytes()).await;
-    common::wait_for_player_in_game(&server).await;
+    common::report_in_game(&server, &mut gs, "pwuser").await;
 
     // Wrong current password → error message.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0B);
-    w.write_string("pwuser");
-    w.write_string("MyChar");
-    w.write_string("wrongpass");
-    w.write_string("newpass");
-    gs.send(w.into_bytes()).await;
-    let resp = gs.recv().await.expect("no ChangePasswordResponse");
-    let mut r = PacketReader::new(&resp);
-    assert_eq!(r.read_u8().unwrap(), 0x06, "ChangePasswordResponse opcode");
-    assert_eq!(r.read_string().unwrap(), "MyChar");
-    assert!(r.read_string().unwrap().contains("doesn't match"));
+    let told = change_password(&mut gs, "wrongpass", "newpass").await;
+    assert!(told.contains("doesn't match"));
 
     // Correct current password → success + DB updated.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0B);
-    w.write_string("pwuser");
-    w.write_string("MyChar");
-    w.write_string("oldpass");
-    w.write_string("newpass");
-    gs.send(w.into_bytes()).await;
-    let resp = gs.recv().await.expect("no ChangePasswordResponse");
-    let mut r = PacketReader::new(&resp);
-    assert_eq!(r.read_u8().unwrap(), 0x06);
-    assert_eq!(r.read_string().unwrap(), "MyChar");
-    assert!(r.read_string().unwrap().contains("successfully"));
+    let told = change_password(&mut gs, "oldpass", "newpass").await;
+    assert!(told.contains("successfully"));
 
     let password = common::account(&server.db, "pwuser").await.password;
     assert!(verify_password("newpass", &password.unwrap_or_default()));
@@ -314,20 +263,15 @@ async fn change_password_roundtrip() {
 
 #[tokio::test]
 async fn player_tracert_updates_accounts() {
-    let server = start_server(test_config()).await;
-    let mut gs = register_game_server(server.gs_addr).await;
-
-    let (_c, reply) = login(server.addr, "traceuser", "pw").await;
-    assert_eq!(reply[0], 0x03);
+    let (server, mut gs, _c) = with_logged_in("traceuser", "pw").await;
 
     let mut w = PacketWriter::new();
     w.write_u8(0x07);
+    let route = ["10.0.0.5", "10.0.0.1", "192.168.0.1", "10.1.1.1", "0.0.0.0"];
     w.write_string("traceuser");
-    w.write_string("10.0.0.5");
-    w.write_string("10.0.0.1");
-    w.write_string("192.168.0.1");
-    w.write_string("10.1.1.1");
-    w.write_string("0.0.0.0");
+    for text in route {
+        w.write_string(text);
+    }
     gs.send(w.into_bytes()).await;
     common::wait_until("the route is stored", async || {
         common::account(&server.db, "traceuser")

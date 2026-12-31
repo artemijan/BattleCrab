@@ -1,5 +1,6 @@
 //! Sailren — the dinosaur wave ladder.
 
+use super::baylor_tests::camera_shots;
 use super::*;
 use crate::game_loop::npc::bosses::sailren;
 
@@ -33,11 +34,8 @@ fn statue(world: &mut World) -> i32 {
 }
 
 fn sailren_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    for id in [SAILREN, VELOCIRAPTOR, PTEROSAUR, TREX, CUBIC] {
-        register_npc_hp(&mut world, id, "Monster", 80, 10_000.0);
-    }
-    (world, db, l)
+    let npcs = [SAILREN, VELOCIRAPTOR, PTEROSAUR, TREX, CUBIC];
+    combat_world_of(0.0, npcs.map(|id| (id, "Monster", 80, 10_000.0)))
 }
 
 /// The object ids of tagged wave mobs of `npc_id`.
@@ -128,17 +126,25 @@ fn a_solo_player_cannot_start_the_fight() {
     );
 }
 
+/// 100, by the statue, leads 200, who stands at `(x, y)`, into the fight; what
+/// each is sent.
+fn party_enters_with_its_member_at(
+    (x, y): (i32, i32),
+) -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, ..) = sailren_world();
+    let leader_rx = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
+    let member_rx = ingame_player(&mut world, 2, 200, x, y, -2_000);
+    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
+    let statue = statue(&mut world);
+    sailren::enter_party(&mut world, 100, statue);
+    (world, [leader_rx, member_rx])
+}
+
 /// Admitting a party teleports the leader's nearby members to the nest, and
 /// the three Velociraptors enter a minute later.
 #[test]
 fn admitting_a_party_teleports_members_and_arms_the_wave() {
-    let (mut world, _db, _l) = sailren_world();
-    let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
-    let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
-    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
-
-    let statue = statue(&mut world);
-    sailren::enter_party(&mut world, 100, statue);
+    let (mut world, _rxs) = party_enters_with_its_member_at((26_050, -6_000));
 
     let pos = world.position(200);
     assert_eq!(
@@ -183,12 +189,7 @@ fn a_second_party_is_refused_before_the_first_wave() {
 /// after five minutes, and the fight's clock ends with the zone emptied.
 #[test]
 fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
-    let (mut world, _db, _l) = sailren_world();
-    let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
-    let _b = ingame_player(&mut world, 2, 200, 26_050, -6_000, -2_000);
-    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
-    let statue = statue(&mut world);
-    sailren::enter_party(&mut world, 100, statue);
+    let (mut world, _rxs) = party_enters_with_its_member_at((26_050, -6_000));
 
     give_item(&mut world, 100, 700_003, 8784, 1);
     sailren::on_wave_kill(&mut world, KILLER, SAILREN);
@@ -236,12 +237,7 @@ fn an_idle_fight_times_out() {
 /// stays behind.
 #[test]
 fn the_statue_gathers_who_stands_near_it() {
-    let (mut world, _db, _l) = sailren_world();
-    let _a = ingame_player(&mut world, 1, 100, 26_000, -6_000, -2_000);
-    let _b = ingame_player(&mut world, 2, 200, 26_000, -4_500, -2_000);
-    make_party(&mut world, &[100, 200], LootRule::FindersKeepers);
-    let statue = statue(&mut world);
-    sailren::enter_party(&mut world, 100, statue);
+    let (world, _rxs) = party_enters_with_its_member_at((26_000, -4_500));
     let at = |world: &World, oid: i32| {
         let p = world.position(oid);
         (p.x, p.y)
@@ -327,15 +323,7 @@ fn sailren_enters_with_his_cinematic() {
         let p = world.position(movie);
         assert_eq!((p.x, p.y, p.z), (27_549, -6_638, -2_008 + 30));
     }
-    let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
-    let shots = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<(i32, i32)> {
-        drain(rx)
-            .iter()
-            .filter(|p| p[0] == 0xD6)
-            .map(|p| (int(p, 1), int(p, 5)))
-            .collect()
-    };
-    assert_eq!(shots(&mut rx), vec![(movie, 60)], "the opening shot");
+    assert_eq!(camera_shots(&mut rx), vec![(movie, 60)], "the opening shot");
     for (ticks, force) in [
         (41, 100),
         (30, 150),
@@ -345,9 +333,9 @@ fn sailren_enters_with_his_cinematic() {
         (70, 70),
     ] {
         advance_world(&mut world, ticks - 1);
-        assert!(shots(&mut rx).is_empty(), "not before its time");
+        assert!(camera_shots(&mut rx).is_empty(), "not before its time");
         advance_world(&mut world, 1);
-        assert_eq!(shots(&mut rx), vec![(movie, force)]);
+        assert_eq!(camera_shots(&mut rx), vec![(movie, force)]);
     }
     let animation_armed = world
         .scheduler

@@ -102,6 +102,13 @@ fn herbs_and_raid_drops_get_no_premium_bonus() {
     }
 }
 
+/// [`PLAYER`], who has no premium yet, where it brings the [`drop_rates`].
+fn killer_without_premium() -> World {
+    let (mut world, _rx) = with_caster(combat_test_world().0, PLAYER);
+    world.cfg.premium = drop_rates();
+    world
+}
+
 /// End to end: the same mob, killed by the same character, drops twice the
 /// adena once that character's account is premium.
 #[test]
@@ -109,9 +116,7 @@ fn a_premium_killer_gets_the_doubled_adena_count() {
     // Chance roll pass, amount is fixed (min == max), gap gates pass.
     let loot = |world: &mut World| death_drops(world, [0, 0]);
 
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = drop_rates();
+    let mut world = killer_without_premium();
 
     let plain = loot(&mut world);
     assert_eq!(plain, vec![(ADENA, 5)], "the fixture drop is 5 adena");
@@ -163,9 +168,7 @@ fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
     // adena's ×2 override takes it to 140.
     let loot = |world: &mut World| death_drops(world, [0, 800_000]); // level gap, chance
 
-    let (mut world, _db, _l) = combat_test_world();
-    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world.cfg.premium = drop_rates();
+    let mut world = killer_without_premium();
 
     assert!(loot(&mut world).is_empty(), "80 % roll misses a 70 % drop");
 
@@ -226,6 +229,13 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
 // `.premium` — the account panel (G33)
 // ---------------------------------------------------------------------------
 
+/// The page `.premium` answers with.
+#[track_caller]
+fn premium_panel(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
+    let answer = seen_after(world, rx, |world| say(world, ".premium"));
+    html_among(&answer).expect("the panel is an NpcHtmlMessage")
+}
+
 /// **Without premium the panel advertises what premium would give**, showing
 /// the base rates as "Normal" alongside the premium ones.
 #[test]
@@ -235,10 +245,8 @@ fn the_premium_panel_shows_normal_status_and_the_upgrade_rates() {
     world.cfg.premium.enabled = true;
     world.cfg.rates.rate_xp = 2.0;
     world.cfg.premium.rate_xp = 3.0;
-    drain(&mut rx);
 
-    say(&mut world, ".premium");
-    let html = html_among(&drain(&mut rx)).expect("the panel is an NpcHtmlMessage");
+    let html = premium_panel(&mut world, &mut rx);
     assert!(
         html.contains("Normal"),
         "no premium → Normal status: {html}"
@@ -258,10 +266,8 @@ fn the_premium_panel_reports_status_and_expiry_when_active() {
     let account = world.player(PLAYER).account.to_lowercase();
     // 2100-01-01 00:00 UTC.
     world.premium.insert(account, 4_102_444_800_000);
-    drain(&mut rx);
 
-    say(&mut world, ".premium");
-    let html = html_among(&drain(&mut rx)).expect("the panel is an NpcHtmlMessage");
+    let html = premium_panel(&mut world, &mut rx);
     assert!(
         html.contains("Account Status: <font color=\"LEVEL\">Premium<"),
         "active status: {html}"

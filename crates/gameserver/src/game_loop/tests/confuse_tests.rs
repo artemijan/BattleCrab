@@ -22,31 +22,18 @@ const ORC_B: i32 = 47002;
 const VICTIM_OID: i32 = NPC_OID;
 const BYSTANDER_OID: i32 = NPC_OID + 1;
 
-fn mob_template(id: i32, clans: &[&str]) -> data::npc_data::NpcTemplate {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = "Monster".into();
-    t.name = format!("Mob {id}");
-    t.level = 5;
-    t.base_hp_max = 500.0;
-    t.collision_radius = 10.0;
-    t.clans = clans.iter().map(|s| s.to_string()).collect();
-    t
+fn register_mob(world: &mut World, id: i32, type_name: &str, clans: &[&str]) {
+    register_npc_with(world, id, type_name, 5, 500.0, |t| {
+        t.collision_radius = 10.0;
+        t.clans = clans.iter().map(|s| s.to_string()).collect();
+    });
 }
 
 fn confuse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    world
-        .data
-        .npc_data
-        .insert_for_test(mob_template(MOB_ID, &[]));
-    world
-        .data
-        .npc_data
-        .insert_for_test(mob_template(ORC_A, &["ORC"]));
-    world
-        .data
-        .npc_data
-        .insert_for_test(mob_template(ORC_B, &["ORC"]));
+    register_mob(&mut world, MOB_ID, "Monster", &[]);
+    register_mob(&mut world, ORC_A, "Monster", &["ORC"]);
+    register_mob(&mut world, ORC_B, "Monster", &["ORC"]);
     (world, db, l)
 }
 
@@ -372,9 +359,7 @@ fn randomize_hate_ignores_a_non_attackable_target() {
     const MERCHANT_ID: i32 = 47003;
     let (mut world, _db, _l) = confuse_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let mut merchant = mob_template(MERCHANT_ID, &[]);
-    merchant.type_name = "Merchant".into();
-    world.data.npc_data.insert_for_test(merchant);
+    register_mob(&mut world, MERCHANT_ID, "Merchant", &[]);
     add_test_npc(
         &mut world,
         VICTIM_OID,

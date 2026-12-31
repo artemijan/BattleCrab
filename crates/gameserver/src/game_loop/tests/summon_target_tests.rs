@@ -1,6 +1,7 @@
 //! A summon drawn into what its owner did: Orfen pulls it, a guard hunts it.
 //! Every roll is forced.
 
+use super::orfen_tests::heard_the_third_line;
 use super::*;
 use data::model::components::summons::{ServitorOf, SummonRef};
 use data::model::npc::NpcAi;
@@ -84,23 +85,11 @@ fn orfen_pulls_a_casting_summon_onto_herself() {
     assert_eq!(pos(&world, SUMMON), (0, 0), "pulled onto her");
     assert_eq!(world.position(SUMMON).heading, 16_384, "with her heading");
     assert_eq!(pos(&world, ME), (1_200, 0), "the owner stays put");
-    assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == 0x30 && p.windows(4).any(|w| w == 1_000_030i32.to_le_bytes())),
-        "the third line"
-    );
+    assert!(heard_the_third_line(&mut rx), "the third line");
 }
 
 fn guard_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    let mut t = data::npc_data::default_template(GUARD_ID);
-    t.type_name = "Guard".into();
-    t.level = 20;
-    t.base_hp_max = 500.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
-    (world, db, l)
+    combat_world_of(10.0, [(GUARD_ID, "Guard", 20, 500.0)])
 }
 
 /// The guard scan visits summons: the summon of a PK (`asPlayer()` is its

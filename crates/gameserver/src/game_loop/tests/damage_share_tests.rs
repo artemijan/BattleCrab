@@ -65,14 +65,21 @@ fn pools(world: &World, oid: i32) -> (f64, f64) {
     (v.cur_hp, v.cur_mp)
 }
 
+/// [`PLAYER`] under Arcane Shield with 5000 HP and `mp` MP; nothing waits in
+/// the queue.
+fn shielded_with_mp(mp: f64) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, mut rx) = world();
+    land(&mut world, PLAYER, PLAYER, ARCANE_SHIELD);
+    set_pools(&mut world, PLAYER, 5000.0, mp);
+    drain(&mut rx);
+    (world, rx)
+}
+
 /// Arcane Shield (`MpShield 60`): MP pays `amount − 60 %` of the hit, Java's
 /// own arithmetic, and HP takes nothing.
 #[test]
 fn arcane_shield_pays_the_hit_from_mp() {
-    let (mut world, mut rx) = world();
-    land(&mut world, PLAYER, PLAYER, ARCANE_SHIELD);
-    set_pools(&mut world, PLAYER, 5000.0, 1000.0);
-    drain(&mut rx);
+    let (mut world, mut rx) = shielded_with_mp(1000.0);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
     assert_eq!(pools(&world, PLAYER), (5000.0, 960.0));
     assert!(has_sm(
@@ -85,10 +92,7 @@ fn arcane_shield_pays_the_hit_from_mp() {
 /// what MP lacked.
 #[test]
 fn arcane_shield_breaks_when_mp_runs_out() {
-    let (mut world, mut rx) = world();
-    land(&mut world, PLAYER, PLAYER, ARCANE_SHIELD);
-    set_pools(&mut world, PLAYER, 5000.0, 10.0);
-    drain(&mut rx);
+    let (mut world, mut rx) = shielded_with_mp(10.0);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
     // Dropping the shield recomputes the max pools, so read HP off the
     // recomputed max rather than the hand-set one.

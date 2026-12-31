@@ -1,5 +1,6 @@
 //! The Monster Race: whose lane wins, what the track hears, the tickets.
 
+use super::monster_race_tests::race_world_db;
 use super::*;
 use crate::game_loop::activities::monster_race;
 use crate::game_loop::character::inventory;
@@ -61,11 +62,8 @@ fn the_race_track_hears_system_messages_and_the_start_sounds() {
 }
 
 fn race() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, _tx, _db, _l) = test_world();
-    world.cfg.general.allow_race = true;
+    let (mut world, _db) = race_world_db();
     world.monster_race.race_number = 2;
-    world.id_pool = 0x8000_0000..0x8000_0100;
-    insert_adena_template(&mut world);
     add_test_npc(&mut world, 600, 30995, "RaceManager", 70, 0, 0, 0);
     let rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     (world, rx)

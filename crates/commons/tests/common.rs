@@ -1,10 +1,36 @@
-//! Reading back the files the logging sinks write.
+//! A folder for the logging sinks to write in, and reading back what they wrote.
 
 // Compiled as a test binary of its own as well, where nothing uses these.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+/// An empty folder that is the process's cwd until [`ScratchCwd::leave`].
+///
+/// Changing the process-wide cwd is safe only because each of these test
+/// binaries holds exactly one test and nextest runs it in its own process.
+pub struct ScratchCwd {
+    dir: PathBuf,
+    original_cwd: PathBuf,
+}
+
+impl ScratchCwd {
+    pub fn enter(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("l2r-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let original_cwd = std::env::current_dir().expect("cwd");
+        std::env::set_current_dir(&dir).expect("enter temp dir");
+        Self { dir, original_cwd }
+    }
+
+    /// Leaves the cwd as it was before removing the folder underneath it.
+    pub fn leave(self) {
+        let _ = std::env::set_current_dir(&self.original_cwd);
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
 
 /// Reads `path` until it contains `needle`, or the deadline passes.
 ///

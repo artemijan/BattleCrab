@@ -354,50 +354,54 @@ mod tests {
         }
     }
 
+    async fn db_with(samples: &[WireSample]) -> MetricsDb {
+        let db = MetricsDb::in_memory().await.unwrap();
+        db.insert_samples(samples).await.unwrap();
+        db
+    }
+
+    async fn user_version(db: &MetricsDb) -> i64 {
+        sqlx::query_scalar("PRAGMA user_version")
+            .fetch_one(&db.pool)
+            .await
+            .unwrap()
+    }
+
+    /// A store turned into an older one by `sql`, then migrated.
+    async fn migrated_after(sql: &'static str) -> MetricsDb {
+        let db = MetricsDb::in_memory().await.unwrap();
+        sqlx::raw_sql(sql).execute(&db.pool).await.unwrap();
+        db.migrate().await.unwrap();
+        db
+    }
+
     #[tokio::test]
     async fn migrate_is_idempotent() {
         let db = MetricsDb::in_memory().await.unwrap();
         db.migrate().await.unwrap();
-        let (v,): (i64,) = sqlx::query_as("PRAGMA user_version")
-            .fetch_one(&db.pool)
-            .await
-            .unwrap();
-        assert_eq!(v, SCHEMA_VERSION);
+        assert_eq!(user_version(&db).await, SCHEMA_VERSION);
     }
 
     #[tokio::test]
     async fn a_v1_store_loses_its_host_table() {
-        let db = MetricsDb::in_memory().await.unwrap();
-        sqlx::raw_sql(
+        let db = migrated_after(
             "CREATE TABLE host_sample (ts INTEGER PRIMARY KEY, load1 REAL) WITHOUT ROWID;
              INSERT INTO host_sample VALUES (5000, 1.5);
              PRAGMA user_version = 1;",
         )
-        .execute(&db.pool)
-        .await
-        .unwrap();
-        db.migrate().await.unwrap();
+        .await;
         let tables: Vec<String> =
             sqlx::query_scalar("SELECT name FROM sqlite_master WHERE type = 'table'")
                 .fetch_all(&db.pool)
                 .await
                 .unwrap();
         assert_eq!(tables, vec!["metric_sample".to_string()]);
-        let (v,): (i64,) = sqlx::query_as("PRAGMA user_version")
-            .fetch_one(&db.pool)
-            .await
-            .unwrap();
-        assert_eq!(v, SCHEMA_VERSION);
+        assert_eq!(user_version(&db).await, SCHEMA_VERSION);
     }
 
     #[tokio::test]
     async fn opening_an_older_store_adds_promoted_columns() {
-        let db = MetricsDb::in_memory().await.unwrap();
-        sqlx::raw_sql("ALTER TABLE metric_sample DROP COLUMN sessions_lobby")
-            .execute(&db.pool)
-            .await
-            .unwrap();
-        db.migrate().await.unwrap();
+        let db = migrated_after("ALTER TABLE metric_sample DROP COLUMN sessions_lobby").await;
         db.insert_samples(&[sample("game_server", 5000, &[("sessions_lobby", 3)])])
             .await
             .unwrap();
@@ -437,8 +441,7 @@ mod tests {
 
     #[tokio::test]
     async fn buckets_sum_deltas_take_peak_gauges_and_keep_services_apart() {
-        let db = MetricsDb::in_memory().await.unwrap();
-        db.insert_samples(&[
+        let db = db_with(&[
             sample(
                 "game_server",
                 0,
@@ -456,8 +459,7 @@ mod tests {
             ),
             sample("login_server", 5000, &[("packets_in", 999)]),
         ])
-        .await
-        .unwrap();
+        .await;
         let cols = [
             column("packets_in").unwrap(),
             column("connections_open").unwrap(),
@@ -475,13 +477,11 @@ mod tests {
 
     #[tokio::test]
     async fn range_is_half_open_and_absent_series_are_null() {
-        let db = MetricsDb::in_memory().await.unwrap();
-        db.insert_samples(&[
+        let db = db_with(&[
             sample("login_server", 5000, &[]),
             sample("login_server", 10000, &[]),
         ])
-        .await
-        .unwrap();
+        .await;
         let cols = [column("players_online").unwrap()];
         let b = db
             .series("login_server", 5000, 10000, 5000, &cols)
@@ -493,13 +493,11 @@ mod tests {
 
     #[tokio::test]
     async fn prune_drops_only_what_is_older_than_the_cutoff() {
-        let db = MetricsDb::in_memory().await.unwrap();
-        db.insert_samples(&[
+        let db = db_with(&[
             sample("game_server", 1000, &[]),
             sample("game_server", 9000, &[]),
         ])
-        .await
-        .unwrap();
+        .await;
         assert_eq!(db.prune(5000).await.unwrap(), 1);
         assert_eq!(db.last_ts("game_server").await.unwrap(), Some(9000));
     }

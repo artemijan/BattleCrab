@@ -30,11 +30,7 @@ fn nuke_kills_at_zero_hp() {
             .iter()
             .find(|p| is_for(p, server_packets::opcodes::DIE, 3002))
             .expect("Die packet for B");
-        assert_eq!(
-            i32::from_le_bytes(die[5..9].try_into().unwrap()),
-            1,
-            "to-village flag"
-        );
+        assert_eq!(i32_at(die, 5), 1, "to-village flag");
     }
 }
 
@@ -96,31 +92,13 @@ fn cast_nuke_damages_siege_door() {
 #[test]
 fn moving_mob_death_broadcasts_stop_move() {
     use crate::game_loop::npc;
-    use model::components::space::Movement;
-    use model::movement::MoveData;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 9;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
     // Give it an in-flight chase move (client is interpolating it toward 400,0).
-    world.objects.add_components(
-        &npc_oid,
-        Movement(MoveData {
-            start_x: 40,
-            start_y: 0,
-            start_z: 0,
-            dest_x: 400,
-            dest_y: 0,
-            dest_z: 0,
-            start_tick: world.tick,
-            total_ticks: 100,
-            speed: 0.0,
-            geo_path: None,
-            progress: None,
-            last_broadcast_tick: None,
-        }),
-    );
+    set_walking(&mut world, npc_oid, 40, 400, 100);
     drain(&mut a_rx);
 
     npc::death::npc_do_die(&mut world, npc_oid, 3001);
@@ -130,17 +108,11 @@ fn moving_mob_death_broadcasts_stop_move() {
         .iter()
         .position(|p| is_for(p, server_packets::opcodes::STOP_MOVE, npc_oid))
         .expect("StopMove broadcast for the dying mob");
-    // Frozen at the death spot (40,0), not the move destination (400,0).
     let stop = &packets[stop_idx];
     assert_eq!(
-        i32::from_le_bytes(stop[5..9].try_into().unwrap()),
-        40,
-        "StopMove at death x"
-    );
-    assert_eq!(
-        i32::from_le_bytes(stop[9..13].try_into().unwrap()),
-        0,
-        "StopMove at death y"
+        i32s(&stop[5..13]),
+        [40, 0],
+        "StopMove at the death spot, not the move destination (400, 0)"
     );
     // Ordering: StopMove precedes Die (Java doDie order).
     let die_idx = packets
@@ -255,18 +227,34 @@ fn a_nuke_is_resisted_only_by_a_far_higher_level_monster() {
     }
 }
 
+/// 3001 at the origin, and a mob with HP to spare 40 away.
+fn caster_and_deep_mob() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, a_rx) = with_caster(combat_test_world().0, 3001);
+    let npc_oid = NPC_OID + 16;
+    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
+    deep_pool(&mut world, npc_oid);
+    (world, a_rx, npc_oid)
+}
+
+/// What 3001's `blow` takes off the mob, which is healed again: the success
+/// roll lands and the crit-double fails (a blow rolls no magic crit).
+fn blow_damage(world: &mut World, npc_oid: i32, blow: &Skill) -> f64 {
+    let before = hp_of(world, npc_oid);
+    world.force_rolls([0, 999_999]);
+    effects::apply_skill_effects(world, 3001, npc_oid, blow);
+    let after = hp_of(world, npc_oid);
+    world.vitals_mut(npc_oid).cur_hp = before;
+    before - after
+}
+
 /// Dagger blows deal damage (Mortal Blow, a FatalBlow), and Backstab only
 /// lands from a flank: behind the mob it hits, from the front it silently fails.
 #[test]
 fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     use model::components::stats::CombatStats;
 
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // caster at (0,0)
-    let npc_oid = NPC_OID + 16;
-    // NPC at (40,0). Heading 0 (faces +x, east) → caster to its west is BEHIND.
-    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
-    deep_pool(&mut world, npc_oid);
+    // The mob's heading 0 faces +x (east) → the caster to its west is BEHIND.
+    let (mut world, mut a_rx, npc_oid) = caster_and_deep_mob();
     // Deterministic land roll: crit rate > 0 so the blow can land, no random spread.
     {
         let c = world.comp_mut::<CombatStats>(3001);
@@ -282,14 +270,10 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         .get(16, 1)
         .expect("Mortal Blow")
         .clone();
-    let hp0 = nvit(&world, npc_oid).cur_hp;
-    world.force_rolls([0, 999_999]); // success lands; crit-double fails (a blow rolls no magic crit)
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &mortal);
     assert!(
-        nvit(&world, npc_oid).cur_hp < hp0,
+        blow_damage(&mut world, npc_oid, &mortal) > 0.0,
         "FatalBlow dealt damage (was a no-op before)"
     );
-    world.vitals_mut(npc_oid).cur_hp = hp0;
 
     // Backstab from behind — lands. The first blow woke the mob, whose think
     // in the blow turned it on the caster; put its back to them again.
@@ -299,22 +283,17 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         .remove_component::<model::components::space::Movement>(&npc_oid);
     world.position_mut(npc_oid).heading = 0;
     let backstab = world.data.skill_data.get(30, 1).expect("Backstab").clone();
-    world.force_rolls([0, 999_999]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &backstab);
     assert!(
-        nvit(&world, npc_oid).cur_hp < hp0,
+        blow_damage(&mut world, npc_oid, &backstab) > 0.0,
         "Backstab from the flank landed"
     );
-    world.vitals_mut(npc_oid).cur_hp = hp0;
 
     // Turn the mob to face the caster (heading 0x8000 = west) → caster is now in
     // front → Backstab silently fails, dealing no damage.
     world.position_mut(npc_oid).heading = 0x8000;
-    world.force_rolls([0, 999_999]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &backstab);
     assert_eq!(
-        nvit(&world, npc_oid).cur_hp,
-        hp0,
+        blow_damage(&mut world, npc_oid, &backstab),
+        0.0,
         "front Backstab dealt no damage"
     );
 }
@@ -324,11 +303,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
 /// `HpDrain` family, which used to cast but deal (and drain) nothing.
 #[test]
 fn vampiric_touch_deals_damage_and_heals_caster() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 15;
-    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
-    deep_pool(&mut world, npc_oid);
+    let (mut world, mut a_rx, npc_oid) = caster_and_deep_mob();
     // Wound the caster (with ample headroom) so the lifesteal isn't
     // overheal-clamped away.
     {
@@ -362,6 +337,40 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
     );
 }
 
+/// `oid` alone in a world on the datapack, knowing `skill_id`; nothing waits in
+/// their queue.
+fn player_knowing(oid: i32, skill_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let mut rx = ingame_player_access(&mut world, 1, oid, 0);
+    drain(&mut rx);
+    world.comp_mut::<SkillBook>(oid).0.insert(skill_id, 1);
+    (world, rx)
+}
+
+/// `oid` alone, ready to cast Lethal Blow (344).
+fn lethal_striker(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = player_knowing(oid, 344);
+    // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
+    arm(&mut world, oid, 11);
+    world.vitals_mut(oid).cur_mp = 200.0;
+    (world, rx)
+}
+
+/// [`lethal_striker`] with the player `victim` on client 2 beside them; both
+/// queues are empty.
+fn lethal_striker_and_victim(
+    oid: i32,
+    victim: i32,
+) -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, mut a_rx) = lethal_striker(oid);
+    let mut b_rx = ingame_player_access(&mut world, 2, victim, 0);
+    world.position_mut(victim).x = 30;
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    (world, [a_rx, b_rx])
+}
+
 /// G19 `HealPercent` effect: "Revival" (181, real dist data — a self-target,
 /// 100%-power heal) restores HP on cast. Before this slice every
 /// `HealPercent` skill — including the priest staples Miracle, Benediction,
@@ -372,12 +381,7 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
 /// Restore Life healing someone else (its `targetType ENEMY_NOT`).
 #[test]
 fn heal_percent_restores_a_share_of_max_hp() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-
-    let mut rx = ingame_player_access(&mut world, 1, 5301, 0);
-    drain(&mut rx);
-    world.comp_mut::<SkillBook>(5301).0.insert(181, 1);
+    let (mut world, mut rx) = player_knowing(5301, 181);
 
     let max_hp = pvit(&world, 5301).max_hp as f64;
     // Revival's own `<condition name="RemainHpPer">` is `LESS 10` on the
@@ -415,18 +419,7 @@ fn heal_percent_restores_a_share_of_max_hp() {
 /// tests in this file) also draw from the same queue ahead of it.
 #[test]
 fn lethal_half_kill_sets_player_cp_to_1() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-
-    let mut a_rx = ingame_player_access(&mut world, 1, 5601, 0);
-    let mut b_rx = ingame_player_access(&mut world, 2, 5602, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    world.position_mut(5602).x = 30;
-    world.comp_mut::<SkillBook>(5601).0.insert(344, 1);
-    // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
-    arm(&mut world, 5601, 11);
-    world.vitals_mut(5601).cur_mp = 200.0;
+    let (mut world, [mut a_rx, mut b_rx]) = lethal_striker_and_victim(5601, 5602);
     // A level-1 default has a tiny naked CP pool (possibly already ≤ 1) —
     // give the target real headroom so "drained to 1" is an observable drop.
     {
@@ -465,17 +458,7 @@ fn lethal_half_kill_sets_player_cp_to_1() {
 /// counter fired.
 #[test]
 fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-
-    let mut a_rx = ingame_player_access(&mut world, 1, 5621, 0);
-    let mut b_rx = ingame_player_access(&mut world, 2, 5622, 0);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    world.position_mut(5622).x = 30;
-    world.comp_mut::<SkillBook>(5621).0.insert(344, 1);
-    arm(&mut world, 5621, 11);
-    world.vitals_mut(5621).cur_mp = 200.0;
+    let (mut world, [mut a_rx, mut b_rx]) = lethal_striker_and_victim(5621, 5622);
     // Survive the blow: the counter bails on a dead target, so a one-shot
     // victim would silently lose the second roll and look like a missing
     // call site.
@@ -524,15 +507,7 @@ fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
 /// again on top of that by a landed Lethal.
 #[test]
 fn lethal_spares_a_raid_boss() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-
-    let mut a_rx = ingame_player_access(&mut world, 1, 5611, 0);
-    drain(&mut a_rx);
-    world.comp_mut::<SkillBook>(5611).0.insert(344, 1);
-    // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
-    arm(&mut world, 5611, 11);
-    world.vitals_mut(5611).cur_mp = 200.0;
+    let (mut world, mut a_rx) = lethal_striker(5611);
 
     let npc_oid = NPC_OID + 10;
     add_test_npc(&mut world, npc_oid, 3404, "Monster", 5, 30, 0, 0);

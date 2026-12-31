@@ -2,6 +2,12 @@
 
 use super::*;
 
+/// The player's adena, and how many they hold of each of two items.
+fn money_and_goods(world: &World, items: [i32; 2]) -> (i64, [i64; 2]) {
+    let held = items.map(|id| count_of_item(world, 3001, id));
+    (adena_of(world, 3001), held)
+}
+
 /// A purchase debits adena, adds the items, and answers with the
 /// InventoryUpdate/inven-weight/sell-refresh/SM-4358 tail; the guards
 /// (wrong quantity, empty purse, no merchant target) refuse cleanly.
@@ -12,9 +18,7 @@ fn request_buy_item_purchases_and_guards() {
     // 1 Cloth Cap (100) + 5 potions (50) = 150 adena.
     world.tick += 20; // past the Transaction flood protector
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1), (1061, 5)]));
-    assert_eq!(adena_of(&world, 3001), 850);
-    assert_eq!(count_of_item(&world, 3001, 41), 1);
-    assert_eq!(count_of_item(&world, 3001, 1061), 5);
+    assert_eq!(money_and_goods(&world, [41, 1061]), (850, [1, 5]));
     let pkts = drain(&mut rx);
     assert!(pkts.iter().any(|p| p[0] == 0x21), "InventoryUpdate");
     assert!(
@@ -180,9 +184,7 @@ fn a_sale_is_refunded_for_the_same_price() {
     world.tick += 20; // past the Transaction flood protector
     let sale = sell_body(3, &[(sword_oid, 9002, 1), (potion_oid, 9003, 4)]);
     send(&mut world, 1, cop::REQUEST_SELL_ITEM, sale);
-    assert_eq!(adena_of(&world, 3001), 1220);
-    assert_eq!(count_of_item(&world, 3001, 9002), 0);
-    assert_eq!(count_of_item(&world, 3001, 9003), 6);
+    assert_eq!(money_and_goods(&world, [9002, 9003]), (1220, [0, 6]));
     let pkts = drain(&mut rx);
     assert!(pkts.iter().any(|p| p[0] == 0x21), "InventoryUpdate");
     let (_, refund) = parse_sell_window(&sell_window_of(&pkts));

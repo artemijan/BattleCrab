@@ -47,17 +47,23 @@ fn give_ensouled_mace(world: &mut World) {
     inv.set_ensoul_options(MACE_OID, [MIGHT, 0], TYRR);
 }
 
+/// [`PLAYER`], good enough for S grade, puts the ensouled mace on and gets the
+/// skill of its regular slot.
+#[track_caller]
+fn wearing_the_ensouled_mace() -> World {
+    let (mut world, _rx) = ensoul_world();
+    set_expertise(&mut world, 5);
+    give_ensouled_mace(&mut world);
+    use_item(&mut world, MACE_OID);
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
+    world
+}
+
 /// Equipping grants both options' skills `store = false` (never in the
 /// book) and pumps their stats; unequipping takes both away again.
 #[test]
 fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
-    let (mut world, mut rx) = ensoul_world();
-    set_expertise(&mut world, 5);
-    give_ensouled_mace(&mut world);
-    drain(&mut rx);
-
-    use_item(&mut world, MACE_OID);
-    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
+    let mut world = wearing_the_ensouled_mace();
     assert_eq!(option_skill(&world, PLAYER, TYRR_SKILL), Some(1));
     assert!(
         pumped(&world, PLAYER, MIGHT_SKILL),
@@ -108,12 +114,7 @@ fn an_over_grade_weapon_grants_nothing_on_equip_but_does_at_login() {
 /// skills along — the ids come off the snapshot, not the (gone) instance.
 #[test]
 fn destroying_the_worn_weapon_clears_its_skills() {
-    let (mut world, mut rx) = ensoul_world();
-    set_expertise(&mut world, 5);
-    give_ensouled_mace(&mut world);
-    drain(&mut rx);
-    use_item(&mut world, MACE_OID);
-    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
+    let mut world = wearing_the_ensouled_mace();
 
     items::destroy_item_by_object_id(&mut world, PLAYER, MACE_OID, 1);
     assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), None);
@@ -308,15 +309,22 @@ fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     assert_eq!(option_skill(&world, PLAYER, skill_id), Some(level));
 }
 
-/// The refusals send their message and take nothing; a frozen player gets the
-/// message but Java does not return, so the ensoul goes through.
-#[test]
-fn seated_refuses_and_frozen_only_complains() {
+/// [`PLAYER`] with the plain mace and all that one ensoul of it costs; nothing
+/// waits in the queue.
+fn ready_to_ensoul() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, mut rx) = ensoul_world();
     give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
     give_item(&mut world, PLAYER, STONE_OID, MIGHT_STONE, 1);
     give_item(&mut world, PLAYER, GEMS_OID, S_GEMSTONE, 19);
     drain(&mut rx);
+    (world, rx)
+}
+
+/// The refusals send their message and take nothing; a frozen player gets the
+/// message but Java does not return, so the ensoul goes through.
+#[test]
+fn seated_refuses_and_frozen_only_complains() {
+    let (mut world, mut rx) = ready_to_ensoul();
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT)]);
 
     world.player_mut(PLAYER).sitting = true;
@@ -347,11 +355,7 @@ fn seated_refuses_and_frozen_only_complains() {
 /// entry before it is already paid for and filed, and nothing is sent after.
 #[test]
 fn an_invalid_entry_aborts_after_the_earlier_ones_landed() {
-    let (mut world, mut rx) = ensoul_world();
-    give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
-    give_item(&mut world, PLAYER, STONE_OID, MIGHT_STONE, 1);
-    give_item(&mut world, PLAYER, GEMS_OID, S_GEMSTONE, 19);
-    drain(&mut rx);
+    let (mut world, mut rx) = ready_to_ensoul();
 
     ensoul::handle_request_item_ensoul(
         &mut world,

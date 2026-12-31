@@ -1,6 +1,7 @@
 //! Mail / post (G30) — slice 3: the boot load, the offline name table, and
 //! the inbox/outbox/attachable listings.
 
+use super::social_tests::players_along;
 use super::*;
 use crate::game_loop::character::inventory;
 use commons::config::IniSection;
@@ -91,9 +92,7 @@ fn stand_in_peace(world: &mut World, oid: i32) {
 /// system mail shows Java's literal "System".
 #[test]
 fn the_inbox_lists_mail_addressed_to_you_newest_first() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
+    let (mut world, [mut rx]) = players_along([0]);
     put_mail(&mut world, 1, 9001, 3001, "first");
     put_mail(&mut world, 2, 9001, 3001, "second");
     put_mail(&mut world, 3, 9001, 4444, "not yours");
@@ -134,9 +133,7 @@ fn the_inbox_lists_mail_addressed_to_you_newest_first() {
 
 #[test]
 fn the_outbox_lists_mail_you_sent() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
+    let (mut world, [mut rx]) = players_along([0]);
     put_mail(&mut world, 1, 3001, 9002, "to bob");
     put_mail(&mut world, 2, 9001, 3001, "inbound");
     world.char_ids_by_name.insert("bob".into(), 9002);
@@ -366,7 +363,8 @@ fn mail_world() -> (
     (world, a_rx, b_rx, db_rx)
 }
 
-fn send_post_body(
+/// The body of `RequestSendPost`.
+pub(super) fn send_post_body(
     receiver: &str,
     is_cod: bool,
     subject: &str,
@@ -374,18 +372,8 @@ fn send_post_body(
     items: &[(i32, i64)],
     req_adena: i64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(receiver);
-    w.write_i32(is_cod as i32);
-    w.write_string(subject);
-    w.write_string(text);
-    w.write_i32(items.len() as i32);
-    for (oid, count) in items {
-        w.write_i32(*oid);
-        w.write_i64(*count);
-    }
-    w.write_i64(req_adena);
-    w.into_bytes()
+    let cod = i32::from(is_cod);
+    packet_body(&[&receiver, &cod, &subject, &text, &items, &req_adena])
 }
 
 /// `RequestSendPost` from client 1.
@@ -395,6 +383,15 @@ fn send_post(world: &mut World, body: Vec<u8>) {
 
 fn give_adena(world: &mut World, oid: i32, count: i64) {
     inventory::add_inventory_item(world, oid, 57, count);
+}
+
+/// 3001 sends `body`; the one mail that is then in 3002's inbox.
+#[track_caller]
+fn the_mail_sent(world: &mut World, body: Vec<u8>) -> Message {
+    send_post(world, body);
+    let inbox = world.mail.inbox(3002);
+    assert_eq!(inbox.len(), 1, "the message goes");
+    inbox[0].clone()
 }
 
 #[test]
@@ -637,31 +634,32 @@ fn attachments_off_still_delivers_the_message_without_them() {
     let adena_oid = item_oid(&world, 3001, 57);
     drain(&mut a_rx);
 
-    send_post(
-        &mut world,
-        send_post_body("P3002", true, "hi", "", &[(adena_oid, 500)], 500),
-    );
-    let inbox = world.mail.inbox(3002);
-    assert_eq!(inbox.len(), 1, "the message still goes");
-    assert!(!inbox[0].has_attachments);
-    assert_eq!(inbox[0].req_adena, 0, "the payment request is stripped too");
+    let body = send_post_body("P3002", true, "hi", "", &[(adena_oid, 500)], 500);
+    let mail = the_mail_sent(&mut world, body);
+    assert!(!mail.has_attachments);
+    assert_eq!(mail.req_adena, 0, "the payment request is stripped too");
     assert_eq!(adena_of(&world, 3001), 10_000 - 100, "no per-slot fee");
+}
+
+/// What `client` is sent on opening the received mail `id`.
+fn open_received(
+    world: &mut World,
+    client: u32,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    id: i32,
+) -> Vec<Vec<u8>> {
+    drain(rx);
+    let request = cp::ex_opcodes::REQUEST_RECEIVED_POST;
+    send_ex(world, client, request, &int_body(id));
+    drain(rx)
 }
 
 #[test]
 fn opening_an_inbox_message_marks_it_read_without_a_badge() {
     let (mut world, _a, mut b_rx, _db) = mail_world();
     put_mail(&mut world, 77, 3001, 3002, "read me");
-    drain(&mut b_rx);
 
-    send_ex(
-        &mut world,
-        2,
-        cp::ex_opcodes::REQUEST_RECEIVED_POST,
-        &int_body(77),
-    );
-
-    let pkts = drain(&mut b_rx);
+    let pkts = open_received(&mut world, 2, &mut b_rx, 77);
     let body = ex_body_of(&pkts, opcodes::EX_SHOW_RECEIVED_POST).expect("the opened message");
     let mut r = commons::network::PacketReader::new(&body[3..]);
     r.read_i32().unwrap(); // mail type
@@ -713,17 +711,10 @@ fn an_opened_mail_says_whether_it_came_back_or_can_be_returned() {
 fn you_cannot_open_someone_elses_message() {
     let (mut world, mut a_rx, _b, _db) = mail_world();
     put_mail(&mut world, 77, 9999, 3002, "private");
-    drain(&mut a_rx);
 
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_RECEIVED_POST,
-        &int_body(77),
-    );
+    let pkts = open_received(&mut world, 1, &mut a_rx, 77);
     // No mail packet comes back — only the illegal-action warning (the probe
     // punishes with `DefaultPunish` now, as in Java).
-    let pkts = drain(&mut a_rx);
     assert!(!got(&pkts, opcodes::EX_SHOW_RECEIVED_POST));
     assert!(world.mail.get(77).unwrap().unread, "still unread");
     advance_ticks(&mut world, 51);
@@ -1366,14 +1357,10 @@ fn a_malformed_attachment_list_still_sends_the_mail_bare() {
     drain(&mut a_rx);
     // An item line with count 0: Java stops the read, keeps the mail and
     // never reads the payment request.
-    send_post(
-        &mut world,
-        send_post_body("P3002", false, "bare", "", &[(sword, 0)], 500),
-    );
-    let inbox = world.mail.inbox(3002);
-    assert_eq!(inbox.len(), 1);
-    assert!(!inbox[0].has_attachments);
-    assert_eq!(inbox[0].req_adena, 0);
+    let body = send_post_body("P3002", false, "bare", "", &[(sword, 0)], 500);
+    let mail = the_mail_sent(&mut world, body);
+    assert!(!mail.has_attachments);
+    assert_eq!(mail.req_adena, 0);
     assert_eq!(adena_of(&world, 3001), 10_000 - 100);
 }
 
@@ -1386,13 +1373,8 @@ fn a_tradable_quest_item_can_be_attached() {
     give_adena(&mut world, 3001, 10_000);
     let relic = inventory::add_inventory_item(&mut world, 3001, RELIC, 1).unwrap()[0];
     drain(&mut a_rx);
-    send_post(
-        &mut world,
-        send_post_body("P3002", false, "x", "", &[(relic, 1)], 0),
-    );
-    let inbox = world.mail.inbox(3002);
-    assert_eq!(inbox.len(), 1);
-    assert!(inbox[0].has_attachments);
+    let body = send_post_body("P3002", false, "x", "", &[(relic, 1)], 0);
+    assert!(the_mail_sent(&mut world, body).has_attachments);
 }
 
 #[test]

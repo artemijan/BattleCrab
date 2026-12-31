@@ -14,7 +14,9 @@ mod teleport;
 mod transforms;
 mod world;
 
-use super::admin_player_commands_tests::gm_cmd_confirmed;
+use super::admin_player_commands_tests::{gm_cmd_confirmed, no_teleport_scatter};
+use super::packet_gap_tests::found_clan;
+use super::shift_click_tests::target_of;
 use super::*;
 use crate::game_loop;
 use crate::game_loop::admin;
@@ -23,12 +25,66 @@ use crate::game_loop::space::position::set_position;
 
 /// What a GM alone in the world is sent for `command`.
 fn gm_told(command: &str) -> Vec<Vec<u8>> {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7005, 100);
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx) = gm_with_pages(7005);
     gm(&mut world, 1, command);
     drain(&mut gm_rx)
+}
+
+/// `oid` enters as a GM (access 100) on client 1; nothing waits in the queue.
+fn gm_enters(world: &mut World, oid: i32) -> UnboundedReceiver<bytes::Bytes> {
+    let mut gm_rx = ingame_player_access(world, 1, oid, 100);
+    drain(&mut gm_rx);
+    gm_rx
+}
+
+/// A GM (access 100) alone in a world on the datapack's pages; nothing waits
+/// in the queue.
+fn gm_with_pages(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (world, mut gm_rx) = player_with_pages(oid, 100);
+    drain(&mut gm_rx);
+    (world, gm_rx)
+}
+
+/// [`with_gm_and_other`] on the datapack's pages.
+fn gm_and_other_with_pages(
+    gm: i32,
+    other: i32,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, gm_rx, other_rx) = with_gm_and_other(gm, other);
+    world.data.root = data::DIST_GAME.to_string();
+    (world, gm_rx, other_rx)
+}
+
+/// An [`admin_world`] with `players`, as `(object id, access level)`, on the
+/// clients from 1 up; nothing waits in any queue.
+fn admin_world_with<const N: usize>(
+    players: [(i32, i32); N],
+) -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
+    let (mut world, ..) = admin_world();
+    let queues = enter_with_access(&mut world, players);
+    (world, queues)
+}
+
+/// The window the GM's `command` opens; fails when it opens none.
+#[track_caller]
+fn window_of(
+    world: &mut World,
+    gm_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    command: &str,
+) -> String {
+    gm(world, 1, command);
+    let window = last_admin_html(&drain(gm_rx));
+    window.unwrap_or_else(|| panic!("//{command} opens a window"))
+}
+
+/// What the level window reads of a player.
+fn set_progress(world: &mut World, oid: i32, level: i32, exp: i64, sp: i64) {
+    let p = world.player_mut(oid);
+    (p.level, p.exp, p.sp) = (level, exp, sp);
 }
 
 /// The html body of the most recent `NpcHtmlMessage` in `packets`, if any.

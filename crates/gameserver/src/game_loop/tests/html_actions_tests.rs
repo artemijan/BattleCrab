@@ -15,6 +15,16 @@ fn page(world: &World, origin: i32, html: &str) {
     game_loop::helpers::send_to_client(world, CID, server_packets::npc_html_message(origin, html));
 }
 
+/// The player at [`SPOT`] and an NPC of this type `distance` east of them.
+fn beside_an_npc(type_name: &str, distance: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, ..) = quest_test_world();
+    register_npc_kind(&mut world, 30001, type_name);
+    let (x, y, z) = SPOT;
+    let rx = ingame_player(&mut world, CID, ME, x, y, z);
+    let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, x + distance, y, z, 0);
+    (world, rx, npc.expect("spawned"))
+}
+
 /// `HtmlUtil.buildHtmlActionCache`: every `bypass` (after `-h`, cut after a
 /// `$`) and `link` action of a page is offered, bound to its origin.
 #[test]
@@ -120,12 +130,7 @@ fn a_bypass_runs_only_once_a_page_offered_it() {
 /// `INTERACTION_DISTANCE` of the origin, its buttons do nothing.
 #[test]
 fn a_bypass_from_an_npc_page_needs_the_npc_in_range() {
-    let (mut world, ..) = quest_test_world();
-    register_npc_kind(&mut world, 30001, "Merchant");
-    let mut rx = ingame_player(&mut world, CID, ME, SPOT.0, SPOT.1, SPOT.2);
-    let npc =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
-            .expect("spawned");
+    let (mut world, mut rx, npc) = beside_an_npc("Merchant", 100);
     page(
         &world,
         npc,
@@ -200,12 +205,7 @@ fn tutorial_close_clears_the_tutorial_actions() {
 /// MP shows it; spending nothing sends nothing.
 #[test]
 fn an_npc_spending_mp_broadcasts_its_status() {
-    let (mut world, ..) = quest_test_world();
-    register_npc_kind(&mut world, 30001, "Folk");
-    let mut rx = ingame_player(&mut world, CID, ME, SPOT.0, SPOT.1, SPOT.2);
-    let npc =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
-            .expect("spawned");
+    let (mut world, mut rx, npc) = beside_an_npc("Folk", 50);
     // The test template carries no MP; give it some to spend.
     let v = world.vitals_mut(npc);
     (v.max_mp, v.cur_mp) = (100, 100.0);

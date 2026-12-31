@@ -79,19 +79,58 @@ const FOE: i32 = NPC_OID + 10;
 
 const DIST: &str = data::DIST_GAME;
 
-pub(super) fn servitor_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    for id in [PANTHER, PANTHER + 1] {
-        let mut t = data::npc_data::default_template(id);
-        t.type_name = "Servitor".into();
-        t.name = format!("Panther {id}");
-        t.level = 20;
-        t.base_hp_max = 400.0;
-        t.base_mp_max = 200.0;
+/// An NPC that can be summoned: [`register_npc_vitals`], with a name and 10 wide.
+fn register_summon(world: &mut World, npc_id: i32, type_name: &str, level: i32, hp: f64, mp: f64) {
+    register_npc_vitals(world, npc_id, type_name, level, hp, mp);
+    edit_npc(world, npc_id, |t| {
+        t.name = format!("{type_name} {npc_id}");
         t.collision_radius = 10.0;
-        world.data.npc_data.insert_for_test(t);
+    });
+}
+
+pub(super) fn servitor_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let mut made = combat_test_world();
+    for id in [PANTHER, PANTHER + 1] {
+        register_summon(&mut made.0, id, "Servitor", 20, 400.0, 200.0);
     }
-    (world, db, l)
+    made
+}
+
+/// [`servitor_world`] with [`OWNER`] in it, nothing summoned yet.
+fn owner_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    with_caster(servitor_world().0, OWNER)
+}
+
+/// [`owner_world`] with a [`PANTHER`] out, summoned for good.
+fn owner_with_servitor() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx) = owner_world();
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    (world, rx, servitor)
+}
+
+/// [`owner_world`] with the Wolf of [`summoned_pet`] out.
+fn owner_with_pet() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx) = owner_world();
+    let pet = summoned_pet(&mut world);
+    (world, rx, pet)
+}
+
+/// [`OWNER`] with a [`PANTHER`] out, and the player `other` standing `apart`
+/// from them.
+fn servitor_and_player(other: i32, apart: i32) -> (World, i32) {
+    let (mut world, _rxs) = with_two_casters(servitor_world().0, OWNER, other, apart);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    (world, servitor)
+}
+
+/// [`OWNER`] and a player 60 away who will see what is summoned; nothing waits
+/// in either queue. The owner's comes first.
+fn owner_and_bystander() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (world, mut rxs) = with_two_casters(servitor_world().0, OWNER, OWNER + 1, 60);
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    (world, rxs)
 }
 
 // ---------------------------------------------------------------------------
@@ -105,14 +144,7 @@ const WOLF_COLLAR: i32 = 2375;
 /// Register the Wolf's pet template + NPC template, and give the owner a
 /// collar. Returns the collar's **object id**, which is the pet's identity.
 pub(super) fn give_collar(world: &mut World) -> i32 {
-    let mut t = data::npc_data::default_template(WOLF_NPC);
-    t.type_name = "Pet".into();
-    t.name = "Wolf".into();
-    t.level = 1;
-    t.base_hp_max = 300.0;
-    t.base_mp_max = 100.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
+    register_summon(world, WOLF_NPC, "Pet", 1, 300.0, 100.0);
     let level_1 = data::pet_data::PetLevel {
         max_meal: 248,
         consume_meal_in_normal: 10,
@@ -150,9 +182,14 @@ fn pet_template<const N: usize>(
 /// The Wolf out of its collar with [`give_collar`]'s one bare level row;
 /// [`summoned_pet`] gives it the exp curve and the stats too.
 fn plain_wolf(world: &mut World) -> i32 {
+    collar_and_wolf(world).1
+}
+
+/// [`plain_wolf`], the collar it came out of first.
+fn collar_and_wolf(world: &mut World) -> (i32, i32) {
     let collar = give_collar(world);
     park_collar(world, collar);
-    summon_pet(world, OWNER).unwrap()
+    (collar, summon_pet(world, OWNER).expect("summoned"))
 }
 
 /// Put `count` of an item into the pet's bag; its object id there.
@@ -271,6 +308,16 @@ fn put_food_in_pet(world: &mut World, count: i64) {
     give_pet_item(world, 7_200_001, WOLF_FOOD, count);
 }
 
+/// [`plain_wolf`] with two helpings of Wolf Food in its bag, its own bar at
+/// `fed`.
+fn wolf_with_food(world: &mut World, fed: i32) -> i32 {
+    register_food(world, 100);
+    let pet_oid = plain_wolf(world);
+    put_food_in_pet(world, 2);
+    world.comp_mut::<PetOf>(pet_oid).fed = fed;
+    pet_oid
+}
+
 fn fed(world: &World, pet_oid: i32) -> i32 {
     world.comp::<PetOf>(pet_oid).fed
 }
@@ -330,6 +377,10 @@ pub(super) fn summoned_pet(world: &mut World) -> i32 {
     summon_pet(world, OWNER).unwrap()
 }
 
+fn pet_level(world: &World, pet_oid: i32) -> i32 {
+    world.comp::<PetOf>(pet_oid).level
+}
+
 fn pet_exp(world: &World, pet_oid: i32) -> i64 {
     world.comp::<PetOf>(pet_oid).exp
 }
@@ -353,8 +404,10 @@ fn register_beast_shot(world: &mut World, item_id: i32) {
     world.data.item_data.insert_for_test(t);
 }
 
-/// Beast shots in the owner's bag, armed for auto-use.
+/// `count` of [`BEAST_SOULSHOT`] or [`BEAST_SPIRITSHOT`] in the owner's bag,
+/// armed for auto-use.
 fn give_owner_shots(world: &mut World, item_id: i32, count: i64) {
+    register_beast_shot(world, item_id);
     give_item(world, OWNER, 7_500_000 + item_id, item_id, count);
     world.player_mut(OWNER).auto_shots.push(item_id);
 }
@@ -367,14 +420,7 @@ const GREAT_WOLF_COLLAR: i32 = 9882;
 /// two-entry level table (min level 55, then 56) so a level can be *read back*
 /// from carried exp.
 fn add_great_wolf(world: &mut World) {
-    let mut t = data::npc_data::default_template(GREAT_WOLF_NPC);
-    t.type_name = "Pet".into();
-    t.name = "Great Wolf".into();
-    t.level = 55;
-    t.base_hp_max = 900.0;
-    t.base_mp_max = 300.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
+    register_summon(world, GREAT_WOLF_NPC, "Pet", 55, 900.0, 300.0);
     let lvl = |exp: i64| data::pet_data::PetLevel {
         max_meal: 300,
         consume_meal_in_normal: 10,

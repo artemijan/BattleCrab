@@ -81,6 +81,26 @@ fn a_handlerless_teleport_item_gets_item_skills() {
     }
 }
 
+/// `reader` uses one of their two escape scrolls and lands: one is spent, not a
+/// second as a reagent.
+#[track_caller]
+pub(super) fn read_escape_scroll(world: &mut World, reader: i32, scroll_oid: i32) {
+    let (scroll, _) = world.bag(reader).item_by_object_id(scroll_oid).unwrap();
+    let left = |world: &World| item_count(world, reader, scroll);
+    assert_eq!(left(world), 2);
+    use_item(world, scroll_oid);
+    assert!(
+        world
+            .objects
+            .has_component::<data::model::components::combat::Casting>(&reader),
+        "the scroll casts its skill"
+    );
+    assert_eq!(left(world), 1, "one scroll spent");
+
+    advance_ticks(world, 40);
+    assert_eq!(left(world), 1, "and no second one");
+}
+
 /// Used from the bag, the scroll casts and lands at the Ketra Orc Outpost,
 /// spending one scroll, not a second as a reagent.
 #[test]
@@ -93,25 +113,7 @@ fn the_ketra_scroll_takes_you_to_the_outpost() {
     give_item(&mut world, PLAYER, SCROLL_OID, KETRA_SCROLL, 2);
     drain(&mut rx);
 
-    use_item(&mut world, SCROLL_OID);
-    assert!(
-        world
-            .objects
-            .has_component::<data::model::components::combat::Casting>(&PLAYER),
-        "the scroll casts its skill"
-    );
-    assert_eq!(
-        item_count(&world, PLAYER, KETRA_SCROLL),
-        1,
-        "one scroll spent"
-    );
-
-    advance_ticks(&mut world, 40);
+    read_escape_scroll(&mut world, PLAYER, SCROLL_OID);
     let (x, y, _) = position::pos_of(&world, PLAYER).unwrap();
     assert_eq!((x, y), KETRA, "landed at the outpost");
-    assert_eq!(
-        item_count(&world, PLAYER, KETRA_SCROLL),
-        1,
-        "and no second one"
-    );
 }

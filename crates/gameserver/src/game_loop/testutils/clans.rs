@@ -382,7 +382,6 @@ pub(crate) fn castle_row(id: i32, name: &str) -> model::castle::Castle {
     }
 }
 
-/// A synthetic siege-zone cuboid tied to `castle_id`.
 /// A fresh siege for `castle_id` with one attacker registered — `startSiege`
 /// calls off a siege nobody signed up to attack, so a fixture that wants one
 /// running needs a challenger. The clan has no row: it is only a name on the
@@ -394,6 +393,15 @@ pub(crate) fn siege_with_attacker(castle_id: i32) -> data::model::siege::Siege {
         data::model::siege::SiegeClanType::Attacker,
     );
     siege
+}
+
+/// `attacker` besieges the castle, which `owner` defends.
+pub(crate) fn siege_under_way(world: &mut World, castle_id: i32, owner: i32, attacker: i32) {
+    let mut siege = data::model::siege::Siege::new(castle_id);
+    siege.in_progress = true;
+    siege.add_clan(owner, data::model::siege::SiegeClanType::Owner);
+    siege.add_clan(attacker, data::model::siege::SiegeClanType::Attacker);
+    world.sieges.insert(castle_id, siege);
 }
 
 /// The roster-only attacker clan of [`siege_with_attacker`].

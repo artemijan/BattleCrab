@@ -414,6 +414,17 @@ mod tests {
     use crate::server_packets::opcodes;
     use commons::network::PacketWriter;
 
+    /// `ExShowCropInfo` as far as the crops.
+    fn crop_info_head(hide_buttons: u8, manor_id: i32) -> PacketWriter {
+        let mut w = PacketWriter::new();
+        w.write_u8(opcodes::EX);
+        w.write_i16(opcodes::EX_SHOW_CROP_INFO);
+        w.write_u8(hide_buttons);
+        w.write_i32(manor_id);
+        w.write_i32(0);
+        w
+    }
+
     #[test]
     fn ex_show_crop_info_layout_matches_java() {
         // One crop line, buttons hidden. Byte layout hand-computed against
@@ -430,12 +441,7 @@ mod tests {
         }];
         let bytes = ex_show_crop_info(1, true, Some(&crops));
 
-        let mut exp = PacketWriter::new();
-        exp.write_u8(opcodes::EX);
-        exp.write_i16(opcodes::EX_SHOW_CROP_INFO);
-        exp.write_u8(1); // hide buttons
-        exp.write_i32(1); // manor id
-        exp.write_i32(0);
+        let mut exp = crop_info_head(1, 1);
         exp.write_i32(1); // crop count
         exp.write_i32(5000);
         exp.write_i64(10);
@@ -451,12 +457,6 @@ mod tests {
 
         // `crops = None` (Java `_crops == null`): header only, no crop count.
         let none = ex_show_crop_info(7, false, None);
-        let mut exp_none = PacketWriter::new();
-        exp_none.write_u8(opcodes::EX);
-        exp_none.write_i16(opcodes::EX_SHOW_CROP_INFO);
-        exp_none.write_u8(0);
-        exp_none.write_i32(7);
-        exp_none.write_i32(0);
-        assert_eq!(none, exp_none.into_bytes());
+        assert_eq!(none, crop_info_head(0, 7).into_bytes());
     }
 }

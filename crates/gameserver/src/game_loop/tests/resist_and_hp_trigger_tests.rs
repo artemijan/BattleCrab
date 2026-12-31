@@ -2,6 +2,7 @@
 //! Essence branch, and the damage-over-time toggle's lack-of-HP cancel.
 
 use super::*;
+use crate::game_loop::skills::abnormal::has_buff;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::OperateType;
@@ -32,21 +33,23 @@ fn set_hp(world: &mut World, oid: i32, max: i32, cur: f64) {
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 
+/// The player, a mob 100 away, and curse 9810, which takes a share of the current
+/// HP (power 0.01) every 5 effect ticks.
+fn percent_dot_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>, Skill) {
+    let (mut world, rx) = with_caster(combat_test_world().0, PLAYER);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
+    let percent = SkillEffect::DamOverTimePercent {
+        power: 0.01,
+        ticks: 5,
+        can_kill: false,
+    };
+    (world, rx, timed(9810, "TEST_DOT_PERCENT", vec![percent]))
+}
+
 /// Each tick takes a share of the **current** HP: half the HP, half the tick.
 #[test]
 fn dam_over_time_percent_scales_with_current_hp() {
-    let (mut world, ..) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    let curse = timed(
-        9810,
-        "TEST_DOT_PERCENT",
-        vec![SkillEffect::DamOverTimePercent {
-            power: 0.01,
-            ticks: 5,
-            can_kill: false,
-        }],
-    );
+    let (mut world, _rx, curse) = percent_dot_and_mob();
     register_and_land(&mut world, PLAYER, NPC_OID, &curse);
     let tick = |world: &mut World, start: f64| {
         set_hp(world, NPC_OID, 100_000, start);
@@ -78,16 +81,12 @@ fn a_dot_toggle_cancels_for_lack_of_hp() {
     toggle.operate_type = OperateType::Toggle;
     toggle.abnormal_time = 0;
     register_and_land(&mut world, PLAYER, PLAYER, &toggle);
-    assert!(crate::game_loop::skills::abnormal::has_buff(
-        &world, PLAYER, 9811
-    ));
+    assert!(has_buff(&world, PLAYER, 9811));
     set_hp(&mut world, PLAYER, 1000, 10.0);
     drain(&mut rx);
     let chain = effects::damage::tick_chain(&world, PLAYER, 9811);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9811, 1, chain);
-    assert!(!crate::game_loop::skills::abnormal::has_buff(
-        &world, PLAYER, 9811
-    ));
+    assert!(!has_buff(&world, PLAYER, 9811));
     assert_eq!(hp(&world, PLAYER), 10.0);
     assert!(has_sm(
         &drain(&mut rx),
@@ -112,12 +111,8 @@ fn resist_skill_ignores_the_listed_skill() {
     let other = timed(9814, "TEST_OTHER", vec![SkillEffect::Faceoff]);
     register_and_land(&mut world, PLAYER, PLAYER, &resisted);
     register_and_land(&mut world, PLAYER, PLAYER, &other);
-    assert!(!crate::game_loop::skills::abnormal::has_buff(
-        &world, PLAYER, 9813
-    ));
-    assert!(crate::game_loop::skills::abnormal::has_buff(
-        &world, PLAYER, 9814
-    ));
+    assert!(!has_buff(&world, PLAYER, 9813));
+    assert!(has_buff(&world, PLAYER, 9814));
 }
 
 /// Inside the band the bearer casts the skill on itself; outside it the skill
@@ -138,7 +133,7 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
         }],
     );
     register_and_land(&mut world, PLAYER, PLAYER, &carrier);
-    let has = |w: &World| crate::game_loop::skills::abnormal::has_buff(w, PLAYER, 9815);
+    let has = |w: &World| has_buff(w, PLAYER, 9815);
     let change = |world: &mut World, cur: f64| {
         set_hp(world, PLAYER, 1000, cur);
         crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, PLAYER);
@@ -160,18 +155,7 @@ fn a_relanded_dot_runs_one_tick_chain() {
     // The damage one period after the last of `landings` landings, one tick
     // apart.
     let period_damage = |landings: u32| {
-        let (mut world, ..) = combat_test_world();
-        let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-        add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-        let curse = timed(
-            9812,
-            "TEST_DOT_PERCENT",
-            vec![SkillEffect::DamOverTimePercent {
-                power: 0.01,
-                ticks: 5,
-                can_kill: false,
-            }],
-        );
+        let (mut world, _rx, curse) = percent_dot_and_mob();
         let interval = effects::dot_interval_ticks(5, world.cfg.character.effect_tick_ratio_ms);
         for i in 0..landings {
             if i > 0 {

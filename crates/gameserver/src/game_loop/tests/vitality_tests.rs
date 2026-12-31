@@ -282,14 +282,9 @@ fn killing_a_monster_drains_vitality() {
 
     // Register the template first, with a real exp reward — the kill is only
     // worth vitality when `getExpReward() > 0`.
-    let mut t = data::npc_data::default_template(20001);
-    t.type_name = "Monster".into();
-    t.level = 10;
-    t.base_hp_max = 100.0;
-    t.base_mp_max = 50.0;
-    t.exp = 5000.0;
-    t.sp = 100.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(&mut world, 20001, "Monster", 10, 100.0, |t| {
+        (t.base_mp_max, t.exp, t.sp) = (50.0, 5000.0, 100.0);
+    });
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 0, 0, 0);
 
     // Rewards are shared by *damage dealt*, so the killer needs an aggro-list

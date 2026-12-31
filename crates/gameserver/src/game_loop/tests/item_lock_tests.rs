@@ -14,10 +14,9 @@ const SWORD: i32 = 1;
 const SCROLL: i32 = 955;
 
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32, i32) {
-    let (mut world, ..) = quest_test_world();
+    let (mut world, mut rx) = one_player(P);
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_1000;
-    let mut rx = ingame_player(&mut world, 1, P, 1000, 1000, -3000);
     let adena = inventory::add_inventory_item(&mut world, P, ADENA_ID, 1000).unwrap()[0];
     let sword = inventory::add_inventory_item(&mut world, P, SWORD, 1).unwrap()[0];
     let scroll = inventory::add_inventory_item(&mut world, P, SCROLL, 1).unwrap()[0];

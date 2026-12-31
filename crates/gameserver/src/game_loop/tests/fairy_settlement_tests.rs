@@ -159,6 +159,18 @@ fn q773_and_q774_party_and_windows() {
     assert!(drain(&mut rx).iter().any(|p| is_ex(p, window)));
 }
 
+/// The kill the player's `quest` still wants, and Penny takes the report; the
+/// mate beside them is then at `mates_cond`.
+#[track_caller]
+fn last_boss_ends_it(world: &mut World, penny: i32, quest: &str, boss: i32, mates_cond: i32) {
+    kill(world, boss);
+    assert_eq!(quest_cond(world, PLAYER, quest), Some(2), "{quest}");
+    let mate = quest_cond(world, MATE, quest);
+    assert_eq!(mate, Some(mates_cond), "{quest}: the mate");
+    event(world, penny, quest, "34413-07.html");
+    assert!(quest_completed(world, PLAYER, quest), "{quest}");
+}
+
 /// 571–573: amity and level, five bosses by the player's own hand, and the
 /// pay once, only for them (F213).
 #[test]
@@ -215,15 +227,8 @@ fn q571_to_q573_field_raids() {
         assert_eq!(quest_log(&mut world, PLAYER, quest), [(log_id, true, 4)]);
         event(&mut world, penny, quest, "34413-07.html");
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
-        kill(&mut world, boss);
-        assert_eq!(quest_cond(&world, PLAYER, quest), Some(2), "{quest}");
-        assert_eq!(
-            quest_cond(&world, MATE, quest),
-            Some(1),
-            "{quest}: their own"
-        );
-        event(&mut world, penny, quest, "34413-07.html");
-        assert!(quest_completed(&world, PLAYER, quest));
+        // The mate must kill their own.
+        last_boss_ends_it(&mut world, penny, quest, boss, 1);
         assert_eq!(guild_points(&world), 40_000 + pay);
     }
 }
@@ -261,11 +266,7 @@ fn q574_and_q576_one_boss() {
         event(&mut world, penny, quest, "34413-04.htm");
         let (x, y, z) = at(&world, PLAYER);
         stand(&mut world, MATE, (x + 100, y, z));
-        kill(&mut world, boss);
-        assert_eq!(quest_cond(&world, PLAYER, quest), Some(2), "{quest}");
-        assert_eq!(quest_cond(&world, MATE, quest), Some(2), "{quest}");
-        event(&mut world, penny, quest, "34413-07.html");
-        assert!(quest_completed(&world, PLAYER, quest));
+        last_boss_ends_it(&mut world, penny, quest, boss, 2);
         assert_eq!(item_count(&world, PLAYER, scroll), 1);
         assert_eq!(guild_points(&world), 33_000 + pay);
         set_level(&mut world, PLAYER, 93);

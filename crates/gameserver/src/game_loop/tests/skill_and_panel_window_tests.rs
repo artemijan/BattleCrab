@@ -157,6 +157,17 @@ fn deleting_a_shot_shortcut_disarms_its_auto_use() {
     );
 }
 
+/// The first packet client 1 gets for `RequestMakeMacro`.
+#[track_caller]
+pub(super) fn macro_answer(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    body: &[u8],
+) -> Vec<u8> {
+    shortcuts::handle_request_make_macro(world, 1, body);
+    rx.try_recv().expect("an answer").to_vec()
+}
+
 /// `RequestMakeMacro`: a name another macro already has (case aside) is
 /// refused with the enter-the-name message; editing a macro under its own
 /// name is not.
@@ -170,26 +181,17 @@ fn a_macro_name_in_use_is_refused() {
     );
     drain(&mut rx);
 
-    shortcuts::handle_request_make_macro(
-        &mut world,
-        1,
-        &make_macro_body(0, "BUFFS", "d", &[(1, 1177, 1, "")]),
-    );
+    let taken = make_macro_body(0, "BUFFS", "d", &[(1, 1177, 1, "")]);
     assert_eq!(
-        sm_id(&rx.try_recv().unwrap()),
+        sm_id(&macro_answer(&mut world, &mut rx, &taken)),
         server_packets::sm_ids::ENTER_THE_NAME_OF_THE_MACRO
     );
     let count = |world: &World| world.comp::<Macros>(PLAYER).entries.len();
     assert_eq!(count(&world), 1);
 
-    shortcuts::handle_request_make_macro(
-        &mut world,
-        1,
-        &make_macro_body(1000, "buffs", "d2", &[(1, 1177, 1, "")]),
-    );
-    let pkt = rx.try_recv().unwrap();
-    assert_eq!(pkt[0], server_packets::opcodes::MACRO_LIST);
-    assert_eq!(pkt[1], 2, "MODIFY");
+    let own_name = make_macro_body(1000, "buffs", "d2", &[(1, 1177, 1, "")]);
+    let pkt = macro_answer(&mut world, &mut rx, &own_name);
+    assert_eq!(pkt[..2], [server_packets::opcodes::MACRO_LIST, 2], "MODIFY");
     assert_eq!(count(&world), 1);
 }
 

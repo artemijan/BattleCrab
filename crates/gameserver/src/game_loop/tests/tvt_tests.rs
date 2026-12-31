@@ -38,6 +38,16 @@ fn eligible_player(world: &mut World, client_id: u32, oid: i32) {
     set_level(world, oid, 85);
 }
 
+/// An open event that player 100 alone signed up for.
+fn one_participant() -> World {
+    let (mut world, ..) = test_world();
+    register_manager_template(&mut world);
+    tvt::event_start(&mut world);
+    eligible_player(&mut world, 1, 100);
+    tvt::on_manager_event(&mut world, 1, 100, "Participate");
+    world
+}
+
 /// The templates a full run needs, an open event, and `n` registered players.
 fn started_with_players(n: i32) -> (World, Vec<i32>) {
     let (mut world, _tx, _rx, _link) = test_world();
@@ -159,11 +169,7 @@ fn the_registrations_last_minutes_are_announced() {
 
 #[test]
 fn window_close_cancels_for_too_few_participants() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    register_manager_template(&mut world);
-    tvt::event_start(&mut world);
-    eligible_player(&mut world, 1, 100);
-    tvt::on_manager_event(&mut world, 1, 100, "Participate");
+    let mut world = one_participant();
 
     // Only one registrant (< MINIMUM_PARTICIPANT_COUNT of 4): the window-close
     // handler cancels the event and clears the flag.
@@ -178,11 +184,7 @@ fn window_close_cancels_for_too_few_participants() {
 
 #[test]
 fn event_stop_cancels_a_running_event() {
-    let (mut world, _tx, _rx, _link) = test_world();
-    register_manager_template(&mut world);
-    tvt::event_start(&mut world);
-    eligible_player(&mut world, 1, 100);
-    tvt::on_manager_event(&mut world, 1, 100, "Participate");
+    let mut world = one_participant();
 
     assert!(tvt::event_stop(&mut world));
     assert_eq!(world.events.active, None);
@@ -585,20 +587,24 @@ fn register_hq_zones(world: &mut World) {
     }
 }
 
+/// A fight of four with both headquarters zoned; a blue player's object id.
+fn arena_with_headquarters() -> (World, i32) {
+    let (mut world, _oids) = fighting_arena(4);
+    register_hq_zones(&mut world);
+    let blue = world.events.tvt.blue_team[0];
+    (world, blue)
+}
+
 /// **Walking into the enemy headquarters bounces you home.** Java's
 /// `onEnterZone` teleports the intruder to their own spawn with a screen
 /// message; their own headquarters instead starts the inactivity clock.
 #[test]
 fn the_enemy_headquarters_kicks_intruders_out() {
-    use crate::game_loop::space::zones::revalidate_zone;
-
-    let (mut world, _oids) = fighting_arena(4);
-    register_hq_zones(&mut world);
-    let blue = world.events.tvt.blue_team[0];
+    let (mut world, blue) = arena_with_headquarters();
 
     // Blue player walks into the *red* headquarters.
     set_position(&mut world, blue, (151_500, 46_500, -3400));
-    revalidate_zone(&mut world, blue, true);
+    crate::game_loop::space::zones::revalidate_zone(&mut world, blue, true);
 
     let pos = *world.position(blue);
     assert_eq!(
@@ -612,11 +618,7 @@ fn the_enemy_headquarters_kicks_intruders_out() {
 /// it.** The kick itself strips the participant and announces it.
 #[test]
 fn idling_in_your_headquarters_eventually_kicks_you() {
-    use crate::game_loop::space::zones::revalidate_zone;
-
-    let (mut world, _oids) = fighting_arena(4);
-    register_hq_zones(&mut world);
-    let blue = world.events.tvt.blue_team[0];
+    let (mut world, blue) = arena_with_headquarters();
 
     let pending = |world: &World| {
         armed_tasks(
@@ -627,13 +629,13 @@ fn idling_in_your_headquarters_eventually_kicks_you() {
 
     // Stand in the blue headquarters → warning + kick armed.
     set_position(&mut world, blue, (147_500, 46_500, -3400));
-    revalidate_zone(&mut world, blue, true);
+    crate::game_loop::space::zones::revalidate_zone(&mut world, blue, true);
     assert_eq!(pending(&world), 2, "warning + kick armed");
     let seq = *world.events.tvt.inactivity_seq.get(&blue).unwrap();
 
     // Walk out → the pair is retired (the tasks stay queued but go quiet).
     set_position(&mut world, blue, (149_500, 46_500, -3400));
-    revalidate_zone(&mut world, blue, true);
+    crate::game_loop::space::zones::revalidate_zone(&mut world, blue, true);
     assert_ne!(
         *world.events.tvt.inactivity_seq.get(&blue).unwrap(),
         seq,
@@ -666,9 +668,7 @@ fn the_schedule_is_read_from_the_config() {
         <schedule pattern="30 21 * * 6"></schedule>
     </event>"#;
     let path = "data/scripts/custom/events/TeamVsTeam/config.xml";
-    let read = |files: &[(&str, &str)]| {
-        crate::game_loop::testutils::with_datapack_files(files, tvt::load_schedule)
-    };
+    let read = |files: &[(&str, &str)]| data::dist::with_datapack_files(files, tvt::load_schedule);
     assert_eq!(read(&[(path, xml)]), ["0 20 * * *", "30 21 * * 6"]);
     assert!(read(&[]).is_empty());
 }

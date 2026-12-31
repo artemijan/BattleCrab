@@ -160,13 +160,25 @@ fn a_room_guard(world: &World, iid: i32) -> i32 {
         .expect("a room guard was spawned")
 }
 
-#[test]
-fn a_spawned_room_immediately_aggros_the_intruder() {
-    let (mut world, _tx, _db, _l) = test_world();
-    let (iid, _rx) = entered(&mut world);
-
+/// Player 100 in the first room (status 1) and one of its guards.
+fn room_with_a_guard() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, ..) = test_world();
+    let (iid, rx) = entered(&mut world);
     frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM); // spawn room1 + nudge
     let mob = a_room_guard(&world, iid);
+    (world, rx, mob)
+}
+
+/// The demons there are after a spawn pass that finds `before` of them.
+fn demons_after_a_pass(world: &mut World, iid: i32, before: i64) -> i64 {
+    world.instances.set_var(iid, "demonCount", before);
+    frintezza::fight::handle_demon_spawn(world, iid);
+    world.instances.get_var(iid, "demonCount")
+}
+
+#[test]
+fn a_spawned_room_immediately_aggros_the_intruder() {
+    let (world, _rx, mob) = room_with_a_guard();
     // Round 6: Java `attackPlayer` — 500 hate on a random living member.
     assert_eq!(
         hate_on(&world, mob, 100),
@@ -177,11 +189,7 @@ fn a_spawned_room_immediately_aggros_the_intruder() {
 
 #[test]
 fn crawl_trash_can_drop_a_dewdrop_of_destruction() {
-    let (mut world, _tx, _db, _l) = test_world();
-    let (iid, _rx) = entered(&mut world);
-
-    frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM); // status 1, a room1 guard
-    let mob = a_room_guard(&world, iid);
+    let (mut world, _rx, mob) = room_with_a_guard();
 
     // Force the 5% drop roll to hit; the trash kill then drops item 8556.
     world.force_roll(3); // < 5
@@ -557,13 +565,8 @@ fn each_standing_portrait_emits_a_demon_capped_at_the_maximum() {
     );
 
     // At the cap, no more spawn.
-    world.instances.set_var(iid, "demonCount", 24);
-    frintezza::fight::handle_demon_spawn(&mut world, iid);
-    assert_eq!(
-        world.instances.get_var(iid, "demonCount"),
-        24,
-        "capped at MAX_DEMONS"
-    );
+    let demons = demons_after_a_pass(&mut world, iid, 24);
+    assert_eq!(demons, 24, "capped at MAX_DEMONS");
 }
 
 #[test]
@@ -580,13 +583,8 @@ fn a_downed_portrait_stops_feeding_demons() {
     );
 
     // Only the three survivors emit demons now.
-    world.instances.set_var(iid, "demonCount", 0);
-    frintezza::fight::handle_demon_spawn(&mut world, iid);
-    assert_eq!(
-        world.instances.get_var(iid, "demonCount"),
-        3,
-        "three portraits left → three demons"
-    );
+    let demons = demons_after_a_pass(&mut world, iid, 0);
+    assert_eq!(demons, 3, "three portraits left → three demons");
 }
 
 #[test]

@@ -78,6 +78,13 @@ fn gariachin_ferries_on_the_button() {
     assert_eq!((there.0, there.1), (7327, -5501));
 }
 
+/// The player kills `npc`, a `npc_id`, and the drop rolls `roll`.
+fn notify_kill_rolling(world: &mut World, npc: i32, npc_id: i32, roll: i32) {
+    world.force_rolls([roll]);
+    quests::dispatch::notify_kill(world, PLAYER, npc, npc_id, false);
+    world.clear_forced_rolls();
+}
+
 /// Primeval Isle's `onKill`: an egg leaves the Deinonychus stone on a 3%
 /// roll; a Deinonychus never does.
 #[test]
@@ -85,21 +92,15 @@ fn an_egg_leaves_the_stone_of_the_beginning() {
     const STONE: i32 = 14828;
     let (mut world, mut rx) = unhurt_world(85);
     let deino = npc_here(&mut world, 22743);
-    world.force_rolls([0]);
-    quests::dispatch::notify_kill(&mut world, PLAYER, deino, 22743, false);
-    world.clear_forced_rolls();
+    notify_kill_rolling(&mut world, deino, 22743, 0);
     assert_eq!(item_count(&world, PLAYER, STONE), 0, "never a Deinonychus");
 
     let egg = npc_here(&mut world, 18344);
-    world.force_rolls([3]);
-    quests::dispatch::notify_kill(&mut world, PLAYER, egg, 18344, false);
-    world.clear_forced_rolls();
+    notify_kill_rolling(&mut world, egg, 18344, 3);
     assert_eq!(item_count(&world, PLAYER, STONE), 0, "3 is not under 3");
 
     drain(&mut rx);
-    world.force_rolls([2]);
-    quests::dispatch::notify_kill(&mut world, PLAYER, egg, 18344, false);
-    world.clear_forced_rolls();
+    notify_kill_rolling(&mut world, egg, 18344, 2);
     assert_eq!(item_count(&world, PLAYER, STONE), 1);
     assert!(says(&drain(&mut rx), 1_800_878), "Life Stone acquired");
 }

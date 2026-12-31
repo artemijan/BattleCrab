@@ -10,32 +10,6 @@ use network::server_packets::{opcodes, sm_ids};
 const A: i32 = 2101;
 const B: i32 = 2102;
 
-/// Two healthy players 100 apart, A challenging B; B accepts.
-fn accepted_duel(
-    world: &mut World,
-) -> (
-    UnboundedReceiver<bytes::Bytes>,
-    UnboundedReceiver<bytes::Bytes>,
-) {
-    let a = ingame_caster(world, 1, A, 0, 0);
-    let b = ingame_caster(world, 2, B, 100, 0);
-    for oid in [A, B] {
-        let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
-    let mut w = PacketWriter::new();
-    w.write_string(&format!("P{B}"));
-    w.write_i32(0);
-    duel::handle_request_duel_start(world, 1, &w.into_bytes());
-    let mut w = PacketWriter::new();
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(1);
-    duel::handle_request_duel_answer(world, 2, &w.into_bytes());
-    (a, b)
-}
-
 fn begins_count(pkts: &[Vec<u8>]) -> usize {
     ids_after_opcode(pkts, opcodes::SYSTEM_MESSAGE)
         .into_iter()
@@ -53,7 +27,7 @@ fn position_of(pkts: &[Vec<u8>], want: impl Fn(&[u8]) -> bool) -> Option<usize> 
 #[test]
 fn the_1v1_countdown_waits_3_then_20_seconds_and_is_silent_at_4() {
     let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = accepted_duel(&mut world);
+    let (mut oa, _ob) = accepted_duel(&mut world, A, B);
     drain(&mut oa);
     let id = *world.duels.keys().next().unwrap();
 
@@ -89,7 +63,7 @@ fn the_1v1_countdown_waits_3_then_20_seconds_and_is_silent_at_4() {
 #[test]
 fn a_win_kneels_then_ends_with_the_message_before_ex_duel_end() {
     let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = accepted_duel(&mut world);
+    let (mut oa, _ob) = accepted_duel(&mut world, A, B);
     advance_ticks(&mut world, 260);
     drain(&mut oa);
     assert!(duel::duel_lethal_guard(&mut world, B, 1e9));
@@ -122,7 +96,7 @@ fn a_win_kneels_then_ends_with_the_message_before_ex_duel_end() {
 #[test]
 fn a_surrender_is_decided_at_the_next_check() {
     let (mut world, _db, _l) = cast_test_world();
-    let (_oa, _ob) = accepted_duel(&mut world);
+    let (_oa, _ob) = accepted_duel(&mut world, A, B);
     advance_ticks(&mut world, 260);
     let id = *world.duels.keys().next().unwrap();
 
@@ -145,7 +119,7 @@ fn a_surrender_is_decided_at_the_next_check() {
 #[test]
 fn a_cancelled_duel_does_not_restore_vitals() {
     let (mut world, _db, _l) = cast_test_world();
-    let (_oa, _ob) = accepted_duel(&mut world);
+    let (_oa, _ob) = accepted_duel(&mut world, A, B);
     advance_ticks(&mut world, 260);
     world.vitals_mut(A).cur_hp = 5.0;
     world.position_mut(B).x = 50_000;
@@ -161,7 +135,7 @@ fn a_cancelled_duel_does_not_restore_vitals() {
 #[test]
 fn a_pvp_flag_cancels_a_1v1() {
     let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, _ob) = accepted_duel(&mut world);
+    let (mut oa, _ob) = accepted_duel(&mut world, A, B);
     advance_ticks(&mut world, 260);
     drain(&mut oa);
     world.objects.add_components(
@@ -195,21 +169,11 @@ fn live_party_duel_between(
     let mut rxs = Vec::new();
     for (i, &oid) in team_a.iter().chain(team_b).enumerate() {
         rxs.push(ingame_caster(world, i as u32 + 1, oid, i as i32 * 40, 0));
-        let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
+        heal_up(world, &[oid]);
     }
     make_party(world, team_a, LootRule::FindersKeepers);
     make_party(world, team_b, LootRule::FindersKeepers);
-    let mut w = PacketWriter::new();
-    w.write_string(&format!("P{}", team_b[0]));
-    w.write_i32(1);
-    duel::handle_request_duel_start(world, 1, &w.into_bytes());
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_i32(0);
-    w.write_i32(1);
-    duel::handle_request_duel_answer(world, team_a.len() as u32 + 1, &w.into_bytes());
+    accepted_challenge(world, team_b[0], team_a.len() as u32 + 1, true);
     world.force_roll(0);
     advance_ticks(world, 259);
     for rx in &mut rxs {
@@ -233,6 +197,13 @@ fn party_duel_panels_come_before_ready() {
     assert_eq!((team(2202), team(2204)), (1, 2));
 }
 
+/// `member` leaves the party they are in, of their own will.
+fn leave_party(world: &mut World, member: i32) {
+    let party = world.comp::<PartyRef>(member).0;
+    let left = crate::game_loop::party::LeaveType::Left;
+    crate::game_loop::party::remove_party_member(world, party, member, left);
+}
+
 /// `onRemoveFromParty`: a member who leaves his party mid-duel goes home and
 /// out of the duel; the rest fight on.
 #[test]
@@ -240,13 +211,7 @@ fn a_member_leaving_his_party_leaves_the_party_duel() {
     let (mut world, _db, _l) = cast_test_world();
     let _rxs = live_party_duel_between(&mut world, &[2201, 2202, 2205], &[2203, 2204]);
     let id = *world.duels.keys().next().unwrap();
-    let party = world.comp::<PartyRef>(2201).0;
-    crate::game_loop::party::remove_party_member(
-        &mut world,
-        party,
-        2205,
-        crate::game_loop::party::LeaveType::Left,
-    );
+    leave_party(&mut world, 2205);
 
     let team = |world: &World, oid| world.player(oid).team;
     assert!(!world.objects.has_component::<DuelRef>(&2205));
@@ -268,17 +233,9 @@ fn a_party_breaking_up_ends_the_party_duel() {
     let (mut world, _db, _l) = cast_test_world();
     let _rxs = live_party_duel(&mut world);
     let id = *world.duels.keys().next().unwrap();
-    let party = world
-        .comp::<data::model::components::social::PartyRef>(2201)
-        .0;
     // Two members: the leave disbands the party, both leave — 2201 is the
     // leader, so the whole duel ends with no result.
-    crate::game_loop::party::remove_party_member(
-        &mut world,
-        party,
-        2202,
-        crate::game_loop::party::LeaveType::Left,
-    );
+    leave_party(&mut world, 2202);
     assert!(!world.duels.contains_key(&id), "the leader's leave ends it");
     for (oid, x) in [(2201, 0), (2202, 40), (2203, 80), (2204, 120)] {
         assert!(!world.objects.has_component::<DuelRef>(&oid), "{oid}");

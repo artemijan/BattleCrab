@@ -159,11 +159,7 @@ fn a_fall_starts_one_unit_past_the_class_safe_height() {
 fn position_reports_are_swallowed_while_a_fall_is_in_progress() {
     let (mut world, ..) = test_world();
     let mut rx = faller(&mut world, 1000);
-    {
-        let speeds = world.comp_mut::<Speeds>(4001);
-        speeds.run_spd = 120.0;
-        speeds.running = true;
-    }
+    set_running(&mut world, 4001, 120.0);
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
 

@@ -23,12 +23,9 @@ fn a_spoiled_or_seeded_corpse_lasts_longer_by_the_configured_extension() {
         ("seeded", 0, true, 20 + extension),
     ] {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut t = data::npc_data::default_template(40901);
-        t.type_name = "Monster".into();
-        t.level = 5;
-        t.base_hp_max = 100.0;
-        t.corpse_time = Some(20);
-        world.data.npc_data.insert_for_test(t);
+        register_npc_with(&mut world, 40901, "Monster", 5, 100.0, |t| {
+            t.corpse_time = Some(20);
+        });
         let npc_oid = NPC_OID + 91;
         add_test_npc(&mut world, npc_oid, 40901, "Monster", 5, 10, 0, 0);
         let npc = world.comp_mut::<Npc>(npc_oid);

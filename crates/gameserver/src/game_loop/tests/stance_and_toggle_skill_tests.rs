@@ -2,6 +2,7 @@
 //! grant, and a passive carrier whose conditions fail.
 
 use super::*;
+use crate::game_loop::skills::abnormal::has_buff;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 use data::model::skill::target::OperateType;
 use data::model::stats::{Stat, StatModifierType};
@@ -103,12 +104,8 @@ fn a_granted_toggle_level_stops_the_running_one() {
 
     crate::game_loop::death::stop_replaced_toggles(&mut world, PLAYER, &[(9873, 2), (9874, 2)]);
 
-    assert!(!crate::game_loop::skills::abnormal::has_buff(
-        &world, PLAYER, 9873
-    ));
-    assert!(crate::game_loop::skills::abnormal::has_buff(
-        &world, PLAYER, 9874
-    ));
+    assert!(!has_buff(&world, PLAYER, 9873));
+    assert!(has_buff(&world, PLAYER, 9874));
 }
 
 /// A passive whose `<passiveConditions>` fail is not a started carrier. J,

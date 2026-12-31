@@ -247,23 +247,20 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
     let mut r = commons::network::PacketReader::new(&pkt[3..]);
     assert_eq!(r.read_i32().unwrap(), 2, "one entry per castle in the list");
 
-    assert_eq!(r.read_i32().unwrap(), 1, "Gludio id");
-    assert_eq!(r.read_string().unwrap(), "Clan10", "owner clan name");
-    assert_eq!(r.read_i32().unwrap(), 8, "buy tax follows the DARK side");
-    assert_eq!(
-        r.read_i32().unwrap(),
-        1_700_000_000,
-        "siege date in SECONDS, not the millis it is stored as"
-    );
-    assert_eq!(r.read_u8().unwrap(), 1, "siege in progress");
-    assert_eq!(r.read_u8().unwrap(), 2, "CastleSide::Dark ordinal");
-
-    assert_eq!(r.read_i32().unwrap(), 2, "Dion id");
-    assert_eq!(r.read_string().unwrap(), "", "unowned writes an empty name");
-    assert_eq!(r.read_i32().unwrap(), 15, "NEUTRAL tax");
-    assert_eq!(r.read_i32().unwrap(), 0, "no siege scheduled");
-    assert_eq!(r.read_u8().unwrap(), 0, "no siege running");
-    assert_eq!(r.read_u8().unwrap(), 0, "CastleSide::Neutral ordinal");
+    // An unowned castle writes an empty name. The tax follows the side (Dark,
+    // Neutral), whose ordinal comes last. The siege date is in SECONDS, not the
+    // millis it is stored as, and 0 when none is scheduled.
+    for (castle, id, owner, tax, siege_date, under_siege, side) in [
+        ("Gludio", 1, "Clan10", 8, 1_700_000_000, 1, 2),
+        ("Dion", 2, "", 15, 0, 0, 0),
+    ] {
+        assert_eq!(r.read_i32().unwrap(), id, "{castle}: id");
+        assert_eq!(r.read_string().unwrap(), owner, "{castle}: owner clan name");
+        assert_eq!(r.read_i32().unwrap(), tax, "{castle}: buy tax");
+        assert_eq!(r.read_i32().unwrap(), siege_date, "{castle}: siege date");
+        assert_eq!(r.read_u8().unwrap(), under_siege, "{castle}: in progress");
+        assert_eq!(r.read_u8().unwrap(), side, "{castle}: CastleSide ordinal");
+    }
 }
 
 // ---------------------------------------------------------------------------

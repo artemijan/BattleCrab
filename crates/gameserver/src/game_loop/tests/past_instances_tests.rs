@@ -7,7 +7,7 @@ use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, give_quest, hardy, npc_here, open_chat, strike,
+    PLAYER, SPOT, give_quest, hardy, npc_here, open_chat, page_after, strike,
 };
 use data::model::components::combat::TargetRef;
 use data::model::components::space::InMovie;
@@ -27,6 +27,28 @@ fn step_to(world: &mut World, npc: i32) {
 fn arrive(world: &mut World) -> i32 {
     game_loop::death::handle_appearing(world, 1);
     instance_of(world, PLAYER)
+}
+
+/// [`arrive`], in an instance of `template`.
+#[track_caller]
+fn arrive_in(world: &mut World, template: i32) -> i32 {
+    let id = arrive(world);
+    assert_eq!(world.instances.get(id).unwrap().template_id, template);
+    id
+}
+
+/// The step of Q10472, and how many of its `item` the player holds.
+fn winds_of_fate(world: &World, item: i32) -> (Option<i32>, i64) {
+    let step = quest_cond(world, PLAYER, Q10472);
+    (step, item_count(world, PLAYER, item))
+}
+
+/// The player walks up to the emperor, whose `button` leads Q196 to `step`.
+#[track_caller]
+fn emperor_moves_on(world: &mut World, emperor: i32, button: &str, step: i32) {
+    step_to(world, emperor);
+    event(world, emperor, Q196, button);
+    assert_eq!(quest_cond(world, PLAYER, Q196), Some(step), "{button}");
 }
 
 /// Whether the player is within 30 of `spot`.
@@ -217,9 +239,8 @@ fn the_red_thread_of_fate() {
     assert_eq!(alive(&world, id, 33751).len(), 1);
     let knight = alive(&world, id, 33751)[0];
     step_to(&mut world, knight);
-    drain(&mut rx);
-    open_chat(&mut world, knight);
-    assert!(any_html(&mut rx).contains("Red Thread"));
+    let page = page_after(&mut world, &mut rx, |w| open_chat(w, knight));
+    assert!(page.contains("Red Thread"));
     event(&mut world, knight, Q10385, "movieQuest");
     assert_eq!(
         (quest_cond(&world, PLAYER, Q10385), movie(&mut world)),
@@ -275,30 +296,12 @@ fn encroaching_shadows() {
         let mob = npc_here(&mut world, 23174);
         slay(&mut world, PLAYER, mob);
     }
-    assert_eq!(
-        (
-            quest_cond(&world, PLAYER, Q10472),
-            item_count(&world, PLAYER, 40060)
-        ),
-        (Some(5), 50)
-    );
+    assert_eq!(winds_of_fate(&world, 40060), (Some(5), 50));
     say(&mut world, 31092, &["31092-06.html", "31092-08.html"]);
-    assert_eq!(
-        (
-            quest_cond(&world, PLAYER, Q10472),
-            item_count(&world, PLAYER, 40060)
-        ),
-        (Some(6), 0)
-    );
+    assert_eq!(winds_of_fate(&world, 40060), (Some(6), 0));
     say(&mut world, 31126, &["31126-08.html"]);
     say(&mut world, 33870, &["33870-05.html"]);
-    assert_eq!(
-        (
-            quest_cond(&world, PLAYER, Q10472),
-            item_count(&world, PLAYER, 40059)
-        ),
-        (Some(8), 1)
-    );
+    assert_eq!(winds_of_fate(&world, 40059), (Some(8), 1));
 
     // The eight masters, each in turn.
     let round = [33403, 33401, 33398, 33399, 33402, 33400, 33397, 33404];
@@ -320,13 +323,7 @@ fn encroaching_shadows() {
     say(&mut world, 33870, &["33870-09.html"]);
     say(&mut world, 33978, &["33978-07.html"]);
     say(&mut world, 33933, &["33933-03.html"]);
-    assert_eq!(
-        (
-            quest_cond(&world, PLAYER, Q10472),
-            item_count(&world, PLAYER, 40059)
-        ),
-        (Some(19), 0)
-    );
+    assert_eq!(winds_of_fate(&world, 40059), (Some(19), 0));
     say(&mut world, 33491, &["33491-fire"]);
     assert_eq!(item_count(&world, PLAYER, 9546), 0, "the crystal first");
     say(&mut world, 33491, &["33491-blue", "33491-holy"]);
@@ -422,12 +419,9 @@ fn the_disciples_necropolis() {
     assert_eq!(arrive(&mut world), 0);
     give_quest(&mut world, PLAYER, Q196, "3");
     talk(&mut world, promise, SCRIPT);
-    let id = arrive(&mut world);
-    assert_eq!(world.instances.get(id).unwrap().template_id, 112);
+    let id = arrive_in(&mut world, 112);
     let emperor = alive(&world, id, 32586)[0];
-    step_to(&mut world, emperor);
-    event(&mut world, emperor, Q196, "32586-07.html");
-    assert_eq!(quest_cond(&world, PLAYER, Q196), Some(4));
+    emperor_moves_on(&mut world, emperor, "32586-07.html", 4);
     let wizard = alive(&world, id, 32598)[0];
     step_to(&mut world, wizard);
     event(&mut world, wizard, Q196, "32598-02.html");
@@ -505,9 +499,7 @@ fn the_disciples_necropolis() {
     pass(&mut world, 28);
     arrive(&mut world);
     assert!(stands_near(&world, (-89_554, 216_078, -7488)));
-    step_to(&mut world, emperor);
-    event(&mut world, emperor, Q196, "32586-14.html");
-    assert_eq!(quest_cond(&world, PLAYER, Q196), Some(5));
+    emperor_moves_on(&mut world, emperor, "32586-14.html", 5);
     let leon = alive(&world, id, 32587)[0];
     step_to(&mut world, leon);
     talk(&mut world, leon, SCRIPT);
@@ -524,8 +516,7 @@ fn the_nursery() {
     step(&mut world, PLAYER, SPOT);
     set_level_race_class(&mut world, PLAYER, 90, 0, 148);
     step(&mut world, PLAYER, door);
-    let id = arrive(&mut world);
-    assert_eq!(world.instances.get(id).unwrap().template_id, 171);
+    let id = arrive_in(&mut world, 171);
     let tie = alive(&world, id, 33152)[0];
     let monsters = |world: &World| {
         (23033..=23037)
@@ -533,9 +524,8 @@ fn the_nursery() {
             .collect::<Vec<_>>()
     };
     step_to(&mut world, tie);
-    drain(&mut rx);
-    open_chat(&mut world, tie);
-    assert!(any_html(&mut rx).contains("startGame"));
+    let page = page_after(&mut world, &mut rx, |w| open_chat(w, tie));
+    assert!(page.contains("startGame"));
     event(&mut world, tie, SCRIPT, "calculatePoints");
     assert_eq!(npc_var(&world, tie, "GAME_STAGE"), 0);
     event(&mut world, tie, SCRIPT, "startGame");
@@ -609,9 +599,8 @@ fn the_nursery() {
     assert_eq!(npc_var(&world, tie, "GAME_STAGE"), 2);
     assert_eq!(item_count(&world, PLAYER, 17610), 0);
     step_to(&mut world, tie);
-    drain(&mut rx);
-    open_chat(&mut world, tie);
-    assert!(any_html(&mut rx).contains("calculatePoints"));
+    let page = page_after(&mut world, &mut rx, |w| open_chat(w, tie));
+    assert!(page.contains("calculatePoints"));
     event(&mut world, tie, SCRIPT, "calculatePoints");
     assert_eq!(item_count(&world, PLAYER, 17602), 400);
     assert_eq!(arrive(&mut world), 0);

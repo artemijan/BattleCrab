@@ -137,24 +137,18 @@ fn q10302_and_the_old_roll_of_paper() {
             .unwrap()
             .object_id
     };
-    set_level(&mut world, PLAYER, 89);
-    use_item(&mut world, roll);
-    assert_eq!(
-        (
-            quest_cond(&world, PLAYER, Q10304),
-            item_count(&world, PLAYER, 34033)
-        ),
-        (Some(0), 1)
-    );
-    set_level(&mut world, PLAYER, 90);
-    use_item(&mut world, roll);
-    assert_eq!(
-        (
-            quest_cond(&world, PLAYER, Q10304),
-            item_count(&world, PLAYER, 34033)
-        ),
-        (Some(1), 0)
-    );
+    for (level, cond, rolls) in [(89, 0, 1), (90, 1, 0)] {
+        set_level(&mut world, PLAYER, level);
+        use_item(&mut world, roll);
+        assert_eq!(
+            (
+                quest_cond(&world, PLAYER, Q10304),
+                item_count(&world, PLAYER, 34033)
+            ),
+            (Some(cond), rolls),
+            "at {level}"
+        );
+    }
     assert!(talk_page(&mut world, &mut rx, izael, Q10304).contains("32894-02.htm"));
 }
 

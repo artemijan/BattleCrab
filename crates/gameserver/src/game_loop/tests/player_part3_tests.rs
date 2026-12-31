@@ -141,9 +141,19 @@ fn reuse_line_for_every_skill_but_the_shields_under_fud() {
     world
         .objects
         .add_components(&A, data::model::components::skills::Buffs(vec![fud]));
-    drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(10020, false));
-    let out = drain(&mut rx);
+    assert_refused_without_a_line(&mut world, &mut rx, 10020);
+}
+
+/// A's cast of `skill_id` is answered with a bare `ActionFailed`.
+#[track_caller]
+fn assert_refused_without_a_line(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    skill_id: i32,
+) {
+    let out = seen_after(world, rx, |world| {
+        handle_request_magic_skill_use(world, 1, &magic_skill_use_body(skill_id, false))
+    });
     assert_eq!(out.len(), 1);
     assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
 }
@@ -160,11 +170,7 @@ fn a_tower_spectator_cannot_cast() {
             return_pos: (0, 0, 0),
         },
     );
-    drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    let out = drain(&mut rx);
-    assert_eq!(out.len(), 1);
-    assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
+    assert_refused_without_a_line(&mut world, &mut rx, 1177);
     assert!(!world.objects.has_component::<Casting>(&A));
 }
 

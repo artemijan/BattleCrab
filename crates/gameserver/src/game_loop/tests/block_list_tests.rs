@@ -1,6 +1,7 @@
 //! `model/BlockList` + `clientpackets/RequestBlock`, and the `isBlocked`
 //! filter each consumer applies.
 
+use super::mail_tests::send_post_body;
 use super::*;
 use crate::game_loop::social::chat;
 use crate::game_loop::social::chat::block_list;
@@ -200,6 +201,22 @@ fn all_block_blocks_everyone_without_touching_the_list() {
     }
 }
 
+/// The names client 1 gets on asking for its block list, each with an empty
+/// memo slot after it.
+#[track_caller]
+fn listed_names(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<String> {
+    block_list::handle_request_block(world, 1, &block_body(BLOCKLIST, None));
+    let pkts = drain(rx);
+    let mut r = commons::network::PacketReader::new(&packet_of(&pkts, opcodes::BLOCK_LIST)[1..]);
+    let count = r.read_i32().unwrap();
+    let entry = |_| {
+        let name = r.read_string().unwrap();
+        assert_eq!(r.read_string().unwrap(), "", "the empty memo slot");
+        name
+    };
+    (0..count).map(entry).collect()
+}
+
 /// `BLOCKLIST` answers with the names, sorted so the window does not reshuffle.
 #[test]
 fn the_block_list_request_answers_with_names() {
@@ -212,18 +229,12 @@ fn the_block_list_request_answers_with_names() {
     block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("P2002")));
     drain(&mut rx_a);
 
-    block_list::handle_request_block(&mut world, 1, &block_body(BLOCKLIST, None));
-    let pkts = drain(&mut rx_a);
-    let p = pkts
-        .iter()
-        .find(|p| p[0] == opcodes::BLOCK_LIST)
-        .expect("BlockListPacket");
-    let mut r = commons::network::PacketReader::new(&p[1..]);
-    assert_eq!(r.read_i32().unwrap(), 2, "two entries");
     // Sorted by object id: 2002 then 2003, regardless of insertion order.
-    assert_eq!(r.read_string().unwrap(), "P2002");
-    assert_eq!(r.read_string().unwrap(), "", "the empty memo slot");
-    assert_eq!(r.read_string().unwrap(), "P2003");
+    assert_eq!(
+        listed_names(&mut world, &mut rx_a),
+        ["P2002", "P2003"],
+        "two entries"
+    );
 }
 
 /// The whole point of the deferral: a blocked speaker is filtered out of every
@@ -315,14 +326,8 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
     drain(&mut rx_a);
 
     // `RequestSendPost`: receiver, no COD, subject, text, no items, no price.
-    let mut w = PacketWriter::new();
-    w.write_string("P2002");
-    w.write_i32(0);
-    w.write_string("hi");
-    w.write_string("there");
-    w.write_i32(0);
-    w.write_i64(0);
-    let mail = ex_packet(cp::ex_opcodes::REQUEST_SEND_POST, &w.into_bytes());
+    let body = send_post_body("P2002", false, "hi", "there", &[], 0);
+    let mail = ex_packet(cp::ex_opcodes::REQUEST_SEND_POST, &body);
 
     on_packet(&mut world, 1, mail.clone());
     assert!(has_sm(
@@ -378,15 +383,7 @@ fn an_offline_blocked_character_keeps_the_stored_case_of_its_name() {
         "the notice names the character as stored"
     );
 
-    block_list::handle_request_block(&mut world, 1, &block_body(BLOCKLIST, None));
-    let pkts = drain(&mut rx_a);
-    let p = pkts
-        .iter()
-        .find(|p| p[0] == opcodes::BLOCK_LIST)
-        .expect("BlockListPacket");
-    let mut r = commons::network::PacketReader::new(&p[1..]);
-    assert_eq!(r.read_i32().unwrap(), 1);
-    assert_eq!(r.read_string().unwrap(), "MixedCase");
+    assert_eq!(listed_names(&mut world, &mut rx_a), ["MixedCase"]);
 }
 
 /// Party, clan and command-channel lines skip a member who blocked the

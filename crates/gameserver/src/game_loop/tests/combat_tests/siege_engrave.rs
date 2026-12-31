@@ -7,7 +7,7 @@ use super::*;
 use crate::game_loop::skills::cast::target::selection_fits;
 use crate::game_loop::skills::cast::{resolve_cast_target, use_magic_on};
 use data::model::castle::CastleSide;
-use data::model::siege::{Siege, SiegeClanType};
+use data::model::siege::SiegeClanType;
 use data::model::skill::target::TargetType;
 use network::server_packets::sm_ids;
 
@@ -24,11 +24,7 @@ fn engrave_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = cast_test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     world.castles = vec![castle_row(3, "Giran")];
-    let mut siege = Siege::new(3);
-    siege.in_progress = true;
-    siege.add_clan(500, SiegeClanType::Owner);
-    siege.add_clan(700, SiegeClanType::Attacker);
-    world.sieges.insert(3, siege);
+    siege_under_way(&mut world, 3, 500, 700);
     world.clans.insert(
         500,
         Clan {

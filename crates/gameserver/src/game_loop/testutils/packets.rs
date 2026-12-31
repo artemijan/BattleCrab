@@ -380,3 +380,27 @@ pub(crate) fn crest_body(data: &[u8]) -> Vec<u8> {
 pub(crate) fn user_cmd(world: &mut World, client_id: u32, id: i32) {
     game_loop::client::user_commands::handle_bypass_user_cmd(world, client_id, &user_cmd_body(id));
 }
+
+/// `SetPrivateStoreListBuy`, opcode included: the wanted `(item id, count,
+/// price)` lines, each with the client's empty tail.
+pub(crate) fn buy_store_packet(lines: &[(i32, i64, i64)]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(network::client_packets::opcodes::SET_PRIVATE_STORE_LIST_BUY);
+    w.write_i32(lines.len() as i32);
+    for &(item_id, count, price) in lines {
+        w.write_i32(item_id);
+        w.write_i16(0); // enchant
+        w.write_i16(0); // unknown
+        w.write_i64(count);
+        w.write_i64(price);
+        w.write_i32(0); // augment option 1
+        w.write_i32(0); // augment option 2
+        for _ in 0..8 {
+            w.write_i16(0); // attack element + six defences
+        }
+        w.write_i32(0); // visual id
+        w.write_u8(0); // soul-crystal options
+        w.write_u8(0); // special soul-crystal options
+    }
+    w.into_bytes()
+}

@@ -13,23 +13,33 @@ use network::client_packets::ex_opcodes as exop;
 /// test runs: 6000 ticks = 10 minutes, so both packets land inside it.
 const LONG_WINDOW: &str = "FloodProtectorPlayerActionInterval = 6000\n";
 
+/// Player 5001's NPC to click on.
+const FOLK: i32 = 9001;
+
+/// Player 5001 on client 1 beside [`FOLK`], under these `FloodProtector.ini`
+/// lines, and nothing sent yet.
+fn by_a_folk(config: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    set_flood_config(&mut world, config);
+    let mut rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
+    add_test_npc(&mut world, FOLK, 70001, "Folk", 10, 20, 0, 0);
+    drain(&mut rx);
+    (world, rx)
+}
+
 /// The gate is reached from `on_packet`: two `Action` clicks inside one
 /// interval, and only the first is answered.
 #[test]
 fn a_second_action_inside_the_window_is_dropped() {
-    let (mut world, ..) = test_world();
-    set_flood_config(&mut world, LONG_WINDOW);
-    let mut rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
-    add_test_npc(&mut world, 9001, 70001, "Folk", 10, 20, 0, 0);
-    drain(&mut rx);
+    let (mut world, mut rx) = by_a_folk(LONG_WINDOW);
 
-    send(&mut world, 1, cop::ACTION, action_body(9001, 0));
+    send(&mut world, 1, cop::ACTION, action_body(FOLK, 0));
     assert!(
         !drain(&mut rx).is_empty(),
         "the first click is answered (target selected)"
     );
 
-    send(&mut world, 1, cop::ACTION, action_body(9001, 0));
+    send(&mut world, 1, cop::ACTION, action_body(FOLK, 0));
     assert!(
         drain(&mut rx).is_empty(),
         "the second click inside the interval is dropped by the flood gate"
@@ -58,17 +68,12 @@ fn a_gm_is_exempt_from_the_gate() {
 /// `PlayerAction` must not spend the `Transaction` budget.
 #[test]
 fn flooding_one_slot_does_not_gate_another() {
-    let (mut world, ..) = test_world();
-    set_flood_config(
-        &mut world,
+    let (mut world, mut rx) = by_a_folk(
         "FloodProtectorPlayerActionInterval = 6000\nFloodProtectorTransactionInterval = 6000\n",
     );
-    let mut rx = ingame_player(&mut world, 1, 5003, 0, 0, 0);
-    add_test_npc(&mut world, 9003, 70003, "Folk", 10, 20, 0, 0);
-    drain(&mut rx);
 
-    send(&mut world, 1, cop::ACTION, action_body(9003, 0));
-    send(&mut world, 1, cop::ACTION, action_body(9003, 0));
+    send(&mut world, 1, cop::ACTION, action_body(FOLK, 0));
+    send(&mut world, 1, cop::ACTION, action_body(FOLK, 0));
     drain(&mut rx);
 
     // A Transaction-slot packet still gets through on its own fresh window,
@@ -92,19 +97,14 @@ fn flooding_one_slot_does_not_gate_another() {
 /// refusals pile up inside one interval (Java `kickPlayer`).
 #[test]
 fn the_kick_punishment_drops_the_session() {
-    let (mut world, ..) = test_world();
-    set_flood_config(
-        &mut world,
+    let (mut world, _rx) = by_a_folk(
         "FloodProtectorPlayerActionInterval = 6000\n\
          FloodProtectorPlayerActionPunishmentLimit = 2\n\
          FloodProtectorPlayerActionPunishmentType = kick\n",
     );
-    let mut rx = ingame_player(&mut world, 1, 5004, 0, 0, 0);
-    add_test_npc(&mut world, 9004, 70004, "Folk", 10, 20, 0, 0);
-    drain(&mut rx);
 
     let click = |world: &mut World| {
-        send(world, 1, cop::ACTION, action_body(9004, 0));
+        send(world, 1, cop::ACTION, action_body(FOLK, 0));
     };
     click(&mut world); // allowed
     click(&mut world); // refusal 1
@@ -123,19 +123,14 @@ fn the_kick_punishment_drops_the_session() {
 /// account (Java `banAccount`), for `PunishmentTime` minutes.
 #[test]
 fn the_ban_punishment_records_an_account_ban() {
-    let (mut world, ..) = test_world();
-    set_flood_config(
-        &mut world,
+    let (mut world, _rx) = by_a_folk(
         "FloodProtectorPlayerActionInterval = 6000\n\
          FloodProtectorPlayerActionPunishmentLimit = 1\n\
          FloodProtectorPlayerActionPunishmentType = ban\n\
          FloodProtectorPlayerActionPunishmentTime = 5\n",
     );
-    let mut rx = ingame_player(&mut world, 1, 5005, 0, 0, 0);
-    add_test_npc(&mut world, 9005, 70005, "Folk", 10, 20, 0, 0);
-    drain(&mut rx);
 
-    let click = [vec![cop::ACTION], action_body(9005, 0)].concat();
+    let click = [vec![cop::ACTION], action_body(FOLK, 0)].concat();
     on_packet(&mut world, 1, click.clone());
     let before = commons::util::now_millis();
     on_packet(&mut world, 1, click);
@@ -156,18 +151,14 @@ fn the_ban_punishment_records_an_account_ban() {
 /// `jailChar`), and leaves them connected. No time set means forever.
 #[test]
 fn the_jail_punishment_jails_the_character() {
-    let (mut world, ..) = test_world();
-    set_flood_config(
-        &mut world,
+    let (mut world, _rx) = by_a_folk(
         "FloodProtectorPlayerActionInterval = 6000\n\
          FloodProtectorPlayerActionPunishmentLimit = 1\n\
          FloodProtectorPlayerActionPunishmentType = jail\n",
     );
-    let _rx = ingame_player(&mut world, 1, 5008, 0, 0, 0);
-    add_test_npc(&mut world, 9008, 70008, "Folk", 10, 20, 0, 0);
-    let jailed = |world: &World| world.player(5008).jailed;
+    let jailed = |world: &World| world.player(5001).jailed;
 
-    let click = [vec![cop::ACTION], action_body(9008, 0)].concat();
+    let click = [vec![cop::ACTION], action_body(FOLK, 0)].concat();
     on_packet(&mut world, 1, click.clone());
     assert!(!jailed(&world), "one click is no flood");
     on_packet(&mut world, 1, click);
@@ -175,7 +166,7 @@ fn the_jail_punishment_jails_the_character() {
     assert!(world.clients.contains_key(&1), "still connected");
     let task = world
         .punishments
-        .get("5008", PunishmentAffect::Character, PunishmentType::Jail)
+        .get("5001", PunishmentAffect::Character, PunishmentType::Jail)
         .expect("jailed by character id");
     assert_eq!(task.expiration, 0, "forever");
 }

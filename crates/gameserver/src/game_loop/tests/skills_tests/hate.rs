@@ -192,16 +192,22 @@ mod hate_effects {
         }
     }
 
-    /// `DeleteTopAgro` (Mischief 10526): only the most-hated entry drops, to
-    /// 0 and still listed, and the mob disengages.
-    #[test]
-    fn delete_top_agro_drops_only_the_most_hated() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    /// 3001 and a mob fighting them, which hates 3001 for 50 and [`DECOY`] for
+    /// 900: the world, what 3001 is sent, and the mob.
+    fn mob_hating_the_decoy_most() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+        let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
         let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
         add_hate(&mut world, npc_oid, 3001, 50.0, 50.0);
         add_hate(&mut world, npc_oid, DECOY, 900.0, 900.0);
         world.comp_mut::<NpcAi>(npc_oid).intention = NpcIntention::Attack;
+        (world, a_rx, npc_oid)
+    }
+
+    /// `DeleteTopAgro` (Mischief 10526): only the most-hated entry drops, to
+    /// 0 and still listed, and the mob disengages.
+    #[test]
+    fn delete_top_agro_drops_only_the_most_hated() {
+        let (mut world, _rx, npc_oid) = mob_hating_the_decoy_most();
         world.force_rolls([0]);
 
         let skill = hate_skill(
@@ -226,15 +232,8 @@ mod hate_effects {
     /// behaviour, not an approximation).
     #[test]
     fn delete_hate_wipes_the_whole_list_and_disengages() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-        add_hate(&mut world, npc_oid, 3001, 50.0, 50.0);
-        add_hate(&mut world, npc_oid, DECOY, 900.0, 900.0);
-        world.comp_mut::<NpcAi>(npc_oid).intention = NpcIntention::Attack;
-        // The first roll is `apply_skill_effects`' unconditional magic-crit
-        // roll (999_999 → no crit, irrelevant here); the second is the
-        // effect's own chance roll (0, well under the 80/100 chance).
+        let (mut world, _rx, npc_oid) = mob_hating_the_decoy_most();
+        // The effect's own chance roll, well under the 80/100 chance.
         world.force_rolls([0]);
 
         let skill = hate_skill(
@@ -342,12 +341,7 @@ mod hate_effects {
     /// hate is untouched and still in the list.
     #[test]
     fn delete_hate_of_me_clears_only_the_casters_entry() {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-        add_hate(&mut world, npc_oid, 3001, 50.0, 50.0);
-        add_hate(&mut world, npc_oid, DECOY, 900.0, 900.0);
-        world.comp_mut::<NpcAi>(npc_oid).intention = NpcIntention::Attack;
+        let (mut world, _rx, npc_oid) = mob_hating_the_decoy_most();
         world.force_rolls([0]);
 
         let skill = hate_skill(

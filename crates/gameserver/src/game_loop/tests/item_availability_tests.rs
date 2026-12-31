@@ -36,12 +36,15 @@ fn rows(r: &mut PacketReader, n: usize, prefix: usize) -> Vec<(i32, u8)> {
         .collect()
 }
 
+/// The `ItemList` that carries the rows, the second of the two.
+#[track_caller]
+pub(super) fn item_list_phase_2(out: &[Vec<u8>]) -> &[u8] {
+    let mut lists = out.iter().filter(|p| p[0] == ITEM_LIST);
+    lists.nth(1).expect("ItemList phase 2")
+}
+
 fn item_list_rows(out: &[Vec<u8>]) -> Vec<(i32, u8)> {
-    let list = out
-        .iter()
-        .filter(|p| p[0] == ITEM_LIST)
-        .nth(1)
-        .expect("ItemList phase 2");
+    let list = item_list_phase_2(out);
     let mut r = PacketReader::new(&list[1..]);
     assert_eq!(r.read_u8(), Some(2));
     let n = r.read_i32().unwrap() as usize;
@@ -54,6 +57,14 @@ fn inventory_update_rows(pkt: &[u8]) -> Vec<(i32, u8)> {
     r.read_bytes(1 + 4);
     let n = r.read_i32().unwrap() as usize;
     rows(&mut r, n, 2)
+}
+
+/// An `InventoryUpdate` has come with one row: this item, unavailable.
+#[track_caller]
+fn assert_red_row_sent(rx: &mut UnboundedReceiver<bytes::Bytes>, item_oid: i32) {
+    let out = drain(rx);
+    let iu = packet_of(&out, INVENTORY_UPDATE);
+    assert_eq!(inventory_update_rows(iu), vec![(item_oid, 0)]);
 }
 
 /// `AbstractItemPacket` writes `Item.isAvailable()`: the circlet's race gate
@@ -73,12 +84,7 @@ fn an_item_whose_conditions_fail_is_written_unavailable() {
     assert!(shown.contains(&(circlet, 0)), "race gate fails: red");
     let changes = inventory::modified_changes(&world, PLAYER, &[circlet]);
     inventory::send_inventory_update(&world, PLAYER, changes);
-    let out = drain(&mut rx);
-    let iu = out
-        .iter()
-        .find(|p| p[0] == INVENTORY_UPDATE)
-        .expect("InventoryUpdate");
-    assert_eq!(inventory_update_rows(iu), vec![(circlet, 0)]);
+    assert_red_row_sent(&mut rx, circlet);
 
     world.player_mut(PLAYER).race = data::enums::Race::Kamael.ordinal();
     crate::game_loop::items::handle_request_item_list(&mut world, 1);
@@ -93,12 +99,7 @@ fn entering_the_world_resends_the_red_rows() {
     let (mut world, mut rx) = circlet_world();
     let circlet = item_oid(&world, PLAYER, KAMAELIC_CIRCLET);
     crate::game_loop::items::conditions::on_enter_world(&world, PLAYER);
-    let out = drain(&mut rx);
-    let iu = out
-        .iter()
-        .find(|p| p[0] == INVENTORY_UPDATE)
-        .expect("the red row is re-sent");
-    assert_eq!(inventory_update_rows(iu), vec![(circlet, 0)]);
+    assert_red_row_sent(&mut rx, circlet);
 
     world.player_mut(PLAYER).race = data::enums::Race::Kamael.ordinal();
     crate::game_loop::items::conditions::on_enter_world(&world, PLAYER);

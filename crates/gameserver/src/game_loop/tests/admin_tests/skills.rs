@@ -169,8 +169,7 @@ fn admin_getbuffs_lists_active_buffs() {
     // Java `showBuffs` renders `getbuff_skills.htm`, one row per skill with
     // an `X` cancel button and a link to its effects.
     let name = world.player(8401).name.clone();
-    gm(&mut world, 1, &format!("getbuffs {name}"));
-    let html = served_html(&mut gm_rx).expect("getbuffs html");
+    let html = window_of(&mut world, &mut gm_rx, &format!("getbuffs {name}"));
     assert!(
         !html.contains("My text is missing"),
         "getbuff_skills.htm found"
@@ -356,10 +355,7 @@ fn admin_sethero_toggles_status_skills_and_aura() {
     // //givehero (confirmDlg) → yes → cannot claim (no Olympiad hero list).
     drain(&mut rx);
     gm_cmd_confirmed(&mut world, "givehero");
-    let msgs: Vec<String> = drain(&mut rx)
-        .iter()
-        .filter_map(|p| sysmsg_text(p))
-        .collect();
+    let msgs = sm_texts(&drain(&mut rx));
     assert!(
         msgs.iter()
             .any(|t| t.contains("cannot claim the hero status")),
@@ -453,9 +449,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0)); // target the mob
     drain(&mut gm_rx);
 
-    gm(&mut world, 1, "getbuffs");
-
-    let html = served_html(&mut gm_rx).expect("getbuffs html");
+    let html = window_of(&mut world, &mut gm_rx, "getbuffs");
     assert!(
         html.contains("Buffed Mob"),
         "the window names the NPC target, got: {html}"
@@ -471,8 +465,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
 
     // `//getbuffs <playername>` wins over the target (Java's first branch).
     let gm_name = world.player(8410).name.clone();
-    gm(&mut world, 1, &format!("getbuffs {gm_name}"));
-    let html = served_html(&mut gm_rx).expect("getbuffs by name");
+    let html = window_of(&mut world, &mut gm_rx, &format!("getbuffs {gm_name}"));
     assert!(
         html.contains("admin_stopbuff 8410 1068"),
         "the named player's buffs, not the target's, got: {html}"
@@ -485,10 +478,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
 /// guard — the refusal paths had no cover before, so a swapped id was silent.
 #[test]
 fn give_clan_skills_refuses_with_javas_two_distinct_messages() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7821, 100);
-    let _clanless_rx = ingame_player_access(&mut world, 2, 7822, 0);
-    drain(&mut gm_rx);
+    let (mut world, mut gm_rx, _clanless_rx) = with_gm_and_other(7821, 7822);
 
     // Nothing targeted → INVALID_TARGET.
     gm(&mut world, 1, "give_clan_skills");
@@ -539,8 +529,7 @@ fn admin_remove_skills_generates_the_targets_own_skill_list() {
     }
     drain(&mut gm_rx);
 
-    gm(&mut world, 1, "remove_skills 0");
-    let html = raw_html(&mut gm_rx).expect("an html page was sent");
+    let html = window_of(&mut world, &mut gm_rx, "remove_skills 0");
     assert!(
         html.contains("admin_remove_skill 1177"),
         "the page offers the skill the target actually knows: {html:.400}"

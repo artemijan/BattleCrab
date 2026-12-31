@@ -60,6 +60,36 @@ pub(super) fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32])
     }
 }
 
+/// Clan 5000 of its leader 3001 on client 1 and the plain member `other` on
+/// client 2; no database command waits.
+fn clan_of_two(other: i32) -> (World, db::CmdRx, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    clan_of(&[3001, other], other)
+}
+
+/// The same without `other` in the clan.
+fn leader_and_clanless(other: i32) -> (World, db::CmdRx, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    clan_of(&[3001], other)
+}
+
+/// Clan 5000 of `members`, 3001 and `other` being online.
+fn clan_of(
+    members: &[i32],
+    other: i32,
+) -> (World, db::CmdRx, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, mut db_rx, _link_rx) = quest_test_world();
+    let rxs = [(1, 3001), (2, other)].map(|(n, oid)| ingame_player(&mut world, n, oid, 0, 0, 0));
+    install_clan(&mut world, 5000, members);
+    drain_db(&mut db_rx);
+    (world, db_rx, rxs)
+}
+
+/// Clan 5000 led by 3001 on client 1, and clan 5001 led by 3003 on client 2.
+pub(super) fn two_clans() -> (World, db::CmdRx, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, db_rx, rxs) = leader_and_clanless(3003);
+    install_clan(&mut world, 5001, &[3003]);
+    (world, db_rx, rxs)
+}
+
 fn invite_body(target_oid: i32, pledge_type: i32) -> Vec<u8> {
     packet_body(&[&target_oid, &pledge_type])
 }

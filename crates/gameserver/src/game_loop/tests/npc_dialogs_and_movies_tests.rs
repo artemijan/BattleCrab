@@ -64,10 +64,9 @@ fn link_html_to_a_missing_page_says_so() {
     );
 }
 
-/// The origin check is `isInsideRangeOfObjectId` — distance only: a seated
-/// player next to the NPC still gets the page, one 300 away does not.
-#[test]
-fn link_html_checks_range_only() {
+/// The player at `SPOT`, who last spoke to the merchant 100 units away; his
+/// object id.
+fn beside_a_merchant() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = quest_test_world();
     register_npc_kind(&mut world, 30001, "Merchant");
     let mut rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
@@ -75,8 +74,16 @@ fn link_html_checks_range_only() {
         game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
             .expect("spawned");
     world.objects.add_components(&PLAYER, LastFolkNpc(npc));
-    world.player_mut(PLAYER).store_type = 1;
     drain(&mut rx);
+    (world, rx, npc)
+}
+
+/// The origin check is `isInsideRangeOfObjectId` — distance only: a seated
+/// player next to the NPC still gets the page, one 300 away does not.
+#[test]
+fn link_html_checks_range_only() {
+    let (mut world, mut rx, _npc) = beside_a_merchant();
+    world.player_mut(PLAYER).store_type = 1;
     offer_html_action(&world, CID, "link common/attribute_info.htm");
     let link = bypass_body("common/attribute_info.htm");
     super::super::client::bypass::handle_request_link_html(&mut world, CID, &link);
@@ -95,14 +102,7 @@ fn link_html_checks_range_only() {
 /// the Link handler with the last-clicked NPC as its origin, like `Link`.
 #[test]
 fn lower_case_link_bypass_keeps_its_npc() {
-    let (mut world, ..) = quest_test_world();
-    register_npc_kind(&mut world, 30001, "Merchant");
-    let mut rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    let npc =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 100, SPOT.1, SPOT.2, 0)
-            .expect("spawned");
-    world.objects.add_components(&PLAYER, LastFolkNpc(npc));
-    drain(&mut rx);
+    let (mut world, mut rx, npc) = beside_a_merchant();
     handle_request_bypass_to_server(
         &mut world,
         CID,

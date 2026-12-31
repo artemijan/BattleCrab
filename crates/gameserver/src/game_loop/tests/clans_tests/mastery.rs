@@ -51,6 +51,17 @@ fn setup(
     (world, db_rx, a, b)
 }
 
+/// The texts `client`, reading `rx`, is sent on trying to learn node `id`.
+fn learn_says(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    client: u32,
+    id: i32,
+) -> Vec<String> {
+    set(world, client, id);
+    texts(&drain(rx))
+}
+
 fn mastery_info(pkts: &[Vec<u8>]) -> Option<(i32, i32, Vec<(i32, u8)>)> {
     let p = pkts
         .iter()
@@ -102,10 +113,9 @@ fn mastery_set_learns_a_node() {
     assert_eq!(used, 1);
     assert_eq!(nodes, vec![(1, 2), (2, 1), (4, 0)]);
 
-    set(&mut world, 1, 1);
     assert_eq!(
-        texts(&drain(&mut a)),
-        vec!["This mastery is already available."]
+        learn_says(&mut world, &mut a, 1, 1),
+        ["This mastery is already available."]
     );
 }
 
@@ -115,48 +125,41 @@ fn mastery_set_learns_a_node() {
 #[test]
 fn mastery_set_refusals() {
     let (mut world, _db, mut a, mut b) = setup(5, 0);
-    set(&mut world, 2, 1);
     assert_eq!(
-        texts(&drain(&mut b)),
-        vec!["You do not have enough privileges to take this action."]
+        learn_says(&mut world, &mut b, 2, 1),
+        ["You do not have enough privileges to take this action."]
     );
     // Level 5: one point. Reputation 0 < 10000.
-    set(&mut world, 1, 1);
     assert_eq!(
-        texts(&drain(&mut a)),
-        vec!["Your clan reputation is lower than the requirement."]
+        learn_says(&mut world, &mut a, 1, 1),
+        ["Your clan reputation is lower than the requirement."]
     );
     // Node 2 needs level 6.
-    set(&mut world, 1, 2);
     assert_eq!(
-        texts(&drain(&mut a)),
-        vec!["Your clan level is lower than the requirement."]
+        learn_says(&mut world, &mut a, 1, 2),
+        ["Your clan level is lower than the requirement."]
     );
     // Level 4: no points at all.
     world.clans.get_mut(&CLAN).unwrap().level = 4;
-    set(&mut world, 1, 1);
     assert_eq!(
-        texts(&drain(&mut a)),
-        vec!["Your clan development points are not sufficient."]
+        learn_says(&mut world, &mut a, 1, 1),
+        ["Your clan development points are not sufficient."]
     );
-    set(&mut world, 1, 99);
-    assert!(texts(&drain(&mut a)).is_empty());
+    assert!(learn_says(&mut world, &mut a, 1, 99).is_empty());
     // Node 4 with neither 9 nor 14.
     {
         let c = world.clans.get_mut(&CLAN).unwrap();
         c.level = 11;
         c.reputation_score = 100_000;
     }
-    set(&mut world, 1, 4);
     assert_eq!(
-        texts(&drain(&mut a)),
-        vec!["You need to learn a previous mastery."]
+        learn_says(&mut world, &mut a, 1, 4),
+        ["You need to learn a previous mastery."]
     );
     // Node 2 without node 1.
-    set(&mut world, 1, 2);
     assert_eq!(
-        texts(&drain(&mut a)),
-        vec!["You need to learn the previous mastery."]
+        learn_says(&mut world, &mut a, 1, 2),
+        ["You need to learn the previous mastery."]
     );
 }
 

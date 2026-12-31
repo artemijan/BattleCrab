@@ -458,33 +458,56 @@ mod tests {
     /// 1 (its `/100` is integer division).
     #[test]
     fn auto_attack_crit_rate() {
-        let roll = |stat: f64, def_rate: f64, def_add: f64, pos, lvl: i32, tlvl: i32, r: i32| {
-            calc_auto_attack_crit(stat, def_rate, def_add, pos, 1.0, 0, 0, lvl, tlvl, 500.0, r)
-        };
-        // Stat 440, front, no defence: 440 — roll 439 crits, 440 doesn't.
-        assert!(roll(440.0, 1.0, 0.0, Position::Front, 40, 40, 439));
-        assert!(!roll(440.0, 1.0, 0.0, Position::Front, 40, 40, 440));
-        // Floor 30 even at zero stat.
-        assert!(roll(0.0, 1.0, 0.0, Position::Front, 40, 40, 29));
-        assert!(!roll(0.0, 1.0, 0.0, Position::Front, 40, 40, 30));
-        // Cap at MaxPCritRate 500.
-        assert!(roll(10_000.0, 1.0, 0.0, Position::Back, 40, 40, 499));
-        assert!(!roll(10_000.0, 1.0, 0.0, Position::Back, 40, 40, 500));
-        // Back: 300 · 1.3 = 390.
-        assert!(roll(300.0, 1.0, 0.0, Position::Back, 40, 40, 389));
-        assert!(!roll(300.0, 1.0, 0.0, Position::Back, 40, 40, 390));
-        // Defence rate 1.3 strips 30 %: 440 · 0.7 = 308.
-        assert!(roll(440.0, 1.3, 0.0, Position::Front, 40, 40, 307));
-        assert!(!roll(440.0, 1.3, 0.0, Position::Front, 40, 40, 308));
-        // …and never more than 80 %: rate 2.5 still leaves 440 · 0.2 = 88.
-        assert!(roll(440.0, 2.5, 0.0, Position::Front, 40, 40, 87));
-        assert!(!roll(440.0, 2.5, 0.0, Position::Front, 40, 40, 88));
-        // The add is subtracted first: (440 − 40) · 1 = 400.
-        assert!(roll(440.0, 1.0, 40.0, Position::Front, 40, 40, 399));
-        assert!(!roll(440.0, 1.0, 40.0, Position::Front, 40, 40, 400));
-        // Level term, either side 78+: 440 + √80 · 10 · 0.125 = 451.18.
-        assert!(roll(440.0, 1.0, 0.0, Position::Front, 80, 70, 451));
-        assert!(!roll(440.0, 1.0, 0.0, Position::Front, 80, 70, 452));
+        use Position::{Back, Front};
+        // The first roll of `Rnd.get(1000)` that is no crit.
+        for (why, stat, def_rate, def_add, position, levels, rate) in [
+            ("front, no defence", 440.0, 1.0, 0.0, Front, (40, 40), 440),
+            ("floor 30, even at zero", 0.0, 1.0, 0.0, Front, (40, 40), 30),
+            (
+                "cap at MaxPCritRate",
+                10_000.0,
+                1.0,
+                0.0,
+                Back,
+                (40, 40),
+                500,
+            ),
+            ("back: 300 · 1.3", 300.0, 1.0, 0.0, Back, (40, 40), 390),
+            // Defence rate 1.3 strips 30 %…
+            ("440 · 0.7", 440.0, 1.3, 0.0, Front, (40, 40), 308),
+            // …and never more than 80 %: rate 2.5 still leaves a fifth.
+            ("440 · 0.2", 440.0, 2.5, 0.0, Front, (40, 40), 88),
+            (
+                "the add first: (440 − 40) · 1",
+                440.0,
+                1.0,
+                40.0,
+                Front,
+                (40, 40),
+                400,
+            ),
+            // Level term, either side 78+: 440 + √80 · 10 · 0.125 = 451.18.
+            ("level term", 440.0, 1.0, 0.0, Front, (80, 70), 452),
+        ] {
+            let (level, target_level) = levels;
+            let crits = |roll| {
+                calc_auto_attack_crit(
+                    stat,
+                    def_rate,
+                    def_add,
+                    position,
+                    1.0,
+                    0,
+                    0,
+                    level,
+                    target_level,
+                    500.0,
+                    roll,
+                )
+            };
+            assert!(crits(rate - 1), "{why}: {} is a crit", rate - 1);
+            assert!(!crits(rate), "{why}: {rate} is none");
+        }
     }
 
     /// `calcAutoAttackDamage` from a base swing of pAtk 100 on pDef 50, one

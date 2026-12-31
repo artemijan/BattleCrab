@@ -13,11 +13,7 @@ use tokio::io::AsyncReadExt;
 /// linked — the state after a game server crashes, or before one starts.
 async fn ctx_with_no_game_server() -> Arc<LoginContext> {
     let db = migration::testing::migrated_in_memory().await;
-    entities::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
-        .await
-        .unwrap();
-    let mut gs_table = loginserver::gs_table::GameServerTable::load(&db).await;
-    gs_table.server_names.insert(1, "Bartz".to_string());
+    let gs_table = common::stock_gs_table(&db).await;
     let controller = spawn(
         ControllerSettings {
             auto_create_accounts: true,

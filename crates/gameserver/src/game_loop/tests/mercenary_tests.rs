@@ -136,9 +136,7 @@ fn mercenaries_cannot_be_posted_on_top_of_each_other() {
     );
 
     // 30 units away → accepted.
-    if let Some(p) = world.objects.get_component_mut::<Position>(&LORD) {
-        p.x = 30;
-    }
+    world.position_mut(LORD).x = 30;
     place(&mut world);
     assert_eq!(world.mercenaries[&CASTLE].len(), 2, "far enough apart");
 }
@@ -149,14 +147,10 @@ fn mercenaries_cannot_be_posted_on_top_of_each_other() {
 fn a_no_next_to_another_ticket_still_hears_it_is_too_close() {
     let (mut world, mut rx) = merc_world(5);
     place(&mut world);
-    if let Some(p) = world.objects.get_component_mut::<Position>(&LORD) {
-        p.x = 30;
-    }
+    world.position_mut(LORD).x = 30;
     let obj = ticket_oid(&world);
     use_mercenary_ticket(&mut world, CID, LORD, obj, TICKET);
-    if let Some(p) = world.objects.get_component_mut::<Position>(&LORD) {
-        p.x = 0;
-    }
+    world.position_mut(LORD).x = 0;
     drain(&mut rx);
 
     handle_mercenary_confirm(&mut world, LORD, false);
@@ -175,9 +169,7 @@ fn the_guard_row_caps_how_many_can_be_posted() {
     let (mut world, _rx) = merc_world(1);
     place(&mut world);
 
-    if let Some(p) = world.objects.get_component_mut::<Position>(&LORD) {
-        p.x = 500;
-    }
+    world.position_mut(LORD).x = 500;
     place(&mut world);
 
     assert_eq!(

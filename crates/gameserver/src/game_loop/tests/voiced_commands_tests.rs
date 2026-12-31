@@ -79,22 +79,14 @@ fn chat_admin_refuses_in_javas_words() {
         say(world, line);
         texts(&drain(m))
     };
-    assert_eq!(
-        reply(&mut world, &mut m, ".banchat"),
-        vec!["Usage: .banchat name [minutes]".to_string()]
-    );
-    assert_eq!(
-        reply(&mut world, &mut m, ".unbanchat"),
-        vec!["Usage: .unbanchat name".to_string()]
-    );
-    assert_eq!(
-        reply(&mut world, &mut m, ".banchat Nobody"),
-        vec!["Player not found!".to_string()]
-    );
-    assert_eq!(
-        reply(&mut world, &mut m, ".banchat P3001"),
-        vec!["You can't ban yourself!".to_string()]
-    );
+    for (line, answer) in [
+        (".banchat", "Usage: .banchat name [minutes]"),
+        (".unbanchat", "Usage: .unbanchat name"),
+        (".banchat Nobody", "Player not found!"),
+        (".banchat P3001", "You can't ban yourself!"),
+    ] {
+        assert_eq!(reply(&mut world, &mut m, line), [answer], "{line}");
+    }
     world.char_ids_by_name.insert("gone".into(), 9999);
     assert_eq!(
         reply(&mut world, &mut m, ".banchat Gone"),
@@ -216,6 +208,16 @@ fn banking_swaps_adena_for_goldbars() {
     assert_eq!(held(&world), (1_000_000, 0), "the round trip is lossless");
 }
 
+/// The html page the player's `line` opens.
+#[track_caller]
+fn page_said_for(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    line: &str,
+) -> String {
+    html_among(&seen_after(world, rx, |world| say(world, line))).expect("an html page")
+}
+
 /// `.premium` prints Java's `float`s ("x1.0", "x2.0") and its raw `&`.
 #[test]
 fn the_premium_panel_prints_javas_floats() {
@@ -224,18 +226,14 @@ fn the_premium_panel_prints_javas_floats() {
     world.cfg.rates.rate_xp = 1.0;
     world.cfg.premium.rate_xp = 2.0;
     let mut rx = ingame_player(&mut world, 1, MOD, 0, 0, 0);
-    drain(&mut rx);
-    say(&mut world, ".premium");
-    let html = served_html(&mut rx).expect("the panel");
-    assert!(
-        html.contains("Rate XP: <font color=\"LEVEL\"> x1.0<br1>"),
-        "{html}"
-    );
-    assert!(
-        html.contains("Rate XP: <font color=\"LEVEL\"> x2.0<br1>"),
-        "{html}"
-    );
-    assert!(html.contains("Premium Info & Rules"), "{html}");
+    let html = page_said_for(&mut world, &mut rx, ".premium");
+    for part in [
+        "Rate XP: <font color=\"LEVEL\"> x1.0<br1>",
+        "Rate XP: <font color=\"LEVEL\"> x2.0<br1>",
+        "Premium Info & Rules",
+    ] {
+        assert!(html.contains(part), "{part} in {html}");
+    }
 }
 
 fn play_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -271,15 +269,14 @@ fn the_premium_gate_explains_itself() {
 #[test]
 fn the_main_panel_has_the_percent_box() {
     let (mut world, mut rx) = play_world();
-    drain(&mut rx);
-    say(&mut world, ".play percent 35");
-    let html = served_html(&mut rx).expect("an html page");
-    assert!(html.contains("HP Percent (35)"), "{html}");
-    assert!(
-        html.contains("bypass voice .play percent $percentbox"),
-        "{html}"
-    );
-    assert!(html.contains("bypass voice .play start"), "{html}");
+    let html = page_said_for(&mut world, &mut rx, ".play percent 35");
+    for part in [
+        "HP Percent (35)",
+        "bypass voice .play percent $percentbox",
+        "bypass voice .play start",
+    ] {
+        assert!(html.contains(part), "{part} in {html}");
+    }
 }
 
 fn learn(world: &mut World, id: i32, operate: &str) {
@@ -379,17 +376,17 @@ fn the_item_pages_filter_by_skill_kind() {
         });
         give_item(&mut world, MOD, 0x7000_0700 + item_id, item_id, 1);
     }
-    drain(&mut rx);
 
-    say(&mut world, ".playitems");
-    let html = served_html(&mut rx).expect("an html page");
-    assert!(html.contains("Item 7001"), "{html}");
-    assert!(!html.contains("Item 7002") && !html.contains("Item 7003"));
-
-    say(&mut world, ".playpotion");
-    let html = served_html(&mut rx).expect("an html page");
-    assert!(html.contains("Item 7003"), "{html}");
-    assert!(!html.contains("Item 7001") && !html.contains("Item 7002"));
+    for (page, listed) in [(".playitems", "Item 7001"), (".playpotion", "Item 7003")] {
+        let html = page_said_for(&mut world, &mut rx, page);
+        for item in ["Item 7001", "Item 7002", "Item 7003"] {
+            assert_eq!(
+                html.contains(item),
+                item == listed,
+                "{page}, {item}: {html}"
+            );
+        }
+    }
 
     say(&mut world, ".playitems 1 7002");
     assert!(use_items::settings(&world, MOD).supply_items.is_empty());

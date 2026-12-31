@@ -51,6 +51,14 @@ fn count(pkts: &[Vec<u8>]) -> Option<(i32, i32)> {
     ))
 }
 
+/// Whether A's mission 3001 was sent to the database with `status`.
+fn stored_with_status(db_rx: &mut db::CmdRx, status: i32) -> bool {
+    drain_db(db_rx).iter().any(|c| {
+        matches!(c, db::DbCommand::StoreDailyMission { char_id: A, reward_id: 3001, status: s, .. }
+            if *s == status)
+    })
+}
+
 /// The window lists the main-class mission (the dual one stays hidden),
 /// locked below its level; the count reads 0 of 16. F14: the claim then pays
 /// nothing (Java paid every level mission at any level).
@@ -81,15 +89,7 @@ fn level_up_then_claim_once() {
     let pkts = drain(&mut a);
     assert_eq!(info(&pkts), Some(vec![(3001, 1, 3)]));
     assert_eq!(count(&pkts), Some((0, 16)));
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::StoreDailyMission {
-            char_id: A,
-            reward_id: 3001,
-            status: 1,
-            ..
-        }
-    )));
+    assert!(stored_with_status(&mut db_rx, 1));
 
     claim(&mut world, 1, 3001);
     assert_eq!(world.clans[&CLAN].reputation_score, 300);
@@ -108,15 +108,7 @@ fn level_up_then_claim_once() {
     let e = world.comp::<DailyMissionEntries>(A).0[&3001];
     assert_eq!(e.status, MissionStatus::Completed);
     assert!(e.recently_completed);
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::StoreDailyMission {
-            char_id: A,
-            reward_id: 3001,
-            status: 3,
-            ..
-        }
-    )));
+    assert!(stored_with_status(&mut db_rx, 3));
 
     // Still listed (recently completed), but claimed: nothing more.
     claim(&mut world, 1, 3001);

@@ -136,13 +136,10 @@ fn party_spelled_is_not_sent_for_a_player_out_of_a_party() {
 #[test]
 fn party_spelled_shows_a_servitors_buffs_to_its_owner() {
     let (mut world, ..) = combat_test_world();
-    let mut t = data::npc_data::default_template(SERVITOR_NPC);
-    t.type_name = "Servitor".into();
-    t.level = 20;
-    t.base_hp_max = 400.0;
-    t.base_mp_max = 200.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(&mut world, SERVITOR_NPC, "Servitor", 20, 400.0, |t| {
+        t.base_mp_max = 200.0;
+        t.collision_radius = 10.0;
+    });
     let mut a_rx = ingame_caster(&mut world, 1, A, 0, 0);
     let servitor =
         crate::game_loop::servitor::summon_servitor(&mut world, A, SERVITOR_NPC, 1111, 1200, 0, 0)

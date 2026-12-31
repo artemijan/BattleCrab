@@ -20,23 +20,19 @@ const RAID_ID: i32 = 45001;
 const MOB_OID: i32 = NPC_OID;
 
 /// An aggressive monster that would notice anyone in range.
-fn aggressive_template(id: i32, type_name: &str) -> data::npc_data::NpcTemplate {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = type_name.into();
-    t.name = format!("Watcher {id}");
-    t.level = 20;
-    t.base_hp_max = 500.0;
-    t.is_aggressive = true;
-    t.aggro_range = 450;
-    t.collision_radius = 10.0;
-    t
+pub(super) fn register_watcher(world: &mut World, id: i32, type_name: &str) {
+    register_npc_with(world, id, type_name, 20, 500.0, |t| {
+        t.name = format!("Watcher {id}");
+        t.is_aggressive = true;
+        t.aggro_range = 450;
+        t.collision_radius = 10.0;
+    });
 }
 
 fn stealth_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     for (id, type_name) in [(MOB_ID, "Monster"), (RAID_ID, "RaidBoss")] {
-        let template = aggressive_template(id, type_name);
-        world.data.npc_data.insert_for_test(template);
+        register_watcher(&mut world, id, type_name);
     }
     (world, db, l)
 }
@@ -72,10 +68,7 @@ fn the_aggro_scan_and_the_two_ways_to_hide_from_it() {
         ("a guard, silent move", GUARD_ID, silent, false),
     ] {
         let (mut world, _db, _l) = stealth_world();
-        world
-            .data
-            .npc_data
-            .insert_for_test(aggressive_template(GUARD_ID, "Guard"));
+        register_watcher(&mut world, GUARD_ID, "Guard");
         let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
         if npc_id == GUARD_ID {
             world.player_mut(PLAYER).reputation = -500;

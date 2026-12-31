@@ -1,7 +1,9 @@
 //! The admin commands about effects, levels, items and buffs: `AdminHide`,
 //! `AdminEffects`, `AdminInvul`, `AdminLevel`, `AdminCreateItem`, `AdminBuffs`.
 
-use super::admin_player_commands_tests::{GM, PL, aim, gm_and_player, gm_cmd, gm_cmd_confirmed};
+use super::admin_player_commands_tests::{
+    GM, PL, aim, gm_and_player, gm_answer, gm_cmd, gm_cmd_confirmed,
+};
 use super::*;
 
 use data::model::components::player::AdminFlags;
@@ -9,6 +11,24 @@ use network::server_packets::sm_ids;
 
 fn hidden(world: &World, oid: i32) -> bool {
     world.comp_is::<AdminFlags>(oid, |f| f.hidden)
+}
+
+/// `//line` is refused while the GM has nothing targeted.
+#[track_caller]
+fn assert_needs_a_target(world: &mut World, gm: &mut UnboundedReceiver<bytes::Bytes>, line: &str) {
+    gm_cmd(world, line);
+    let refusal = sm_ids::THAT_IS_AN_INCORRECT_TARGET;
+    assert!(has_system_message(&drain(gm), refusal), "//{line}");
+}
+
+/// The GM and the player, whom the GM has targeted and given Might (1068).
+fn gm_and_buffed_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _db, mut gm, _pl) = gm_and_player();
+    world.data.skill_data = dist::skills_owned();
+    aim(&mut world, PL);
+    gm_cmd(&mut world, "buff 1068 1");
+    drain(&mut gm);
+    (world, gm)
 }
 
 /// `//hide` takes `on`/`off` (backlog: it only toggled); the bare command is
@@ -74,11 +94,7 @@ fn kill_name_with_a_bad_radius_is_refused() {
 fn set_level_needs_a_target_and_reports_exp() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
-    gm_cmd(&mut world, "set_level 20");
-    assert!(has_system_message(
-        &drain(&mut gm),
-        sm_ids::THAT_IS_AN_INCORRECT_TARGET
-    ));
+    assert_needs_a_target(&mut world, &mut gm, "set_level 20");
 
     aim(&mut world, PL);
     drain(&mut gm);
@@ -176,11 +192,7 @@ fn a_command_without_its_arguments_answers_the_usage() {
 fn buff_needs_a_target_and_reports_like_java() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     world.data.skill_data = dist::skills_owned();
-    gm_cmd(&mut world, "buff 1068 1");
-    assert!(has_system_message(
-        &drain(&mut gm),
-        sm_ids::THAT_IS_AN_INCORRECT_TARGET
-    ));
+    assert_needs_a_target(&mut world, &mut gm, "buff 1068 1");
 
     aim(&mut world, PL);
     drain(&mut gm);
@@ -220,11 +232,7 @@ fn buff_needs_a_target_and_reports_like_java() {
 /// the removal and reopens its buff window; a missing number is the usage.
 #[test]
 fn stopbuff_takes_an_object_id() {
-    let (mut world, _db, mut gm, _pl) = gm_and_player();
-    world.data.skill_data = dist::skills_owned();
-    aim(&mut world, PL);
-    gm_cmd(&mut world, "buff 1068 1");
-    drain(&mut gm);
+    let (mut world, mut gm) = gm_and_buffed_player();
 
     gm_cmd(&mut world, "stopbuff");
     assert_eq!(
@@ -252,11 +260,7 @@ fn stopbuff_takes_an_object_id() {
 /// `//stopallbuffs <objectId>` (confirmDlg) clears that creature's buffs.
 #[test]
 fn stopallbuffs_takes_an_object_id() {
-    let (mut world, _db, mut gm, _pl) = gm_and_player();
-    world.data.skill_data = dist::skills_owned();
-    aim(&mut world, PL);
-    gm_cmd(&mut world, "buff 1068 1");
-    drain(&mut gm);
+    let (mut world, mut gm) = gm_and_buffed_player();
 
     gm_cmd_confirmed(&mut world, "stopallbuffs 7002");
     assert!(!crate::game_loop::skills::abnormal::has_buff(
@@ -319,10 +323,9 @@ fn bighead_and_para_need_a_target_and_are_silent() {
 #[test]
 fn ave_abnormal_reports_java_line() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
-    gm_cmd(&mut world, "ave_abnormal BIG_HEAD");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["P7001 affected by BIG_HEAD abnormal visual effect."]
+        gm_answer(&mut world, &mut gm, "ave_abnormal BIG_HEAD"),
+        ["P7001 affected by BIG_HEAD abnormal visual effect."]
     );
     // `valueOf` is exact: a lower-case name is silently refused.
     gm_cmd(&mut world, "ave_abnormal big_head");

@@ -10,11 +10,8 @@ use super::*;
 #[test]
 fn a_real_summon_swing_flags_the_owner_and_draws_them_into_combat() {
     use model::components::combat::{AttackState, PvpState};
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let victim = OWNER + 7;
-    let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let (mut world, servitor) = servitor_and_player(victim, 60);
 
     combat::do_auto_attack(&mut world, servitor, victim);
 
@@ -116,11 +113,8 @@ fn a_summon_killing_blow_credits_its_owner() {
 /// contested kill against everyone else.
 #[test]
 fn an_owner_and_their_summon_share_one_slice() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let rival = OWNER + 9;
-    let _rx2 = ingame_caster(&mut world, CID + 9, rival, 20, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let (mut world, servitor) = servitor_and_player(rival, 20);
     add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
     {
         let mut t = world.data.npc_data.get(PANTHER + 1).unwrap().clone();
@@ -165,11 +159,8 @@ fn an_owner_and_their_summon_share_one_slice() {
 /// Without it, a pet kill is a free kill: no PK counter, no karma.
 #[test]
 fn a_summon_killing_a_player_gives_its_owner_the_karma() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let victim = OWNER + 7;
-    let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let (mut world, servitor) = servitor_and_player(victim, 60);
 
     crate::game_loop::death::player_do_die(&mut world, victim, servitor);
 
@@ -184,11 +175,8 @@ fn a_summon_killing_a_player_gives_its_owner_the_karma() {
 /// reports the defeat — the summon side wins on the next condition check.
 #[test]
 fn a_summons_blow_cannot_kill_a_duel_opponent() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let foe_player = OWNER + 7;
-    let _rx2 = ingame_caster(&mut world, CID + 7, foe_player, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let (mut world, servitor) = servitor_and_player(foe_player, 60);
 
     // Put the two players in a duel with each other.
     world

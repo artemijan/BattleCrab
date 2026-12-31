@@ -33,6 +33,16 @@ fn cost_skill(id: i32, magic_type: i32, mp_consume: i32, reuse_delay: i32) -> Sk
     }
 }
 
+/// `skill` as one its caster heals themselves with, taking `hit_time` ms.
+fn self_cast(skill: Skill, hit_time: i32) -> Skill {
+    Skill {
+        hit_time,
+        target_type: TargetType::Self_,
+        effects: vec![SkillEffect::Heal { power: 1.0 }],
+        ..skill
+    }
+}
+
 /// A rate buff: `MagicMpCost`/`Reuse` percentages on one bucket.
 fn rate_skill(id: i32, effects: Vec<SkillEffect>) -> Skill {
     Skill {
@@ -204,10 +214,7 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     use data::model::components::skills::SkillBook;
 
     let (mut world, _db, _l) = cast_test_world();
-    let mut nuke = cost_skill(9520, 1, 40, 20_000);
-    nuke.hit_time = 100;
-    nuke.target_type = TargetType::Self_;
-    nuke.effects = vec![SkillEffect::Heal { power: 1.0 }];
+    let nuke = self_cast(cost_skill(9520, 1, 40, 20_000), 100);
     world.data.skill_data.insert_for_test(nuke.clone());
 
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -222,12 +229,10 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     use_magic(&mut world, CID, CASTER, 9520, true, false);
     // `startCasting` hands `MagicSkillUse` the reuse it just armed, so the
     // client's cooldown shade matches the server's.
-    let msu = drain(&mut out)
-        .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
-        .expect("MagicSkillUse broadcast");
+    let sent = drain(&mut out);
+    let msu = packet_of(&sent, server_packets::opcodes::MAGIC_SKILL_USE);
     assert_eq!(
-        i32::from_le_bytes(msu[29..33].try_into().unwrap()),
+        i32_at(msu, 29),
         10_000,
         "MagicSkillUse carries the scaled reuse"
     );
@@ -251,10 +256,7 @@ fn the_discount_makes_an_unaffordable_skill_castable() {
     use data::model::components::skills::SkillBook;
 
     let (mut world, _db, _l) = cast_test_world();
-    let mut nuke = cost_skill(9522, 1, 60, 0);
-    nuke.hit_time = 1_000;
-    nuke.target_type = TargetType::Self_;
-    nuke.effects = vec![SkillEffect::Heal { power: 1.0 }];
+    let nuke = self_cast(cost_skill(9522, 1, 60, 0), 1_000);
     world.data.skill_data.insert_for_test(nuke);
 
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);

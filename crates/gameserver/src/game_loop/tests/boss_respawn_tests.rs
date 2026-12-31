@@ -12,14 +12,10 @@ const BOSS_ID: i32 = 25999;
 /// `RaidbossSpawns.xml` declares one (24 h respawn).
 fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut t = data::npc_data::default_template(BOSS_ID);
-    t.type_name = "RaidBoss".into();
-    t.name = "Test Raid Boss".into();
-    t.level = 60;
-    t.base_hp_max = 10_000.0;
-    t.base_mp_max = 2_000.0;
-    t.collision_radius = 20.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(&mut world, BOSS_ID, "RaidBoss", 60, 10_000.0, |t| {
+        t.base_mp_max = 2_000.0;
+        t.collision_radius = 20.0;
+    });
 
     world
         .data

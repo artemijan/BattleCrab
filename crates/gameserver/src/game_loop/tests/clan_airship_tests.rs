@@ -25,6 +25,17 @@ pub(super) struct Fixture {
     controller: i32,
 }
 
+/// The fuel last sent to the database for the clan's ship.
+fn saved_fuel(f: &mut Fixture) -> Option<i32> {
+    drain_db(&mut f.db).iter().rev().find_map(|c| match *c {
+        db::DbCommand::SaveAirShip {
+            owner_id: CLAN,
+            fuel,
+        } => Some(fuel),
+        _ => None,
+    })
+}
+
 pub(super) fn fixture() -> Fixture {
     let (mut world, db, _) = combat_test_world();
     world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
@@ -189,13 +200,7 @@ fn registering_a_license() {
         sm_ids::THE_AIRSHIP_SUMMON_LICENSE_HAS_BEEN_ENTERED_YOUR_CLAN_CAN_NOW_SUMMON_THE_AIRSHIP
     ));
     assert_eq!(f.world.air_ship_licenses.get(&CLAN), Some(&600));
-    assert!(drain_db(&mut f.db).iter().any(|c| matches!(
-        c,
-        db::DbCommand::SaveAirShip {
-            owner_id: CLAN,
-            fuel: 600
-        }
-    )));
+    assert_eq!(saved_fuel(&mut f), Some(600));
 
     assert!(answered_with(
         &mut f,
@@ -389,13 +394,7 @@ fn landing_with_riders_sets_them_down_and_keeps_the_fuel() {
     assert!(f.world.air_ship_docks[NORTH].docked.is_none());
     // F55: the ship's own fuel is stored, not the licence's old value.
     assert_eq!(f.world.air_ship_licenses.get(&CLAN), Some(&321));
-    assert!(drain_db(&mut f.db).iter().any(|c| matches!(
-        c,
-        db::DbCommand::SaveAirShip {
-            owner_id: CLAN,
-            fuel: 321
-        }
-    )));
+    assert_eq!(saved_fuel(&mut f), Some(321));
 }
 
 #[test]
@@ -459,6 +458,16 @@ fn energy_star_stones_refuel_from_on_board() {
     assert_eq!(item_count(&f.world, LEADER, STARSTONE), 2);
 }
 
+/// An `npc_id` appears where the leader stands, who has just spoken to it.
+fn meet(f: &mut Fixture, npc_id: i32) {
+    let me = maybe_position(&f.world, LEADER).unwrap();
+    let npc = crate::game_loop::npc::spawn::spawn_npc_at(&mut f.world, npc_id, me.x, me.y, me.z, 0)
+        .unwrap();
+    f.world
+        .objects
+        .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
+}
+
 /// What the player is sent for a click on `link`.
 fn click(f: &mut Fixture, link: &str) -> Vec<Vec<u8>> {
     bypass(&mut f.world, 1, link);
@@ -473,12 +482,7 @@ fn page_says(out: &[Vec<u8>], text: &str) -> bool {
 #[test]
 fn lekon_sells_the_license() {
     let mut f = fixture();
-    let me = maybe_position(&f.world, LEADER).unwrap();
-    let npc = crate::game_loop::npc::spawn::spawn_npc_at(&mut f.world, 32557, me.x, me.y, me.z, 0)
-        .unwrap();
-    f.world
-        .objects
-        .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
+    meet(&mut f, 32557);
     let licence = |f: &mut Fixture| click(f, "Script Lekon licence");
     f.world.data.root = data::DIST_GAME.to_string();
     drain(&mut f.rx);
@@ -507,12 +511,7 @@ fn lekon_sells_the_license() {
 fn nottingale_sends_those_without_a_ship_to_lekon() {
     let mut f = fixture();
     f.world.data.root = data::DIST_GAME.to_string();
-    let me = maybe_position(&f.world, LEADER).unwrap();
-    let npc = crate::game_loop::npc::spawn::spawn_npc_at(&mut f.world, 32627, me.x, me.y, me.z, 0)
-        .unwrap();
-    f.world
-        .objects
-        .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
+    meet(&mut f, 32627);
     let ask = |f: &mut Fixture| click(f, "Script Nottingale 32627-02.html");
     drain(&mut f.rx);
     let out = ask(&mut f);

@@ -919,6 +919,19 @@ fn insert_curse_skill(world: &mut World) {
     });
 }
 
+/// [`PICKER_OID`] with no curse on them, in a world whose curse skill pumps CP;
+/// their full CP bar, and what they are sent.
+fn uncursed_picker() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
+    let mut world = curse_world();
+    insert_curse_skill(&mut world);
+    give_cp_template(&mut world);
+    let rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
+
+    let base_cp = pcp(&world, PICKER_OID).max_cp;
+    assert!(base_cp > 0, "the template gives the class a CP bar to grow");
+    (world, base_cp, rx)
+}
+
 /// The cursed weapon's own skill (Akamanah 3629 / Zariche 3603) is a *passive*
 /// whose effects include two `MaxCp` pumps, a percent and a flat one
 /// ([`insert_curse_skill`]). Java applies them in
@@ -935,13 +948,7 @@ fn insert_curse_skill(world: &mut World) {
 /// 3844".
 #[test]
 fn cursed_weapon_moves_max_cp_and_gives_it_back() {
-    let mut world = curse_world();
-    insert_curse_skill(&mut world);
-    give_cp_template(&mut world);
-    let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
-
-    let base_cp = pcp(&world, PICKER_OID).max_cp;
-    assert!(base_cp > 0, "the template gives the class a CP bar to grow");
+    let (mut world, base_cp, _rx) = uncursed_picker();
 
     let idx = wield(&mut world, AKAMANAH, PICKER_OID);
 
@@ -975,13 +982,9 @@ fn cursed_weapon_moves_max_cp_and_gives_it_back() {
 /// Same pump, same cleanup — this is the second Java call site.
 #[test]
 fn death_drop_takes_the_cursed_cp_back() {
-    let mut world = curse_world();
-    insert_curse_skill(&mut world);
-    give_cp_template(&mut world);
-    let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
+    let (mut world, base_cp, _rx) = uncursed_picker();
     add_test_npc(&mut world, MONSTER_OID, 900004, "Guard", 40, 500, 600, 0);
 
-    let base_cp = pcp(&world, PICKER_OID).max_cp;
     wield(&mut world, AKAMANAH, PICKER_OID);
     assert!(
         pcp(&world, PICKER_OID).max_cp > base_cp,
@@ -1013,13 +1016,7 @@ fn death_drop_takes_the_cursed_cp_back() {
 fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
     use data::model::components::skills::SkillBook;
 
-    let mut world = curse_world();
-    insert_curse_skill(&mut world);
-    give_cp_template(&mut world);
-    let _rx = ingame_player_access(&mut world, 1, PICKER_OID, 0);
-
-    let base_cp = pcp(&world, PICKER_OID).max_cp;
-    assert!(base_cp > 0, "the template gives the class a CP bar to grow");
+    let (mut world, base_cp, _rx) = uncursed_picker();
 
     // The bad state: 3629 restored from `character_skills` at login, while no
     // cursed weapon is activated on anyone.

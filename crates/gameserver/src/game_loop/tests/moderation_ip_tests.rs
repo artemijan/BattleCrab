@@ -35,9 +35,7 @@ fn login_ban_and_unban_relay_the_access_level() {
 #[test]
 fn find_ip_lists_only_matching_players() {
     // The test session fixture connects everyone from 127.0.0.1.
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
+    let (mut world, mut gm_rx) = player_with_pages(3001, 100);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut gm_rx);
 

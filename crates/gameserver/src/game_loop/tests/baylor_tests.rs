@@ -54,13 +54,11 @@ fn entrance(world: &mut World, id: i32) {
     }
 }
 
-fn shots(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(i32, i32)> {
-    let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
-    drain(rx)
-        .iter()
-        .filter(|p| p[0] == 0xD6)
-        .map(|p| (int(p, 1), int(p, 5)))
-        .collect()
+/// The camera shots (`SpecialCamera`) waiting on `rx`, as `(the NPC filmed, its distance)`.
+pub(super) fn camera_shots(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(i32, i32)> {
+    let is_shot = |p: &Vec<u8>| p[0] == 0xD6;
+    let shots = drain(rx).into_iter().filter(is_shot);
+    shots.map(|p| (i32_at(&p, 1), i32_at(&p, 5))).collect()
 }
 
 /// The portal takes one party, by its leader. The script's own checks come
@@ -129,7 +127,7 @@ fn both_baylors_come_and_fall() {
     entrance(&mut world, id);
     // Round 6: the third eye outlives the force for the nineteenth shot.
     pass(&mut world, 3);
-    let seen = shots(&mut rx);
+    let seen = camera_shots(&mut rx);
     let force: Vec<i32> = seen.iter().map(|s| s.1).collect();
     assert_eq!(
         force,

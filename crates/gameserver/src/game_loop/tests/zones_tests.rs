@@ -1,3 +1,4 @@
+use super::skills_tests::assert_a_nuke_cannot_see;
 use super::*;
 use crate::game_loop::character::player_info;
 use crate::game_loop::combat::pvp;
@@ -199,6 +200,32 @@ fn water_zone_flips_swim_state_and_speeds() {
     assert!(drain(&mut rx).iter().any(|p| p[0] == 0x32));
 }
 
+/// Castle 3's siege is on, over x 5000 to 6000.
+fn siege_ground_world() -> World {
+    let (mut world, ..) = cast_test_world();
+    insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
+    world.sieges.insert(3, siege_in_progress(3));
+    world
+}
+
+/// 3002 comes in outside the siege's ground and walks onto it; both queues hold
+/// what that step sent. Returns 3002's.
+fn walk_into_the_siege(
+    world: &mut World,
+    a_rx: &mut UnboundedReceiver<bytes::Bytes>,
+) -> UnboundedReceiver<bytes::Bytes> {
+    let mut b_rx = ingame_caster(world, 2, 3002, 0, 0);
+    zones::revalidate_zone(world, 3002, true);
+    drain(a_rx);
+    drain(&mut b_rx);
+
+    // Keep its region cell in sync.
+    world.position_mut(3002).x = 5500;
+    world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
+    zones::revalidate_zone(world, 3002, false);
+    b_rx
+}
+
 /// `SiegeZone.onEnter`/`onExit`: entering an active siege zone sends the
 /// combat-zone message (no flag while inside); leaving sends the exit message
 /// and raises the PvP flag, which then blinks out.
@@ -206,9 +233,7 @@ fn water_zone_flips_swim_state_and_speeds() {
 fn siege_zone_combat_messages_and_leave_flag() {
     use data::model::components::combat::PvpState;
     use data::model::components::space::ZoneFlags;
-    let (mut world, ..) = cast_test_world();
-    insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
-    world.sieges.insert(3, siege_in_progress(3));
+    let mut world = siege_ground_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0); // outside
     zones::revalidate_zone(&mut world, 3001, true); // baseline, no transition
     drain(&mut rx);
@@ -253,20 +278,10 @@ fn siege_zone_combat_messages_and_leave_flag() {
 /// the icon from the zone.
 #[test]
 fn siege_zone_broadcasts_attackable_relation_on_enter() {
-    let (mut world, ..) = cast_test_world();
-    insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
-    world.sieges.insert(3, siege_in_progress(3));
+    let mut world = siege_ground_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0); // already inside
     zones::revalidate_zone(&mut world, 3001, true);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 0, 0); // outside
-    zones::revalidate_zone(&mut world, 3002, true);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-
-    // B walks into the active siege zone (keep its region cell in sync).
-    world.position_mut(3002).x = 5500;
-    world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
-    zones::revalidate_zone(&mut world, 3002, false);
+    let mut b_rx = walk_into_the_siege(&mut world, &mut a_rx);
 
     let (a_attackable, a_rel) = relation_about(&drain(&mut a_rx), 3002).expect("A is told about B");
     let (b_attackable, b_rel) = relation_about(&drain(&mut b_rx), 3001).expect("B is told about A");
@@ -297,9 +312,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
 /// distinct from UserInfo's (where the leader bit is `0x40`).
 #[test]
 fn siege_relation_carries_clan_leader_crown_bit() {
-    let (mut world, ..) = cast_test_world();
-    insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
-    world.sieges.insert(3, siege_in_progress(3));
+    let mut world = siege_ground_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0); // clan leader, inside
     {
         let p = world.player_mut(3001);
@@ -307,16 +320,9 @@ fn siege_relation_carries_clan_leader_crown_bit() {
         p.clan_leader = true;
     }
     zones::revalidate_zone(&mut world, 3001, true);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 0, 0); // outside
-    zones::revalidate_zone(&mut world, 3002, true);
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-
-    // B walks into the active siege zone; the relation broadcast about the leader
-    // (3001) must set the crown bit alongside the siege enemy bits.
-    world.position_mut(3002).x = 5500;
-    world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
-    zones::revalidate_zone(&mut world, 3002, false);
+    // The relation broadcast about the leader (3001) must set the crown bit
+    // alongside the siege enemy bits.
+    let mut b_rx = walk_into_the_siege(&mut world, &mut a_rx);
 
     // RELATION_LEADER (crown).
     let (_, rel) = relation_about(&drain(&mut b_rx), 3001).expect("B is told about the leader");
@@ -420,26 +426,22 @@ fn enter_world_sends_door_info_for_nearby_doors() {
     assert_eq!(i32::from_le_bytes(so[0][1..5].try_into().unwrap()), 9001);
 }
 
+/// Door 9001, shut, 100 away on the x axis.
+fn spawn_door_9001(world: &mut World) -> i32 {
+    let door = test_door(9001, data::door_data::DoorOpenMethod::None);
+    crate::game_loop::npc::doors::spawn_door_for_test(world, door)
+}
+
 /// A closed door refuses casts through it (SM 181 via `can_see_target`);
 /// opening it broadcasts the state change and un-blocks the cast.
 #[test]
 fn closed_door_blocks_cast_los_until_opened() {
     let (mut world, ..) = cast_test_world();
-    let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(9001, data::door_data::DoorOpenMethod::None),
-    );
+    let door_oid = spawn_door_9001(&mut world);
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 200, 0);
 
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    drain(&mut a_rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert_eq!(
-        sm_id(&a_rx.try_recv().unwrap()),
-        server_packets::sm_ids::CANNOT_SEE_TARGET
-    );
-    assert!(!world.objects.has_component::<Casting>(&3001));
+    assert_a_nuke_cannot_see(&mut world, &mut a_rx, 3002);
 
     // Open the door: both nearby players get the status packets…
     doors::open_door(&mut world, door_oid);
@@ -463,10 +465,7 @@ fn closed_door_blocks_cast_los_until_opened() {
 #[test]
 fn opened_door_auto_closes_after_close_time() {
     let (mut world, ..) = test_world();
-    let door_oid = crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(9001, data::door_data::DoorOpenMethod::None),
-    );
+    let door_oid = spawn_door_9001(&mut world);
 
     doors::open_door(&mut world, door_oid);
     assert!(world.geo.doors.is_open(9001));
@@ -517,34 +516,19 @@ fn by_time_door_cycles() {
 #[test]
 fn enter_world_sends_static_object_info_nearby() {
     let (mut world, ..) = test_world();
-    world
-        .data
-        .static_object_data
-        .objects
-        .push(data::static_object_data::StaticObjectTemplate {
-            id: 17250001,
-            name: "town_map".into(),
+    for (id, name, at) in [(17250001, "town_map", 100), (17250002, "far_map", 60_000)] {
+        let panel = data::static_object_data::StaticObjectTemplate {
+            id,
+            name: name.into(),
             kind: 0,
             texture: String::new(),
             map: (0, 0),
-            x: 100,
-            y: 100,
+            x: at,
+            y: at,
             z: 0,
-        });
-    world
-        .data
-        .static_object_data
-        .objects
-        .push(data::static_object_data::StaticObjectTemplate {
-            id: 17250002,
-            name: "far_map".into(),
-            kind: 0,
-            texture: String::new(),
-            map: (0, 0),
-            x: 60_000,
-            y: 60_000,
-            z: 0,
-        });
+        };
+        world.data.static_object_data.objects.push(panel);
+    }
     crate::game_loop::space::static_objects::spawn_static_objects(&mut world);
 
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);

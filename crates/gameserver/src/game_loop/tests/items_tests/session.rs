@@ -97,16 +97,8 @@ fn logout_and_disconnect_store_and_remove_the_player() {
 fn disconnect_in_combat_lingers_for_the_combat_time() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     let _out_rx = ingame_player(&mut world, 1, 5004, 100, 200, 0);
-    world
-        .comp_mut::<model::components::combat::AttackState>(5004)
-        .stance_until_tick = world.tick + 10;
-
-    on_disconnect(&mut world, 1);
+    drop_while_fighting(&mut world, 1, 5004, 10);
     assert!(world.clients.is_empty(), "the session goes at once");
-    assert!(
-        world.objects.has_component::<Player>(&5004),
-        "the player stays"
-    );
     assert!(
         !drain_db(&mut db_rx)
             .iter()
@@ -142,14 +134,14 @@ fn logout_refused_while_registered_on_an_event() {
     p.registered_on_event = true;
 
     handle_logout(&mut world, 1);
-    assert!(
-        world.objects.has_component::<Player>(&5005),
-        "still in the world"
-    );
-    assert!(matches!(
-        world.clients.get(&1),
-        Some(ClientSession::InGame(_))
-    ));
+    assert_still_playing(&world, 5005);
+}
+
+/// Client 1 asks for its key layout; the `ExUISetting` it is sent.
+#[track_caller]
+fn requested_key_mapping(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<u8> {
+    send_ex(world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
+    find_ex_opcode(rx, server_packets::opcodes::EX_UI_SETTING).expect("the UI setting packet")
 }
 
 /// **The client's key layout survives a relogin.** `RequestSaveKeyMapping`
@@ -162,16 +154,8 @@ fn the_saved_key_mapping_round_trips() {
     drain(&mut rx);
 
     // Nothing saved yet: Java's empty payload.
-    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
-    let empty = drain(&mut rx)
-        .into_iter()
-        .find(|p| is_ex(p, server_packets::opcodes::EX_UI_SETTING))
-        .expect("the UI setting packet");
-    assert_eq!(
-        i32::from_le_bytes([empty[3], empty[4], empty[5], empty[6]]),
-        0,
-        "no stored layout"
-    );
+    let empty = requested_key_mapping(&mut world, &mut rx);
+    assert_eq!(i32_at(&empty, 3), 0, "no stored layout");
 
     // Save three bytes, then ask for them back.
     let mut w = PacketWriter::new();
@@ -186,15 +170,7 @@ fn the_saved_key_mapping_round_trips() {
         &w.into_bytes(),
     );
     drain(&mut rx);
-    send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
-    let stored = drain(&mut rx)
-        .into_iter()
-        .find(|p| is_ex(p, server_packets::opcodes::EX_UI_SETTING))
-        .expect("the UI setting packet");
-    assert_eq!(
-        i32::from_le_bytes([stored[3], stored[4], stored[5], stored[6]]),
-        3,
-        "three bytes come back"
-    );
+    let stored = requested_key_mapping(&mut world, &mut rx);
+    assert_eq!(i32_at(&stored, 3), 3, "three bytes come back");
     assert_eq!(&stored[7..10], &[7, 0, 200], "…verbatim, high bytes intact");
 }

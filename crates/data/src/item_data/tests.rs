@@ -10,19 +10,9 @@ use crate::item_cond::{Cond, CondMessage, ItemCondition};
 /// Load the `<item>`s of `xml` through [`ItemData::load_from`], from a
 /// datapack folder of their own.
 fn parse_items(xml: &str) -> ItemData {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let root = std::env::temp_dir().join(format!(
-        "l2r_items_{}_{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let dir = root.join(ITEMS_DIR);
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("items.xml"), format!("<list>{xml}</list>")).unwrap();
-    let data = ItemData::load_from(&format!("{}/", root.display()));
-    let _ = std::fs::remove_dir_all(root);
-    data
+    let file = format!("{ITEMS_DIR}/items.xml");
+    let list = format!("<list>{xml}</list>");
+    crate::dist::with_datapack_files(&[(&file, &list)], ItemData::load_from)
 }
 
 /// The `Weapon.set` keys are read for weapons only, and `ADENA_ID` is money.

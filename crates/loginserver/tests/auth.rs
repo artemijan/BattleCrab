@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{login, start_server, test_config};
+use common::{assert_login_fail, login, login_ok, start_server, test_config};
 use commons::crypt::{hash_password, password_needs_upgrade, sha1_password, verify_password};
 use loginserver::controller::AuthOutcome;
 
@@ -13,10 +13,7 @@ async fn auto_create_and_login_ok() {
     let server = start_server(test_config()).await;
     let (_client, reply) = login(server.addr, "newuser", "secret").await;
 
-    assert_eq!(reply[0], 0x03, "LoginOk opcode");
-    let ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
-    let ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
-    assert!(ok1 != 0 || ok2 != 0, "session key should be random");
+    assert_ne!(login_ok(&reply), [0, 0], "session key should be random");
 
     // Account was created with a salted hash.
     let password = common::account(&server.db, "newuser").await.password;
@@ -61,8 +58,7 @@ async fn wrong_password_gets_access_failed() {
 
     // Java: bad password → retriveAccountInfo null → REASON_ACCESS_FAILED (0x15).
     let (_c2, reply) = login(server.addr, "bob", "wrong").await;
-    assert_eq!(reply[0], 0x01, "LoginFail opcode");
-    assert_eq!(reply[1], 0x15, "REASON_ACCESS_FAILED");
+    assert_login_fail(&reply, 0x15, "REASON_ACCESS_FAILED");
 }
 
 #[tokio::test]
@@ -71,8 +67,7 @@ async fn no_autocreate_rejects_unknown_account() {
     config.auto_create_accounts = false;
     let server = start_server(config).await;
     let (_c, reply) = login(server.addr, "ghost", "pw").await;
-    assert_eq!(reply[0], 0x01);
-    assert_eq!(reply[1], 0x15);
+    assert_login_fail(&reply, 0x15, "REASON_ACCESS_FAILED");
 }
 
 #[tokio::test]
@@ -114,13 +109,11 @@ async fn double_login_kicks_first_client() {
 
     // Second login on the same account: Java kicks both with ACCOUNT_IN_USE.
     let (_second, reply2) = login(server.addr, "dual", "pw").await;
-    assert_eq!(reply2[0], 0x01, "LoginFail opcode");
-    assert_eq!(reply2[1], 0x07, "REASON_ACCOUNT_IN_USE");
+    assert_login_fail(&reply2, 0x07, "REASON_ACCOUNT_IN_USE");
 
     // First client receives the kick packet.
     let kick = first.recv().await.expect("kick packet");
-    assert_eq!(kick[0], 0x01);
-    assert_eq!(kick[1], 0x07);
+    assert_login_fail(&kick, 0x07, "REASON_ACCOUNT_IN_USE");
     assert!(
         first.recv().await.is_none(),
         "first connection closed after kick"
@@ -284,8 +277,7 @@ async fn a_password_is_only_replaced_while_it_is_the_checked_one() {
 
 async fn assert_refused(addr: std::net::SocketAddr) {
     let (_c, first) = login(addr, "anyone", "pw").await;
-    assert_eq!(first[0], 0x01, "LoginFail opcode");
-    assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED");
+    assert_login_fail(&first, 0x06, "REASON_NOT_AUTHED");
 }
 
 /// The dashboard writes `ip_bans`; the login server reads it per connection,

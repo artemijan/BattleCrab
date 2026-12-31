@@ -103,11 +103,10 @@ fn the_hatchling_nest_sends_one_more_until_the_scales_are_had() {
     assert_eq!(instance_of(&world, PLAYER), 0);
 }
 
-/// Five hatchlings, then four gem dragons in the yoke: a blow does nothing to
-/// them, a skill breaks it and takes half, the next the other half.
-#[test]
-fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
-    let (mut world, mut rx) = knight(139, 0, Q10553);
+/// The Hatchling Cage with its hatchlings dead, which is 10553's third step,
+/// and the gem dragons (24097) in their yoke. Returns the instance too.
+pub(super) fn cage_of_gem_dragons() -> (World, Rx, i32) {
+    let (mut world, rx) = knight(139, 0, Q10553);
     let mccoy = npc_here(&mut world, 34383);
     menu(&mut world, PLAYER, mccoy, 10553, 2);
     menu(&mut world, PLAYER, mccoy, 10553, 3);
@@ -117,6 +116,14 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10553), Some(3));
     pass_with_sweeps(&mut world, 8);
+    (world, rx, id)
+}
+
+/// Five hatchlings, then four gem dragons in the yoke: a blow does nothing to
+/// them, a skill breaks it and takes half, the next the other half.
+#[test]
+fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
+    let (mut world, mut rx, id) = cage_of_gem_dragons();
     let dragons = alive(&world, id, 24097);
     assert_eq!(dragons.len(), 4);
     drain(&mut rx);

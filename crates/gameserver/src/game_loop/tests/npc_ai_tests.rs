@@ -541,24 +541,9 @@ fn an_untransformed_summon_thinks_at_once() {
 /// itself as its AI target until the next `thinkAttack`.
 #[test]
 fn the_heal_rung_points_the_ai_target_at_the_healed() {
-    use data::model::skill::effects::SkillEffect;
-    use data::model::skill::target::TargetType;
-    let mut heal = super::npc_cast_tests::nuke();
-    heal.id = 92_721;
-    heal.name = "Mob Heal".into();
-    heal.effects = vec![SkillEffect::Heal { power: 100.0 }];
-    heal.effect_point = 100;
-    heal.is_debuff = false;
-    heal.target_type = TargetType::Self_;
-    heal.cast_range = -1;
-    let (mut world, _db, _l) = super::npc_cast_tests::mob_world(&[heal]);
-    let _out = ingame_caster(
-        &mut world,
-        super::npc_cast_tests::CID,
-        super::npc_cast_tests::PLAYER,
-        0,
-        0,
-    );
+    let heal = super::npc_cast_tests::self_heal();
+    let (world, ..) = super::npc_cast_tests::mob_world(&[heal]);
+    let (mut world, _out) = with_caster(world, super::npc_cast_tests::PLAYER);
     let mob = super::npc_cast_tests::engage(&mut world);
     world.comp_mut::<NpcAi>(mob).target = super::npc_cast_tests::PLAYER;
     {
@@ -589,18 +574,25 @@ fn dragged_mob(world: &mut World, x: i32) {
     ai.attack_timeout_tick = tick + 10_000;
 }
 
+/// [`dragged_mob`] at 1600, with the player 100 further, has thought once and
+/// turned home.
+#[track_caller]
+fn leashed_mob_on_its_way_home() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, PLAYER, 1700, 0);
+    dragged_mob(&mut world, 1600);
+    drain(&mut rx);
+    ai::npc_ai_tick(&mut world);
+    assert_eq!(intention(&world, MOB), NpcIntention::MoveTo);
+    (world, rx)
+}
+
 /// `AttackableAI.thinkAttack`'s leash: `setIntention(MOVE_TO, spawn)`. The
 /// mob walks the whole way (no teleport), the 1 s think leaves it alone on
 /// the way, and the arrival (`onEvtArrived`) sets ACTIVE on the spawn point.
 #[test]
 fn a_leashed_mob_walks_to_its_spawn_and_arrives_active() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 1700, 0);
-    dragged_mob(&mut world, 1600);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-    assert_eq!(intention(&world, MOB), NpcIntention::MoveTo);
+    let (mut world, _rx) = leashed_mob_on_its_way_home();
     assert_eq!(hate_count(&world, MOB), 0);
     let hp = world.vitals(MOB);
     assert_eq!(hp.cur_hp, hp.max_hp as f64, "restored once, when it fires");
@@ -635,12 +627,7 @@ fn a_leashed_mob_walks_to_its_spawn_and_arrives_active() {
 /// ATTACK whatever the intention was.
 #[test]
 fn a_hit_on_the_way_home_turns_the_mob_back() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 1700, 0);
-    dragged_mob(&mut world, 1600);
-    drain(&mut rx);
-    ai::npc_ai_tick(&mut world);
-    assert_eq!(intention(&world, MOB), NpcIntention::MoveTo);
+    let (mut world, _rx) = leashed_mob_on_its_way_home();
     // Struck past the leash range, `onEvtAttacked`'s think would only send it
     // home again (Java's `thinkAttack` leash runs first); let it walk back
     // inside the range, then strike.

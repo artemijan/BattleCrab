@@ -49,16 +49,9 @@ fn a_pets_worn_gear_is_listed_equipped() {
 const PANTHER: i32 = 14799;
 
 fn summon_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    let mut t = data::npc_data::default_template(PANTHER);
-    t.type_name = "Servitor".into();
-    t.name = "Panther".into();
-    t.level = 20;
-    t.base_hp_max = 400.0;
-    t.base_mp_max = 200.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
-    (world, db, l)
+    let mut made = combat_world_of(10.0, [(PANTHER, "Servitor", 20, 400.0)]);
+    edit_npc(&mut made.0, PANTHER, |t| t.base_mp_max = 200.0);
+    made
 }
 
 /// `PetSummonInfo` divides the speeds by `getMovementSpeedMultiplier()` (the

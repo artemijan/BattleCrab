@@ -62,7 +62,6 @@ impl RsaPublicModulus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::crypt::RawRsaKeyPair;
 
     #[test]
     fn gs_roundtrip() {
@@ -72,20 +71,5 @@ mod tests {
         assert_eq!(encrypted.len() % 8, 0);
         assert!(gs_decrypt(&crypt, &mut encrypted));
         assert_eq!(&encrypted[..body.len()], &body[..]);
-    }
-
-    #[test]
-    fn rsa_encrypt_matches_ls_decrypt() {
-        // GS side encrypts the blowfish key with the modulus; LS side decrypts.
-        let pair = RawRsaKeyPair::generate(512);
-        let pubmod = RsaPublicModulus::from_java_bytes(&pair.modulus_java_bytes());
-        let key = crate::util::generate_hex(40); // non-zero bytes, like Java
-        let block = pubmod.encrypt_raw(&key);
-        let decrypted = pair.decrypt_raw(&block);
-        let first = decrypted
-            .iter()
-            .position(|&b| b != 0)
-            .unwrap_or(decrypted.len());
-        assert_eq!(&decrypted[first..], &key[..]);
     }
 }

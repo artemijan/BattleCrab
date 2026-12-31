@@ -51,35 +51,21 @@ fn is_dead(world: &World, oid: i32) -> bool {
 /// WIT jumps rather than scaling smoothly.
 #[test]
 fn restore_percent_matches_javas_formula_including_the_plus_twenty_jump() {
-    // 0 and 100 short-circuit before any scaling.
-    assert_eq!(
-        data::model::formulas::land_rate::calc_resurrect_restore_percent(0.0, 5.0),
-        0.0
-    );
-    assert_eq!(
-        data::model::formulas::land_rate::calc_resurrect_restore_percent(100.0, 5.0),
-        100.0
-    );
+    use data::model::formulas::land_rate::calc_resurrect_restore_percent;
+
+    for (base, bonus, expected, why) in [
+        (0.0, 5.0, 0.0, "0 short-circuits before any scaling"),
+        (100.0, 5.0, 100.0, "so does 100"),
+        (80.0, 2.0, 90.0, "clamped at 90"),
+        (50.0, 0.5, 50.0, "never below the declared base"),
+    ] {
+        let restored = calc_resurrect_restore_percent(base, bonus);
+        assert_eq!(restored, expected, "{why}");
+    }
     // A modest bonus scales: 40 * 1.2 = 48, and 48 - 40 = 8 ≤ 20, no jump.
-    assert!(
-        (data::model::formulas::land_rate::calc_resurrect_restore_percent(40.0, 1.2) - 48.0).abs()
-            < 1e-9
-    );
+    assert!((calc_resurrect_restore_percent(40.0, 1.2) - 48.0).abs() < 1e-9);
     // A big one jumps: 40 * 1.6 = 64; 64 - 40 = 24 > 20, so +20 → 84.
-    assert!(
-        (data::model::formulas::land_rate::calc_resurrect_restore_percent(40.0, 1.6) - 84.0).abs()
-            < 1e-9
-    );
-    // Clamped at 90 …
-    assert_eq!(
-        data::model::formulas::land_rate::calc_resurrect_restore_percent(80.0, 2.0),
-        90.0
-    );
-    // … and never below the declared base.
-    assert_eq!(
-        data::model::formulas::land_rate::calc_resurrect_restore_percent(50.0, 0.5),
-        50.0
-    );
+    assert!((calc_resurrect_restore_percent(40.0, 1.6) - 84.0).abs() < 1e-9);
 }
 
 // ---------------------------------------------------------------------------
@@ -193,14 +179,19 @@ fn restored_exp_relevels_and_works_off_karma() {
     assert!(p.reputation > -100, "karma worked off: {}", p.reputation);
 }
 
+/// A corpse that lost 10 000 XP, with a Resurrection of 40 % XP and 70 % HP and
+/// MP waiting for its answer.
+fn corpse_asked_to_rise() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, rxs) = with_two_casters(cast_test_world().0, REVIVER, CORPSE, 40);
+    kill(&mut world, CORPSE, 10_000);
+    revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
+    (world, rxs)
+}
+
 /// Declining consumes the proposal and leaves the corpse dead.
 #[test]
 fn declining_leaves_the_corpse_dead() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
-    let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
-    kill(&mut world, CORPSE, 10_000);
-    revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
+    let (mut world, _rxs) = corpse_asked_to_rise();
 
     assert!(
         handle_revive_answer(&mut world, CORPSE, false),
@@ -229,11 +220,7 @@ fn an_unrelated_answer_is_not_claimed() {
 /// while the dialog sat on screen, and must not be revived on top of that.
 #[test]
 fn accepting_after_already_respawning_does_nothing() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
-    let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
-    kill(&mut world, CORPSE, 10_000);
-    revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
+    let (mut world, _rxs) = corpse_asked_to_rise();
 
     // They respawned by themselves first.
     world

@@ -92,19 +92,25 @@ fn called(world: &World, flag: i32) -> usize {
         .sum()
 }
 
+/// Kills `npcs`: all but one will not do, and the last takes the fortress from
+/// the first status to the second.
+#[track_caller]
+fn slay_to_the_last(world: &mut World, id: i32, npcs: &[i32], (before, after): (i32, i32)) {
+    slay_all(world, &npcs[1..]);
+    assert_eq!(status(world, id), before);
+    slay_all(world, &npcs[..1]);
+    assert_eq!(status(world, id), after);
+}
+
 #[test]
 fn the_fortress_falls_room_by_room() {
     let (mut world, _rx, id) = inside();
     assert_eq!(status(&world, id), 1);
     assert!(!door_open(&world, id, 12240001) && living(&world, OBELISK).is_empty());
-    // All but one will not do.
     let garrison = must_kill(&world, id);
     assert!(garrison.len() > 1);
     assert_eq!(garrison.len(), called(&world, 0), "all of them stand");
-    slay_all(&mut world, &garrison[1..]);
-    assert_eq!(status(&world, id), 1);
-    slay_all(&mut world, &garrison[..1]);
-    assert_eq!(status(&world, id), 2);
+    slay_to_the_last(&mut world, id, &garrison, (1, 2));
     assert!(door_open(&world, id, 12240001) && !door_open(&world, id, 12240003));
     let square = must_kill(&world, id);
     assert_eq!(square.len(), called(&world, 1));
@@ -120,10 +126,7 @@ fn the_fortress_falls_room_by_room() {
     let devices = living(&world, 18777);
     assert!(devices.len() > 1);
     assert_eq!(devices.len(), called(&world, 4));
-    slay_all(&mut world, &devices[1..]);
-    assert_eq!(status(&world, id), 5);
-    slay_all(&mut world, &devices[..1]);
-    assert_eq!(status(&world, id), 6);
+    slay_to_the_last(&mut world, id, &devices, (5, 6));
     assert!(door_open(&world, id, 12240027) && !door_open(&world, id, 12240031));
     let devices = living(&world, 18778);
     assert_eq!(devices.len(), called(&world, 5));

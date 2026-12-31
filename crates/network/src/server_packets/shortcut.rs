@@ -166,6 +166,18 @@ mod tests {
         }
     }
 
+    /// What the client reads for [`skill_shortcut`].
+    fn write_skill_shortcut(w: &mut PacketWriter) {
+        w.write_i32(2); // ShortcutType.SKILL ordinal
+        w.write_i32(1); // slot + page*12
+        w.write_i32(1177);
+        w.write_i16(2); // level
+        w.write_i16(0); // sub-level
+        w.write_i32(-1); // shared reuse group
+        w.write_u8(0); // C5
+        w.write_i32(1); // C6: character type
+    }
+
     #[test]
     fn shortcut_init_layout_per_type() {
         let shortcuts = Shortcuts(std::collections::BTreeMap::from_iter(
@@ -204,14 +216,7 @@ mod tests {
         w.write_i32(2);
         w.write_i32(1); // C6
         // Slot 1: SKILL.
-        w.write_i32(2);
-        w.write_i32(1);
-        w.write_i32(1177);
-        w.write_i16(2); // level
-        w.write_i16(0); // sub-level
-        w.write_i32(-1); // shared reuse group
-        w.write_u8(0); // C5
-        w.write_i32(1); // C6
+        write_skill_shortcut(&mut w);
         // Slot 12 (page 1 slot 0): ITEM.
         w.write_i32(1);
         w.write_i32(12);
@@ -230,14 +235,7 @@ mod tests {
     fn shortcut_register_skill_layout() {
         let mut w = PacketWriter::new();
         w.write_u8(0x44);
-        w.write_i32(2); // SKILL
-        w.write_i32(1); // slot + page*12
-        w.write_i32(1177);
-        w.write_i16(2);
-        w.write_i16(0);
-        w.write_i32(-1);
-        w.write_u8(0); // C5
-        w.write_i32(1); // character type
+        write_skill_shortcut(&mut w);
         w.write_i32(0); // if 1 - can't use
         w.write_i32(0); // reuse delay ?
         assert_eq!(
@@ -263,15 +261,22 @@ mod tests {
         }
     }
 
+    /// The head of a macro list packet; the macro itself comes after it.
+    fn macro_list_head(update: u8, macro_id: i32, count: u8, has_macro: u8) -> PacketWriter {
+        let mut w = PacketWriter::new();
+        w.write_u8(0xE8);
+        w.write_u8(update);
+        w.write_i32(macro_id);
+        w.write_u8(count);
+        w.write_u8(has_macro);
+        w
+    }
+
     #[test]
     fn send_macro_list_add_layout() {
         let m = test_macro();
-        let mut w = PacketWriter::new();
-        w.write_u8(0xE8);
-        w.write_u8(1); // ADD
-        w.write_i32(1000); // the created macro's id
-        w.write_u8(1); // count
-        w.write_u8(1); // has macro
+        // ADD (1), with the created macro's id.
+        let mut w = macro_list_head(1, 1000, 1, 1);
         w.write_i32(1000);
         w.write_string("aa");
         w.write_string("bb");
@@ -292,12 +297,9 @@ mod tests {
     #[test]
     fn send_macro_list_delete_has_no_body() {
         let m = test_macro();
-        let mut w = PacketWriter::new();
-        w.write_u8(0xE8);
-        w.write_u8(0); // DELETE
-        w.write_i32(1000); // the deleted macro's id
-        w.write_u8(0); // count
-        w.write_u8(1); // macro non-null, body still omitted
+        // DELETE (0), with the deleted macro's id. The macro is non-null, and its
+        // body still omitted.
+        let w = macro_list_head(0, 1000, 0, 1);
         assert_eq!(
             super::send_macro_list(0, Some(&m), MacroUpdateType::Delete),
             w.into_bytes()
@@ -308,12 +310,8 @@ mod tests {
     fn send_all_macros_empty_and_counted() {
         // No macros: a single empty LIST packet.
         let empty = super::send_all_macros(&Macros::default());
-        let mut w = PacketWriter::new();
-        w.write_u8(0xE8);
-        w.write_u8(1); // LIST
-        w.write_i32(0); // no macro id in LIST entries
-        w.write_u8(0); // count
-        w.write_u8(0); // no macro
+        // LIST (1), whose entries carry no macro id.
+        let w = macro_list_head(1, 0, 0, 0);
         assert_eq!(empty, vec![w.into_bytes()]);
 
         // Two macros: one packet each, both carrying the total count.

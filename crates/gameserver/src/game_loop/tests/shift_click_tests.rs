@@ -28,6 +28,22 @@ pub(crate) fn target_of(world: &World, oid: i32) -> Option<i32> {
     world.comp_opt::<TargetRef>(oid).and_then(|t| t.0)
 }
 
+/// A static object with this mesh at (40, 2, 3).
+pub(crate) fn place_static_object(world: &mut World, object_id: i32, mesh: i32) {
+    let object = data::model::static_object::StaticObj {
+        object_id,
+        static_id: 24220001,
+        mesh,
+    };
+    let position = Position {
+        x: 40,
+        y: 2,
+        z: 3,
+        heading: 0,
+    };
+    world.objects.spawn(object_id, (object, position));
+}
+
 /// A `%token%` left in a served page would show raw in the client.
 fn leftover_tokens(html: &str) -> Vec<&str> {
     html.match_indices('%')
@@ -71,10 +87,7 @@ fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
         1,
         "a GM may aim at an untargetable door"
     );
-    let html = out
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("doorinfo.htm");
+    let html = html_among(&out).expect("doorinfo.htm");
     assert!(html.contains("GM Door Info"), "doorinfo.htm served");
     assert!(html.contains("test_door"), "door name");
     assert!(html.contains(">9001<"), "door id");
@@ -129,10 +142,7 @@ fn gm_shift_click_on_a_ground_item_shows_its_ids_and_owner() {
         !world.objects.has_component::<Intent>(&GM),
         "and does not walk to pick it up"
     );
-    let html = out
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("item info page");
+    let html = html_among(&out).expect("item info page");
     assert!(html.contains("Item Info"));
     assert!(html.contains(&format!("Object ID: </td><td>{ITEM_OID}<")));
     assert!(html.contains("Item ID: </td><td>57<"));
@@ -147,31 +157,13 @@ fn gm_shift_click_on_a_ground_item_shows_its_ids_and_owner() {
 fn gm_shift_click_on_a_static_object_shows_its_mesh_index() {
     let (mut world, mut rx) = gm_world();
     const STATIC_OID: i32 = 50002;
-    world.objects.spawn(
-        STATIC_OID,
-        (
-            data::model::static_object::StaticObj {
-                object_id: STATIC_OID,
-                static_id: 24220001,
-                mesh: 1,
-            },
-            Position {
-                x: 40,
-                y: 2,
-                z: 3,
-                heading: 0,
-            },
-        ),
-    );
+    place_static_object(&mut world, STATIC_OID, 1);
 
     let out = shift_click(&mut world, &mut rx, STATIC_OID);
 
     assert_eq!(target_of(&world, GM), Some(STATIC_OID));
     assert!(has_opcode(&out, server_packets::opcodes::STATIC_OBJECT));
-    let html = out
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("static object page");
+    let html = html_among(&out).expect("static object page");
     assert!(html.contains("Static Object Info"));
     assert!(html.contains("Coords X,Y,Z: </td><td>40, 2, 3<"));
     assert!(html.contains("Static Object ID: </td><td>24220001<"));
@@ -187,10 +179,7 @@ fn gm_shift_click_on_a_player_opens_character_info() {
     let out = shift_click(&mut world, &mut rx, OTHER);
 
     assert_eq!(target_of(&world, GM), Some(OTHER));
-    let html = out
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("charinfo.htm");
+    let html = html_among(&out).expect("charinfo.htm");
     assert!(!html.contains("My text is missing"), "charinfo.htm found");
     assert!(
         html.contains(&format!("P{OTHER}")),
@@ -205,13 +194,10 @@ fn gm_shift_click_on_a_summon_opens_summon_info() {
     let (mut world, ..) = combat_test_world();
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.data.root = data::DIST_GAME.to_string();
-    let mut t = data::npc_data::default_template(PANTHER);
-    t.type_name = "Servitor".into();
-    t.name = "Panther".into();
-    t.level = 20;
-    t.base_hp_max = 400.0;
-    t.base_mp_max = 200.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(&mut world, PANTHER, "Servitor", 20, 400.0, |t| {
+        t.name = "Panther".into();
+        t.base_mp_max = 200.0;
+    });
     let mut rx = ingame_player_access(&mut world, 1, GM, 70);
     let _owner = ingame_player(&mut world, 2, OTHER, 50, 2, 3);
     let summon =
@@ -221,10 +207,7 @@ fn gm_shift_click_on_a_summon_opens_summon_info() {
     let out = shift_click(&mut world, &mut rx, summon);
 
     assert_eq!(target_of(&world, GM), Some(summon));
-    let html = out
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("petinfo.htm");
+    let html = html_among(&out).expect("petinfo.htm");
     assert!(!html.contains("My text is missing"), "petinfo.htm found");
     assert!(html.contains("Panther"), "the summon's name");
     assert!(

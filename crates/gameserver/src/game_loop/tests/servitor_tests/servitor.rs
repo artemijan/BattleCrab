@@ -140,6 +140,14 @@ fn an_idle_servitor_trails_its_owner() {
     assert!(m.is_some(), "the servitor set off after its owner");
 }
 
+/// The owner is at `x` for the servitor's next follow tick; whether that sets
+/// it walking.
+fn follows_to(world: &mut World, servitor: i32, x: i32) -> bool {
+    world.position_mut(OWNER).x = x;
+    servitor_follow_tick(world, servitor);
+    world.objects.has_component::<Movement>(&servitor)
+}
+
 /// Inside the follow range it stays put rather than jittering.
 #[test]
 fn a_servitor_already_close_does_not_move() {
@@ -150,12 +158,7 @@ fn a_servitor_already_close_does_not_move() {
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
     // Inside even the smallest `Rnd.get(50, 100)` follow range.
-    world.position_mut(OWNER).x = 40;
-    servitor_follow_tick(&mut world, oid);
-    assert!(
-        world.objects.get_component::<Movement>(&oid).is_none(),
-        "no pointless walk"
-    );
+    assert!(!follows_to(&mut world, oid, 40), "no pointless walk");
 }
 
 /// "Hold your ground" stops the following, and toggling again resumes it.
@@ -239,11 +242,7 @@ fn a_far_target_is_refused_and_the_servitor_keeps_following() {
 /// "Stop" clears the target, halts movement and resumes following.
 #[test]
 fn stop_cancels_the_attack_and_resumes_following() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    summon_attack(&mut world, oid, FOE);
+    let (mut world, oid) = servitor_on_the_attack();
 
     assert!(summon_stop(&mut world, oid));
     assert_eq!(
@@ -290,11 +289,7 @@ fn a_servitor_does_not_pick_its_own_fights() {
 /// this slice a servitor was invisible to every player but its summoner.
 #[test]
 fn other_players_are_sent_summon_info_and_the_owner_is_not() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let mut other_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
-    let _ = drain(&mut owner_rx);
-    let _ = drain(&mut other_rx);
+    let (mut world, [mut owner_rx, mut other_rx]) = owner_and_bystander();
 
     summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
@@ -434,11 +429,7 @@ fn running_out_of_the_upkeep_item_dismisses_the_servitor() {
 /// abandoned across the map.
 #[test]
 fn a_stranded_servitor_is_leashed_back_to_following() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    summon_attack(&mut world, oid, FOE);
+    let (mut world, oid) = servitor_on_the_attack();
     assert!(
         !world.comp::<ServitorOf>(oid).following,
         "off following, mid-order"
@@ -500,6 +491,25 @@ fn a_dead_servitor_stops_ticking() {
 // Pet experience (slice 12)
 // ---------------------------------------------------------------------------
 
+const BETRAY: i32 = 9420;
+
+/// A player 30 from the owner lands [`BETRAY`] on the servitor.
+fn betray(world: &mut World, servitor: i32) {
+    let caster = OWNER + 1;
+    let _ = ingame_player(world, CID + 1, caster, 30, 0, 0);
+    let skill = Skill {
+        id: BETRAY,
+        level: 1,
+        target_type: TargetType::EnemyOnly,
+        abnormal_time: 1200,
+        abnormal_type: "BETRAY".into(),
+        effects: vec![SkillEffect::Betray],
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(skill.clone());
+    effects::apply_skill_effects(world, caster, servitor, &skill);
+}
+
 /// **Betray (1380)** turns somebody's servitor against them. Three things have
 /// to happen and a port that only did the first would look plausible: the AI
 /// points at the **owner**, the servitor stops taking orders ("your servitor is
@@ -527,20 +537,7 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
         "an unbetrayed servitor takes orders"
     );
 
-    let caster = OWNER + 1;
-    let _c = ingame_player(&mut world, CID + 1, caster, 30, 0, 0);
-    let betray = Skill {
-        id: 9420,
-        level: 1,
-        target_type: TargetType::EnemyOnly,
-        abnormal_time: 1200,
-        abnormal_type: "BETRAY".into(),
-        effects: vec![SkillEffect::Betray],
-        ..Default::default()
-    };
-    world.data.skill_data.insert_for_test(betray.clone());
-    drain(&mut out);
-    effects::apply_skill_effects(&mut world, caster, servitor, &betray);
+    betray(&mut world, servitor);
 
     // 1. The flag is up.
     assert_ne!(
@@ -602,19 +599,7 @@ fn a_servitor_lets_go_of_its_owner_when_betrayal_ends() {
     let (mut world, _db, _l) = servitor_world();
     let _out = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-    let caster = OWNER + 1;
-    let _c = ingame_player(&mut world, CID + 1, caster, 30, 0, 0);
-    let betray = Skill {
-        id: 9421,
-        level: 1,
-        target_type: TargetType::EnemyOnly,
-        abnormal_time: 1200,
-        abnormal_type: "BETRAY".into(),
-        effects: vec![SkillEffect::Betray],
-        ..Default::default()
-    };
-    world.data.skill_data.insert_for_test(betray.clone());
-    effects::apply_skill_effects(&mut world, caster, servitor, &betray);
+    betray(&mut world, servitor);
     assert_eq!(
         world
             .objects
@@ -623,7 +608,7 @@ fn a_servitor_lets_go_of_its_owner_when_betrayal_ends() {
         Some(NpcIntention::Attack)
     );
 
-    effects::handle_buff_expire(&mut world, servitor, 9421);
+    effects::handle_buff_expire(&mut world, servitor, BETRAY);
     assert_ne!(
         world
             .objects
@@ -741,6 +726,14 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
 /// A second player standing by, neither flagged nor at war with anyone.
 const BYSTANDER: i32 = OWNER + 5;
 
+/// [`owner_with_servitor`], the servitor ordered onto [`FOE`], 200 away.
+fn servitor_on_the_attack() -> (World, i32) {
+    let (mut world, _rx, servitor) = owner_with_servitor();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
+    assert!(summon_attack(&mut world, servitor, FOE), "it obeys");
+    (world, servitor)
+}
+
 fn is_following(world: &World, oid: i32) -> bool {
     world.comp::<ServitorOf>(oid).following
 }
@@ -796,15 +789,8 @@ fn a_summon_is_not_ordered_onto_its_owner_or_itself() {
 #[test]
 fn a_passive_summon_ignores_the_attack_button() {
     const SIN_EATER: i32 = 12564;
-    let (mut world, _db, _l) = servitor_world();
-    let mut t = data::npc_data::default_template(SIN_EATER);
-    t.type_name = "Servitor".into();
-    t.level = 20;
-    t.base_hp_max = 400.0;
-    t.base_mp_max = 200.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    let (mut world, mut rx) = owner_world();
+    register_summon(&mut world, SIN_EATER, "Servitor", 20, 400.0, 200.0);
     let s = summon_servitor(&mut world, OWNER, SIN_EATER, 283, 0, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
     drain(&mut rx);
@@ -823,11 +809,7 @@ fn a_passive_summon_ignores_the_attack_button() {
 /// trailing its owner (`if (_startFollow) setFollowStatus(true)`).
 #[test]
 fn a_summon_returns_to_its_owner_when_its_target_dies() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    assert!(summon_attack(&mut world, s, FOE));
+    let (mut world, s) = servitor_on_the_attack();
     assert!(!is_following(&world, s));
 
     mark_dead(&mut world, FOE);
@@ -890,11 +872,7 @@ fn a_summon_on_hold_stays_put_after_the_kill_and_after_stop() {
 /// pressed mid-attack it flips the toggle and nothing else.
 #[test]
 fn hold_pressed_mid_attack_only_flips_the_toggle() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    assert!(summon_attack(&mut world, s, FOE));
+    let (mut world, s) = servitor_on_the_attack();
 
     assert_eq!(summon_toggle_follow(&mut world, s), Some(false));
     assert_eq!(
@@ -913,11 +891,7 @@ fn hold_pressed_mid_attack_only_flips_the_toggle() {
 /// dropped and the summon is left on Hold at the spot.
 #[test]
 fn a_move_order_drops_the_attack_and_leaves_the_summon_on_hold() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    assert!(summon_attack(&mut world, s, FOE));
+    let (mut world, s) = servitor_on_the_attack();
     world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
 
     handle_servitor_action(&mut world, CID, OWNER, "ServitorMove", 0, false, false);
@@ -934,11 +908,7 @@ fn a_move_order_drops_the_attack_and_leaves_the_summon_on_hold() {
 /// `Player.doDie`: every servitor `cancelAction()`s.
 #[test]
 fn the_owners_death_calls_the_servitor_off() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let s = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
-    assert!(summon_attack(&mut world, s, FOE));
+    let (mut world, s) = servitor_on_the_attack();
 
     crate::game_loop::death::player_do_die(&mut world, OWNER, FOE);
 
@@ -983,17 +953,26 @@ fn give_panther_targeted_skill(world: &mut World, skill_id: i32, cast_range: i32
     });
 }
 
+/// [`OWNER`]'s [`PANTHER`], which knows a skill of [`give_panther_targeted_skill`],
+/// and [`FOE`] at `foe_x`.
+fn servitor_with_skill(
+    (skill_id, cast_range, mp): (i32, i32, i32),
+    foe_x: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut rx) = owner_world();
+    give_panther_targeted_skill(&mut world, skill_id, cast_range, mp);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, foe_x, 0, 0);
+    drain(&mut rx);
+    (world, rx, servitor)
+}
+
 /// `Summon.useMagic` tells the owner why: no target is "Your target cannot be
 /// found", an empty MP bar "Not enough MP".
 #[test]
 fn an_ordered_skill_says_why_it_was_refused() {
     const SKILL: i32 = 4710;
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    give_panther_targeted_skill(&mut world, SKILL, 400, 100_000);
-    let s = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 100, 0, 0);
-    drain(&mut rx);
+    let (mut world, mut rx, s) = servitor_with_skill((SKILL, 400, 100_000), 100);
 
     crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, false);
     assert!(has_sm(
@@ -1015,13 +994,8 @@ fn an_ordered_skill_says_why_it_was_refused() {
 #[test]
 fn an_ordered_skill_out_of_range_walks_the_summon_in() {
     const SKILL: i32 = 4711;
-    let (mut world, _db, _l) = servitor_world();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    give_panther_targeted_skill(&mut world, SKILL, 100, 0);
-    let s = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 1_000, 0, 0);
+    let (mut world, mut rx, s) = servitor_with_skill((SKILL, 100, 0), 1_000);
     world.objects.add_components(&OWNER, TargetRef(Some(FOE)));
-    drain(&mut rx);
 
     crate::game_loop::servitor::use_servitor_skill(&mut world, OWNER, s, SKILL, false, true);
     assert!(has_sm(
@@ -1149,6 +1123,18 @@ fn stat_buff(stat: Stat, mode: model::stats::StatModifierType, amount: f64) -> S
     }
 }
 
+/// Transfer Pain on [`OWNER`]: `percent` of what hurts them goes to the
+/// servitor.
+fn share_pain(world: &mut World, percent: f64) {
+    let buff = stat_buff(
+        Stat::TransferDamageSummonPercent,
+        model::stats::StatModifierType::Diff,
+        percent,
+    );
+    world.data.skill_data.insert_for_test(buff.clone());
+    effects::apply_continuous_effects(world, OWNER, OWNER, &buff, None);
+}
+
 /// `PlayerStatus.reduceHp`: `((int) amount * (int) percent) / 100`, capped at
 /// `(int) summon.getCurrentHp() - 1` — integer maths, so a 10.7 hit at 33 %
 /// moves 3, not 3.53.
@@ -1158,13 +1144,7 @@ fn transfer_pain_moves_an_integer_share_to_the_servitor() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-    let buff = stat_buff(
-        Stat::TransferDamageSummonPercent,
-        model::stats::StatModifierType::Diff,
-        33.0,
-    );
-    world.data.skill_data.insert_for_test(buff.clone());
-    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &buff, None);
+    share_pain(&mut world, 33.0);
     let hp = |world: &World| world.vitals(servitor).cur_hp;
     let before = hp(&world);
 
@@ -1185,13 +1165,7 @@ fn transfer_pain_moves_nothing_of_a_fall() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-    let buff = stat_buff(
-        Stat::TransferDamageSummonPercent,
-        model::stats::StatModifierType::Diff,
-        50.0,
-    );
-    world.data.skill_data.insert_for_test(buff.clone());
-    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &buff, None);
+    share_pain(&mut world, 50.0);
     let hp = |world: &World, oid: i32| world.vitals(oid).cur_hp;
     let (before, owner_before) = (hp(&world, servitor), hp(&world, OWNER));
 
@@ -1222,13 +1196,7 @@ fn a_player_attacker_hears_the_servitors_share() {
     let rival = OWNER + 7;
     let mut rival_rx = ingame_caster(&mut world, CID + 7, rival, 60, 0);
     summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
-    let buff = stat_buff(
-        Stat::TransferDamageSummonPercent,
-        model::stats::StatModifierType::Diff,
-        50.0,
-    );
-    world.data.skill_data.insert_for_test(buff.clone());
-    effects::apply_continuous_effects(&mut world, OWNER, OWNER, &buff, None);
+    share_pain(&mut world, 50.0);
     drain(&mut rival_rx);
 
     combat::player_receive_damage(&mut world, OWNER, rival, 20.0);
@@ -1249,11 +1217,8 @@ fn a_player_attacker_hears_the_servitors_share() {
 /// is, so its hits went straight to HP.
 #[test]
 fn a_summons_blow_meets_cp_first() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let victim = OWNER + 7;
-    let _rx2 = ingame_caster(&mut world, CID + 7, victim, 60, 0);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
+    let (mut world, servitor) = servitor_and_player(victim, 60);
     {
         let pv = world.comp_mut::<PlayerVitals>(victim);
         (pv.max_cp, pv.cur_cp) = (1000, 1000.0);
@@ -1371,17 +1336,23 @@ fn a_summons_attack_speed_multiplier_follows_its_buffs() {
     assert!((mul - 1.3).abs() < 1e-9, "1.2 × 1 + 33.3 / 333: {mul}");
 }
 
+/// [`OWNER`] at the origin, their servitor at (100, 0), and the stranger
+/// [`FOE`].
+fn servitor_100_from_its_owner() -> (World, i32) {
+    let (mut world, _rx) = owner_world();
+    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
+    // `Rnd.get(-100, 100)` → +100, then 0.
+    world.force_rolls([200, 100]);
+    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    (world, servitor)
+}
+
 /// `SummonAI.avoidAttack`: a following summon hit by a stranger within 140 of
 /// its owner steps to a point 70 from the owner, at `atan2(owner − me)` turned
 /// by `Rnd.get(-90, 90)` degrees.
 #[test]
 fn a_passive_summon_sidesteps_a_strangers_blow() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
-    // Spawned at (100, 0): `Rnd.get(-100, 100)` → +100, then 0.
-    world.force_rolls([200, 100]);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let (mut world, servitor) = servitor_100_from_its_owner();
 
     // The owner's own blow never moves it.
     combat::npc_receive_damage(
@@ -1410,11 +1381,7 @@ fn a_passive_summon_sidesteps_a_strangers_blow() {
 /// stays where it is.
 #[test]
 fn a_defending_or_distant_summon_does_not_sidestep() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
-    world.force_rolls([200, 100]);
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
+    let (mut world, servitor) = servitor_100_from_its_owner();
     world.position_mut(servitor).x = 141;
     let steps_aside = |world: &mut World| {
         // The hit's real-target break rolls first (99: no break), then the
@@ -1518,17 +1485,9 @@ fn a_defending_servitor_goes_for_whoever_strikes_its_owner() {
 /// IDLE and so puts the servitor on Hold where it stands.
 #[test]
 fn a_servitor_left_3000_behind_stops_and_holds() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
+    let (mut world, _rx, oid) = owner_with_servitor();
 
-    world.position_mut(OWNER).x = 5000;
-    servitor_follow_tick(&mut world, oid);
-
-    assert!(
-        world.objects.get_component::<Movement>(&oid).is_none(),
-        "no cross-map walk"
-    );
+    assert!(!follows_to(&mut world, oid, 5000), "no cross-map walk");
     assert!(
         !world.comp::<ServitorOf>(oid).following,
         "it stops following"

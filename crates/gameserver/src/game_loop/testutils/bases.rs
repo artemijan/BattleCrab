@@ -4,7 +4,7 @@
 use super::*;
 use data::instance_data::{EnterType, ExitType, InstanceTemplate};
 use data::model::CastState;
-use data::model::components::summons::ServitorOf;
+use data::model::components::summons::{PetOf, ServitorOf};
 use data::model::grand_boss::GrandBoss;
 pub(crate) use data::model::skill::effects::stat_modifier_for_test as stat_modifier;
 use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
@@ -50,6 +50,19 @@ pub(crate) fn servitor_of(owner_object_id: i32) -> ServitorOf {
         consume_item_count: 0,
         next_consume_tick: u64::MAX,
         summon_points: 0,
+    }
+}
+
+/// A pet of `level` with no collar, food or experience.
+pub(crate) fn plain_pet(level: i32) -> PetOf {
+    PetOf {
+        collar_object_id: 0,
+        fed: 0,
+        max_fed: 0,
+        level,
+        exp: 0,
+        sp: 0,
+        exp_before_death: 0,
     }
 }
 

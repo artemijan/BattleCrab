@@ -18,19 +18,21 @@ fn set_hp(world: &mut World, oid: i32, value: f64) {
     world.vitals_mut(oid).cur_hp = value;
 }
 
+/// The attacker's HP once a swing from `hp_before` has hit `mob` for 40, the
+/// absorb roll coming out as `roll`.
+fn hp_after_a_swing(world: &mut World, mob: i32, hp_before: f64, roll: i32) -> f64 {
+    set_hp(world, ATTACKER, hp_before);
+    world.force_rolls([roll]);
+    combat::apply_attack_damage(world, ATTACKER, mob, 40.0, false, false, None, 0);
+    hp(world, ATTACKER)
+}
+
 /// A caster plus a mob to hit.
 fn onhit_world() -> (World, i32) {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
     let npc_oid = 0x4000_0222;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 40, 0, 1_000_000);
     // A bare fixture mob carries no `StatModifiers`; a real one gets it the
     // moment a buff lands on it, and `reflect_damage` reads the reflect stat
     // from there.
@@ -48,6 +50,15 @@ fn onhit_world() -> (World, i32) {
 // ---------------------------------------------------------------------------
 // VampiricAttack
 // ---------------------------------------------------------------------------
+
+/// [`onhit_world`] whose attacker drains half of what they deal, with
+/// `vampiric_sum` behind the chance.
+fn vampire_world(vampiric_sum: f64) -> (World, i32) {
+    let (mut world, mob) = onhit_world();
+    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
+    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, vampiric_sum);
+    (world, mob)
+}
 
 /// The two terms of Java's vampiric block that the port used to drop:
 ///
@@ -67,15 +78,11 @@ fn onhit_world() -> (World, i32) {
 /// That is the shipped behaviour and it is what is ported.
 #[test]
 fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
-    let (mut world, mob) = onhit_world();
-    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0); // chance 1.0
+    let (mut world, mob) = vampire_world(5_000.0); // chance 1.0
 
     // Baseline: 50 % of 40 damage, uncapped.
-    set_hp(&mut world, ATTACKER, 10.0);
-    world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
-    assert_eq!(hp(&world, ATTACKER), 30.0, "20 absorbed");
+    let after = hp_after_a_swing(&mut world, mob, 10.0, 0);
+    assert_eq!(after, 30.0, "20 absorbed");
 
     // `LimitHp`-style cap at 70 %: with max 100 the ceiling is 70, so from 60
     // only 10 of the 20 can come back.
@@ -93,11 +100,8 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
         .map(|v| v.max_hp as f64)
         .expect("attacker");
     let ceiling = (max_hp * 0.7).floor();
-    set_hp(&mut world, ATTACKER, ceiling - 9.0);
-    world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
     assert_eq!(
-        hp(&world, ATTACKER),
+        hp_after_a_swing(&mut world, mob, ceiling - 9.0, 0),
         ceiling,
         "the drain stops at the recoverable ceiling ({ceiling} of {max_hp}), not at max HP"
     );
@@ -115,21 +119,16 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     {
         m.mul.insert(Stat::AbsorbDamageDefence, 1.5);
     }
-    set_hp(&mut world, ATTACKER, 10.0);
-    world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
-    assert_eq!(hp(&world, ATTACKER), 40.0, "20 x 1.5 = 30 absorbed");
+    let after = hp_after_a_swing(&mut world, mob, 10.0, 0);
+    assert_eq!(after, 40.0, "20 x 1.5 = 30 absorbed");
 }
 
 /// **A bow drains like any weapon** — `Creature.doAttack` at this revision has
 /// no "Do not absorb if weapon is ranged" gate (older Java had one).
 #[test]
 fn a_ranged_weapon_absorbs_hp_too() {
-    let (mut world, mob) = onhit_world();
+    let (mut world, mob) = vampire_world(5_000.0);
     world.data.item_data = dist::items_owned();
-    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
-    set_hp(&mut world, ATTACKER, 10.0);
     {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&ATTACKER).unwrap();
@@ -141,9 +140,8 @@ fn a_ranged_weapon_absorbs_hp_too() {
         );
     }
 
-    world.force_rolls([0]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
-    assert_eq!(hp(&world, ATTACKER), 30.0, "a bow feeds the vampire too");
+    let after = hp_after_a_swing(&mut world, mob, 10.0, 0);
+    assert_eq!(after, 30.0, "a bow feeds the vampire too");
 }
 
 /// `VampiricAttackWorkWithSkills` decides whether a *skill* hit feeds: with it
@@ -452,7 +450,7 @@ fn the_vampiric_switches_are_read_from_their_own_file() {
              MpVampiricAttackWorkWithMelee = False\n",
         ),
     ];
-    let cfg = crate::game_loop::testutils::with_datapack_files(
+    let cfg = data::dist::with_datapack_files(
         &files,
         data::config::character::CharacterConfig::load_from,
     );
@@ -469,21 +467,15 @@ fn the_vampiric_switches_are_read_from_their_own_file() {
 /// Rage's own 80 % is what a single buff produces.
 #[test]
 fn the_absorb_rolls_its_chance() {
-    let (mut world, mob) = onhit_world();
     // absorb 0.5, sum 2500 → chance = 2500 / 50 / 100 = 0.5.
-    set_add_modifier(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
-    set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 2_500.0);
-    set_hp(&mut world, ATTACKER, 10.0);
+    let (mut world, mob) = vampire_world(2_500.0);
 
-    // `roll_f64` reads a forced value as `v / 1_000_000`: 0.6 loses the 0.5 roll.
-    world.force_rolls([600_000]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
-    assert_eq!(hp(&world, ATTACKER), 10.0, "the roll was lost");
-
-    // 0.4 wins it.
-    world.force_rolls([400_000]);
-    combat::apply_attack_damage(&mut world, ATTACKER, mob, 40.0, false, false, None, 0);
-    assert_eq!(hp(&world, ATTACKER), 30.0, "and won on the next swing");
+    // `roll_f64` reads a forced value as `v / 1_000_000`: 0.6 loses the 0.5
+    // roll and 0.4 wins it.
+    let after = hp_after_a_swing(&mut world, mob, 10.0, 600_000);
+    assert_eq!(after, 10.0, "the roll was lost");
+    let after = hp_after_a_swing(&mut world, mob, 10.0, 400_000);
+    assert_eq!(after, 30.0, "and won on the next swing");
 }
 
 /// Shield Deflect Magic (`ReflectMagic`): a magic skill the target rolls

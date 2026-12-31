@@ -317,6 +317,18 @@ fn q10544_supply_round() {
     assert_eq!(item_count(&world, PLAYER, 112), 2, "F79: the reward once");
 }
 
+/// What the player sees on talking to `npc`, whose window must open.
+#[track_caller]
+fn seen_when_talked_to(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc: i32,
+) -> Vec<Vec<u8>> {
+    let out = seen_after(world, rx, |world| first_talk(world, PLAYER, npc));
+    assert!(html_among(&out).is_some(), "the NPC's chat window");
+    out
+}
+
 /// Pantheon asks about destiny every ten seconds, points a player who has not
 /// begun 10320 at the tutorial, and lets only level 20 into the museum.
 #[test]
@@ -330,12 +342,7 @@ fn pantheon_points_at_the_tutorial_and_spams() {
         pass(&mut world, 11);
         assert!(says(&drain(&mut rx), DESTINY), "every ten seconds");
     }
-    first_talk(&mut world, PLAYER, pantheon);
-    let out = drain(&mut rx);
-    assert!(
-        out.iter().any(|p| decode_npc_html(p).is_some()),
-        "Pantheon's chat window"
-    );
+    let out = seen_when_talked_to(&mut world, &mut rx, pantheon);
     assert!(says(&out, BEGIN_TUTORIAL_QUESTS), "not begun yet");
     event(&mut world, pantheon, "Pantheon", "teleport_museum");
     assert!(
@@ -347,13 +354,7 @@ fn pantheon_points_at_the_tutorial_and_spams() {
     talk(&mut world, pantheon, Q10320);
     event(&mut world, pantheon, Q10320, "32972-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10320), Some(1));
-    drain(&mut rx);
-    first_talk(&mut world, PLAYER, pantheon);
-    let out = drain(&mut rx);
-    assert!(
-        out.iter().any(|p| decode_npc_html(p).is_some()),
-        "the window still opens"
-    );
+    let out = seen_when_talked_to(&mut world, &mut rx, pantheon);
     assert!(!says(&out, BEGIN_TUTORIAL_QUESTS), "begun: no pointer");
 
     set_level(&mut world, PLAYER, 20);

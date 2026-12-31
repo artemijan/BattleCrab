@@ -39,17 +39,7 @@ fn an_attack_request_selects_first_and_attacks_second() {
 fn an_attack_request_on_a_ground_item_walks_to_pick_it_up() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
-    let item = crate::game_loop::items::ground_items::spawn_ground_item(
-        &mut world,
-        57,
-        5,
-        0,
-        200,
-        0,
-        0,
-        0,
-        crate::game_loop::items::ground_items::DropSource::Player,
-    );
+    let item = drop_on_ground(&mut world, 57, 5, (200, 0, 0));
     assert!(!world.objects.has_component::<ItemTargetRef>(&ME));
 
     handle_attack_request(&mut world, 1, &attack_request_body(item));

@@ -143,20 +143,15 @@ fn request_stop_move_clears_movement_and_pending_path() {
 fn ex_send_selected_quest_zone_id_sets_field() {
     let (mut world, mut rx) = teleporter_world(0);
     // Quest zones only come from the file, so the list is loaded from one.
-    let root = std::env::temp_dir().join(format!("l2r_quest_zone_{}", std::process::id()));
-    let dir = root.join("data/teleporters");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("gatekeeper.xml"),
+    let teleporters = with_datapack_file(
+        "data/teleporters",
         r#"<list><npc id="30001"><teleport type="NORMAL">
             <location npcStringId="1010004" x="1000" y="2000" z="-30" questZoneId="6"/>
             <location npcStringId="1010005" x="3000" y="4000" z="-30" questZoneId="7"/>
         </teleport></npc></list>"#,
-    )
-    .unwrap();
-    world.data.teleporters =
-        data::teleporter_data::TeleporterData::load_from(&format!("{}/", root.display())).into();
-    std::fs::remove_dir_all(&root).unwrap();
+        data::teleporter_data::TeleporterData::load_from,
+    );
+    world.data.teleporters = teleporters.into();
 
     // `(icon, index in the list)` of each button, top to bottom.
     let mut buttons = |world: &mut World| -> Vec<(String, String)> {

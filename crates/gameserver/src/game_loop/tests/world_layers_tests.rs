@@ -2,14 +2,13 @@
 //! reviving the same minion, a ground-item target released when the item
 //! leaves, `TradeStart`'s available byte and Balok's cell for a dead player.
 
-use super::balok_tests::{balok, inside};
-use super::minion_tests::kill;
-use super::minion_tests::minions_of;
+use super::balok_tests::{crowd_beside_balok, lock_one_up};
+use super::minion_tests::{decay_a_minion, kill, minions_of};
 use super::npc_world_rules_tests::{LEADER_OID, RAID_LEADER_ID, npc_world, place_leader};
 use super::*;
 use crate::game_loop::npc::minions;
-use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
-use crate::game_loop::testutils::story::{RAID, strike};
+use crate::game_loop::space::position::{pos_of, region_cell_of};
+use crate::game_loop::testutils::story::RAID;
 use data::model::npc::Npc;
 use data::model::region::{region_of, region_z, regions_adjacent};
 
@@ -62,12 +61,8 @@ fn an_npc_two_layers_below_is_out_of_sight() {
 #[test]
 fn a_decayed_minion_is_revived_as_the_same_object() {
     let (mut world, _db, _l) = npc_world();
-    world.cfg.npc.raid_minion_respawn_time = 300_000;
     place_leader(&mut world, RAID_LEADER_ID);
-    let gone = minions_of(&mut world, LEADER_OID)[0];
-    kill(&mut world, gone);
-    minions::on_minion_die(&mut world, gone);
-    crate::game_loop::npc::death::on_decay(&mut world, gone);
+    let gone = decay_a_minion(&mut world, LEADER_OID);
 
     assert!(
         world.objects.has_component::<Npc>(&gone),
@@ -117,19 +112,8 @@ fn a_respawn_task_leaves_a_corpse_that_is_still_spawned() {
 /// the target is released (`TargetUnselected`) when the item leaves.
 #[test]
 fn a_ground_item_target_is_released_when_the_item_leaves() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let item = crate::game_loop::items::ground_items::spawn_ground_item(
-        &mut world,
-        57,
-        5,
-        0,
-        100,
-        0,
-        0,
-        0,
-        crate::game_loop::items::ground_items::DropSource::Player,
-    );
+    let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
+    let item = drop_on_ground(&mut world, 57, 5, (100, 0, 0));
     world
         .objects
         .add_components(&3001, data::model::components::combat::ItemTargetRef(item));
@@ -175,17 +159,8 @@ fn trade_start_rows_carry_the_available_byte() {
 /// `imprission_minions` teleports the player even when dead by then.
 #[test]
 fn balok_locks_up_a_player_dead_by_then() {
-    let (mut world, _rx, id) = inside();
-    let balok = balok(&mut world, id);
-    let at = pos_of(&world, balok).unwrap();
-    for member in &RAID[..7] {
-        set_position(&mut world, *member, (at.0 + 250, at.1, at.2));
-    }
-    strike(&mut world, balok, 0.84);
-    world.clear_forced_rolls();
-    world.force_rolls([0; 8]);
-    strike(&mut world, balok, 0.49);
-    world.clear_forced_rolls();
+    let (mut world, _rx, balok, at) = crowd_beside_balok();
+    lock_one_up(&mut world, balok);
     for member in &RAID[..7] {
         kill(&mut world, *member);
     }

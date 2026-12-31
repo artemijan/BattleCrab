@@ -186,24 +186,29 @@ fn q466_the_tonics_move_on_quietly() {
     assert!(!heard(&sounds(&mut rx), quest_sounds::MIDDLE));
 }
 
+/// A new NPC `distance` from the player.
+fn spawn_away(world: &mut World, npc_id: i32, distance: i32) -> i32 {
+    let (x, y, z) = SPOT;
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + distance, y, z, 0).expect("spawned")
+}
+
 /// 645: the bead is counted only within the party range of the monster,
 /// solo as well.
 #[test]
 fn q645_kill_far_from_the_monster_does_not_count() {
+    let batur_falls = |world: &mut World, batur| {
+        world.force_rolls([0]);
+        quests::notify_kill(world, PLAYER, batur, 22703, false);
+        world.clear_forced_rolls();
+    };
     let (mut world, _rx) = ti_world(80);
     give_quest(&mut world, PLAYER, "Q00645_GhostsOfBatur", "1");
-    let far =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, 22703, SPOT.0 + 4000, SPOT.1, SPOT.2, 0)
-            .expect("spawned");
-    world.force_rolls([0]);
-    quests::notify_kill(&mut world, PLAYER, far, 22703, false);
-    world.clear_forced_rolls();
+    let far = spawn_away(&mut world, 22703, 4000);
+    batur_falls(&mut world, far);
     assert_eq!(item_count(&world, PLAYER, 46434), 0);
 
     let near = npc_here(&mut world, 22703);
-    world.force_rolls([0]);
-    quests::notify_kill(&mut world, PLAYER, near, 22703, false);
-    world.clear_forced_rolls();
+    batur_falls(&mut world, near);
     assert_eq!(item_count(&world, PLAYER, 46434), 1);
 }
 
@@ -213,9 +218,7 @@ fn q645_kill_far_from_the_monster_does_not_count() {
 fn q386_the_killer_far_off_still_gets_the_ore() {
     let (mut world, _rx) = ti_world(60);
     give_quest(&mut world, PLAYER, "Q00386_StolenDignity", "1");
-    let prefect =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, 21116, SPOT.0 + 5000, SPOT.1, SPOT.2, 0)
-            .expect("spawned");
+    let prefect = spawn_away(&mut world, 21116, 5000);
     world.force_rolls([0, 0, 0, 0]); // the killer, then the 487 ‰ ore roll
     quests::notify_kill(&mut world, PLAYER, prefect, 21116, false);
     assert!(
@@ -434,25 +437,35 @@ fn q10874_proofs_ignore_height_and_the_step_waits_for_level_103() {
     assert_eq!(quest_cond(&world, PLAYER, Q10874), Some(2));
 }
 
-/// 10857 calls Java's `giveItemRandomly` without the NPC: a champion's kill
-/// brings one piece of the map, not the champion's multiple.
-#[test]
-fn q10857_map_pieces_take_no_champion_bonus() {
-    const SUPERION_MAP_PIECE: i32 = 47191;
-    let (mut world, _rx) = ti_world(102);
+/// Champions that bring five times the reward.
+pub(super) fn generous_champions(world: &mut World) {
     world.cfg.champion = data::config::ChampionConfig {
         enable: true,
         rewards_amount: 5.0,
         ..Default::default()
     };
     world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
+}
+
+/// The player kills `mob`, a champion, and every roll of the kill hits, the
+/// quest's included.
+pub(super) fn kill_as_champion(world: &mut World, mob: i32) {
+    world.comp_mut::<data::model::npc::Npc>(mob).champion = true;
+    world.force_rolls([0; 1000]);
+    game_loop::npc::death::npc_do_die(world, mob, PLAYER);
+    world.clear_forced_rolls();
+}
+
+/// 10857 calls Java's `giveItemRandomly` without the NPC: a champion's kill
+/// brings one piece of the map, not the champion's multiple.
+#[test]
+fn q10857_map_pieces_take_no_champion_bonus() {
+    const SUPERION_MAP_PIECE: i32 = 47191;
+    let (mut world, _rx) = ti_world(102);
+    generous_champions(&mut world);
     give_quest(&mut world, PLAYER, "Q10857_SecretTeleport", "2");
     let mob = npc_here(&mut world, 23774);
-    world.comp_mut::<data::model::npc::Npc>(mob).champion = true;
-    // Every roll of the kill hits, the quest's included.
-    world.force_rolls([0; 1000]);
-    crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
-    world.clear_forced_rolls();
+    kill_as_champion(&mut world, mob);
     assert_eq!(item_count(&world, PLAYER, SUPERION_MAP_PIECE), 1);
 }
 

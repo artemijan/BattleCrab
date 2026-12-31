@@ -13,48 +13,27 @@ const RAID_LEADER_ID: i32 = 42001;
 const MINION_ID: i32 = 42002;
 const LEADER_OID: i32 = NPC_OID;
 
-fn leader_template(
-    id: i32,
-    type_name: &str,
-    minions: Vec<MinionHolder>,
-) -> data::npc_data::NpcTemplate {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = type_name.into();
-    t.name = format!("Leader {id}");
-    t.level = 20;
-    t.base_hp_max = 1000.0;
-    t.collision_radius = 15.0;
-    t.minions = minions;
-    t
+/// A leader of level 20 with an escort of `count`.
+fn register_leader(world: &mut World, id: i32, type_name: &str, count: i32) {
+    register_npc_with(world, id, type_name, 20, 1000.0, |t| {
+        t.name = format!("Leader {id}");
+        t.collision_radius = 15.0;
+        t.minions = vec![MinionHolder {
+            npc_id: MINION_ID,
+            count,
+            group: "Privates".into(),
+        }];
+    });
 }
 
 fn minion_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    let mut m = data::npc_data::default_template(MINION_ID);
-    m.type_name = "Monster".into();
-    m.name = "Escort".into();
-    m.level = 18;
-    m.base_hp_max = 200.0;
-    m.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(m);
-    world.data.npc_data.insert_for_test(leader_template(
-        LEADER_ID,
-        "Monster",
-        vec![MinionHolder {
-            npc_id: MINION_ID,
-            count: 3,
-            group: "Privates".into(),
-        }],
-    ));
-    world.data.npc_data.insert_for_test(leader_template(
-        RAID_LEADER_ID,
-        "RaidBoss",
-        vec![MinionHolder {
-            npc_id: MINION_ID,
-            count: 2,
-            group: "Privates".into(),
-        }],
-    ));
+    register_npc_with(&mut world, MINION_ID, "Monster", 18, 200.0, |m| {
+        m.name = "Escort".into();
+        m.collision_radius = 10.0;
+    });
+    register_leader(&mut world, LEADER_ID, "Monster", 3);
+    register_leader(&mut world, RAID_LEADER_ID, "RaidBoss", 2);
     world.id_pool = 0x2200_0000..0x2200_1000;
     // `add_test_npc` hand-places the leader at `NPC_OID`, which is exactly
     // `FIRST_NPC_OBJECT_ID` — i.e. the next id the runtime allocator will hand
@@ -82,6 +61,18 @@ pub(crate) fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
 pub(crate) fn kill(world: &mut World, oid: i32) {
     world.vitals_mut(oid).cur_hp = 0.0;
     mark_dead(world, oid);
+}
+
+/// One of `leader`'s minions dies and its corpse decays out of the world (the
+/// respawn task leaves one that is still spawned alone), with the dist's five
+/// minutes for a raid's minion to come back. Returns the minion.
+pub(super) fn decay_a_minion(world: &mut World, leader: i32) -> i32 {
+    world.cfg.npc.raid_minion_respawn_time = 300_000;
+    let victim = minions_of(world, leader)[0];
+    kill(world, victim);
+    crate::game_loop::npc::minions::on_minion_die(world, victim);
+    crate::game_loop::npc::death::on_decay(world, victim);
+    victim
 }
 
 // ---------------------------------------------------------------------------
@@ -162,14 +153,8 @@ fn an_ordinary_leaders_minion_does_not_come_back() {
 #[test]
 fn a_raid_leaders_minion_returns_after_the_configured_delay() {
     let (mut world, _db, _l) = minion_world();
-    world.cfg.npc.raid_minion_respawn_time = 300_000; // 5 min, the dist value
     place_leader(&mut world, RAID_LEADER_ID);
-    let victim = minions_of(&mut world, LEADER_OID)[0];
-    kill(&mut world, victim);
-    crate::game_loop::npc::minions::on_minion_die(&mut world, victim);
-    // The corpse decays out of the world (the respawn task finds a minion
-    // that is still spawned and leaves it).
-    crate::game_loop::npc::death::on_decay(&mut world, victim);
+    decay_a_minion(&mut world, LEADER_OID);
 
     advance_ticks(&mut world, 2000); // 200 s — not yet
     assert_eq!(minions_of(&mut world, LEADER_OID).len(), 1, "too early");

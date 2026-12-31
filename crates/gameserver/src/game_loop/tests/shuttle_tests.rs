@@ -22,7 +22,8 @@ const GET_ON: i16 = 0xCC;
 const GET_OFF: i16 = 0xCD;
 const MOVE: i16 = 0xCE;
 
-fn fixture() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+/// [`RIDER`] on client 1 just outside the lift of Cruma Tower, at rest there.
+pub(super) fn beside_the_lift() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = combat_test_world();
     world.data.shuttles = data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
     let doors = data::DoorData::load_from(DIST_GAME);
@@ -88,7 +89,7 @@ fn run_until(world: &mut World, what: &str, done: impl Fn(&World) -> bool) {
 
 #[test]
 fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
-    let (mut world, mut rx, lift) = fixture();
+    let (mut world, mut rx, lift) = beside_the_lift();
     assert_eq!(world.shuttles.len(), 3, "Magmeld's two and Cruma's");
     run_until(&mut world, "the first door", |w| {
         !world_door_open(w, DEPTHS_DOOR)
@@ -148,7 +149,7 @@ fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
 /// F266: the way off is near the lift, not wherever the client says.
 #[test]
 fn nobody_steps_off_a_lift_in_aden() {
-    let (mut world, _rx, _) = fixture();
+    let (mut world, _rx, _) = beside_the_lift();
     get_on(&mut world, 1);
     let aden = [0, 147450, 26741, -2204];
     send_ints(&mut world, 1, exop::REQUEST_SHUTTLE_GET_OFF, &aden);
@@ -159,7 +160,7 @@ fn nobody_steps_off_a_lift_in_aden() {
 /// F266: who teleports off a lift can get on again.
 #[test]
 fn a_scroll_of_escape_does_not_bar_the_lift() {
-    let (mut world, _rx, _) = fixture();
+    let (mut world, _rx, _) = beside_the_lift();
     get_on(&mut world, 1);
     crate::game_loop::death::teleport_player(&mut world, RIDER, 0, 0, 0);
     assert!(!aboard(&world, RIDER));
@@ -171,7 +172,7 @@ fn a_scroll_of_escape_does_not_bar_the_lift() {
 /// F266: no falling down the shaft after a relog.
 #[test]
 fn logging_out_on_the_way_wakes_outside_the_next_door() {
-    let (mut world, _rx, lift) = fixture();
+    let (mut world, _rx, lift) = beside_the_lift();
     get_on(&mut world, 1);
     run_until(&mut world, "the start", |w| at(w, lift).2 < CRUMA.2 - 1000);
     shuttles::on_logout(&mut world, RIDER);
@@ -185,7 +186,7 @@ fn logging_out_on_the_way_wakes_outside_the_next_door() {
 /// F266: who comes by while it moves sees it move.
 #[test]
 fn a_lift_on_its_way_is_seen_moving() {
-    let (mut world, _rx, lift) = fixture();
+    let (mut world, _rx, lift) = beside_the_lift();
     run_until(&mut world, "the start", |w| at(w, lift).2 < CRUMA.2);
     let mut watcher = ingame_caster(&mut world, 2, WATCHER, 0, 0);
     drain(&mut watcher);

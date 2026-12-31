@@ -3,6 +3,7 @@
 //! Deterministic: the world rng is seeded and every answer drawn from it is
 //! checked against its whole set.
 
+use super::mail_tests::send_post_body;
 use super::*;
 use crate::game_loop::combat::duel;
 use crate::game_loop::npc::fake_player;
@@ -79,26 +80,27 @@ fn a_whisper_to_a_fake_player_is_answered() {
     assert!(["hello", "hi", "hi there", "hello there"].contains(&answer.as_str()));
 }
 
+/// The one line Evi whispers back, in time, to `line`.
+#[track_caller]
+fn evi_answers(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, line: &str) -> String {
+    whisper(world, "Evi", line);
+    drain(rx);
+    advance_ticks(world, 151);
+    let out = drain(rx);
+    assert_eq!(out.len(), 1, "{line}");
+    parse_creature_say(&out[0]).3
+}
+
 /// "can you see me": within 3000 and in sight, one of the yes lines; past
 /// 3000, one of the no lines.
 #[test]
 fn can_you_see_me() {
     let (mut world, mut rx) = fake_world();
-    whisper(&mut world, "Evi", "Can you see me?");
-    drain(&mut rx);
-    advance_ticks(&mut world, 151);
-    let out = drain(&mut rx);
-    assert_eq!(out.len(), 1);
-    let answer = parse_creature_say(&out[0]).3;
+    let answer = evi_answers(&mut world, &mut rx, "Can you see me?");
     assert!(["i am not blind", "of course i can", "yes"].contains(&answer.as_str()));
 
     world.position_mut(EVI_OID).x = 5_000;
-    whisper(&mut world, "Evi", "can you see me");
-    drain(&mut rx);
-    advance_ticks(&mut world, 151);
-    let out = drain(&mut rx);
-    assert_eq!(out.len(), 1);
-    let answer = parse_creature_say(&out[0]).3;
+    let answer = evi_answers(&mut world, &mut rx, "can you see me");
     assert!(["nope, can't see you", "nope", "no"].contains(&answer.as_str()));
 }
 
@@ -340,14 +342,8 @@ fn recommending_a_fake_player() {
 fn mail_to_a_fake_player() {
     let (mut world, mut rx) = fake_world();
     world.cfg.general.allow_mail = true;
-    let mut w = PacketWriter::new();
-    w.write_string("EVI");
-    w.write_i32(0);
-    w.write_string("subject");
-    w.write_string("text");
-    w.write_i32(0);
-    w.write_i64(0);
-    crate::game_loop::mail::handle_send_post(&mut world, 1, &w.into_bytes());
+    let body = send_post_body("EVI", false, "subject", "text", &[], 0);
+    crate::game_loop::mail::handle_send_post(&mut world, 1, &body);
     assert_eq!(
         drain(&mut rx),
         vec![sm(

@@ -84,7 +84,7 @@ fn an_answer_without_a_key_has_none() {
 fn blowfish_key_rsa_roundtrips_to_ls() {
     let pair = RawRsaKeyPair::generate(512);
     let modulus = RsaPublicModulus::from_java_bytes(&pair.modulus_java_bytes());
-    let key = commons::util::generate_hex(40);
+    let key = commons::util::generate_hex(40); // non-zero bytes, like Java
 
     let packet = gs::blowfish_key(&key, &modulus);
     // Decode the wire layout: opcode 0x00, int length, encrypted block.

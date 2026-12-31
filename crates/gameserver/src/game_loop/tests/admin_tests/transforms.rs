@@ -86,6 +86,26 @@ fn a_rider_and_a_swimmer_cannot_transform() {
     );
 }
 
+/// `oid` is back in their own shape, running at `base_run` again.
+#[track_caller]
+fn assert_reverted(world: &World, oid: i32, base_run: f64) {
+    let p = world.player(oid);
+    assert_eq!(p.transform_id, 0, "transform reverted");
+    assert_eq!(p.transform_display_id, 0, "display cleared");
+    let run = world.comp::<Speeds>(oid).run_spd;
+    assert_eq!(run, base_run, "run speed restored");
+}
+
+/// `oid` enters the world with these `(id, level, sub level)` skill rows in the
+/// database; what the book then holds.
+fn book_after_login(world: &mut World, oid: i32, rows: Vec<(i32, i32, i32)>) -> &SkillBook {
+    let mut chr = dummy_char(oid, "Stored");
+    chr.skills = rows;
+    let bundle = Player::from_char(&world.data, &chr);
+    crate::game_loop::client::lobby::enter_world::spawn_into(bundle, world);
+    world.comp::<SkillBook>(oid)
+}
+
 /// `//ride_bike` transforms the GM (transform 20001): durable transform id +
 /// display id, the run speed overridden to the template's, and the transform's
 /// skills granted; `//unride` reverts all of it.
@@ -108,8 +128,7 @@ fn admin_ride_bike_transforms_and_reverts() {
         .map(|(id, _)| *id)
         .expect("bike grants a skill");
 
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8930, 100);
-    drain(&mut gm_rx);
+    let _gm_rx = gm_enters(&mut world, 8930);
     let base_run = world.comp::<Speeds>(8930).run_spd;
 
     gm(&mut world, 1, "ride_bike");
@@ -136,14 +155,7 @@ fn admin_ride_bike_transforms_and_reverts() {
     assert_eq!(world.player(8930).transform_id, 20001, "still the bike");
 
     gm(&mut world, 1, "unride");
-    let p = world.player(8930);
-    assert_eq!(p.transform_id, 0, "reverted");
-    assert_eq!(p.transform_display_id, 0, "display cleared");
-    assert_eq!(
-        world.comp::<Speeds>(8930).run_spd,
-        base_run,
-        "run speed restored"
-    );
+    assert_reverted(&world, 8930, base_run);
     assert!(
         !world.comp::<SkillBook>(8930).0.contains_key(&bike_skill),
         "transform skill removed"
@@ -162,8 +174,7 @@ fn dismount_skill_reverts_gm_ride_transform() {
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
 
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8935, 100);
-    drain(&mut gm_rx);
+    let _gm_rx = gm_enters(&mut world, 8935);
     let base_run = world.comp::<Speeds>(8935).run_spd;
 
     gm(&mut world, 1, "ride_bike");
@@ -191,14 +202,7 @@ fn dismount_skill_reverts_gm_ride_transform() {
     );
 
     crate::game_loop::skills::effects::apply_skill_effects(&mut world, 8935, 8935, &dismount);
-    let p = world.player(8935);
-    assert_eq!(p.transform_id, 0, "transform dispelled");
-    assert_eq!(p.transform_display_id, 0, "display cleared");
-    assert_eq!(
-        world.comp::<Speeds>(8935).run_spd,
-        base_run,
-        "run speed restored"
-    );
+    assert_reverted(&world, 8935, base_run);
 }
 
 /// Transform-granted skills are session-only (Java `_transformSkills`, which
@@ -247,13 +251,8 @@ fn transform_skills_never_persist() {
 
     // Restore with rows a pre-filter flush leaked: they're dropped, learned
     // skills survive.
-    let mut chr = dummy_char(8946, "Poisoned");
-    chr.skills = vec![(839, 1, 0), (5437, 2, 0), (1177, 1, 0)];
-    crate::game_loop::client::lobby::enter_world::spawn_into(
-        Player::from_char(&world.data, &chr),
-        &mut world,
-    );
-    let book = world.comp::<SkillBook>(8946);
+    let leaked = vec![(839, 1, 0), (5437, 2, 0), (1177, 1, 0)];
+    let book = book_after_login(&mut world, 8946, leaked);
     assert!(
         !book.0.contains_key(&839),
         "stale Dismount dropped on restore"
@@ -347,13 +346,8 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
 fn login_drops_only_transform_only_rows() {
     let (mut world, ..) = admin_world();
     world.data.transforms = stance_data("stance_login_rows").into();
-    let mut chr = dummy_char(8948, "Knight");
-    chr.skills = vec![(SHARED, 30, 0), (STANCE_ONLY, 2, 0)];
-    crate::game_loop::client::lobby::enter_world::spawn_into(
-        Player::from_char(&world.data, &chr),
-        &mut world,
-    );
-    let book = world.comp::<SkillBook>(8948);
+    let rows = vec![(SHARED, 30, 0), (STANCE_ONLY, 2, 0)];
+    let book = book_after_login(&mut world, 8948, rows);
     assert_eq!(book.0.get(&SHARED), Some(&30));
     assert!(!book.0.contains_key(&STANCE_ONLY));
 }
@@ -412,8 +406,7 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
         "the form's bar must differ from the default, or this test proves nothing"
     );
 
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8931, 100);
-    drain(&mut gm_rx);
+    let mut gm_rx = gm_enters(&mut world, 8931);
     // `//transform` needs a player target: the GM targets itself.
     world.objects.add_components(&8931, TargetRef(Some(8931)));
 

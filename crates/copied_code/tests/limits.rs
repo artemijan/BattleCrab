@@ -30,7 +30,7 @@ use syn::visit::{self, Visit};
 /// **They only go down**: give a new copy one owner, and lower the number when
 /// a group is gone.
 const LIMIT_CODE: usize = 0;
-const LIMIT_TESTS: usize = 1409;
+const LIMIT_TESTS: usize = 0;
 
 /// Shorter pieces than this are how the language is written, not copies.
 const MIN_LINES: usize = 5;

@@ -26,20 +26,12 @@ fn clan_entry_queries() {
 
     // ExPledgeRecruitApplyInfo: status DEFAULT (0) — nothing is registered.
     clans::handle_request_pledge_recruit_apply_info(&world, 1);
-    let pkts = drain(&mut rx);
-    let apply = pkts
-        .iter()
-        .find(|p| is_ex(p, 0x0140))
-        .expect("ExPledgeRecruitApplyInfo");
+    let apply = find_ex_opcode(&mut rx, 0x0140).expect("ExPledgeRecruitApplyInfo");
     assert_eq!(&apply[3..7], &0i32.to_le_bytes());
 
     // ExPledgeRecruitInfo: name, leader name, level, member count, 0 sub-pledges.
     clans::handle_request_pledge_recruit_info(&world, 1, &clan_id.to_le_bytes());
-    let pkts = drain(&mut rx);
-    let info = pkts
-        .iter()
-        .find(|p| is_ex(p, 0x013f))
-        .expect("ExPledgeRecruitInfo");
+    let info = find_ex_opcode(&mut rx, 0x013f).expect("ExPledgeRecruitInfo");
     let mut r = commons::network::PacketReader::new(&info[3..]);
     assert_eq!(r.read_string().unwrap(), "Recruiters");
     assert_eq!(r.read_string().unwrap(), "P3001");
@@ -58,9 +50,23 @@ fn draft_list_apply_body(apply_type: i32, karma: i32) -> Vec<u8> {
     packet_body(&[&apply_type, &karma])
 }
 
+/// Any role and name, sorted ascending by the column `sort_by`.
+fn draft_search_body(min_level: i32, max_level: i32, sort_by: i32) -> Vec<u8> {
+    packet_body(&[&min_level, &max_level, &0, &"", &sort_by, &1])
+}
+
 /// The recruit type is always 0.
 fn board_access_body(apply_type: i32, karma: i32, info: &str, detail: &str, kind: i32) -> Vec<u8> {
     packet_body(&[&apply_type, &karma, &info, &detail, &kind, &0])
+}
+
+/// Clan 5000 goes on the board: 1 to be joined at once, 0 for the leader to
+/// approve.
+#[track_caller]
+fn list_clan(world: &mut World, application_type: i32) {
+    let body = board_access_body(1, 0, "Open", "Join us", application_type);
+    clans::handle_request_pledge_recruit_board_access(world, 1, &body);
+    assert!(world.recruit_clans.contains_key(&5000));
 }
 
 fn waiting_apply_body(karma: i32, clan_id: i32, message: &str) -> Vec<u8> {
@@ -77,8 +83,16 @@ fn board_search_body(page: i32) -> Vec<u8> {
 }
 
 fn board_query_body(search_type: i32, query: &str, page: i32) -> Vec<u8> {
-    // Any clan level, any karma; no sort, descending; any application type.
+    // Any clan level, any karma; no sort; any application type.
     packet_body(&[&-1, &-1, &search_type, &query, &0, &1, &page, &0])
+}
+
+/// A board search's answer as ints. Only the first four mean anything: page,
+/// total pages, clans on this page, the first clan's id.
+#[track_caller]
+fn board_page(world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>, search: &[u8]) -> Vec<i32> {
+    clans::handle_request_pledge_recruit_board_search(world, 1, search);
+    i32s(&find_ex_opcode(rx, 0x0141).expect("ExPledgeRecruitBoardSearch")[3..])
 }
 
 /// A clan leader registers/updates/removes the clan on the recruitment
@@ -87,26 +101,18 @@ fn board_query_body(search_type: i32, query: &str, page: i32) -> Vec<u8> {
 /// and then finds the listing.
 #[test]
 fn recruit_board_register_update_remove_and_search() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3003]);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3003);
     world.clans.get_mut(&5000).unwrap().level = 4;
-    drain_db(&mut db_rx);
 
     // Nothing listed: 0 total pages, 0 clans, the requested page echoed.
     drain(&mut a_rx);
     let search = board_search_body(3);
-    clans::handle_request_pledge_recruit_board_search(&world, 1, &search);
-    let pkts = drain(&mut a_rx);
-    let page = pkts
-        .iter()
-        .find(|p| is_ex(p, 0x0141))
-        .expect("ExPledgeRecruitBoardSearch");
-    let mut r = commons::network::PacketReader::new(&page[3..]);
-    assert_eq!(r.read_i32().unwrap(), 3); // current page echoed
-    assert_eq!(r.read_i32().unwrap(), 0); // total pages
-    assert_eq!(r.read_i32().unwrap(), 0); // clans on this page
+    let page = board_page(&world, &mut a_rx, &search);
+    assert_eq!(
+        page[..3],
+        [3, 0, 0],
+        "page echoed, total pages, clans on it"
+    );
 
     // Truncated packet (missing the page int): dropped silently.
     let short = &search[..search.len() - 8];
@@ -140,17 +146,12 @@ fn recruit_board_register_update_remove_and_search() {
     );
 
     // A search with no filters finds it.
-    clans::handle_request_pledge_recruit_board_search(&world, 1, &board_search_body(1));
-    let pkts = drain(&mut a_rx);
-    let page = pkts
-        .iter()
-        .find(|p| is_ex(p, 0x0141))
-        .expect("board search");
-    let mut r = commons::network::PacketReader::new(&page[3..]);
-    assert_eq!(r.read_i32().unwrap(), 1); // page
-    assert_eq!(r.read_i32().unwrap(), 1); // total pages
-    assert_eq!(r.read_i32().unwrap(), 1); // 1 clan on the page
-    assert_eq!(r.read_i32().unwrap(), 5000); // clan id
+    let page = board_page(&world, &mut a_rx, &board_search_body(1));
+    assert_eq!(
+        page[..4],
+        [1, 1, 1, 5000],
+        "page, total pages, clans on it, the clan"
+    );
 
     // By the clan's name (type 1) or its leader's.
     world.clans.get_mut(&5000).unwrap().name = "Crabs".into();
@@ -163,21 +164,14 @@ fn recruit_board_register_update_remove_and_search() {
         (0, "crab", 0),
     ] {
         let body = board_query_body(search_type, query, 1);
-        clans::handle_request_pledge_recruit_board_search(&world, 1, &body);
-        let page = drain(&mut a_rx);
-        let page = page.iter().find(|p| is_ex(p, 0x0141)).unwrap();
-        // Past the opcodes, the page and the total of pages.
-        let count = i32::from_le_bytes(page[11..15].try_into().unwrap());
+        // Past the page and the total of pages.
+        let count = board_page(&world, &mut a_rx, &body)[2];
         assert_eq!(count, found, "type {search_type}: {query}");
     }
 
     // The detail pane.
     clans::handle_request_pledge_recruit_board_detail(&world, 1, &int_body(5000));
-    let pkts = drain(&mut a_rx);
-    let detail = pkts
-        .iter()
-        .find(|p| is_ex(p, 0x0142))
-        .expect("board detail");
+    let detail = find_ex_opcode(&mut a_rx, 0x0142).expect("board detail");
     let mut r = commons::network::PacketReader::new(&detail[3..]);
     assert_eq!(r.read_i32().unwrap(), 5000);
     assert_eq!(r.read_i32().unwrap(), 3);
@@ -218,10 +212,7 @@ fn recruit_board_register_update_remove_and_search() {
 
     // ApplyInfo now answers ORDERED for the leader.
     clans::handle_request_pledge_recruit_apply_info(&world, 1);
-    let apply = drain(&mut a_rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x0140))
-        .expect("ExPledgeRecruitApplyInfo");
+    let apply = find_ex_opcode(&mut a_rx, 0x0140).expect("ExPledgeRecruitApplyInfo");
     assert_eq!(&apply[3..7], &1i32.to_le_bytes(), "ORDERED");
 
     // Remove, then re-register is locked for 5 minutes.
@@ -246,11 +237,7 @@ fn recruit_board_register_update_remove_and_search() {
 /// views the queue, and accepts — reusing the shared join path.
 #[test]
 fn recruit_applicant_apply_and_accept() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // clan leader
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0); // clanless applicant
-    install_clan(&mut world, 5000, &[3001]);
-    drain_db(&mut db_rx);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = leader_and_clanless(3003);
     drain(&mut a_rx);
 
     clans::handle_request_pledge_waiting_apply(
@@ -284,19 +271,13 @@ fn recruit_applicant_apply_and_accept() {
 
     // The applicant checks their own status.
     clans::handle_request_pledge_waiting_applied(&world, 2);
-    let applied = drain(&mut b_rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x0143))
-        .expect("applied");
+    let applied = find_ex_opcode(&mut b_rx, 0x0143).expect("applied");
     let mut r = commons::network::PacketReader::new(&applied[3..]);
     assert_eq!(r.read_i32().unwrap(), 5000);
 
     // The leader views the queue.
     clans::handle_request_pledge_waiting_list(&world, 1, &int_body(5000));
-    let list = drain(&mut a_rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x0144))
-        .expect("waiting list");
+    let list = find_ex_opcode(&mut a_rx, 0x0144).expect("waiting list");
     let mut r = commons::network::PacketReader::new(&list[3..]);
     assert_eq!(r.read_i32().unwrap(), 1);
     assert_eq!(r.read_i32().unwrap(), 3003);
@@ -319,10 +300,7 @@ fn recruit_applicant_apply_and_accept() {
 /// Rejecting an applicant just drops the row.
 #[test]
 fn a_rejected_applicant_leaves_the_queue_and_does_not_join() {
-    let (mut world, ..) = quest_test_world();
-    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
+    let (mut world, _db_rx, _rxs) = leader_and_clanless(3003);
 
     clans::handle_request_pledge_waiting_apply(
         &mut world,
@@ -343,10 +321,7 @@ fn a_rejected_applicant_leaves_the_queue_and_does_not_join() {
 /// and the 5-minute re-registration lock.
 #[test]
 fn draft_list_lifecycle() {
-    let (mut world, ..) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
+    let (mut world, _db_rx, [mut a_rx, mut b_rx]) = leader_and_clanless(3003);
 
     clans::handle_request_pledge_draft_list_apply(&mut world, 2, &draft_list_apply_body(1, 0));
     assert!(world.recruit_waiting.contains_key(&3003));
@@ -354,18 +329,9 @@ fn draft_list_lifecycle() {
         has_sm(&drain(&mut b_rx), server_packets::sm_ids::ENTERED_INTO_WAITING_LIST_NAME_IS_AUTOMATICALLY_DELETED_AFTER_30_DAYS_IF_DELETE_FROM_WAITING_LIST_IS_USED_YOU_CANNOT_ENTER_NAMES_INTO_THE_WAITING_LIST_FOR_5_MIN)
     );
 
-    let mut search = Vec::new();
-    search.extend(0i32.to_le_bytes());
-    search.extend(107i32.to_le_bytes());
-    search.extend(0i32.to_le_bytes());
-    search.extend(0u16.to_le_bytes());
-    search.extend(0i32.to_le_bytes());
-    search.extend(1i32.to_le_bytes());
+    let search = draft_search_body(0, 107, 0);
     clans::handle_request_pledge_draft_list_search(&world, 1, &search);
-    let found = drain(&mut a_rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x0146))
-        .expect("draft search");
+    let found = find_ex_opcode(&mut a_rx, 0x0146).expect("draft search");
     let mut r = commons::network::PacketReader::new(&found[3..]);
     assert_eq!(r.read_i32().unwrap(), 1);
     assert_eq!(r.read_i32().unwrap(), 3003);
@@ -413,16 +379,8 @@ fn open_joining_sign_in() {
         ),
     ];
     let listed = |application_type: i32| {
-        let (mut world, ..) = quest_test_world();
-        let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-        let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-        install_clan(&mut world, 5000, &[3001]);
-        clans::handle_request_pledge_recruit_board_access(
-            &mut world,
-            1,
-            &board_access_body(1, 0, "Open", "Join us", application_type),
-        );
-        assert!(world.recruit_clans.contains_key(&5000));
+        let (mut world, _db_rx, [_a_rx, mut b_rx]) = leader_and_clanless(3003);
+        list_clan(&mut world, application_type);
         drain(&mut b_rx);
         (world, b_rx)
     };
@@ -446,15 +404,23 @@ fn open_joining_sign_in() {
     assert!(has_sm(&drain(&mut b_rx), sm::ENTERED_THE_CLAN));
 }
 
+/// A list of players to recruit: the count, the first one's object id and
+/// name, and the `N` numbers after the name.
+fn first_listed<const N: usize>(list: &[u8]) -> ((i32, i32, String), [i32; N]) {
+    let mut r = commons::network::PacketReader::new(&list[3..]);
+    let count = r.read_i32().unwrap();
+    let player = r.read_i32().unwrap();
+    let name = r.read_string().unwrap();
+    let numbers = std::array::from_fn(|_| r.read_i32().unwrap());
+    ((count, player, name), numbers)
+}
+
 /// `ExPledgeWaitingList` writes the applicant's class and level as
 /// `PledgeApplicantInfo`'s getters read them: from the player while online.
 /// The port wrote class 0 and the level at apply time.
 #[test]
 fn waiting_list_reads_an_online_applicants_class_and_level() {
-    let (mut world, _db_rx, _link_rx) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
+    let (mut world, _db_rx, [mut a_rx, mut b_rx]) = leader_and_clanless(3003);
     clans::handle_request_pledge_waiting_apply(&mut world, 2, &waiting_apply_body(0, 5000, "hi"));
     drain(&mut b_rx);
     drain(&mut a_rx);
@@ -466,16 +432,9 @@ fn waiting_list_reads_an_online_applicants_class_and_level() {
     }
 
     clans::handle_request_pledge_waiting_list(&world, 1, &int_body(5000));
-    let list = drain(&mut a_rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x0144))
-        .expect("ExPledgeWaitingList");
-    let mut r = commons::network::PacketReader::new(&list[3..]);
-    assert_eq!(r.read_i32(), Some(1));
-    assert_eq!(r.read_i32(), Some(3003));
-    assert_eq!(r.read_string().as_deref(), Some("Renamed"));
-    assert_eq!(r.read_i32(), Some(88), "class id");
-    assert_eq!(r.read_i32(), Some(77), "level");
+    let list = find_ex_opcode(&mut a_rx, 0x0144).expect("ExPledgeWaitingList");
+    let renamed = (1, 3003, "Renamed".to_string());
+    assert_eq!(first_listed(&list), (renamed, [88, 77]), "class id, level");
 }
 
 /// `RequestPledgeDraftListSearch` clamps both level bounds to 0..=107 and
@@ -500,36 +459,17 @@ fn draft_search_clamps_bounds_and_reads_the_live_level() {
         p.level = 90;
         p.class_id = 93;
     }
-    let search = |min: i32, max: i32| {
-        let mut w = PacketWriter::new();
-        w.write_i32(min);
-        w.write_i32(max);
-        w.write_i32(0);
-        w.write_string("");
-        w.write_i32(3);
-        w.write_i32(1);
-        w.into_bytes()
-    };
+    let search = |min: i32, max: i32| draft_search_body(min, max, 3);
     // A max of 999 is read as 107; level 90 (not the stored 20) matches.
     clans::handle_request_pledge_draft_list_search(&world, 1, &search(50, 999));
-    let found = drain(&mut a_rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x0146))
-        .expect("ExPledgeDraftListSearch");
-    let mut r = commons::network::PacketReader::new(&found[3..]);
-    assert_eq!(r.read_i32(), Some(1));
-    assert_eq!(r.read_i32(), Some(3003));
-    assert_eq!(r.read_string().as_deref(), Some("P3003"));
-    assert_eq!(r.read_i32(), Some(0), "karma");
-    assert_eq!(r.read_i32(), Some(93), "class id");
-    assert_eq!(r.read_i32(), Some(90), "level");
+    let found = find_ex_opcode(&mut a_rx, 0x0146).expect("ExPledgeDraftListSearch");
+    let waiting = (1, 3003, "P3003".to_string());
+    let expected = (waiting, [0, 93, 90]);
+    assert_eq!(first_listed(&found), expected, "karma, class id, level");
 
     // A negative min is read as 0, and a max below the level excludes him.
     clans::handle_request_pledge_draft_list_search(&world, 1, &search(-5, 30));
-    let found = drain(&mut a_rx)
-        .into_iter()
-        .find(|p| is_ex(p, 0x0146))
-        .expect("ExPledgeDraftListSearch");
+    let found = find_ex_opcode(&mut a_rx, 0x0146).expect("ExPledgeDraftListSearch");
     assert_eq!(
         commons::network::PacketReader::new(&found[3..]).read_i32(),
         Some(0)
@@ -543,12 +483,7 @@ fn a_dissolved_clan_leaves_the_recruitment_board() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001]);
-    clans::handle_request_pledge_recruit_board_access(
-        &mut world,
-        1,
-        &board_access_body(1, 0, "Open", "Join us", 1),
-    );
-    assert!(world.recruit_clans.contains_key(&5000));
+    list_clan(&mut world, 1);
     drain_db(&mut db_rx);
 
     clans::destroy_clan(&mut world, 5000);

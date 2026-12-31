@@ -3,24 +3,12 @@
 
 use super::*;
 
+use super::stealth_tests::register_watcher;
 use data::item_data::kinds::{ItemKind, WeaponType};
 use data::model::components::combat::AttackState;
 use data::model::components::space::InstanceId;
 use data::model::inventory::Inventory;
 use network::server_packets::sm_ids;
-
-/// An aggressive monster that would notice anyone in range.
-fn watcher(world: &mut World, id: i32) {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = "Monster".into();
-    t.name = "Watcher".into();
-    t.level = 20;
-    t.base_hp_max = 500.0;
-    t.is_aggressive = true;
-    t.aggro_range = 450;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
-}
 
 /// The aggro scan uses the object form of `canSeeTarget` (and Java's
 /// `forEachVisibleObjectInRange` skips other instances): a player standing
@@ -30,7 +18,7 @@ fn the_aggro_scan_does_not_see_into_another_instance() {
     const MOB_ID: i32 = 45100;
     for (instance, noticed) in [(0, true), (7, false)] {
         let (mut world, _db, _l) = combat_test_world();
-        watcher(&mut world, MOB_ID);
+        register_watcher(&mut world, MOB_ID, "Monster");
         let _out = ingame_caster(&mut world, 1, 5001, 0, 0);
         if instance != 0 {
             world.objects.add_components(&5001, InstanceId(instance));
@@ -144,18 +132,13 @@ fn a_players_walk_takes_the_geodata_floor() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let _rx = ingame_player(&mut world, 1, 5004, 8, 16008, 0);
-    world.comp_mut::<Speeds>(5004).run_spd = 100.0;
-    world.comp_mut::<Speeds>(5004).running = true;
+    set_running(&mut world, 5004, 100.0);
     handle_move_to_location(
         &mut world,
         1,
         &move_body((100, 16008, 50), (8, 16008, 0), 1),
     );
-    let md = world
-        .objects
-        .get_component::<Movement>(&5004)
-        .map(|m| m.0.clone())
-        .expect("the walk started");
+    let md = move_of(&world, 5004);
     assert_eq!((md.dest_x, md.dest_y, md.dest_z), (100, 16008, 0));
 }
 
@@ -166,8 +149,7 @@ fn a_players_walk_takes_the_geodata_floor() {
 fn arriving_broadcasts_a_move_to_location_sync() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 5005, 0, 0, 0);
-    world.comp_mut::<Speeds>(5005).run_spd = 100.0;
-    world.comp_mut::<Speeds>(5005).running = true;
+    set_running(&mut world, 5005, 100.0);
     handle_move_to_location(&mut world, 1, &move_body((200, 0, 0), (0, 0, 0), 1));
     assert!(world.objects.has_component::<Movement>(&5005));
     drain(&mut rx);

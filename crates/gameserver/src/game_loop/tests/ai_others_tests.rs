@@ -1092,14 +1092,21 @@ fn the_beauty_shop_refuses_and_takes_nothing() {
     }
 }
 
+/// The player, of `level` and `class`, beside a new `npc_id`; nothing waits in
+/// the queue.
+fn beside_as(npc_id: i32, level: i32, class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut rx) = rune_world();
+    let npc = beside(&mut world, npc_id);
+    set_level_class(&mut world, PLAYER, level, class);
+    drain(&mut rx);
+    (world, rx, npc)
+}
+
 /// R14: the Proof of Courage master (Gludio's 32153) turns away a base class
 /// and a class it doesn't serve, and opens multisell 717 to a Warrior.
 #[test]
 fn proof_of_courage_serves_its_classes() {
-    let (mut world, mut rx) = rune_world();
-    let npc = beside(&mut world, 32153);
-    set_level_class(&mut world, PLAYER, 20, 0);
-    drain(&mut rx);
+    let (mut world, mut rx, npc) = beside_as(32153, 20, 0);
     talk(&mut world, npc, "ProofOfCourage");
     assert!(
         any_html(&mut rx).contains("1st class transfer"),
@@ -1124,10 +1131,7 @@ fn proof_of_courage_serves_its_classes() {
 /// second-transfer class it serves.
 #[test]
 fn proof_of_justice_wants_the_proof() {
-    let (mut world, mut rx) = rune_world();
-    let npc = beside(&mut world, 30288);
-    set_level_class(&mut world, PLAYER, 40, 2);
-    drain(&mut rx);
+    let (mut world, mut rx, npc) = beside_as(30288, 40, 2);
     talk(&mut world, npc, "ProofOfJustice");
     assert!(!drain(&mut rx).iter().any(|p| p[0] == 0xD0), "no proof");
 
@@ -1140,10 +1144,7 @@ fn proof_of_justice_wants_the_proof() {
 /// mystic page's own links lead on.
 #[test]
 fn franco_explains_the_first_transfer() {
-    let (mut world, mut rx) = rune_world();
-    let npc = beside(&mut world, 32153);
-    set_level_class(&mut world, PLAYER, 1, 10);
-    drain(&mut rx);
+    let (mut world, mut rx, npc) = beside_as(32153, 1, 10);
     talk(&mut world, npc, "ClassTransferTalk");
     let page = any_html(&mut rx);
     assert!(

@@ -36,14 +36,21 @@ fn running_siege(world: &mut World, castle_id: i32) {
     });
 }
 
-// §3.1 — `ArenaZone.onEnter/onExit`: the combat-zone messages.
-#[test]
-fn an_arena_tells_who_walks_in_and_out() {
+/// [`PLAYER`] at (5000, 5000), a combat zone lying around the origin; nothing
+/// waits in the queue.
+fn outside_an_arena() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 5000, 5000, 0);
     world.data.zone_data.insert(zone(ZoneKind::Pvp));
     zones::revalidate_zone(&mut world, PLAYER, true);
     drain(&mut rx);
+    (world, rx)
+}
+
+// §3.1 — `ArenaZone.onEnter/onExit`: the combat-zone messages.
+#[test]
+fn an_arena_tells_who_walks_in_and_out() {
+    let (mut world, mut rx) = outside_an_arena();
 
     move_to(&mut world, PLAYER, 0, 0);
     assert!(sms(&mut rx).contains(&sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE));
@@ -257,11 +264,7 @@ fn an_effect_zone_does_not_reach_into_an_instance() {
 // §7.1 — `ZoneRegion.revalidateZones` does nothing mid-teleport.
 #[test]
 fn no_zone_changes_mid_teleport() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 5000, 5000, 0);
-    world.data.zone_data.insert(zone(ZoneKind::Pvp));
-    zones::revalidate_zone(&mut world, PLAYER, true);
-    drain(&mut rx);
+    let (mut world, mut rx) = outside_an_arena();
     world.player_mut(PLAYER).teleporting = true;
     move_to(&mut world, PLAYER, 0, 0);
     assert!(!sms(&mut rx).contains(&sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE));
@@ -462,30 +465,18 @@ fn crossing_a_no_pvp_zone_redraws_the_player() {
         refresh_zone_masks(&mut world);
         drain(&mut near);
 
-        move_to(&mut world, PLAYER, 300, 100);
-        assert_eq!(
-            drain_count(&mut near, opcodes::CHAR_INFO),
-            0,
-            "mode {mode}: no crossing"
-        );
-        move_to(&mut world, PLAYER, 700, 100);
-        assert_eq!(
-            drain_count(&mut near, opcodes::CHAR_INFO),
-            1,
-            "mode {mode}: entering"
-        );
-        assert_eq!(zones::in_no_pvp(&world, PLAYER), mode != 2);
-        move_to(&mut world, PLAYER, 800, 100);
-        assert_eq!(
-            drain_count(&mut near, opcodes::CHAR_INFO),
-            0,
-            "mode {mode}: still inside"
-        );
-        move_to(&mut world, PLAYER, 200, 100);
-        assert_eq!(
-            drain_count(&mut near, opcodes::CHAR_INFO),
-            1,
-            "mode {mode}: leaving"
-        );
+        for (x, redraws, step) in [
+            (300, 0, "no crossing"),
+            (700, 1, "entering"),
+            (800, 0, "still inside"),
+            (200, 1, "leaving"),
+        ] {
+            move_to(&mut world, PLAYER, x, 100);
+            let seen = drain_count(&mut near, opcodes::CHAR_INFO);
+            assert_eq!(seen, redraws, "mode {mode}: {step}");
+            if x == 700 {
+                assert_eq!(zones::in_no_pvp(&world, PLAYER), mode != 2);
+            }
+        }
     }
 }

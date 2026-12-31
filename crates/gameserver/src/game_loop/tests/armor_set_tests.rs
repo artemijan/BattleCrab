@@ -65,6 +65,16 @@ fn equip_again(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item
     assert!(worn.is_some(), "item {item_id} is worn again");
 }
 
+/// The player in an [`armor_set_world`], wearing set 1 without its shield.
+fn wearing_the_set() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (world, ..) = armor_set_world();
+    let (mut world, mut rx) = with_player(world, PLAYER);
+    for id in [HELMET, BREASTPLATE, GAITERS] {
+        equip(&mut world, &mut rx, id);
+    }
+    (world, rx)
+}
+
 /// Set the enchant level of an already-owned instance.
 fn set_enchant(world: &mut World, item_id: i32, level: i32) {
     let inv = world.bag_mut(PLAYER);
@@ -134,12 +144,7 @@ fn set_passives_follow_the_pieces_and_the_optional_one_the_shield() {
 #[test]
 fn the_lowest_piece_decides_the_sets_enchant() {
     use crate::game_loop::items::armor_sets::{max_set_enchant, refresh_armor_sets};
-    let (mut world, _db, _l) = armor_set_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-
-    for id in [HELMET, BREASTPLATE, GAITERS] {
-        equip(&mut world, &mut rx, id);
-    }
+    let (mut world, mut rx) = wearing_the_set();
     assert!(
         !knows(&world, SKILL_PLUS_SIX, PLAYER),
         "a +0 set grants only the unenchanted skills"
@@ -222,12 +227,7 @@ fn a_complete_set_adds_its_flat_base_stats() {
 /// would become permanent the first time the character was saved.
 #[test]
 fn set_skills_never_reach_the_persisted_skill_book() {
-    let (mut world, _db, _l) = armor_set_world();
-    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-
-    for id in [HELMET, BREASTPLATE, GAITERS] {
-        equip(&mut world, &mut rx, id);
-    }
+    let (world, _rx) = wearing_the_set();
     assert!(
         knows(&world, SKILL_PLAIN_A, PLAYER),
         "the set is granting in-memory"

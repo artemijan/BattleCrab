@@ -26,14 +26,7 @@ fn spot() -> SiegeSpawn {
 fn a_respawn_keeps_the_object_id() {
     let (mut world, ..) = admin_world();
     register_npc_kind(&mut world, 90_441, "Folk");
-    let mut def = spawn_line(90_441);
-    def.loc = Some(data::spawn_data::FixedLoc {
-        x: 100,
-        y: 100,
-        z: 0,
-        heading: 0,
-    });
-    world.data.spawn_data.spawns.push(spawn_line_template(def));
+    add_spawn_point(&mut world, 90_441, (100, 100), 60);
     let idx = world.data.spawn_data.spawns.len() - 1;
     let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
 

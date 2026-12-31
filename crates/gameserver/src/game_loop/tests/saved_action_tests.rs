@@ -3,7 +3,7 @@
 //! the player idle. Deterministic: every roll that decides an outcome is
 //! forced, no wall clock is read.
 
-use super::melee_variants_tests::{ATTACKER, CID, SWORD_ID, equip, melee_world};
+use super::melee_variants_tests::{ATTACKER, CID, holding_a_non_attack_weapon};
 use super::*;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position;
@@ -148,15 +148,7 @@ fn a_teleport_stops_a_follow() {
 /// a second click on the same target is the bare `ActionFailed`.
 #[test]
 fn a_non_attack_weapon_keeps_the_attack_dormant() {
-    let (mut world, _db, _l) = melee_world();
-    let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
-    world
-        .data
-        .item_data
-        .insert_side_flags_for_test(SWORD_ID, false, false, None);
-    equip(&mut world, SWORD_ID);
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
-    drain(&mut out);
+    let (mut world, mut out) = holding_a_non_attack_weapon();
 
     combat::start_attack_intent(&mut world, CID, ATTACKER, NPC_OID);
     // The click walks into reach first; the refusal comes at the swing.
@@ -284,14 +276,7 @@ fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, ME, 0, 0);
     let npc_oid = NPC_OID + 4_202;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 30, 0, 0, 1, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(&mut world, npc_oid, 30, 0, 1);
 
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     world.force_rolls([0, 99, 10]);
@@ -324,6 +309,16 @@ fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
     assert!(world.objects.has_component::<MoveToIntent>(&ME));
 }
 
+/// Client 1 clicks the ground at x 500 and is answered with `ActionFailed`, and
+/// no `StopMove`.
+#[track_caller]
+fn refused_move_click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
+    handle_move_to_location(world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
+    let pkts = drain(rx);
+    assert_eq!(count_opcode(&pkts, opcodes::STOP_MOVE), 0);
+    assert_eq!(count_opcode(&pkts, opcodes::ACTION_FAIL), 1);
+}
+
 /// A rooted player's click: `changeIntention(MOVE_TO)` replaces the attack,
 /// and `moveTo` refuses with `ActionFailed` alone — no `StopMove`.
 #[test]
@@ -339,11 +334,8 @@ fn a_rooted_click_changes_the_intention_and_sends_no_stop_move() {
     );
     drain(&mut rx);
 
-    handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
+    refused_move_click(&mut world, &mut rx);
 
-    let pkts = drain(&mut rx);
-    assert_eq!(count_opcode(&pkts, opcodes::STOP_MOVE), 0);
-    assert_eq!(count_opcode(&pkts, opcodes::ACTION_FAIL), 1);
     assert!(!world.objects.has_component::<Intent>(&ME));
     assert!(world.objects.has_component::<MoveToIntent>(&ME));
     assert!(!position::is_moving(&world, ME));
@@ -359,11 +351,8 @@ fn a_stunned_click_is_saved_and_forgotten_when_the_stun_ends() {
     stun(&mut world, ME);
     drain(&mut rx);
 
-    handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
+    refused_move_click(&mut world, &mut rx);
 
-    let pkts = drain(&mut rx);
-    assert_eq!(count_opcode(&pkts, opcodes::STOP_MOVE), 0);
-    assert_eq!(count_opcode(&pkts, opcodes::ACTION_FAIL), 1);
     assert!(queued_move(&world));
     assert!(!position::is_moving(&world, ME));
 
@@ -392,6 +381,15 @@ fn an_aborted_swing_sends_no_ready_to_act() {
     assert_eq!(drain_count(&mut rx, opcodes::ACTION_FAIL), 0);
 }
 
+/// [`ME`] on a standing follow of [`NEAR`], with a move to x 500 saved.
+fn follow_with_saved_move(world: &mut World) {
+    let follow = PlayerIntent::Follow {
+        target_object_id: NEAR,
+    };
+    let saved = QueuedAction::Move { x: 500, y: 0, z: 0 };
+    world.objects.add_components(&ME, (Intent(follow), saved));
+}
+
 /// A player mid-swing, the swing ending three ticks on, with a move saved
 /// behind it and a standing follow.
 fn swinging_with_saved_move(world: &mut World) -> u64 {
@@ -403,15 +401,7 @@ fn swinging_with_saved_move(world: &mut World) -> u64 {
             ..Default::default()
         },
     );
-    world.objects.add_components(
-        &ME,
-        Intent(PlayerIntent::Follow {
-            target_object_id: NEAR,
-        }),
-    );
-    world
-        .objects
-        .add_components(&ME, QueuedAction::Move { x: 500, y: 0, z: 0 });
+    follow_with_saved_move(world);
     end
 }
 
@@ -533,15 +523,7 @@ fn a_move_saved_after_a_cast_waits_for_the_next_event() {
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     let _near = ingame_player(&mut world, 2, NEAR, 10, 0, 0);
     world.objects.add_components(&ME, SkillsDisabled);
-    world.objects.add_components(
-        &ME,
-        Intent(PlayerIntent::Follow {
-            target_object_id: NEAR,
-        }),
-    );
-    world
-        .objects
-        .add_components(&ME, QueuedAction::Move { x: 500, y: 0, z: 0 });
+    follow_with_saved_move(&mut world);
     drain(&mut rx);
 
     combat::run_queued_action(&mut world, ME, true);

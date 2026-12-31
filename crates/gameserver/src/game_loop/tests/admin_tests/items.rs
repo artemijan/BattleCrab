@@ -6,10 +6,7 @@ use super::*;
 /// unknown id answers "does not exist" and adds nothing.
 #[test]
 fn admin_create_item_and_coin_fill_the_gms_bag() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0100;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7201, 100);
+    let (mut world, [mut gm_rx]) = players_with_items([(7201, 100)]);
 
     gm_cmd_confirmed(&mut world, "create_item 57 1000");
     assert_eq!(world.bag(7201).count_of(57), 1000, "1000 adena created");
@@ -32,10 +29,7 @@ fn admin_create_item_and_coin_fill_the_gms_bag() {
 /// have owner." / "Player is not online.").
 #[test]
 fn admin_delete_item_goes_by_the_object_id() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0200..0x4000_0300;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7211, 100);
+    let (mut world, [mut gm_rx]) = players_with_items([(7211, 100)]);
     gm_cmd_confirmed(&mut world, "create_item 57 1000");
     let adena_oid = item_oid(&world, 7211, 57);
     drain(&mut gm_rx);
@@ -123,8 +117,7 @@ fn admin_setew_enchants_equipped_weapon() {
 #[test]
 fn admin_setew_without_weapon_is_silent_and_reopens_the_menu() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8102, 100);
-    drain(&mut gm_rx);
+    let mut gm_rx = gm_enters(&mut world, 8102);
 
     gm(&mut world, 1, "setew 10");
     let out = drain(&mut gm_rx);

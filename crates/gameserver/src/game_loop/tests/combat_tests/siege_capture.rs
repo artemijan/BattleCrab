@@ -352,12 +352,13 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
     world.clans.insert(500, clan);
     register_npc_kind(&mut world, 30099, "Folk");
 
-    let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30099, 0, 0, 0, 0).unwrap();
-    assert_eq!(
-        world.comp::<model::npc::Npc>(npc).crest_clan_id,
-        500,
-        "the tax-zone spawn recorded the owner clan"
-    );
+    let spawn_with_crest = |world: &mut World, x: i32, y: i32| {
+        let npc = game_loop::npc::spawn::spawn_npc_at(world, 30099, x, y, 0, 0).unwrap();
+        (npc, world.comp::<model::npc::Npc>(npc).crest_clan_id)
+    };
+
+    let (npc, crest) = spawn_with_crest(&mut world, 0, 0);
+    assert_eq!(crest, 500, "the tax-zone spawn recorded the owner clan");
     assert_eq!(
         visibility::npc_clan_block(&world, npc),
         Some([500, 11, 12, 77, 13]),
@@ -366,10 +367,9 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
 
     // The dist default: display off → nothing recorded at spawn.
     world.castles[0].show_npc_crest = false;
-    let plain = game_loop::npc::spawn::spawn_npc_at(&mut world, 30099, 10, 10, 0, 0).unwrap();
+    let (_, crest) = spawn_with_crest(&mut world, 10, 10);
     assert_eq!(
-        world.comp::<model::npc::Npc>(plain).crest_clan_id,
-        0,
+        crest, 0,
         "with both gate halves off (the dist default) no crest is recorded"
     );
 
@@ -406,6 +406,13 @@ fn npc_castle_siege(attackers: &[(i32, i32)]) -> World {
     }
     world.sieges.insert(3, siege);
     world
+}
+
+/// `clan_id`'s headquarters flag at `(x, y)`, in the siege of castle 3.
+fn plant_flag(world: &mut World, clan_id: i32, spot: (i32, i32)) {
+    let flag = spawn_plain(world, 35062, spot);
+    let siege = world.sieges.get_mut(&3).unwrap();
+    siege.add_flag(clan_id, flag);
 }
 
 /// Taking an NPC castle ends the siege at once when the captor was its only
@@ -454,13 +461,7 @@ fn a_capture_moves_only_the_field() {
     siege.in_progress = true;
     siege.add_clan(701, SiegeClanType::Attacker);
     // 701's headquarters, out on the field.
-    world
-        .data
-        .npc_data
-        .insert_for_test(data::npc_data::default_template(35062));
-    let flag =
-        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35062, 300, 300, 0, 0).unwrap();
-    world.sieges.get_mut(&3).unwrap().add_flag(701, flag);
+    plant_flag(&mut world, 701, (300, 300));
 
     let players = [
         (8002, 500, (10, 10)),         // old owner, on the field
@@ -508,12 +509,7 @@ fn a_capture_clears_the_old_owners_castle() {
     world.sieges.get_mut(&3).unwrap().in_progress = true;
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     // A standing guard.
-    world
-        .data
-        .npc_data
-        .insert_for_test(data::npc_data::default_template(35085));
-    let guard =
-        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35085, 50, 50, 0, 0).unwrap();
+    let guard = spawn_plain(&mut world, 35085, (50, 50));
     {
         let siege = world.sieges.get_mut(&3).unwrap();
         siege.guards.push(model::siege::GuardSlot {
@@ -654,13 +650,7 @@ fn a_siege_settles_the_reputation_of_both_clans() {
 fn an_attacker_beside_its_own_flag_regenerates_half_again() {
     use crate::game_loop::stats::regen::siege_regen_modifier;
     let mut world = npc_castle_siege(&[(700, 0), (701, 0)]);
-    world
-        .data
-        .npc_data
-        .insert_for_test(data::npc_data::default_template(35062));
-    let other_flag =
-        crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35062, 100, 0, 0, 0).unwrap();
-    world.sieges.get_mut(&3).unwrap().add_flag(701, other_flag);
+    plant_flag(&mut world, 701, (100, 0));
     let _rx = ingame_player(&mut world, 1, 8003, 0, 0, 0);
     world.player_mut(8003).clan_id = 700;
     assert_eq!(
@@ -669,8 +659,7 @@ fn an_attacker_beside_its_own_flag_regenerates_half_again() {
         "only the player's own clan's flag counts"
     );
 
-    let flag = crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 35062, 0, 100, 0, 0).unwrap();
-    world.sieges.get_mut(&3).unwrap().add_flag(700, flag);
+    plant_flag(&mut world, 700, (0, 100));
     assert_eq!(siege_regen_modifier(&world, 8003), 1.5);
 
     world.sieges.get_mut(&3).unwrap().in_progress = false;

@@ -165,40 +165,25 @@ fn set_skill_grants_the_skill_and_never_downgrades_it() {
             .insert_for_test(dist::skills().get(1405, level).unwrap().clone());
     }
 
-    let book3 = instant(
-        9216,
-        SkillEffect::SetSkill {
+    for (book, skill_level, what) in [
+        (9216, 3, "Divine Inspiration granted at the book's level"),
+        // A lower-level book must not undo it (Java's `addSkill` replaces by id).
+        (9214, 1, "the higher level is kept"),
+    ] {
+        let effect = SkillEffect::SetSkill {
             skill_id: 1405,
-            skill_level: 3,
-        },
-    );
-    apply(&mut world, &book3, CASTER, CASTER);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&CASTER)
-            .and_then(|b| b.0.get(&1405).copied()),
-        Some(3),
-        "Divine Inspiration granted at the book's level"
-    );
-
-    // A lower-level book must not undo it (Java's `addSkill` replaces by id).
-    let book1 = instant(
-        9214,
-        SkillEffect::SetSkill {
-            skill_id: 1405,
-            skill_level: 1,
-        },
-    );
-    apply(&mut world, &book1, CASTER, CASTER);
-    assert_eq!(
-        world
-            .objects
-            .get_component::<SkillBook>(&CASTER)
-            .and_then(|b| b.0.get(&1405).copied()),
-        Some(3),
-        "the higher level is kept"
-    );
+            skill_level,
+        };
+        apply(&mut world, &instant(book, effect), CASTER, CASTER);
+        assert_eq!(
+            world
+                .objects
+                .get_component::<SkillBook>(&CASTER)
+                .and_then(|b| b.0.get(&1405).copied()),
+            Some(3),
+            "{what}"
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -495,38 +480,20 @@ fn the_vitality_consume_rate_scales_only_the_loss() {
     world.cfg.rates.rate_vitality_lost = 1.0;
     world.cfg.rates.rate_vitality_gain = 1.0;
 
-    let vit = |w: &World| w.player(CASTER).vitality_points;
-    let set = |w: &mut World, v: i32| {
-        w.player_mut(CASTER).vitality_points = v;
-    };
-
-    // No buff: the loss lands in full.
-    set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, -1000, true, true,
-    );
-    assert_eq!(vit(&world), 9_000);
-
-    // -50 %: half of it.
-    set_mul_modifier(&mut world, CASTER, Stat::VitalityConsumeRate, 0.5);
-    set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, -1000, true, true,
-    );
-    assert_eq!(vit(&world), 9_500);
-
-    // …and the gain side is untouched by it.
-    set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, 1000, true, true,
-    );
-    assert_eq!(vit(&world), 11_000, "the rate is loss-only");
-
-    // A rate of 0 bails out before anything is spent.
-    set_mul_modifier(&mut world, CASTER, Stat::VitalityConsumeRate, 0.0);
-    set(&mut world, 10_000);
-    crate::game_loop::character::vitality::update_vitality_points(
-        &mut world, CASTER, -1000, true, true,
-    );
-    assert_eq!(vit(&world), 10_000, "no consumption at all");
+    for (rate, change, left, what) in [
+        (None, -1000, 9_000, "no buff: the loss lands in full"),
+        (Some(0.5), -1000, 9_500, "-50 %: half of it"),
+        (Some(0.5), 1000, 11_000, "the rate is loss-only"),
+        // Bails out before anything is spent.
+        (Some(0.0), -1000, 10_000, "no consumption at all"),
+    ] {
+        if let Some(rate) = rate {
+            set_mul_modifier(&mut world, CASTER, Stat::VitalityConsumeRate, rate);
+        }
+        world.player_mut(CASTER).vitality_points = 10_000;
+        crate::game_loop::character::vitality::update_vitality_points(
+            &mut world, CASTER, change, true, true,
+        );
+        assert_eq!(vitality_of(&world, CASTER), left, "{what}");
+    }
 }

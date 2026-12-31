@@ -322,14 +322,7 @@ fn unspawnall_and_respawnall() {
     // One NPC from a spawn line, one a GM placed.
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 10, 100, 0, 0);
     register_npc_kind(&mut world, 20002, "Monster");
-    let mut line = spawn_line(20002);
-    line.loc = Some(data::spawn_data::FixedLoc {
-        x: 200,
-        y: 0,
-        z: 0,
-        heading: 0,
-    });
-    world.data.spawn_data.spawns.push(spawn_line_template(line));
+    add_spawn_point(&mut world, 20002, (200, 0), 60);
     game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
 
     // Both commands are `confirmDlg="true"` — each is answered "yes".
@@ -386,9 +379,7 @@ fn show_quests_lists_the_target_npcs_scripts() {
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     drain(&mut gm_rx);
 
-    gm(&mut world, 1, "show_quests 30001");
-
-    let html = served_html(&mut gm_rx).expect("npc-quests.htm served");
+    let html = window_of(&mut world, &mut gm_rx, "show_quests 30001");
     assert!(
         html.contains("TestNpcQuest") && html.contains("admin_quest_info TestNpcQuest"),
         "the NPC's script is listed and links into //quest_info, got: {html}"

@@ -82,6 +82,13 @@ fn one_int(op: u8, v: i32) -> Vec<u8> {
     packet_body(&[&op, &v])
 }
 
+/// Client 3 selects its first slot, shown as `listed`, and enters the world.
+fn enter_as(world: &mut World, db_rx: &mut db::CmdRx, listed: &CharData) {
+    handle_character_select(world, 3, &int_body(0));
+    run_select(world, db_rx, 3, listed);
+    handle_enter_world(world, 3);
+}
+
 /// **Item copy by reconnecting.** Trade everything away, drop the connection
 /// mid-fight, be back at the character list before the combat time is over
 /// and select after it: the list was read before the save.
@@ -110,9 +117,7 @@ fn items_traded_away_do_not_come_back_through_a_reconnect() {
         "saved, gone"
     );
 
-    handle_character_select(&mut world, 3, &int_body(0));
-    run_select(&mut world, &mut db_rx, 3, &listed);
-    handle_enter_world(&mut world, 3);
+    enter_as(&mut world, &mut db_rx, &listed);
 
     assert!(world.objects.has_component::<Player>(&OWNER));
     assert_eq!(item_count(&world, OWNER, CRYSTAL), 0, "not copied");
@@ -174,9 +179,7 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
         }
         assert!(!world.objects.has_component::<Player>(&OWNER), "shop gone");
 
-        handle_character_select(&mut world, 3, &int_body(0));
-        run_select(&mut world, &mut db_rx, 3, &listed);
-        handle_enter_world(&mut world, 3);
+        enter_as(&mut world, &mut db_rx, &listed);
 
         assert_eq!(
             item_count(&world, OWNER, CRYSTAL) + item_count(&world, OTHER, CRYSTAL),

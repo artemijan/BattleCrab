@@ -279,7 +279,7 @@ fn an_action_row_binds_the_skill_its_handler_names() {
         <action id="72" handler="SocialAction" option="9703" />
         <action id="73" handler="ServitorSkillUse" />
     </list>"#;
-    let data = with_datapack_files(
+    let data = data::dist::with_datapack_files(
         &[(data::action_data::ACTION_DATA_FILE, rows)],
         data::ActionData::load_from,
     );

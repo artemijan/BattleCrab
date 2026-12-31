@@ -146,6 +146,13 @@ fn augment_options_apply_while_the_item_is_equipped() {
     assert_eq!(stats(&world), bare, "both come back off, exactly");
 }
 
+/// `RequestConfirmGemStone`: `count` gemstones beside the weapon and the life
+/// stone, in the order `[weapon, life stone, gemstone]`.
+fn confirm_gemstones(world: &mut World, [weapon, lifestone, gem]: [i32; 3], count: i64) {
+    let body = packet_body(&[&weapon, &lifestone, &gem, &count]);
+    send_ex(world, 1, cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE, &body);
+}
+
 /// **The augment window's three confirm steps echo what the player dropped in**
 /// — the weapon, the gemstone fee, and (in the cancel window) the augmented
 /// item with its options and price. An unsuitable item is refused instead.
@@ -192,17 +199,7 @@ fn the_augment_window_confirms_each_slot() {
     );
 
     // (2) gemstone: the fee the refiner step quoted is echoed back.
-    let mut w = PacketWriter::new();
-    w.write_i32(weapon);
-    w.write_i32(lifestone);
-    w.write_i32(gem);
-    w.write_i64(20);
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE,
-        &w.into_bytes(),
-    );
+    confirm_gemstones(&mut world, [weapon, lifestone, gem], 20);
     assert!(
         drain(&mut rx).iter().any(|p| is_ex(
             p,
@@ -397,17 +394,7 @@ fn refining_a_worn_weapon_takes_it_off_and_says_so_last() {
 #[test]
 fn the_wrong_gemstone_count_is_named() {
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9923);
-    let mut w = PacketWriter::new();
-    w.write_i32(weapon);
-    w.write_i32(lifestone);
-    w.write_i32(gem);
-    w.write_i64(19);
-    send_ex(
-        &mut world,
-        1,
-        cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE,
-        &w.into_bytes(),
-    );
+    confirm_gemstones(&mut world, [weapon, lifestone, gem], 19);
     let pkts = drain(&mut rx);
     assert!(has_sm(
         &pkts,

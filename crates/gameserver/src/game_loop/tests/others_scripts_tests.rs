@@ -724,20 +724,24 @@ use crate::game_loop::npc::spawn_scripts;
 const IN_GAME_NIGHT: i64 = 0;
 const IN_GAME_DAY: i64 = 360 * 10_000;
 
+const DAY_MOB: i32 = 24052;
+const NIGHT_MOB: i32 = 24055;
+
+/// The combat world with one day/night spawn line of [`DAY_MOB`] (group 0) and
+/// [`NIGHT_MOB`] (group 1); neither stands yet.
+fn day_night_world() -> World {
+    let (mut world, ..) = combat_test_world();
+    register_npc_kind(&mut world, DAY_MOB, "Monster");
+    register_npc_kind(&mut world, NIGHT_MOB, "Monster");
+    world.data.spawn_data.spawns = vec![day_night_test_template(DAY_MOB, NIGHT_MOB)];
+    world
+}
+
 /// The phase swap: exactly one half stands at a time, and a transition
 /// replaces it rather than stacking.
 #[test]
 fn only_the_in_phase_half_of_a_day_night_template_stands() {
-    const DAY_MOB: i32 = 24052;
-    const NIGHT_MOB: i32 = 24055;
-    let (mut world, _db, _l) = combat_test_world();
-    register_npc_kind(&mut world, DAY_MOB, "Monster");
-    register_npc_kind(&mut world, NIGHT_MOB, "Monster");
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(day_night_test_template(DAY_MOB, NIGHT_MOB));
+    let mut world = day_night_world();
 
     // Nightfall: the night half spawns, the day half is absent.
     spawn_scripts::on_day_night_change(&mut world, true);
@@ -761,21 +765,15 @@ fn only_the_in_phase_half_of_a_day_night_template_stands() {
 /// the first transition; the port ends boot with exactly the in-phase half.
 #[test]
 fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
-    const DAY_MOB: i32 = 24052;
-    const NIGHT_MOB: i32 = 24055;
     for (now, stays, goes) in [
         (IN_GAME_DAY, DAY_MOB, NIGHT_MOB),
         (IN_GAME_NIGHT, NIGHT_MOB, DAY_MOB),
     ] {
-        let (mut world, _db, _l) = combat_test_world();
+        let mut world = day_night_world();
         world.forced_now_millis = Some(now);
-        register_npc_kind(&mut world, DAY_MOB, "Monster");
-        register_npc_kind(&mut world, NIGHT_MOB, "Monster");
-        let mut template = day_night_test_template(DAY_MOB, NIGHT_MOB);
-        for g in &mut template.groups {
+        for g in &mut world.data.spawn_data.spawns[0].groups {
             g.spawn_by_default = true;
         }
-        world.data.spawn_data.spawns = vec![template];
 
         crate::game_loop::npc::spawn::spawn_all(&mut world);
         assert_eq!(
@@ -798,16 +796,7 @@ fn boot_activation_keeps_one_in_phase_half_of_default_groups() {
 /// `//respawnall` report found.)
 #[test]
 fn a_phase_change_shows_the_new_half_to_players_already_there() {
-    const DAY_MOB: i32 = 24052;
-    const NIGHT_MOB: i32 = 24055;
-    let (mut world, _db, _l) = combat_test_world();
-    register_npc_kind(&mut world, DAY_MOB, "Monster");
-    register_npc_kind(&mut world, NIGHT_MOB, "Monster");
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(day_night_test_template(DAY_MOB, NIGHT_MOB));
+    let mut world = day_night_world();
 
     // A player standing where the template spawns (100, 100).
     let mut rx = ingame_caster(&mut world, 1, 3001, 100, 100);
@@ -829,16 +818,7 @@ fn a_phase_change_shows_the_new_half_to_players_already_there() {
 /// so every day/night map stood with a double population.
 #[test]
 fn the_boot_pass_skips_groups_a_script_owns() {
-    const DAY_MOB: i32 = 24052;
-    const NIGHT_MOB: i32 = 24055;
-    let (mut world, _db, _l) = combat_test_world();
-    register_npc_kind(&mut world, DAY_MOB, "Monster");
-    register_npc_kind(&mut world, NIGHT_MOB, "Monster");
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(day_night_test_template(DAY_MOB, NIGHT_MOB));
+    let mut world = day_night_world();
 
     game_loop::npc::spawn::spawn_all(&mut world);
 
@@ -850,14 +830,9 @@ fn the_boot_pass_skips_groups_a_script_owns() {
 /// other half: the scheduled respawn is refused while out of phase.
 #[test]
 fn an_out_of_phase_respawn_is_refused() {
-    const DAY_MOB: i32 = 24052;
-    const NIGHT_MOB: i32 = 24055;
     for (now, back) in [(IN_GAME_DAY, [1, 0]), (IN_GAME_NIGHT, [0, 1])] {
-        let (mut world, _db, _l) = combat_test_world();
+        let mut world = day_night_world();
         world.forced_now_millis = Some(now);
-        register_npc_kind(&mut world, DAY_MOB, "Monster");
-        register_npc_kind(&mut world, NIGHT_MOB, "Monster");
-        world.data.spawn_data.spawns = vec![day_night_test_template(DAY_MOB, NIGHT_MOB)];
 
         // Both halves' respawns come due: group 0 is the day's, 1 the night's.
         for group in [0, 1] {

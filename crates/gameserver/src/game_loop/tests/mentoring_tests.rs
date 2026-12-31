@@ -555,44 +555,33 @@ fn an_awakened_player_with_no_mentee_lists_as_a_mentor() {
     );
 }
 
+/// The mentor asks for a page of the waiting list (levels 10 to 60): its page
+/// number, how many wait in all and how many are on the page.
+fn waiting_list(f: &mut Fixture, page: i32) -> [i32; 3] {
+    let fields: [&dyn BodyField; 3] = [&page, &10, &60];
+    request(f, MENTOR_CID, exop::REQUEST_MENTEE_WAITING_LIST, &fields);
+    let out = drain(&mut f.mentor_rx);
+    let pkt = out
+        .iter()
+        .find(|p| is_ex(p, opcodes::LIST_MENTEE_WAITING))
+        .unwrap();
+    [3, 7, 11].map(|at| i32_at(pkt, at))
+}
+
 #[test]
 fn the_waiting_list_holds_free_unawakened_players_in_range() {
     let mut f = fixture();
     let _rx = ingame_player(&mut f.world, OTHER_CID, OTHER, 200, 0, 0);
     set_level_class(&mut f.world, OTHER, 50, 0);
-    request(
-        &mut f,
-        MENTOR_CID,
-        exop::REQUEST_MENTEE_WAITING_LIST,
-        &[&1, &10, &60],
+    assert_eq!(
+        waiting_list(&mut f, 1),
+        [1, 2, 2],
+        "the mentee and the other"
     );
-    let out = drain(&mut f.mentor_rx);
-    let pkt = out
-        .iter()
-        .find(|p| is_ex(p, opcodes::LIST_MENTEE_WAITING))
-        .unwrap();
-    let mut r = commons::network::PacketReader::new(&pkt[3..]);
-    assert_eq!(r.read_i32(), Some(1));
-    assert_eq!(r.read_i32(), Some(2), "the mentee and the other");
-    assert_eq!(r.read_i32(), Some(2));
 
     // Page 2 is empty (F107), and a bonded mentee drops off.
     bond(&mut f);
-    request(
-        &mut f,
-        MENTOR_CID,
-        exop::REQUEST_MENTEE_WAITING_LIST,
-        &[&2, &10, &60],
-    );
-    let out = drain(&mut f.mentor_rx);
-    let pkt = out
-        .iter()
-        .find(|p| is_ex(p, opcodes::LIST_MENTEE_WAITING))
-        .unwrap();
-    let mut r = commons::network::PacketReader::new(&pkt[3..]);
-    assert_eq!(r.read_i32(), Some(1));
-    assert_eq!(r.read_i32(), Some(1));
-    assert_eq!(r.read_i32(), Some(0));
+    assert_eq!(waiting_list(&mut f, 2), [1, 1, 0]);
 }
 
 #[test]

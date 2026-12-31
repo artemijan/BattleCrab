@@ -140,14 +140,31 @@ fn he_feeds_on_a_warden_who_is_let_live() {
     assert!(others.all(|w| invincible(&world, w)), "F238: one at a time");
 }
 
-#[test]
-fn whoever_he_locks_up_lands_in_a_cell() {
-    let (mut world, _rx, id) = inside();
+/// [`inside`] with everyone standing 250 units east of Balok: the
+/// world, his id and where he stands.
+pub(super) fn crowd_beside_balok() -> (World, UnboundedReceiver<bytes::Bytes>, i32, (i32, i32, i32))
+{
+    let (mut world, rx, id) = inside();
     let balok = balok(&mut world, id);
     let at = pos_of(&world, balok).unwrap();
     for member in &RAID[..7] {
         set_position(&mut world, *member, (at.0 + 250, at.1, at.2));
     }
+    (world, rx, balok, at)
+}
+
+/// Balok, struck below half, starts locking the first of the party up.
+pub(super) fn lock_one_up(world: &mut World, balok: i32) {
+    strike(world, balok, 0.84);
+    world.clear_forced_rolls();
+    world.force_rolls([0; 8]);
+    strike(world, balok, 0.49);
+    world.clear_forced_rolls();
+}
+
+#[test]
+fn whoever_he_locks_up_lands_in_a_cell() {
+    let (mut world, _rx, balok, _) = crowd_beside_balok();
     let cells = [
         (154_428, 140_551),
         (155_061, 141_204),
@@ -164,11 +181,7 @@ fn whoever_he_locks_up_lands_in_a_cell() {
             .filter(|m| pos_of(world, **m).is_some_and(|p| cells.contains(&(p.0, p.1))))
             .count()
     };
-    strike(&mut world, balok, 0.84);
-    world.clear_forced_rolls();
-    world.force_rolls([0; 8]);
-    strike(&mut world, balok, 0.49);
-    world.clear_forced_rolls();
+    lock_one_up(&mut world, balok);
     pass(&mut world, 3);
     assert_eq!(in_cell(&world), 0, "four seconds");
     pass(&mut world, 2);

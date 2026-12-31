@@ -2,6 +2,9 @@
 //! target out of reach, and the day/night hit difference.
 
 use super::*;
+use crate::game_loop::tests::npc_tests::{
+    expect_selection, next_packet, second_click_walks_there, select,
+};
 
 /// `Action` on a monster tints `MyTargetSelected` with the level gap; a second
 /// click on the already-targeted (out-of-range) monster starts the attack and
@@ -14,40 +17,10 @@ fn action_on_monster_colors_target_and_never_talks() {
     world.player_mut(3001).level = 8;
 
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::VALIDATE_LOCATION
-    );
-    let mts = rx.try_recv().unwrap();
-    assert_eq!(mts[0], server_packets::opcodes::MY_TARGET_SELECTED);
-    assert_eq!(
-        i16::from_le_bytes(mts[9..11].try_into().unwrap()),
-        5,
-        "player 8 vs monster 3"
-    );
-    assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::STATUS_UPDATE
-    );
-    assert!(
-        is_ex(&rx.try_recv().unwrap(), 0xE6),
-        "ExAbnormalStatusUpdateFromTarget"
-    );
-    assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
+    next_packet(&mut rx, server_packets::opcodes::VALIDATE_LOCATION);
+    assert_eq!(expect_selection(&mut rx), 5, "player 8 vs monster 3");
 
-    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
-    let after = drain(&mut rx);
-    assert!(
-        has_opcode(&after, server_packets::opcodes::MOVE_TO_PAWN),
-        "second click starts the attack and walks the out-of-range monster down"
-    );
-    assert!(
-        !has_opcode(&after, server_packets::opcodes::NPC_HTML_MESSAGE),
-        "no chat window from a monster"
-    );
+    second_click_walks_there(&mut world, &mut rx, "a monster");
 }
 
 /// Java's `getConditionBonus` subtracts `darkBonus` — **−10** on this dist —
@@ -75,8 +48,7 @@ fn a_swing_that_lands_by_day_misses_at_night() {
         // "landed" or "missed" and nothing else.
         spawn_monster(&mut world, npc_oid, 30, 0, 100_000);
 
-        handle_action(&mut world, 1, &action_body(npc_oid, 0));
-        drain(&mut a_rx);
+        select(&mut world, &mut a_rx, npc_oid);
 
         // The attacker stands at (0,0) and the target faces heading 0 at
         // (30,0), so the swing lands from BEHIND — the same position both
@@ -176,15 +148,13 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
 /// refuse with SM 22 instead, which is a behaviour retail does not have.
 #[test]
 fn shift_attack_request_chases_because_java_discards_the_flag() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 33;
-    // 200 units away — beyond reach 20 + 0 + 10 = 30.
-    spawn_monster(&mut world, npc_oid, 200, 0, 5000);
+    // 200 units away — beyond reach 20 + 0 + 10 = 30 — and selected first (a
+    // request on an unselected target only selects it).
+    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 200);
 
-    // Shift-attack the far mob, selected first (a request on an unselected
-    // target only selects it): engages, same as a plain click.
-    set_target(&mut world, 1, 3001, Some(npc_oid));
+    // Shift-attack the far mob: engages, same as a plain click.
     send(
         &mut world,
         1,
@@ -233,15 +203,11 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
 /// its damage bites the player's HP directly (no CP soak from NPCs).
 #[test]
 fn attack_out_of_reach_chases_and_monster_retaliates() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 8;
     // 200 units away — beyond reach 20 + 0 + 10 = 30; big HP pool so the
     // monster survives and hits back.
-    spawn_monster(&mut world, npc_oid, 200, 0, 5000);
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut a_rx);
+    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 200);
 
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     let packets = drain(&mut a_rx);

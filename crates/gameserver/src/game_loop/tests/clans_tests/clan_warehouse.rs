@@ -103,15 +103,13 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     stand_at_warehouse_keeper(&mut world, 3001, NPC_OID);
     let adena_oid = item_oid(&world, 3001, 57);
     warehouse::open_clan(&mut world, 1, 3001, false); // keeper bypass → active = clan
-    let deposit = {
-        let mut w = PacketWriter::new();
-        w.write_u8(cop::SEND_WARE_HOUSE_DEPOSIT_LIST);
-        w.write_i32(1);
-        w.write_i32(adena_oid);
-        w.write_i64(500);
-        w.into_bytes()
-    };
-    on_packet(&mut world, 1, deposit);
+    let lines = [(adena_oid, 500i64)];
+    send(
+        &mut world,
+        1,
+        cop::SEND_WARE_HOUSE_DEPOSIT_LIST,
+        packet_body(&[&&lines[..]]),
+    );
     assert_eq!(
         world.clans[&clan_id].warehouse.0.count_of(57),
         500,
@@ -139,25 +137,17 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     );
 
     // The leader withdraws 200 back — the shared container drops to 300.
-    let wh_oid = world.clans[&clan_id]
-        .warehouse
-        .0
-        .items()
-        .iter()
-        .find(|it| it.item_id == 57)
-        .unwrap()
-        .object_id;
+    let stored = world.clans[&clan_id].warehouse.0.items();
+    let wh_oid = stored.iter().find(|it| it.item_id == 57).unwrap().object_id;
     warehouse::open_clan(&mut world, 1, 3001, true);
     world.tick += 20; // past the transaction flood protector
-    let withdraw = {
-        let mut w = PacketWriter::new();
-        w.write_u8(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST);
-        w.write_i32(1);
-        w.write_i32(wh_oid);
-        w.write_i64(200);
-        w.into_bytes()
-    };
-    on_packet(&mut world, 1, withdraw);
+    let lines = [(wh_oid, 200i64)];
+    send(
+        &mut world,
+        1,
+        cop::SEND_WARE_HOUSE_WITH_DRAW_LIST,
+        packet_body(&[&&lines[..]]),
+    );
     assert_eq!(
         world.clans[&clan_id].warehouse.0.count_of(57),
         300,

@@ -163,38 +163,12 @@ fn the_leader_cannot_oust_his_own_party() {
 const A: i32 = 2001;
 const B: i32 = 2002;
 
-fn duellists(
-    world: &mut World,
-) -> (
-    UnboundedReceiver<bytes::Bytes>,
-    UnboundedReceiver<bytes::Bytes>,
-) {
-    let a = ingame_caster(world, 1, A, 0, 0);
-    let b = ingame_caster(world, 2, B, 100, 0);
-    for oid in [A, B] {
-        let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
-    let name = world.player(B).name.clone();
-    let mut w = PacketWriter::new();
-    w.write_string(&name);
-    w.write_i32(0);
-    duel::handle_request_duel_start(world, 1, &w.into_bytes());
-    let mut w = PacketWriter::new();
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(1);
-    duel::handle_request_duel_answer(world, 2, &w.into_bytes());
-    (a, b)
-}
-
 /// `DuelManager.doSurrender` asks `isInDuel()`: a surrender during the
 /// countdown does nothing.
 #[test]
 fn no_surrender_before_the_duel_begins() {
     let (mut world, _db, _l) = cast_test_world();
-    let (_oa, _ob) = duellists(&mut world);
+    let (_oa, _ob) = accepted_duel(&mut world, A, B);
     assert_eq!(world.duels.len(), 1);
 
     duel::handle_request_duel_surrender(&mut world, 2);
@@ -213,7 +187,7 @@ fn no_surrender_before_the_duel_begins() {
 #[test]
 fn the_duel_panel_ignores_an_mp_only_change() {
     let (mut world, _db, _l) = cast_test_world();
-    let (mut oa, mut ob) = duellists(&mut world);
+    let (mut oa, mut ob) = accepted_duel(&mut world, A, B);
     advance_ticks(&mut world, 260);
     assert!(world.duels.values().all(|d| d.countdown <= 0));
     // Whatever regeneration moved since the start shows once first.

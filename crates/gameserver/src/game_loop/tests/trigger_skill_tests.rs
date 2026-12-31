@@ -13,21 +13,14 @@ use data::model::skill::effects::{DamageTrigger, SkillEffect};
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
-const MOB_ID: i32 = 48000;
+pub(super) const MOB_ID: i32 = 48000;
 const MOB_OID: i32 = NPC_OID;
 const CARRIER: i32 = 9900;
 const TRIGGERED: i32 = 9901;
 
-fn trigger_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
-    let mut t = data::npc_data::default_template(MOB_ID);
-    t.type_name = "Monster".into();
-    t.name = "Dummy".into();
-    t.level = 5;
-    t.base_hp_max = 5000.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
-    (world, db, l)
+/// The combat world with the dummy [`MOB_ID`].
+pub(super) fn trigger_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    combat_world_of(10.0, [(MOB_ID, "Monster", 5, 5000.0)])
 }
 
 /// Build a carrier skill holding one `TriggerSkillByDamageDealt`, plus the skill it

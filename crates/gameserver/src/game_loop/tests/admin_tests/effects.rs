@@ -11,8 +11,7 @@ fn gm_startup_applies_invul_and_invisible() {
     world.data.gm.startup_invulnerable = true;
     world.data.gm.startup_invisible = true;
 
-    let mut rx = ingame_player_access(&mut world, 1, 6411, 100);
-    drain(&mut rx);
+    let _rx = gm_enters(&mut world, 6411);
     admin::apply_gm_startup(&mut world, 1, 6411);
 
     let f = *world.comp::<AdminFlags>(6411);
@@ -33,8 +32,7 @@ fn gm_startup_builder_hide_short_circuits() {
     // Would apply if not short-circuited, and hiding does not set it itself.
     world.data.gm.startup_diet_mode = true;
 
-    let mut rx = ingame_player_access(&mut world, 1, 6421, 100);
-    drain(&mut rx);
+    let mut rx = gm_enters(&mut world, 6421);
     admin::apply_gm_startup(&mut world, 1, 6421);
 
     let f = *world.comp::<AdminFlags>(6421);
@@ -62,10 +60,7 @@ fn gm_startup_builder_hide_short_circuits() {
 /// cleared, and the bit cleared.
 #[test]
 fn admin_silence_toggles_refusal_mode() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 6471, 100);
-    drain(&mut rx);
+    let (mut world, mut rx) = gm_with_pages(6471);
 
     gm(&mut world, 1, "silence");
     let pkts = drain(&mut rx);
@@ -215,8 +210,7 @@ fn admin_superhaste_applies_and_persists() {
     // `for_test()`'s empty `player_templates` a level-1 dummy char computes 0
     // max MP, and the very first tick would exceed it and cancel the toggle.
     world.data = dist::game_data_owned();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8202, 100);
-    drain(&mut gm_rx);
+    let _gm_rx = gm_enters(&mut world, 8202);
 
     let base_spd = world.comp::<Speeds>(8202).run_spd;
     gm(&mut world, 1, "superhaste 2");
@@ -365,11 +359,7 @@ fn admin_earthquake_broadcasts() {
 /// `//atmosphere sky day` sends `SunRise` to every online player.
 #[test]
 fn admin_atmosphere_broadcasts_to_all() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8806, 100);
-    let mut other_rx = ingame_player_access(&mut world, 2, 8807, 0);
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
+    let (mut world, _gm_rx, mut other_rx) = with_gm_and_other(8806, 8807);
 
     gm(&mut world, 1, "atmosphere sky day 0");
     assert!(
@@ -382,8 +372,7 @@ fn admin_atmosphere_broadcasts_to_all() {
 #[test]
 fn admin_play_sound_plays() {
     let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8808, 100);
-    drain(&mut gm_rx);
+    let mut gm_rx = gm_enters(&mut world, 8808);
 
     gm(&mut world, 1, "play_sound ItemSound.quest_middle");
     let pkts = drain(&mut gm_rx);
@@ -564,12 +553,7 @@ fn admin_para_blocks_and_shows_until_unpara() {
 /// longer sets their target; toggling back restores it.
 #[test]
 fn admin_settargetable_blocks_selection() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 6493, 100);
-    let mut rx2 = ingame_player_access(&mut world, 2, 6494, 0);
-    drain(&mut rx);
-    drain(&mut rx2);
+    let (mut world, _rx, _rx2) = gm_and_other_with_pages(6493, 6494);
 
     let click_gm = action_body(6493, 0);
     let selected = |world: &World| world.comp::<TargetRef>(6494).0;
@@ -594,13 +578,8 @@ fn admin_settargetable_blocks_selection() {
 /// re-describe the GM on the second press.
 #[test]
 fn admin_invis_menu_hides_and_reserves_panel() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7101, 100);
-    let mut obs_rx = ingame_player_access(&mut world, 2, 7102, 0);
+    let (mut world, mut gm_rx, mut obs_rx) = gm_and_other_with_pages(7101, 7102);
     world.objects.add_components(&7102, TargetRef(Some(7101)));
-    drain(&mut gm_rx);
-    drain(&mut obs_rx);
 
     gm(&mut world, 1, "invis_menu");
     assert!(
@@ -668,12 +647,7 @@ fn vis_and_invis_are_sets_not_toggles() {
 /// GM themself. A second one shows the target again.
 #[test]
 fn setinvis_toggles_the_targeted_player() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7121, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7122, 0);
-    world.objects.add_components(&7121, TargetRef(Some(7122)));
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
+    let (mut world, _gm_rx, _victim_rx) = with_gm_targeting(7121, 7122);
 
     gm(&mut world, 1, "setinvis");
     assert!(
@@ -707,10 +681,7 @@ fn setinvis_toggles_the_targeted_player() {
 /// strip the port had rendered.
 #[test]
 fn ave_abnormal_without_args_serves_the_numbered_effect_pages() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut rx = ingame_player_access(&mut world, 1, 7501, 100);
-    drain(&mut rx);
+    let (mut world, mut rx) = gm_with_pages(7501);
     let mut page = |command: &str| {
         gm(&mut world, 1, command);
         served_html(&mut rx).expect("the menu html is served")

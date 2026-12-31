@@ -1,7 +1,9 @@
 //! The admin commands about the world: teleports, doors, geodata, zones,
 //! shops, instances, the packet forge, server reports.
 
-use super::admin_player_commands_tests::{GM, PL, aim, gm_and_player, gm_cmd, gm_cmd_confirmed};
+use super::admin_player_commands_tests::{
+    GM, PL, aim, gm_and_player, gm_answer, gm_cmd, gm_cmd_confirmed,
+};
 use super::*;
 
 use network::server_packets::opcodes::NPC_HTML_MESSAGE;
@@ -17,6 +19,33 @@ fn gm_and_far_player() -> (
     let (mut world, db, gm, pl) = gm_and_player();
     set_position(&mut world, PL, (5000, 5000, 0));
     (world, db, gm, pl)
+}
+
+/// A recall was told to both sides, and the player stands at `spot`.
+#[track_caller]
+fn assert_recalled(
+    world: &World,
+    gm: &mut UnboundedReceiver<bytes::Bytes>,
+    pl: &mut UnboundedReceiver<bytes::Bytes>,
+    spot: (i32, i32),
+) {
+    assert_eq!(texts(&drain(gm)), [format!("You have recalled P{PL}")]);
+    assert!(texts(&drain(pl)).contains(&"Admin is teleporting you.".to_string()));
+    assert_eq!(pos(world, PL), spot);
+}
+
+/// `//line` is refused while the GM's target is themselves.
+#[track_caller]
+fn assert_refused_on_yourself(
+    world: &mut World,
+    gm: &mut UnboundedReceiver<bytes::Bytes>,
+    line: &str,
+) {
+    aim(world, GM);
+    drain(gm);
+    gm_cmd(world, line);
+    let refusal = sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF;
+    assert!(has_system_message(&drain(gm), refusal), "//{line}");
 }
 
 // --- AdminTeleport -------------------------------------------------------------
@@ -61,12 +90,7 @@ fn recall_messages_and_jail() {
     world.player_mut(PL).jailed = false;
     drain(&mut pl);
     gm_cmd(&mut world, &format!("recall P{PL}"));
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec![format!("You have recalled P{PL}")]
-    );
-    assert!(texts(&drain(&mut pl)).contains(&"Admin is teleporting you.".to_string()));
-    assert_eq!(pos(&world, PL), (1000, 1000));
+    assert_recalled(&world, &mut gm, &mut pl, (1000, 1000));
 }
 
 /// An offline name is Java's `changeCharacterPosition`: a DB update, then
@@ -120,13 +144,7 @@ fn teleport_to_character_guards_and_line() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
     gm_cmd(&mut world, "teleport_to_character");
     assert!(has_system_message(&drain(&mut gm), sm_ids::INVALID_TARGET));
-    aim(&mut world, GM);
-    drain(&mut gm);
-    gm_cmd(&mut world, "teleport_to_character");
-    assert!(has_system_message(
-        &drain(&mut gm),
-        sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF
-    ));
+    assert_refused_on_yourself(&mut world, &mut gm, "teleport_to_character");
     aim(&mut world, PL);
     drain(&mut gm);
     gm_cmd(&mut world, "teleport_to_character");
@@ -139,10 +157,9 @@ fn teleport_to_character_guards_and_line() {
 #[test]
 fn go_bad_offset_is_the_usage_line() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
-    gm_cmd(&mut world, "gonorth far");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Usage: //go<north|south|east|west|up|down> [offset] (default 150)".to_string()]
+        gm_answer(&mut world, &mut gm, "gonorth far"),
+        ["Usage: //go<north|south|east|west|up|down> [offset] (default 150)"]
     );
     assert_eq!(at(&world, GM).1, 1000, "nobody moved");
 }
@@ -171,24 +188,13 @@ fn teleport_character_moves_the_targeted_player() {
     let lines = texts(&drain(&mut gm));
     assert_eq!(lines[0], "Wrong or no Coordinates given.");
 
-    aim(&mut world, GM);
-    drain(&mut gm);
-    gm_cmd(&mut world, "teleport_character 1 2 3");
-    assert!(has_system_message(
-        &drain(&mut gm),
-        sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF
-    ));
+    assert_refused_on_yourself(&mut world, &mut gm, "teleport_character 1 2 3");
 
     aim(&mut world, PL);
     drain(&mut gm);
     drain(&mut pl);
     gm_cmd(&mut world, "teleport_character 700 800 0");
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec![format!("You have recalled P{PL}")]
-    );
-    assert!(texts(&drain(&mut pl)).contains(&"Admin is teleporting you.".to_string()));
-    assert_eq!(pos(&world, PL), (700, 800));
+    assert_recalled(&world, &mut gm, &mut pl, (700, 800));
 }
 
 // --- AdminDoorControl / AdminGeodata / AdminDebug -----------------------------
@@ -219,21 +225,19 @@ fn geo_can_move_and_see_lines() {
     set_position(&mut world, GM, (100, 100, 0));
     set_position(&mut world, PL, (100, 300, 0));
     drain(&mut gm);
-    gm_cmd(&mut world, "geo_can_move");
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Can move beeline.".to_string()]
-    );
-    gm_cmd(&mut world, "geo_can_see");
-    assert_eq!(texts(&drain(&mut gm)), vec!["Can see target.".to_string()]);
+    for (line, answer) in [
+        ("geo_can_move", "Can move beeline."),
+        ("geo_can_see", "Can see target."),
+    ] {
+        assert_eq!(gm_answer(&mut world, &mut gm, line), [answer], "//{line}");
+    }
 
     // The wall stands at x 160..176.
     set_position(&mut world, PL, (300, 100, 0));
     drain(&mut gm);
-    gm_cmd(&mut world, "geo_can_move");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Can not move beeline!".to_string()]
+        gm_answer(&mut world, &mut gm, "geo_can_move"),
+        ["Can not move beeline!"]
     );
     gm_cmd(&mut world, "geo_can_see");
     let out = drain(&mut gm);
@@ -332,10 +336,9 @@ fn buy_and_multisell_failures() {
 #[test]
 fn instance_commands_follow_java() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
-    gm_cmd(&mut world, "instancecreate abc");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Wrong parameters! Please try again.".to_string()]
+        gm_answer(&mut world, &mut gm, "instancecreate abc"),
+        ["Wrong parameters! Please try again."]
     );
     gm_cmd(&mut world, "instanceteleport 999");
     gm_cmd(&mut world, "instanceteleport");
@@ -489,9 +492,8 @@ fn quest_info_lists_the_timers() {
 #[test]
 fn delete_item_of_an_unknown_id_has_no_owner() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
-    gm_cmd(&mut world, "delete_item 987654");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Item doesn't have owner.".to_string()]
+        gm_answer(&mut world, &mut gm, "delete_item 987654"),
+        ["Item doesn't have owner."]
     );
 }

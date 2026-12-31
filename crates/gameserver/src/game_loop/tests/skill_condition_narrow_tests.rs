@@ -236,16 +236,22 @@ fn target_and_place_checks() {
     assert!(!passes(&world, MOB, C::CheckCrtEffect));
 }
 
+/// Clan 700 is to attack Giran, whose siege has not started and covers
+/// everybody here.
+fn declare_siege_of_giran(world: &mut World) {
+    insert_siege_zone(world, 3, -1000, 1000, -1000, 1000);
+    world.castles = vec![castle_row(3, "Giran")];
+    let mut siege = Siege::new(3);
+    siege.add_clan(700, SiegeClanType::Attacker);
+    world.sieges.insert(3, siege);
+}
+
 /// `OpInSiege` and the siege-zone trio, for a player and for an NPC — the
 /// latter has no cached zone flags and is placed by position.
 #[test]
 fn siege_checks_follow_the_running_siege() {
     let mut world = world();
-    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
-    world.castles = vec![castle_row(3, "Giran")];
-    let mut siege = Siege::new(3);
-    siege.add_clan(700, SiegeClanType::Attacker);
-    world.sieges.insert(3, siege);
+    declare_siege_of_giran(&mut world);
 
     let in_siege = C::InSiege {
         residence_ids: vec![3],
@@ -482,11 +488,7 @@ fn siege_golem_refusals_name_the_target() {
         Some(None),
         "no castle here"
     );
-    insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
-    world.castles = vec![castle_row(3, "Giran")];
-    let mut siege = Siege::new(3);
-    siege.add_clan(700, SiegeClanType::Attacker);
-    world.sieges.insert(3, siege);
+    declare_siege_of_giran(&mut world);
     world.player_mut(CASTER).clan_id = 701;
 
     assert_eq!(

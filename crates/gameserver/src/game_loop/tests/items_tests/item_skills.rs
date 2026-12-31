@@ -126,13 +126,10 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         "cast bar shown"
     );
     assert!(
-        !pkts
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::TELEPORT_TO_LOCATION),
+        !has_opcode(&pkts, server_packets::opcodes::TELEPORT_TO_LOCATION),
         "must not teleport before the cast lands"
     );
-    let pos = world.position(3001);
-    assert_eq!((pos.x, pos.y), (0, 0), "still at the origin mid-cast");
+    assert_eq!(pos(&world, 3001), (0, 0), "still at the origin mid-cast");
     // Spent at cast start, like Java's `successfulUse` -> `checkConsume`.
     assert_eq!(
         count_of_item(&world, 3001, 9909),
@@ -509,15 +506,6 @@ fn an_escape_scroll_spends_one_per_use() {
     give_item(&mut world, PLAYER, SCROLL_OID, SCROLL, 2);
     drain(&mut rx);
 
-    use_item(&mut world, SCROLL_OID);
-    assert!(
-        world
-            .objects
-            .has_component::<data::model::components::combat::Casting>(&PLAYER),
-        "the scroll casts its skill"
-    );
-    assert_eq!(item_count(&world, PLAYER, SCROLL), 1, "one scroll spent");
-    advance_ticks(&mut world, 40);
+    ketra_escape_scroll_tests::read_escape_scroll(&mut world, PLAYER, SCROLL_OID);
     assert_ne!(pos(&world, PLAYER).0, 147491, "teleported");
-    assert_eq!(item_count(&world, PLAYER, SCROLL), 1, "and no second one");
 }

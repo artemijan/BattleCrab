@@ -42,20 +42,26 @@ fn cast(world: &mut World, skill_id: i32) {
     advance_world(world, 30);
 }
 
+/// A player of `access_level` casts Sonic Focus with no weapon: the world, their
+/// queue, and what they were sent for the cast.
+fn bare_handed_sonic_focus(
+    access_level: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>, Vec<Vec<u8>>) {
+    let (mut world, ..) = dist_world();
+    let mut rx = ingame_player_access(&mut world, CID, CASTER, access_level);
+    teach(&mut world, SONIC_FOCUS);
+    let sent = seen_after(&mut world, &mut rx, |world| cast(world, SONIC_FOCUS));
+    (world, rx, sent)
+}
+
 /// `EquipWeapon` (88 learnable skills — the largest single condition on this
 /// dist): Sonic Focus refuses bare-handed and with the wrong weapon class, and
 /// lands with a sword. Java `EquipWeaponSkillCondition` tests the *equipped*
 /// weapon's type mask, so a dagger is not "a weapon" for a sword skill.
 #[test]
 fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
-    let (mut world, _a, _b, _c) = dist_world();
-    let mut rx = ingame_player_access(&mut world, CID, CASTER, 0);
-    teach(&mut world, SONIC_FOCUS);
-
     // Bare-handed: refused, and told why.
-    drain(&mut rx);
-    cast(&mut world, SONIC_FOCUS);
-    let refused = drain(&mut rx);
+    let (mut world, mut rx, refused) = bare_handed_sonic_focus(0);
     assert!(
         has_system_message(&refused, sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS),
         "bare-handed Sonic Focus is refused with the generic condition message"
@@ -148,13 +154,7 @@ fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
 /// landed `FocusMomentum` reports the cap (SM 324) rather than adding Force.
 #[test]
 fn a_gm_skips_every_skill_condition() {
-    let (mut world, _a, _b, _c) = dist_world();
-    let mut rx = ingame_player_access(&mut world, CID, CASTER, 100);
-    teach(&mut world, SONIC_FOCUS);
-
-    drain(&mut rx);
-    cast(&mut world, SONIC_FOCUS);
-    let packets = drain(&mut rx);
+    let (_world, _rx, packets) = bare_handed_sonic_focus(100);
     assert!(
         !has_system_message(&packets, sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS),
         "a GM is not refused bare-handed"

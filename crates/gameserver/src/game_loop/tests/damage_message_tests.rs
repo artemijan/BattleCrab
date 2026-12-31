@@ -5,7 +5,7 @@
 use super::*;
 use crate::game_loop::helpers;
 use data::model::components::player::AdminFlags;
-use data::model::components::summons::{CubicOf, PetOf};
+use data::model::components::summons::CubicOf;
 use server_packets::{SmParam, sm_ids};
 
 const ATTACKER: i32 = 4201;
@@ -223,18 +223,7 @@ fn own_summon(world: &mut World, owner: i32, pet: bool) {
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 100, 0, 0);
     world.set_summon_owner(SUMMON, servitor_of(owner));
     if pet {
-        world.objects.add_components(
-            &SUMMON,
-            PetOf {
-                collar_object_id: 0,
-                fed: 0,
-                max_fed: 0,
-                level: 5,
-                exp: 0,
-                sp: 0,
-                exp_before_death: 0,
-            },
-        );
+        world.objects.add_components(&SUMMON, plain_pet(5));
     }
 }
 

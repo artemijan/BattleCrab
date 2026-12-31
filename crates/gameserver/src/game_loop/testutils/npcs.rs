@@ -220,14 +220,7 @@ pub(crate) fn spawn_targeted_monster(
     npc_oid: i32,
     x: i32,
 ) {
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, 0, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(world, npc_oid, x, 0, 5000);
     handle_action(world, 1, &action_body(npc_oid, 0));
     drain(a_rx);
 }
@@ -289,16 +282,9 @@ pub(crate) fn mark_dead(world: &mut World, oid: i32) {
 
 /// The instance's living NPCs with `npc_id`.
 pub(crate) fn alive(world: &World, id: i32, npc_id: i32) -> Vec<i32> {
-    world
-        .instances
-        .get(id)
-        .unwrap()
-        .npcs
-        .iter()
-        .copied()
-        .filter(|oid| game_loop::npc::npc_id_of(world, *oid) == Some(npc_id))
-        .filter(|&oid| !game_loop::helpers::is_dead(world, oid))
-        .collect()
+    let mut npcs = in_world(world, id, npc_id);
+    npcs.retain(|&oid| !game_loop::helpers::is_dead(world, oid));
+    npcs
 }
 
 pub(crate) fn status(world: &World, id: i32) -> i32 {
@@ -409,8 +395,45 @@ pub(crate) fn edit_npc(
 
 /// The test monster 40001 at `(x, y, 0)` with `hp`.
 pub(crate) fn spawn_monster(world: &mut World, oid: i32, x: i32, y: i32, hp: i32) {
-    add_test_npc(world, oid, 40001, "Monster", 5, x, y, 0);
+    spawn_monster_at(world, oid, (x, y, 0), hp);
+}
+
+/// [`register_npc_hp`], and whatever else `change` sets on the template.
+pub(crate) fn register_npc_with(
+    world: &mut World,
+    npc_id: i32,
+    type_name: &str,
+    level: i32,
+    hp: f64,
+    change: impl FnOnce(&mut data::npc_data::NpcTemplate),
+) {
+    register_npc_hp(world, npc_id, type_name, level, hp);
+    edit_npc(world, npc_id, change);
+}
+
+/// [`spawn_monster`] at any height.
+pub(crate) fn spawn_monster_at(world: &mut World, oid: i32, (x, y, z): (i32, i32, i32), hp: i32) {
+    add_test_npc(world, oid, 40001, "Monster", 5, x, y, z);
     let v = world.vitals_mut(oid);
     v.max_hp = hp;
     v.cur_hp = f64::from(hp);
+}
+
+/// A spawn line of the data for one `npc_id` at `(x, y, 0)`. Nothing spawns yet.
+pub(crate) fn add_spawn_point(
+    world: &mut World,
+    npc_id: i32,
+    (x, y): (i32, i32),
+    respawn_secs: i32,
+) {
+    let mut line = spawn_line(npc_id);
+    line.loc = Some(data::spawn_data::FixedLoc {
+        x,
+        y,
+        z: 0,
+        heading: 0,
+    });
+    line.respawn_secs = respawn_secs;
+    let spawns = &mut world.data.spawn_data.spawns;
+    spawns.push(spawn_line_template(line));
 }

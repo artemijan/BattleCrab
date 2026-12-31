@@ -81,6 +81,13 @@ fn create_room(world: &mut World, client_id: u32, min: i32, max: i32, cap: i32, 
     );
 }
 
+/// The rooms of the first `ListPartyWaiting` on `rx`, as [`parse_room_list`]
+/// reads them.
+#[track_caller]
+fn room_list(rx: &mut UnboundedReceiver<bytes::Bytes>) -> (i32, Vec<(i32, String, String)>) {
+    parse_room_list(packet_of(&drain(rx), opcodes::LIST_PARTY_WAITING))
+}
+
 /// Decode `ListPartyWaiting` (0x9C) into `(total, [(room id, title, leader)])`.
 fn parse_room_list(p: &[u8]) -> (i32, Vec<(i32, String, String)>) {
     assert_eq!(p[0], opcodes::LIST_PARTY_WAITING);
@@ -274,12 +281,7 @@ fn a_second_player_sees_the_room_in_the_list() {
     drain(&mut b_rx);
 
     open_board(&mut world, 2);
-    let pkts = drain(&mut b_rx);
-    let (total, rooms) = parse_room_list(
-        pkts.iter()
-            .find(|p| p[0] == opcodes::LIST_PARTY_WAITING)
-            .unwrap(),
-    );
+    let (total, rooms) = room_list(&mut b_rx);
     assert_eq!(total, 1);
     assert_eq!(rooms.len(), 1);
     assert_eq!(rooms[0].1, "hunting");
@@ -304,23 +306,13 @@ fn my_level_range_filter_hides_rooms_that_do_not_span_the_browser() {
         cop::REQUEST_PARTY_MATCH_CONFIG,
         match_config_body(1, -1, 0),
     );
-    let pkts = drain(&mut c_rx);
-    let (total, rooms) = parse_room_list(
-        pkts.iter()
-            .find(|p| p[0] == opcodes::LIST_PARTY_WAITING)
-            .unwrap(),
-    );
+    let (total, rooms) = room_list(&mut c_rx);
     assert_eq!(total, 1, "only the room whose band contains level 40");
     assert_eq!(rooms[0].1, "low");
 
     // ALL shows both.
     open_board(&mut world, 3);
-    let pkts = drain(&mut c_rx);
-    let (total, _) = parse_room_list(
-        pkts.iter()
-            .find(|p| p[0] == opcodes::LIST_PARTY_WAITING)
-            .unwrap(),
-    );
+    let (total, _) = room_list(&mut c_rx);
     assert_eq!(total, 2);
 }
 

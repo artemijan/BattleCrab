@@ -1,6 +1,17 @@
 use super::*;
 use crate::game_loop::client::user_commands;
 
+/// What a player of `level` is sent when they ask the gatekeeper for the list.
+fn teleports_shown_at(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    level: i32,
+) -> Vec<Vec<u8>> {
+    world.player_mut(3001).level = level;
+    bypass(world, 1, &format!("npc_{NPC_OID}_showTeleports"));
+    drain(rx)
+}
+
 /// `showTeleports` builds the button list: the fee suffix shows only above
 /// the free-teleport level (`shouldPayFee`/`calculateFee`), the button
 /// carries the `teleport <list> <index>` bypass, and the `npc_` route still
@@ -10,19 +21,14 @@ fn teleporter_list_shows_fee_only_above_free_level() {
     let (mut world, mut rx) = teleporter_world(10_000);
 
     // Level 45 > 40: fee shown.
-    world.player_mut(3001).level = 45;
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_showTeleports"));
-    let pkts = drain(&mut rx);
-    let html = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .expect("list html");
+    let pkts = teleports_shown_at(&mut world, &mut rx, 45);
+    let html = html_among(&pkts).expect("list html");
     assert!(
-        contains_utf16(html, &format!("npc_{NPC_OID}_teleport NORMAL 0")),
+        html.contains(&format!("npc_{NPC_OID}_teleport NORMAL 0")),
         "teleport button bypass"
     );
     assert!(
-        contains_utf16(html, "<fstring>1010004</fstring> - 9400"),
+        html.contains("<fstring>1010004</fstring> - 9400"),
         "fee suffix at level 45"
     );
     assert!(
@@ -32,19 +38,14 @@ fn teleporter_list_shows_fee_only_above_free_level() {
     );
 
     // Level 30 ≤ 40: free — no fee suffix.
-    world.player_mut(3001).level = 30;
-    bypass(&mut world, 1, &format!("npc_{NPC_OID}_showTeleports"));
-    let pkts = drain(&mut rx);
-    let html = pkts
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .expect("list html");
+    let pkts = teleports_shown_at(&mut world, &mut rx, 30);
+    let html = html_among(&pkts).expect("list html");
     assert!(
-        contains_utf16(html, "<fstring>1010004</fstring>"),
+        html.contains("<fstring>1010004</fstring>"),
         "destination still listed"
     );
     assert!(
-        !contains_utf16(html, " - 9400"),
+        !html.contains(" - 9400"),
         "no fee suffix below the free level"
     );
 }
@@ -98,14 +99,9 @@ fn teleporter_rejects_malformed_and_wrong_npc() {
     ] {
         bypass(&mut world, 1, &format!("npc_{NPC_OID}_{cmd}"));
         let pkts = drain(&mut rx);
-        assert!(
-            !pkts
-                .iter()
-                .any(|p| p[0] == server_packets::opcodes::TELEPORT_TO_LOCATION),
-            "for {cmd}"
-        );
-        let pos = world.position(3001);
-        assert_eq!((pos.x, pos.y), (0, 0), "for {cmd}");
+        let teleported = has_opcode(&pkts, server_packets::opcodes::TELEPORT_TO_LOCATION);
+        assert!(!teleported, "for {cmd}");
+        assert_eq!(pos(&world, 3001), (0, 0), "for {cmd}");
     }
     assert_eq!(adena_of(&world, 3001), 10_000, "nothing ever charged");
 
@@ -143,6 +139,22 @@ fn teleporter_rejects_malformed_and_wrong_npc() {
     );
 }
 
+/// Skill 2099, which `/unstuck` casts: an escape to town in five minutes.
+fn unstuck_skill() -> Skill {
+    Skill {
+        id: 2099,
+        name: "Escape".into(),
+        // static: the forced hit time is used verbatim
+        magic_type: 2,
+        magic_level: 0,
+        hit_time: 300_000,
+        effects: vec![model::skill::effects::SkillEffect::Escape {
+            dest: model::skill::effects::EscapeDest::Town,
+        }],
+        ..Default::default()
+    }
+}
+
 /// `/unstuck` (user command 52) with the dist's 30 s `UnstuckInterval`:
 /// sends the "You use Escape" line, starts a static 30 s cast of skill 2099,
 /// refuses a second use mid-cast, and on landing the `Escape TOWN` effect
@@ -155,18 +167,7 @@ fn unstuck_casts_escape_and_teleports_to_town() {
     world.cfg.character.max_offset_on_teleport = 0;
     world.cfg.character.unstuck_interval = 30;
     with_town(&mut world);
-    world.data.skill_data.insert_for_test(Skill {
-        id: 2099,
-        name: "Escape".into(),
-        magic_type: 2,
-        // static: the forced hit time is used verbatim
-        magic_level: 0,
-        hit_time: 300_000,
-        effects: vec![model::skill::effects::SkillEffect::Escape {
-            dest: model::skill::effects::EscapeDest::Town,
-        }],
-        ..Default::default()
-    });
+    world.data.skill_data.insert_for_test(unstuck_skill());
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     // The bare test template spawns at 0 HP; the finish phase's HP re-check
     // (`cur_hp <= hp_consume`) needs a live caster.
@@ -247,16 +248,8 @@ fn unstuck_says_nothing_when_the_cast_is_refused() {
     let (mut world, ..) = test_world();
     world.cfg.character.unstuck_interval = 30;
     world.data.skill_data.insert_for_test(Skill {
-        id: 2099,
-        name: "Escape".into(),
-        magic_type: 2,
-        // static: the forced hit time is used verbatim
-        hit_time: 300_000,
         mp_initial_consume: 50,
-        effects: vec![model::skill::effects::SkillEffect::Escape {
-            dest: model::skill::effects::EscapeDest::Town,
-        }],
-        ..Default::default()
+        ..unstuck_skill()
     });
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     {

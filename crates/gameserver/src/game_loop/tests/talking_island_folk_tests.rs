@@ -137,12 +137,24 @@ fn the_soldiers_train_and_the_guards_hunt() {
     assert_eq!(struck, (true, true));
 }
 
+/// A player of `level` whose talk to `npc_id` opened a page with `text` on it.
+#[track_caller]
+fn talking_to(
+    level: i32,
+    npc_id: i32,
+    text: &str,
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut rx) = ti_world(level);
+    let npc = npc_here(&mut world, npc_id);
+    open_chat(&mut world, npc);
+    let page = any_html(&mut rx);
+    assert!(page.contains(text), "{npc_id}: {page}");
+    (world, rx, npc)
+}
+
 #[test]
 fn the_pages_below_the_museum_lead_out_again() {
-    let (mut world, mut rx) = ti_world(84);
-    let roviel = npc_here(&mut world, 33485);
-    open_chat(&mut world, roviel);
-    assert!(any_html(&mut rx).contains("Script GiantSoldiers 33485-1.html"));
+    let (mut world, mut rx, roviel) = talking_to(84, 33485, "Script GiantSoldiers 33485-1.html");
     event(&mut world, roviel, "GiantSoldiers", "33485-1.html");
     assert!(any_html(&mut rx).contains("Sayune's life expired"));
     event(&mut world, roviel, "GiantSoldiers", "TELEPORT_OUT");
@@ -162,10 +174,7 @@ fn the_pages_below_the_museum_lead_out_again() {
 
 #[test]
 fn the_apprentice_lends_a_kukuri() {
-    let (mut world, mut rx) = ti_world(20);
-    let apprentice = npc_here(&mut world, 33124);
-    open_chat(&mut world, apprentice);
-    assert!(any_html(&mut rx).contains("rideKukuru"));
+    let (mut world, mut rx, apprentice) = talking_to(20, 33124, "rideKukuru");
     event(&mut world, apprentice, "Apprentice", "rideKukuru");
     assert!(game_loop::skills::abnormal::has_buff(&world, PLAYER, 9204));
     drain(&mut rx);

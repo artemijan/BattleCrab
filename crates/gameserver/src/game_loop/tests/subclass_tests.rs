@@ -8,7 +8,7 @@ use data::model::Player;
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 
-fn sub_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+pub(super) fn sub_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     // A handful of extra class templates so `add_subclass` has real targets.
     let base = world.data.player_templates.get(0).unwrap().clone();
@@ -344,11 +344,8 @@ fn a_class_change_broadcasts_the_visual_effect() {
 
     set_class_id(&mut world, PLAYER, 5);
 
-    let packets = drain(&mut out);
     assert!(
-        packets
-            .iter()
-            .any(|p| p.first() == Some(&server_packets::opcodes::MAGIC_SKILL_USE)),
+        has_opcode(&drain(&mut out), server_packets::opcodes::MAGIC_SKILL_USE),
         "onlookers (and the player) should see the class-change flash"
     );
 }

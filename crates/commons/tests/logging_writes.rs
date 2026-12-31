@@ -11,24 +11,16 @@
 
 mod common;
 
-use common::{find_file, wait_for_contents};
+use common::{ScratchCwd, find_file, wait_for_contents};
 
 #[test]
 fn writes_the_diagnostic_and_error_files() {
-    let dir = std::env::temp_dir().join(format!("l2r-logging-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("temp dir");
-
     // Run from *inside* the temp dir with an empty root, so the log directory
     // the appender receives is the relative `log` — which is what the servers
     // actually pass (`dist/game/log`, `dist/login/log`) and the only condition
     // under which the latest-symlink bug appears. Handing it the absolute temp
     // path instead would make the symlink assertion below vacuous.
-    //
-    // Changing the process-wide cwd is safe here only because this binary holds
-    // exactly one test and nextest runs it in its own process.
-    let original_cwd = std::env::current_dir().expect("cwd");
-    std::env::set_current_dir(&dir).expect("enter temp dir");
+    let scratch = ScratchCwd::enter("logging");
 
     let config = commons::logging::LoggingConfig {
         // Keep the test's own output clean, and skip the reporter thread.
@@ -96,7 +88,5 @@ fn writes_the_diagnostic_and_error_files() {
         );
     }
 
-    // Leave the cwd as we found it before removing the directory underneath it.
-    let _ = std::env::set_current_dir(&original_cwd);
-    let _ = std::fs::remove_dir_all(&dir);
+    scratch.leave();
 }

@@ -25,6 +25,32 @@ fn two_players(
     (speaker, listener)
 }
 
+/// [`two_players`], the speaker a hero; nothing waits in either queue.
+fn hero_and_listener(
+    world: &mut World,
+) -> (
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut hero, mut listener) = two_players(world);
+    crate::game_loop::admin::hero::set_hero(world, 2001, true);
+    drain(&mut hero);
+    drain(&mut listener);
+    (hero, listener)
+}
+
+/// The speaker says `text`, and the listener hears a line.
+#[track_caller]
+fn assert_heard(
+    world: &mut World,
+    listener: &mut UnboundedReceiver<bytes::Bytes>,
+    text: &str,
+    why: &str,
+) {
+    chat::handle_say2(world, 1, &hero_body(text));
+    assert!(has_opcode(&drain(listener), opcodes::SAY2), "{why}");
+}
+
 /// The user-visible bug this file exists for: `//sethero` used to grant the
 /// flag while the channel handler didn't exist, so a freshly-made hero typed
 /// into the void. The line must now reach every online player — speaker
@@ -32,18 +58,13 @@ fn two_players(
 #[test]
 fn a_heros_line_reaches_every_online_player() {
     let (mut world, ..) = test_world();
-    let (mut rx, mut listener_rx) = two_players(&mut world);
-    crate::game_loop::admin::hero::set_hero(&mut world, 2001, true);
-    drain(&mut rx);
-    drain(&mut listener_rx);
+    let (mut rx, mut listener_rx) = hero_and_listener(&mut world);
 
     chat::handle_say2(&mut world, 1, &hero_body("for the realm"));
 
     let heard = drain(&mut listener_rx);
-    let say = heard
-        .iter()
-        .find(|p| p[0] == opcodes::SAY2)
-        .expect("a listener on the other side of the map still hears hero chat");
+    // A listener on the other side of the map still hears hero chat.
+    let say = packet_of(&heard, opcodes::SAY2);
     let (oid, ty, name, text, _) = parse_creature_say(say);
     assert_eq!(
         (oid, ty, name.as_str(), text.as_str()),
@@ -79,13 +100,8 @@ fn a_non_hero_is_refused_unless_gm() {
 
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.player_mut(2001).access_level = 100;
-    chat::handle_say2(&mut world, 1, &hero_body("gm speaking"));
-    assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
-        "a GM passes the hero requirement"
-    );
+    let why = "a GM passes the hero requirement";
+    assert_heard(&mut world, &mut listener_rx, "gm speaking", why);
 }
 
 /// `canUseHeroVoice()`: a second line inside `FloodProtectorHeroVoiceInterval`
@@ -99,17 +115,10 @@ fn a_second_line_inside_the_flood_window_is_refused() {
         &mut world,
         "FloodProtectorHeroVoiceInterval = 40\n",
     );
-    let (mut rx, mut listener_rx) = two_players(&mut world);
-    crate::game_loop::admin::hero::set_hero(&mut world, 2001, true);
-    drain(&mut rx);
-    drain(&mut listener_rx);
+    let (mut rx, mut listener_rx) = hero_and_listener(&mut world);
 
-    chat::handle_say2(&mut world, 1, &hero_body("first"));
-    assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2)
-    );
+    let why = "the first line goes out";
+    assert_heard(&mut world, &mut listener_rx, "first", why);
     drain(&mut rx);
 
     world.tick += 39;
@@ -125,13 +134,8 @@ fn a_second_line_inside_the_flood_window_is_refused() {
     );
 
     world.tick += 1;
-    chat::handle_say2(&mut world, 1, &hero_body("second"));
-    assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
-        "the window rolls over after the configured ticks"
-    );
+    let why = "the window rolls over after the configured ticks";
+    assert_heard(&mut world, &mut listener_rx, "second", why);
 }
 
 /// `BlockList.isBlocked(player, activeChar)` — the listener's list decides,

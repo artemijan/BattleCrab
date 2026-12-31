@@ -466,23 +466,7 @@ fn raid_bosses_ignore_the_stun_interrupt() {
     // `startParalyze()`'s visible half here is that the victim is frozen where
     // it stands — the `Movement` component is dropped.
     let stun_and_check_frozen = |world: &mut World, oid: i32| -> bool {
-        world.objects.add_components(
-            &oid,
-            Movement(data::model::movement::MoveData {
-                start_x: 0,
-                start_y: 0,
-                start_z: 0,
-                dest_x: 500,
-                dest_y: 0,
-                dest_z: 0,
-                start_tick: world.tick,
-                total_ticks: 50,
-                speed: 0.0,
-                geo_path: None,
-                progress: None,
-                last_broadcast_tick: None,
-            }),
-        );
+        set_walking(world, oid, 0, 500, 50);
         land(world, CASTER, oid, STUN_ID);
         assert!(
             abnormal::flags_of(world, oid) & effect_flag::BLOCK_ACTIONS != 0,
@@ -503,19 +487,24 @@ fn raid_bosses_ignore_the_stun_interrupt() {
 
 const ATKMUTE_ID: i32 = 9323;
 
+/// The caster alone in a world that knows the attack mute.
+fn attack_mute_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = cc2_world();
+    world.data.skill_data.insert_for_test(cc_skill(
+        ATKMUTE_ID,
+        SkillEffect::PhysicalDamageMute,
+        "ATTACK_MUTE",
+    ));
+    with_caster(world, CASTER)
+}
+
 /// `PSYCHICAL_ATTACK_MUTED` (Java's spelling) blocks the **auto-attack**, which
 /// is a different lock from `PHYSICAL_MUTED`'s non-magic *skill* refusal — Java
 /// folds the first into `isAttackDisabled()` and the second into
 /// `checkUseConditions`. Landing one must not imply the other.
 #[test]
 fn physical_attack_mute_blocks_attacking_not_casting() {
-    let (mut world, _db, _l) = cc2_world();
-    world.data.skill_data.insert_for_test(cc_skill(
-        ATKMUTE_ID,
-        SkillEffect::PhysicalDamageMute,
-        "ATTACK_MUTE",
-    ));
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let (mut world, _out) = attack_mute_world();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 5, 0, 0);
     handle_action(&mut world, CID, &action_body(NPC_OID, 0));
 
@@ -548,13 +537,7 @@ fn physical_attack_mute_blocks_attacking_not_casting() {
 /// dropped (its pending hit no longer matches the swing counter).
 #[test]
 fn physical_attack_mute_aborts_the_swing_in_flight() {
-    let (mut world, _db, _l) = cc2_world();
-    world.data.skill_data.insert_for_test(cc_skill(
-        ATKMUTE_ID,
-        SkillEffect::PhysicalDamageMute,
-        "ATTACK_MUTE",
-    ));
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let (mut world, _out) = attack_mute_world();
     world.objects.add_components(
         &CASTER,
         data::model::components::combat::AttackState {

@@ -162,43 +162,43 @@ mod tests {
     /// and a skill with no magic level uses `targetLevel + 3`.
     #[test]
     fn effect_land_rate_clamps_and_special_cases() {
-        // (35 - 5 + 3)·30 + 80 + 30 = 1100 → clamp to 90.
-        assert!(
-            (calc_effect_land_rate(35, 80, 30, 5, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default())
-                - 90.0)
-                .abs()
-                < 1e-9
-        );
-        // (35 - 80 + 3)·30 + 80 + 30 = -1150 → clamp to 10.
-        assert!(
-            (calc_effect_land_rate(35, 80, 30, 80, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default())
-                - 10.0)
-                .abs()
-                < 1e-9
-        );
-        // activateRate -1 → guaranteed.
-        assert!(
-            (calc_effect_land_rate(35, -1, 30, 5, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default())
-                - 100.0)
-                .abs()
-                < 1e-9
-        );
-        // So is anything above 99, which the 90 cap would otherwise clip, even
-        // against a target 75 levels up.
-        assert!(
-            (calc_effect_land_rate(5, 100, 30, 80, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default())
-                - 100.0)
-                .abs()
-                < 1e-9
-        );
-        // magicLevel <= -1 falls back to targetLevel + 3, so the level term is
-        // (23 - 20 + 3) = 6: 6·5 + 10 + 30 = 70.
-        assert!(
-            (calc_effect_land_rate(-1, 10, 5, 20, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default())
-                - 70.0)
-                .abs()
-                < 1e-9
-        );
+        for (why, magic_level, activate_rate, lvl_bonus_rate, target_level, expected) in [
+            (
+                "(35 - 5 + 3)·30 + 80 + 30 = 1100, capped",
+                35,
+                80,
+                30,
+                5,
+                90.0,
+            ),
+            (
+                "(35 - 80 + 3)·30 + 80 + 30 = -1150, floored",
+                35,
+                80,
+                30,
+                80,
+                10.0,
+            ),
+            ("activateRate -1 is guaranteed", 35, -1, 30, 5, 100.0),
+            // So is anything above 99, which the 90 cap would otherwise clip.
+            ("above 99, a target 75 levels up", 5, 100, 30, 80, 100.0),
+            // The level term is (23 - 20 + 3) = 6: 6·5 + 10 + 30 = 70.
+            ("no magic level: targetLevel + 3", -1, 10, 5, 20, 70.0),
+        ] {
+            let rate = calc_effect_land_rate(
+                magic_level,
+                activate_rate,
+                lvl_bonus_rate,
+                target_level,
+                1.0,
+                1.0,
+                1.0,
+                0.0,
+                1.0,
+                Default::default(),
+            );
+            assert!((rate - expected).abs() < 1e-9, "{why}: {rate}");
+        }
     }
 
     /// The trait multiplier is folded in **before** the clamp, alongside the
@@ -210,45 +210,41 @@ mod tests {
     /// pushes the rate up into the ceiling.
     #[test]
     fn effect_land_rate_folds_the_trait_bonus_in_before_clamping() {
-        // (20 - 20 + 3)·5 + 5 + 30 = 50 unresisted.
-        assert!(
-            (calc_effect_land_rate(20, 5, 5, 20, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default())
-                - 50.0)
-                .abs()
-                < 1e-9
-        );
-        // 30 % trait resistance → 0.70 → 35.
-        assert!(
-            (calc_effect_land_rate(20, 5, 5, 20, 1.0, 1.0, 0.70, 0.0, 1.0, Default::default())
-                - 35.0)
-                .abs()
-                < 1e-9
-        );
+        let rate = |activate_rate, debuff_resist, element, trait_mod| {
+            let bounds = Default::default();
+            calc_effect_land_rate(
+                20,
+                activate_rate,
+                5,
+                20,
+                debuff_resist,
+                element,
+                trait_mod,
+                0.0,
+                1.0,
+                bounds,
+            )
+        };
+        for (why, debuff_resist, element, trait_mod, expected) in [
+            ("(20 - 20 + 3)·5 + 5 + 30, unresisted", 1.0, 1.0, 1.0, 50.0),
+            ("30 % trait resistance", 1.0, 1.0, 0.70, 35.0),
+            (
+                "a vulnerability (defence -15): 50 · 1.15",
+                1.0,
+                1.0,
+                1.15,
+                57.5,
+            ),
+            ("composes with the other two mods", 0.8, 1.25, 0.70, 35.0),
+        ] {
+            let got = rate(5, debuff_resist, element, trait_mod);
+            assert!((got - expected).abs() < 1e-9, "{why}: {got}");
+        }
         // Invulnerable → 0, not the 10 floor.
-        assert_eq!(
-            calc_effect_land_rate(20, 5, 5, 20, 1.0, 1.0, 0.0, 0.0, 1.0, Default::default()),
-            0.0
-        );
-        // A vulnerability (defence -15 → 1.15) raises it: 50 · 1.15 = 57.5.
-        assert!(
-            (calc_effect_land_rate(20, 5, 5, 20, 1.0, 1.0, 1.15, 0.0, 1.0, Default::default())
-                - 57.5)
-                .abs()
-                < 1e-9
-        );
-        // It composes with the other two mods rather than replacing them.
-        assert!(
-            (calc_effect_land_rate(20, 5, 5, 20, 0.8, 1.25, 0.70, 0.0, 1.0, Default::default())
-                - 35.0)
-                .abs()
-                < 1e-9
-        );
+        assert_eq!(rate(5, 1.0, 1.0, 0.0), 0.0);
         // The always-lands escape hatch is checked first, so even immunity
         // cannot stop an `activateRate == -1` debuff (Java returns true before
         // computing any mod).
-        assert_eq!(
-            calc_effect_land_rate(20, -1, 5, 20, 1.0, 1.0, 0.0, 0.0, 1.0, Default::default()),
-            100.0
-        );
+        assert_eq!(rate(-1, 1.0, 1.0, 0.0), 100.0);
     }
 }

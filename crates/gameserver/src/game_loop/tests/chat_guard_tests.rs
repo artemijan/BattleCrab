@@ -1,6 +1,8 @@
 //! `Say2`'s own pre-dispatch guards — the ones that run before any
 //! `handlers/chathandlers/*` handler sees the line.
 
+use super::clans_tests::install_clan;
+use super::visibility_tests::players_at;
 use super::*;
 use crate::game_loop::social::chat;
 use data::enums::ChatType;
@@ -31,6 +33,30 @@ fn two_players(
     (speaker, listener)
 }
 
+/// The system messages the speaker is answered with on saying `text` in `ty`.
+/// The listener hears nothing.
+#[track_caller]
+fn refused(
+    world: &mut World,
+    [speaker, listener]: [&mut UnboundedReceiver<bytes::Bytes>; 2],
+    ty: ChatType,
+    text: &str,
+) -> Vec<i16> {
+    drain(speaker);
+    drain(listener);
+    chat::handle_say2(world, 1, &line(ty, text));
+    let heard = drain(listener);
+    assert!(heard.is_empty(), "{ty:?} {text:?} must not reach anyone");
+    sm_ids_of(&drain(speaker))
+}
+
+/// Whether the listener hears the speaker say "hi" in `ty`.
+fn heard(world: &mut World, listener: &mut UnboundedReceiver<bytes::Bytes>, ty: ChatType) -> bool {
+    drain(listener);
+    chat::handle_say2(world, 1, &line(ty, "hi"));
+    has_opcode(&drain(listener), opcodes::SAY2)
+}
+
 /// `Say2`'s jail gate — the sibling of the one `world_chat` applies, and
 /// deliberately **not** a copy of it. Java silences a prisoner on exactly four
 /// channels (whisper, shout, trade, hero voice), leaves ordinary/party/clan
@@ -55,39 +81,25 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
         ChatType::Trade,
         ChatType::HeroVoice,
     ] {
-        drain(&mut rx);
-        drain(&mut listener_rx);
-        chat::handle_say2(&mut world, 1, &line(ty, "hello"));
-        assert!(
-            drain(&mut listener_rx).is_empty(),
-            "{ty:?} must not reach anyone from jail"
-        );
         // Java answers with `sendMessage(String)`, which is SM `S1_2` — not
         // one of the prohibition SystemMessages the chat-ban path sends.
         assert_eq!(
-            ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
+            refused(&mut world, [&mut rx, &mut listener_rx], ty, "hello"),
             vec![sm_ids::S1_2],
             "{ty:?} refused with Java's literal jail line"
         );
     }
 
     // GENERAL is absent from Java's list: a prisoner may still talk locally.
-    drain(&mut rx);
-    drain(&mut listener_rx);
-    chat::handle_say2(&mut world, 1, &line(ChatType::General, "hi"));
     assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
+        heard(&mut world, &mut listener_rx, ChatType::General),
         "ordinary chat stays open in jail"
     );
 
     world.cfg.general.jail_disable_chat = false;
     for ty in [ChatType::Whisper, ChatType::Shout, ChatType::Trade] {
-        drain(&mut listener_rx);
-        chat::handle_say2(&mut world, 1, &line(ty, "hi"));
         assert!(
-            has_opcode(&drain(&mut listener_rx), opcodes::SAY2),
+            heard(&mut world, &mut listener_rx, ty),
             "JailDisableChat = False opens {ty:?}"
         );
     }
@@ -113,27 +125,16 @@ fn the_olympiad_gate_silences_every_channel() {
     world.olympiad.non_class_registers.insert(2001);
 
     for ty in [ChatType::General, ChatType::Shout, ChatType::World] {
-        drain(&mut rx);
-        drain(&mut listener_rx);
-        chat::handle_say2(&mut world, 1, &line(ty, "hi"));
-        assert!(
-            drain(&mut listener_rx).is_empty(),
-            "{ty:?} must not reach anyone while registered"
-        );
         assert_eq!(
-            ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
+            refused(&mut world, [&mut rx, &mut listener_rx], ty, "hi"),
             vec![sm_ids::YOU_CANNOT_CHAT_WHILE_PARTICIPATING_IN_THE_OLYMPIAD],
             "{ty:?} refused with the olympiad line"
         );
     }
 
     world.olympiad.non_class_registers.remove(&2001);
-    drain(&mut listener_rx);
-    chat::handle_say2(&mut world, 1, &line(ChatType::General, "hi"));
     assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
+        heard(&mut world, &mut listener_rx, ChatType::General),
         "chat returns once the registration is gone"
     );
 }
@@ -183,15 +184,8 @@ fn a_chat_ban_holds_against_a_dot_line_and_answers_966() {
         ChatType::World,
     ] {
         for text in ["hello", ".hello"] {
-            drain(&mut rx);
-            drain(&mut listener_rx);
-            chat::handle_say2(&mut world, 1, &line(ty, text));
-            assert!(
-                drain(&mut listener_rx).is_empty(),
-                "{ty:?} {text:?} must not reach anyone"
-            );
             assert_eq!(
-                ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
+                refused(&mut world, [&mut rx, &mut listener_rx], ty, text),
                 vec![CHAT_BAN_NOTICE],
                 "{ty:?} {text:?} refused with the prohibition notice"
             );
@@ -206,21 +200,12 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
     let (mut world, ..) = test_world();
     let (mut rx, mut listener_rx) = two_players(&mut world);
     make_party(&mut world, &[2001, 2002], LootRule::FindersKeepers);
-    let mut clan = test_clan(900, 2001);
-    clan.members = vec![clan_member_p(2001), clan_member_p(2002)];
-    world.clans.insert(900, clan);
-    for oid in [2001, 2002] {
-        world.player_mut(oid).clan_id = 900;
-    }
+    install_clan(&mut world, 900, &[2001, 2002]);
     world.player_mut(2001).jailed = true;
 
     for ty in [ChatType::Party, ChatType::Clan] {
-        drain(&mut rx);
-        drain(&mut listener_rx);
-        chat::handle_say2(&mut world, 1, &line(ty, "hi"));
-        assert!(drain(&mut listener_rx).is_empty(), "{ty:?} is closed");
         assert_eq!(
-            ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
+            refused(&mut world, [&mut rx, &mut listener_rx], ty, "hi"),
             vec![sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED],
             "{ty:?} refused with SM 147"
         );
@@ -228,12 +213,8 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
 
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.player_mut(2001).access_level = world.data.admin.highest_level();
-    drain(&mut listener_rx);
-    chat::handle_say2(&mut world, 1, &line(ChatType::Party, "hi"));
     assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
+        heard(&mut world, &mut listener_rx, ChatType::Party),
         "a jailed GM still has party chat"
     );
 }
@@ -243,17 +224,13 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
 #[test]
 fn general_chat_counts_height_and_stays_in_its_instance() {
     let (mut world, ..) = test_world();
-    let _speaker = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    let mut near = ingame_player(&mut world, 2, 2002, 1000, 0, 0);
     // 1000 across and 1000 up: 1414 away in 3D, though 1000 in 2D.
-    let mut above = ingame_player(&mut world, 3, 2003, 1000, 0, 1000);
-    let mut instanced = ingame_player(&mut world, 4, 2004, 1000, 0, 0);
+    let too_high = (1000, 0, 1000);
+    let spots = [(0, 0, 0), (1000, 0, 0), too_high, (1000, 0, 0)];
+    let [_speaker, mut near, mut above, mut instanced] = players_at(&mut world, 2001, spots);
     world
         .objects
         .add_components(&2004, model::components::space::InstanceId(5));
-    for rx in [&mut near, &mut above, &mut instanced] {
-        drain(rx);
-    }
 
     chat::handle_say2(&mut world, 1, &line(ChatType::General, "hi"));
     assert!(drain(&mut near).iter().any(|p| p[0] == opcodes::SAY2));
@@ -281,10 +258,9 @@ fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
         region("third", 911, (22, 18)),
     ])
     .into();
-    let _speaker = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    let mut same_loc = ingame_player(&mut world, 2, 2002, 40_000, 0, 0);
-    let mut other_loc = ingame_player(&mut world, 3, 2003, 80_000, 0, 0);
-    let mut instanced = ingame_player(&mut world, 4, 2004, 40_000, 100, 0);
+    let spots = [(0, 0, 0), (40_000, 0, 0), (80_000, 0, 0), (40_000, 100, 0)];
+    let [_speaker, mut same_loc, mut other_loc, mut instanced] =
+        players_at(&mut world, 2001, spots);
     world
         .objects
         .add_components(&2004, model::components::space::InstanceId(5));
@@ -304,6 +280,13 @@ fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
     }
 }
 
+/// The one system message among `pkts` is the literal line `text`.
+#[track_caller]
+fn assert_only_told(pkts: &[Vec<u8>], text: &str) {
+    assert_eq!(sm_ids_of(pkts), [sm_ids::S1_2], "{text}");
+    assert!(pkts.iter().any(|p| contains_utf16(p, text)), "{text}");
+}
+
 /// `ChatWhisper`'s receiver tests, in Java's order: jailed, chat-banned,
 /// offline shop.
 #[test]
@@ -321,12 +304,7 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
     drain(&mut rx);
     drain(&mut listener_rx);
     chat::handle_say2(&mut world, 1, &whisper);
-    let pkts = drain(&mut rx);
-    assert_eq!(
-        ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::S1_2]
-    );
-    assert!(pkts.iter().any(|p| contains_utf16(p, "Player is in jail.")));
+    assert_only_told(&drain(&mut rx), "Player is in jail.");
     assert!(drain(&mut listener_rx).is_empty());
     world.player_mut(2002).jailed = false;
 
@@ -355,15 +333,7 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
         },
     );
     chat::handle_say2(&mut world, 1, &whisper);
-    let pkts = drain(&mut rx);
-    assert_eq!(
-        ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE),
-        vec![sm_ids::S1_2]
-    );
-    assert!(
-        pkts.iter()
-            .any(|p| contains_utf16(p, "Player is in offline mode."))
-    );
+    assert_only_told(&drain(&mut rx), "Player is in offline mode.");
 }
 
 /// `MinimumChatLevel` on whispers: a low character cannot start a
@@ -374,15 +344,12 @@ fn a_low_level_character_may_answer_a_whisper_but_not_start_one() {
     let (mut rx, mut listener_rx) = two_players(&mut world);
     world.cfg.general.minimum_chat_level = 30;
     world.player_mut(2001).level = 10;
-    drain(&mut rx);
-    drain(&mut listener_rx);
 
-    chat::handle_say2(&mut world, 1, &line(ChatType::Whisper, "hi"));
+    let rxs = [&mut rx, &mut listener_rx];
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
+        refused(&mut world, rxs, ChatType::Whisper, "hi"),
         vec![sm_ids::NON_PREMIUM_USERS_LV_S1_OR_LOWER_CAN_RESPOND_TO_A_WHISPER_BUT_CANNOT_INITIATE_IT]
     );
-    assert!(drain(&mut listener_rx).is_empty());
 
     // 2002 whispers first; 2001 is now free to answer.
     chat::handle_say2(
@@ -390,13 +357,8 @@ fn a_low_level_character_may_answer_a_whisper_but_not_start_one() {
         2,
         &say2_body("you there?", ChatType::Whisper.client_id(), Some("P2001")),
     );
-    drain(&mut rx);
-    drain(&mut listener_rx);
-    chat::handle_say2(&mut world, 1, &line(ChatType::Whisper, "yes"));
     assert!(
-        drain(&mut listener_rx)
-            .iter()
-            .any(|p| p[0] == opcodes::SAY2),
+        heard(&mut world, &mut listener_rx, ChatType::Whisper),
         "the answer is delivered"
     );
 }
@@ -407,13 +369,9 @@ fn a_low_level_character_may_answer_a_whisper_but_not_start_one() {
 fn petition_chat_outside_a_consultation_is_answered() {
     let (mut world, ..) = test_world();
     let (mut rx, mut listener_rx) = two_players(&mut world);
-    drain(&mut rx);
-    drain(&mut listener_rx);
-
-    chat::handle_say2(&mut world, 1, &line(ChatType::PetitionPlayer, "help"));
+    let rxs = [&mut rx, &mut listener_rx];
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
+        refused(&mut world, rxs, ChatType::PetitionPlayer, "help"),
         vec![sm_ids::YOU_ARE_CURRENTLY_NOT_IN_A_PETITION_CHAT]
     );
-    assert!(drain(&mut listener_rx).is_empty());
 }

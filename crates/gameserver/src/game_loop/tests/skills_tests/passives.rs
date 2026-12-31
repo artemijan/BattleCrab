@@ -16,6 +16,20 @@ fn dist_char_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     (new_world(link_tx, 7, 3, 0, data, db_tx), db_rx, link_rx)
 }
 
+/// The rows of a bag wearing `items`, put on through the real equip-slot logic.
+fn worn_items(world: &World, items: &[i32]) -> Vec<data::model::char_data::ItemRow> {
+    let mut inv = Inventory::new();
+    for (oid, &item_id) in (1000..).zip(items) {
+        inv.add_item(&world.data.item_data, oid, item_id, 1);
+        inv.equip_item(
+            &world.data.item_data,
+            oid,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
+    }
+    inventory_rows(&inv)
+}
+
 /// Real-data stat parity: a level-1 Human Mystic loaded with the original's
 /// starting gear (replayed through the equip-slot logic)
 /// and *all* the class's level-1 autoGet skills (`skillTrees`), computed the
@@ -36,17 +50,7 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     // The original's starting gear (Apprentice's Wand, Tunic and Stockings) —
     // this dist hands out better — through the real equip-slot logic, then the
     // resolved paperdoll goes to `from_char` as stored `ItemRow`s.
-    let mut inv = Inventory::new();
-    for (i, item_id) in [6, 425, 461].into_iter().enumerate() {
-        let oid = 1000 + i as i32;
-        inv.add_item(&world.data.item_data, oid, item_id, 1);
-        inv.equip_item(
-            &world.data.item_data,
-            oid,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
-    let items = inventory_rows(&inv);
+    let items = worn_items(&world, &[6, 425, 461]);
 
     let mut chr = dummy_char(4212, "Mystic");
     chr.class_id = class_id;
@@ -160,17 +164,7 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     // No-grade MAGIC robe (chest/legs/gloves → Spellcraft applies, no grade
     // penalty) plus a D-grade BLUNT staff (15149) — a weapon that is NOT
     // bow/pole, equipped through the real slot logic.
-    let mut inv = Inventory::new();
-    for (i, item_id) in [6, 425, 461, 15149].into_iter().enumerate() {
-        let oid = 2000 + i as i32;
-        inv.add_item(&world.data.item_data, oid, item_id, 1);
-        inv.equip_item(
-            &world.data.item_data,
-            oid,
-            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-        );
-    }
-    let items = inventory_rows(&inv);
+    let items = worn_items(&world, &[6, 425, 461, 15149]);
 
     let mut chr = dummy_char(4213, "Mystic7");
     chr.class_id = class_id;

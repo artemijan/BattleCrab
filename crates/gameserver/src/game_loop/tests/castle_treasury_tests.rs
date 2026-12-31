@@ -84,16 +84,16 @@ fn the_vault_refuses_an_overdraw_clamps_at_the_ceiling_and_writes_each_change() 
             "{change}"
         );
         assert_eq!(treasury(&world, GLUDIO), balance, "after {change}");
-        let writes: Vec<i64> = drain_db(&mut db)
-            .into_iter()
-            .filter_map(|c| match c {
-                db::DbCommand::UpdateCastleTreasury {
-                    castle_id: GLUDIO,
-                    treasury,
-                } => Some(treasury),
-                _ => None,
-            })
-            .collect();
+        let mut writes = Vec::new();
+        for command in drain_db(&mut db) {
+            if let db::DbCommand::UpdateCastleTreasury {
+                castle_id: GLUDIO,
+                treasury,
+            } = command
+            {
+                writes.push(treasury);
+            }
+        }
         let expected = Vec::from_iter(accepted.then_some(balance));
         assert_eq!(writes, expected, "written after {change}");
     }
@@ -266,6 +266,17 @@ fn chamberlain(world: &mut World, link: &str) {
     event(world, 701, "CastleChamberlain", link);
 }
 
+/// The page the chamberlain answers a click on this link with.
+#[track_caller]
+fn chamberlain_page(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    link: &str,
+) -> String {
+    chamberlain(world, link);
+    served_html(rx).expect("a page is served")
+}
+
 /// **Deposit then withdraw through the chamberlain.** The adena moves both
 /// ways, and the vault page shows the balance grouped into thousands
 /// (`Util.formatAdena`).
@@ -283,8 +294,7 @@ fn the_chamberlain_deposits_and_withdraws() {
         "the console main page comes back: {page}"
     );
 
-    chamberlain(&mut world, "manage_vault");
-    let page = served_html(&mut rx).expect("the vault page");
+    let page = chamberlain_page(&mut world, &mut rx, "manage_vault");
     assert!(
         page.contains("150,000"),
         "the balance is shown grouped: {page}"
@@ -447,13 +457,11 @@ fn set_func_with_a_short_purse_takes_nothing() {
 #[test]
 fn goto_without_a_location_is_refused() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(0);
-    chamberlain(&mut world, "goto tel1");
-    let page = served_html(&mut rx).expect("the refusal page is served");
+    let page = chamberlain_page(&mut world, &mut rx, "goto tel1");
     assert!(page.contains("You are not authorized"), "{page}");
 
     // With both tokens the gate lets him by, and the missing rental answers.
-    chamberlain(&mut world, "goto tel1 0");
-    let page = served_html(&mut rx).expect("a page is served");
+    let page = chamberlain_page(&mut world, &mut rx, "goto tel1 0");
     assert!(page.contains("has not been activated"), "{page}");
 }
 

@@ -16,45 +16,28 @@ const MATE_OID: i32 = NPC_OID + 1;
 /// is the whole point of the fixture — it is what the generic aggro scan would
 /// pick up if it weren't gated on `is_monster()`, which is how guards ended up
 /// killing lawful players. Guard aggro must come *only* from the PK rule.
-fn guard_template() -> data::npc_data::NpcTemplate {
-    let mut t = data::npc_data::default_template(GUARD_ID);
-    t.type_name = "Guard".into();
-    t.name = "Town Guard".into();
-    t.level = 20;
-    t.base_hp_max = 500.0;
-    t.is_aggressive = true;
-    t.aggro_range = 450;
-    t.collision_radius = 10.0;
-    t
+fn register_guard(world: &mut World) {
+    register_npc_with(world, GUARD_ID, "Guard", 20, 500.0, |t| {
+        t.is_aggressive = true;
+        t.aggro_range = 450;
+        t.collision_radius = 10.0;
+    });
 }
 
-fn clan_template(id: i32, clans: &[&str]) -> data::npc_data::NpcTemplate {
-    let mut t = data::npc_data::default_template(id);
-    t.type_name = "Monster".into();
-    t.name = format!("Clan Mob {id}");
-    t.level = 10;
-    t.base_hp_max = 200.0;
-    t.clan_help_range = 300;
-    t.collision_radius = 10.0;
-    t.clans = clans.iter().map(|s| s.to_string()).collect();
-    t
+fn register_clan_mob(world: &mut World, id: i32, clan: &str) {
+    register_npc_with(world, id, "Monster", 10, 200.0, |t| {
+        t.clan_help_range = 300;
+        t.collision_radius = 10.0;
+        t.clans = vec![clan.to_string()];
+    });
 }
 
 fn guard_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    world.data.npc_data.insert_for_test(guard_template());
-    world
-        .data
-        .npc_data
-        .insert_for_test(clan_template(ORC_A_ID, &["ORC"]));
-    world
-        .data
-        .npc_data
-        .insert_for_test(clan_template(ORC_B_ID, &["ORC"]));
-    world
-        .data
-        .npc_data
-        .insert_for_test(clan_template(LONER_ID, &["LIZARDMAN"]));
+    register_guard(&mut world);
+    register_clan_mob(&mut world, ORC_A_ID, "ORC");
+    register_clan_mob(&mut world, ORC_B_ID, "ORC");
+    register_clan_mob(&mut world, LONER_ID, "LIZARDMAN");
     (world, db, l)
 }
 
@@ -206,15 +189,13 @@ fn a_struck_mob_calls_its_clan_within_the_help_range() {
         ("an ALL neighbour", "ORC", "ALL", false, 200, false),
     ] {
         let (mut world, _db, _l) = guard_world();
-        let mut mate = clan_template(ORC_B_ID, &[mate]);
+        register_clan_mob(&mut world, ORC_B_ID, mate);
         if ignores_caller {
-            mate.ignore_clan_npc_ids.push(ORC_A_ID);
+            edit_npc(&mut world, ORC_B_ID, |t| {
+                t.ignore_clan_npc_ids.push(ORC_A_ID)
+            });
         }
-        world.data.npc_data.insert_for_test(mate);
-        world
-            .data
-            .npc_data
-            .insert_for_test(clan_template(ORC_A_ID, &[caller]));
+        register_clan_mob(&mut world, ORC_A_ID, caller);
         let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
         engaged_pair(&mut world, ORC_B_ID, mate_x, 100.0);
         strike(&mut world, PLAYER);
@@ -293,6 +274,23 @@ fn a_clan_mate_already_fighting_is_left_alone() {
     );
 }
 
+/// The clan-mate stays out of the fight for `ticks` more, whatever `label`
+/// names has happened, and joins it when the player strikes again.
+#[track_caller]
+fn mate_answers_only_the_next_blow(world: &mut World, ticks: u64, label: &str) {
+    advance_world(world, ticks);
+    assert_eq!(
+        hate_on(world, MATE_OID, PLAYER),
+        0.0,
+        "{label} calls nobody"
+    );
+    strike(world, PLAYER);
+    assert!(
+        hate_on(world, MATE_OID, PLAYER) > 0.0,
+        "{label}: the next blow calls the clan-mate"
+    );
+}
+
 /// Round 7: in this Java revision the faction block is in
 /// `AttackableAI.onActionAttacked`, not `thinkAttack`. A mob that was hit
 /// once and is now only chasing pulls nobody however long it thinks beside a
@@ -303,18 +301,7 @@ fn the_faction_is_called_on_a_blow_not_on_a_think() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engaged_pair(&mut world, ORC_B_ID, 200, 100.0);
 
-    advance_world(&mut world, 30);
-    assert_eq!(
-        hate_on(&world, MATE_OID, PLAYER),
-        0.0,
-        "thinking in the fight calls nobody"
-    );
-
-    strike(&mut world, PLAYER);
-    assert!(
-        hate_on(&world, MATE_OID, PLAYER) > 0.0,
-        "the blow calls the clan-mate"
-    );
+    mate_answers_only_the_next_blow(&mut world, 30, "thinking in the fight");
 }
 
 /// Round 7: the attacker joins the attack-by list in `NpcStatus.reduceHp`,
@@ -335,18 +322,8 @@ fn the_first_blow_calls_nobody_the_second_does() {
         }
 
         strike(&mut world, PLAYER);
-        advance_world(&mut world, 20);
-        assert_eq!(
-            hate_on(&world, MATE_OID, PLAYER),
-            0.0,
-            "first blow, noticed = {noticed}"
-        );
-
-        strike(&mut world, PLAYER);
-        assert!(
-            hate_on(&world, MATE_OID, PLAYER) > 0.0,
-            "second blow, noticed = {noticed}"
-        );
+        let label = format!("first blow, noticed = {noticed}");
+        mate_answers_only_the_next_blow(&mut world, 20, &label);
     }
 }
 

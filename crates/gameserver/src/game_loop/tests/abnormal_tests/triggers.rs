@@ -219,72 +219,45 @@ fn counter_physical_skill_answers_melee_skills_only() {
         cs.p_atk = 500.0;
     }
 
-    // A melee skill (castRange 40, physical) is countered.
-    let mut melee = cc_skill(9351, SkillEffect::Root, "NONE");
-    melee.magic_type = 0;
-    melee.cast_range = 40;
-    world.data.skill_data.insert_for_test(melee);
-    let before = hp_of(&world, CASTER);
-    effects::apply_skill_damage(
-        &mut world,
-        CASTER,
-        NPC_OID,
-        effects::SkillHit {
-            damage: 1.0,
-            skill_id: 9351,
-            ..Default::default()
-        },
-    );
+    let (before, after) = hp_around_a_strike(&mut world, 9351, 0, 40);
     assert!(
-        hp_of(&world, CASTER) < before,
-        "a melee skill draws a counter ({before} → {})",
-        hp_of(&world, CASTER)
+        after < before,
+        "a melee skill draws a counter ({before} → {after})"
     );
 
-    // A *magic* skill never is, however high the chance.
-    let mut magic = cc_skill(9352, SkillEffect::Root, "NONE");
-    magic.magic_type = 1;
-    magic.cast_range = 40;
-    world.data.skill_data.insert_for_test(magic);
-    let before = hp_of(&world, CASTER);
-    effects::apply_skill_damage(
-        &mut world,
-        CASTER,
-        NPC_OID,
-        effects::SkillHit {
-            damage: 1.0,
-            is_magic: true,
-            skill_id: 9352,
-            ..Default::default()
-        },
-    );
+    // Magic never is, however high the chance.
+    let (before, after) = hp_around_a_strike(&mut world, 9352, 1, 40);
     assert_eq!(
-        hp_of(&world, CASTER),
-        before,
+        after, before,
         "magic is not counterable — Java bails on skill.isMagic()"
     );
 
-    // Nor is a ranged one: `castRange > MELEE_ATTACK_RANGE` (40).
-    let mut ranged = cc_skill(9353, SkillEffect::Root, "NONE");
-    ranged.magic_type = 0;
-    ranged.cast_range = 600;
-    world.data.skill_data.insert_for_test(ranged);
-    let before = hp_of(&world, CASTER);
-    effects::apply_skill_damage(
-        &mut world,
-        CASTER,
-        NPC_OID,
-        effects::SkillHit {
-            damage: 1.0,
-            skill_id: 9353,
-            ..Default::default()
-        },
-    );
-    assert_eq!(
-        hp_of(&world, CASTER),
-        before,
-        "only melee-range skills can be countered"
-    );
+    // Nor is a ranged skill: `castRange > MELEE_ATTACK_RANGE` (40).
+    let (before, after) = hp_around_a_strike(&mut world, 9353, 0, 600);
+    assert_eq!(after, before, "only melee-range skills can be countered");
+}
+
+/// The caster's HP before and after 1 damage of a skill of this magic type
+/// (0 physical, 1 magic) and cast range to the mob.
+fn hp_around_a_strike(
+    world: &mut World,
+    skill_id: i32,
+    magic_type: i32,
+    cast_range: i32,
+) -> (f64, f64) {
+    let mut skill = cc_skill(skill_id, SkillEffect::Root, "NONE");
+    skill.magic_type = magic_type;
+    skill.cast_range = cast_range;
+    world.data.skill_data.insert_for_test(skill);
+    let before = hp_of(world, CASTER);
+    let hit = effects::SkillHit {
+        damage: 1.0,
+        is_magic: magic_type == 1,
+        skill_id,
+        ..Default::default()
+    };
+    effects::apply_skill_damage(world, CASTER, NPC_OID, hit);
+    (before, hp_of(world, CASTER))
 }
 
 /// **`PhysicalAttackHpLink`** (Fatal Counter 314, Fatal Arrow 10905) — the
@@ -311,15 +284,7 @@ fn fatal_counter_scales_with_the_archers_missing_hp() {
         "NONE",
     ));
 
-    let [at_full, at_half, at_death] =
-        [1.0, 0.5, 0.01].map(|hp| damage_at_hp(&mut world, 9413, hp));
-
-    assert_eq!(at_full, 0.0, "at full HP the multiplier is 0 — no damage");
-    assert!(at_half > 0.0, "half HP: {at_half}");
-    assert!(
-        at_death > at_half * 1.5,
-        "the closer to death the harder it hits ({at_half} -> {at_death})"
-    );
+    assert_harder_the_closer_to_death(&mut world, 9413, 0.0, "no damage");
 }
 
 /// **`TriggerSkillByDamageReceived`** (Mirage 445) — the mirror of
@@ -605,17 +570,22 @@ fn call_skill_scale_to_steps_the_targets_copy_up() {
     }
 }
 
-/// `skillLevel 0` is Mobius's "the effector's own learned level", and calls
-/// nothing for an effector who has not learned the skill.
-#[test]
-fn call_skill_level_zero_uses_the_effectors_learned_level() {
-    let (mut world, _db, _l, carrier) = call_skill_world(0, 0);
+/// `carrier` calls nothing while the caster does not know 9418, and `level` of
+/// it once they do; `settle` lets the call come through.
+#[track_caller]
+fn assert_calls_the_learned_level(
+    world: &mut World,
+    carrier: &Skill,
+    level: i32,
+    settle: fn(&mut World),
+) {
     let victim = CASTER + 1;
-    let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
+    let _v = ingame_player(world, CID + 1, victim, 40, 0, 0);
 
-    effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
+    effects::apply_skill_effects(world, CASTER, victim, carrier);
+    settle(world);
     assert_eq!(
-        effects::maybe_buff_level(&world, victim, 9418),
+        effects::maybe_buff_level(world, victim, 9418),
         None,
         "not learned: nothing"
     );
@@ -623,9 +593,22 @@ fn call_skill_level_zero_uses_the_effectors_learned_level() {
     world
         .comp_mut::<model::components::skills::SkillBook>(CASTER)
         .0
-        .insert(9418, 2);
-    effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-    assert_eq!(effects::maybe_buff_level(&world, victim, 9418), Some(2));
+        .insert(9418, level);
+    effects::apply_skill_effects(world, CASTER, victim, carrier);
+    settle(world);
+    assert_eq!(
+        effects::maybe_buff_level(world, victim, 9418),
+        Some(level),
+        "the level they know"
+    );
+}
+
+/// `skillLevel 0` is Mobius's "the effector's own learned level", and calls
+/// nothing for an effector who has not learned the skill.
+#[test]
+fn call_skill_level_zero_uses_the_effectors_learned_level() {
+    let (mut world, _db, _l, carrier) = call_skill_world(0, 0);
+    assert_calls_the_learned_level(&mut world, &carrier, 2, |_| ());
 }
 
 /// A called skill with a `hitTime` is refused while it is on reuse, before
@@ -656,27 +639,8 @@ fn call_learned_skill_fires_the_effectors_known_level() {
         SkillEffect::CallLearnedSkill { skill_id: 9418 },
         "NONE",
     );
-    let victim = CASTER + 1;
-    let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
-
-    effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-    apply_due_tasks(&mut world);
-    assert_eq!(
-        effects::maybe_buff_level(&world, victim, 9418),
-        None,
-        "not learned: nothing"
-    );
-
-    world
-        .comp_mut::<model::components::skills::SkillBook>(CASTER)
-        .0
-        .insert(9418, 3);
-    effects::apply_skill_effects(&mut world, CASTER, victim, &carrier);
-    for _ in 0..5 {
-        world.tick += 1;
-        apply_due_tasks(&mut world);
-    }
-    assert_eq!(effects::maybe_buff_level(&world, victim, 9418), Some(3));
+    // The called skill lands on a timer of its own.
+    assert_calls_the_learned_level(&mut world, &carrier, 3, |world| advance_ticks(world, 5));
 }
 
 // ---------------------------------------------------------------------------
@@ -697,24 +661,25 @@ fn by_skill_fires_on_its_cast_skill_only() {
         target_type: TargetType::Self_,
         replace: true,
     };
-    let (mut world, _db, _l) = magic_type_world(by_skill(0));
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 556));
-    assert!(
-        !has_buff(&world, CASTER, 9418),
-        "another skill fires nothing"
-    );
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(7, 555));
-    assert!(
-        has_buff(&world, CASTER, 9418),
-        "its cast skill fires it, any magicType"
-    );
-
-    let (mut world, _db, _l) = magic_type_world(by_skill(2));
-    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(1, 555));
-    assert!(
-        !has_buff(&world, CASTER, 9418),
-        "level 1 is not castSkillLevel 2"
-    );
+    for (cast_skill_level, cast, fires, why) in [
+        (0, cast_skill(1, 556), false, "another skill fires nothing"),
+        (
+            0,
+            cast_skill(7, 555),
+            true,
+            "its cast skill fires it, any magicType",
+        ),
+        (
+            2,
+            cast_skill(1, 555),
+            false,
+            "level 1 is not castSkillLevel 2",
+        ),
+    ] {
+        let (mut world, _db, _l) = magic_type_world(by_skill(cast_skill_level));
+        effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast);
+        assert_eq!(has_buff(&world, CASTER, 9418), fires, "{why}");
+    }
 }
 
 /// `TriggerSkillBySkillDamage` fires on damage its `attackSkillId` deals,
@@ -779,18 +744,24 @@ fn by_kill_fires_when_the_bearer_kills_its_victim_type() {
 // `TriggerSkillByAvoid`
 // ---------------------------------------------------------------------------
 
-/// A dodged swing fires the trigger: `SELF` resolves to the dodger, and the
-/// attacker is the one casting.
-#[test]
-fn by_avoid_fires_on_a_dodged_swing() {
-    let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillByAvoid {
+/// The caster fires 9418 on every dodge; a level-5 mob stands 60 away.
+fn dodge_trigger_world(skill_level_scale_to: i32) -> World {
+    let (mut world, ..) = magic_type_world(SkillEffect::TriggerSkillByAvoid {
         chance: 100,
         skill_id: 9418,
         skill_level: 1,
         target_type: TargetType::Self_,
-        skill_level_scale_to: 0,
+        skill_level_scale_to,
     });
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    world
+}
+
+/// A dodged swing fires the trigger: `SELF` resolves to the dodger, and the
+/// attacker is the one casting.
+#[test]
+fn by_avoid_fires_on_a_dodged_swing() {
+    let mut world = dodge_trigger_world(0);
     combat::handle_attack_hit(&mut world, NPC_OID, CASTER, 50, false, false, 0);
     assert!(
         !has_buff(&world, CASTER, 9418),
@@ -805,14 +776,7 @@ fn by_avoid_fires_on_a_dodged_swing() {
 /// up to the cap.
 #[test]
 fn by_avoid_scales_the_held_level() {
-    let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillByAvoid {
-        chance: 100,
-        skill_id: 9418,
-        skill_level: 1,
-        target_type: TargetType::Self_,
-        skill_level_scale_to: 2,
-    });
-    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    let mut world = dodge_trigger_world(2);
     effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);
     assert_eq!(effects::maybe_buff_level(&world, CASTER, 9418), Some(1));
     effects::fire_avoid_triggers(&mut world, NPC_OID, CASTER);

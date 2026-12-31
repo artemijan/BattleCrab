@@ -510,3 +510,10 @@ pub(crate) fn cb_content(pkt: &[u8]) -> String {
     }
     r.read_string().unwrap()
 }
+
+/// The first `opcode` packet among `pkts`; fails when there is none.
+#[track_caller]
+pub(crate) fn packet_of(pkts: &[Vec<u8>], opcode: u8) -> &[u8] {
+    let found = pkts.iter().find(|p| p.first() == Some(&opcode));
+    found.unwrap_or_else(|| panic!("no 0x{opcode:02X} packet was sent"))
+}

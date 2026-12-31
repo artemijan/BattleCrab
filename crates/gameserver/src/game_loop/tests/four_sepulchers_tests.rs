@@ -1,13 +1,11 @@
 //! The Four Sepulchers, and Krateis' Cube's respawn.
 
 use super::area_scripts_tests::{FS_HALL, fs_party, fs_world};
-use super::arena_event_tests::{clock, cube};
+use super::castle_gate_and_arena_tests::{arrive, fallen_in_the_cube};
 use super::*;
 use crate::game_loop::activities::four_sepulchers as fs;
-use crate::game_loop::combat::death::player_do_die;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests;
-use data::model::event::KrateisClock;
 
 /// 12:55 on some day, and a minute earlier.
 const FIVE_TO: i64 = 470_000 * 3_600_000 + 55 * 60_000;
@@ -118,21 +116,12 @@ fn a_hall_boss_pays_goblets_by_each_members_own_quest() {
 /// whole.
 #[test]
 fn the_cube_raises_the_fallen_by_the_respawn_shares() {
-    let (mut world, _, who, _rx) = cube(2);
-    clock(&mut world, KrateisClock::Close);
-    clock(&mut world, KrateisClock::Prepare);
-    advance_ticks(&mut world, 111);
-    let (a, b) = (who[0], who[1]);
-    player_do_die(&mut world, b, a);
+    let (mut world, b) = fallen_in_the_cube();
     // Tick by tick, so that no regeneration comes between.
-    let land = |world: &mut World| {
-        let client = crate::game_loop::helpers::client_for_player(world, b).unwrap();
-        crate::game_loop::death::handle_appearing(world, client);
-    };
-    land(&mut world);
+    arrive(&mut world, b);
     for _ in 0..200 {
         advance_ticks(&mut world, 1);
-        land(&mut world);
+        arrive(&mut world, b);
         if !is_dead(&world, b) {
             break;
         }

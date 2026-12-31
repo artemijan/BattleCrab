@@ -129,23 +129,18 @@ impl TestDb {
         Self::boot_at(scratch, url)
     }
 
+    /// [`Self::boot`], and a new character called `name`.
+    async fn boot_with(tag: &str, name: &str) -> (Self, CharData) {
+        let booted = Self::boot(tag).await;
+        let character = booted.create(new_char(name));
+        (booted, character)
+    }
+
     /// The DB thread connects to `url`, which names the `scratch` database.
     fn boot_at(scratch: commons::db::testing::TestDb, url: String) -> Self {
-        let (cmds, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
         let (event_tx, events) = std::sync::mpsc::channel();
-        let thread = db::spawn(
-            url,
-            1,
-            7,
-            db::IdManagerBoot::dist(false),
-            db::GroundItemBootConfig {
-                save_dropped_item: false,
-                clear_dropped_item_table: false,
-                empty_dropped_item_table_after_load: false,
-            },
-            cmd_rx,
-            gameserver::game_loop::channel::db_event_tx(event_tx),
-        );
+        let event_tx = gameserver::game_loop::channel::db_event_tx(event_tx);
+        let (cmds, thread) = db::spawn_with_defaults(url, event_tx);
         let mut booted = Self {
             scratch,
             cmds,
@@ -802,14 +797,11 @@ async fn shortcuts_and_macros_persist() {
     let chars = test_db.store(save);
     let c = &chars[0];
     assert_eq!(c.shortcuts.len(), 3);
-    let slot0 = c
-        .shortcuts
-        .iter()
-        .find(|s| s.slot == 0 && s.page == 0)
-        .unwrap();
+    let mut first_slot = c.shortcuts.iter().filter(|s| (s.page, s.slot) == (0, 0));
+    let in_it = first_slot.next().map(|s| (s.kind, s.id, s.level));
     assert_eq!(
-        (slot0.kind, slot0.id, slot0.level),
-        (ShortcutType::Skill, 1177, 2),
+        in_it,
+        Some((ShortcutType::Skill, 1177, 2)),
         "slot overwritten in place"
     );
     assert!(
@@ -893,9 +885,7 @@ async fn mentees_persist() {
 async fn quest_states_persist() {
     use data::model::quest::{QuestState, state};
 
-    let test_db = TestDb::boot("g11").await;
-
-    let loaded = test_db.create(new_char("Ques"));
+    let (test_db, loaded) = TestDb::boot_with("g11", "Ques").await;
 
     let quest = "Q00623_TheFinestFood";
     // Flush the quest STARTED at cond 2 as one memory-first `StorePlayer`. The DB
@@ -971,9 +961,7 @@ async fn quest_states_persist() {
 /// filtered out; and a flush with no cooldowns clears the table.
 #[tokio::test]
 async fn skill_reuse_cooldowns_persist() {
-    let test_db = TestDb::boot("g139").await;
-
-    let loaded = test_db.create(new_char("Cooldown"));
+    let (test_db, loaded) = TestDb::boot_with("g139", "Cooldown").await;
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1019,9 +1007,7 @@ async fn skill_reuse_cooldowns_persist() {
 /// (expiry is judged on restore), and a flush with no stamps clears them.
 #[tokio::test]
 async fn item_reuse_stamps_persist() {
-    let test_db = TestDb::boot("r12f").await;
-
-    let loaded = test_db.create(new_char("Potions"));
+    let (test_db, loaded) = TestDb::boot_with("r12f", "Potions").await;
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1057,9 +1043,7 @@ async fn item_reuse_stamps_persist() {
 /// kind bleeding into the other's load.
 #[tokio::test]
 async fn active_buffs_persist_with_frozen_countdown() {
-    let test_db = TestDb::boot("buffsave").await;
-
-    let loaded = test_db.create(new_char("Buffed"));
+    let (test_db, loaded) = TestDb::boot_with("buffsave", "Buffed").await;
 
     let now = commons::util::now_millis();
     let mut save = save_from(&loaded);
@@ -1451,8 +1435,7 @@ async fn instance_reenter_times_persist() {
 ///   and My Teleports.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn char_row_roundtrip() {
-    let test_db = TestDb::boot("char_row").await;
-    let loaded = test_db.create(new_char("Cepe"));
+    let (test_db, loaded) = TestDb::boot_with("char_row", "Cepe").await;
     assert_eq!(
         (loaded.rec_have, loaded.rec_left),
         (0, 20),

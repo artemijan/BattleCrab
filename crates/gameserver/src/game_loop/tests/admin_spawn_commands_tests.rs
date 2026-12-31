@@ -1,7 +1,9 @@
 //! The admin commands that spawn and delete NPCs, and the spawn files a
 //! permanent spawn is written to.
 
-use super::admin_player_commands_tests::{GM, PL, aim, gm_and_player, gm_cmd, gm_cmd_confirmed};
+use super::admin_player_commands_tests::{
+    GM, PL, aim, gm_and_player, gm_answer, gm_cmd, gm_cmd_confirmed,
+};
 use super::*;
 
 use data::model::npc::RuntimeSpawn;
@@ -17,6 +19,14 @@ fn named_npc(world: &mut World, npc_id: i32, name: &str) {
     t.type_name = "Monster".into();
     t.name = name.into();
     world.data.npc_data.insert_for_test(t);
+}
+
+/// A [`named_npc`] with an NPC of it at each `(object id, x, y)`.
+fn named_npcs_at(world: &mut World, npc_id: i32, name: &str, places: &[(i32, i32, i32)]) {
+    named_npc(world, npc_id, name);
+    for &(oid, x, y) in places {
+        add_test_npc(world, oid, npc_id, "Monster", 1, x, y, 0);
+    }
 }
 
 /// A spawn template of one `<npc>` line, with or without territories.
@@ -124,26 +134,26 @@ fn list_spawns_lines_and_teleport() {
     named_npc(&mut world, 90504, "Wolf");
     add_test_npc(&mut world, NPC_OID + 401, 90504, "Monster", 1, 300, 400, 0);
 
-    gm_cmd(&mut world, "list_spawns 90504");
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["1 - Wolf (Spawn ID: 90504 X: 300 Y: 400 Z: 0 Heading: 0): 300 400 0".to_string()]
-    );
+    for (line, answer) in [
+        (
+            "list_spawns 90504",
+            "1 - Wolf (Spawn ID: 90504 X: 300 Y: 400 Z: 0 Heading: 0): 300 400 0",
+        ),
+        (
+            "list_spawns Nobody Here",
+            "The specified teleport target does not exist.",
+        ),
+    ] {
+        assert_eq!(gm_answer(&mut world, &mut gm, line), [answer], "//{line}");
+    }
 
-    gm_cmd(&mut world, "list_spawns Nobody Here");
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["The specified teleport target does not exist.".to_string()]
-    );
-
-    gm_cmd(&mut world, "list_spawns 90504 2");
-    assert!(texts(&drain(&mut gm)).is_empty(), "past the end: silent");
+    let past_the_end = gm_answer(&mut world, &mut gm, "list_spawns 90504 2");
+    assert!(past_the_end.is_empty(), "past the end: silent");
     assert_eq!(at(&world, GM).0, 1000, "and nobody moved");
 
-    gm_cmd(&mut world, "list_spawns 90504 1");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["You have been teleported.".to_string()]
+        gm_answer(&mut world, &mut gm, "list_spawns 90504 1"),
+        ["You have been teleported."]
     );
     assert_eq!(pos(&world, GM), (300, 400));
 }
@@ -154,11 +164,9 @@ fn list_spawns_lines_and_teleport() {
 fn top_spawn_count_lines() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     world.npcs_by_id.clear();
-    named_npc(&mut world, 90505, "Ant");
-    named_npc(&mut world, 90506, "Bee");
-    add_test_npc(&mut world, NPC_OID + 411, 90505, "Monster", 1, 0, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 412, 90506, "Monster", 1, 0, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 413, 90506, "Monster", 1, 0, 0, 0);
+    named_npcs_at(&mut world, 90505, "Ant", &[(NPC_OID + 411, 0, 0)]);
+    let bees = [(NPC_OID + 412, 0, 0), (NPC_OID + 413, 0, 0)];
+    named_npcs_at(&mut world, 90506, "Bee", &bees);
 
     gm_cmd(&mut world, "top_spawn_count 2");
     let lines = texts(&drain(&mut gm));
@@ -205,10 +213,9 @@ fn spawn_debug_print_logs_without_a_chat_line() {
 fn circlespawn_rings_the_gm() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     named_npc(&mut world, 90508, "Ghost");
-    gm_cmd(&mut world, "circlespawn 90508 4 100");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Spawn circle created: 4Ghost".to_string()]
+        gm_answer(&mut world, &mut gm, "circlespawn 90508 4 100"),
+        ["Spawn circle created: 4Ghost"]
     );
     let mut spots: Vec<(i32, i32)> = world.npcs_by_id[&90508]
         .iter()
@@ -220,13 +227,15 @@ fn circlespawn_rings_the_gm() {
         vec![(900, 1000), (1000, 900), (1000, 1100), (1100, 1000)]
     );
 
-    gm_cmd(&mut world, "circlespawn Nobody 4 100");
-    assert_eq!(texts(&drain(&mut gm)), vec!["NPC not found.".to_string()]);
-    gm_cmd(&mut world, "circlespawn 90508 four 100");
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Us: //circlespawn <npcId|name> <quantity> <radio> [respawn] [permanent]".to_string()]
-    );
+    for (line, answer) in [
+        ("circlespawn Nobody 4 100", "NPC not found."),
+        (
+            "circlespawn 90508 four 100",
+            "Us: //circlespawn <npcId|name> <quantity> <radio> [respawn] [permanent]",
+        ),
+    ] {
+        assert_eq!(gm_answer(&mut world, &mut gm, line), [answer], "//{line}");
+    }
 }
 
 /// `//unspawnall`: every player gets `THE_NPC_SERVER_IS_NOT_OPERATING_AT_THIS_TIME`
@@ -286,7 +295,7 @@ fn a_permanent_admin_spawn_respawns() {
 fn a_permanent_admin_spawn_is_written_and_deleted() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     let other_file = ("data/spawns/other.xml", "<list></list>");
-    with_datapack_files(&[other_file], |root| {
+    data::dist::with_datapack_files(&[other_file], |root| {
         world.spawn_xml_root = Some(root.to_string());
         register_npc_vitals(&mut world, MOB_ID, "Monster", 1, 100.0, 50.0);
         gm_cmd(&mut world, &format!("spawn {MOB_ID} 2 30"));
@@ -343,43 +352,17 @@ fn spawn_misc_fills_the_misc_room() {
 #[test]
 fn delete_by_target_and_by_range() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
-    gm_cmd(&mut world, "delete");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Incorrect target.".to_string()]
+        gm_answer(&mut world, &mut gm, "delete"),
+        ["Incorrect target."]
     );
 
-    named_npc(&mut world, 90510, "Crab");
-    add_test_npc(
-        &mut world,
-        NPC_OID + 441,
-        90510,
-        "Monster",
-        1,
-        1100,
-        1000,
-        0,
-    );
-    add_test_npc(
-        &mut world,
-        NPC_OID + 442,
-        90510,
-        "Monster",
-        1,
-        1000,
-        1200,
-        0,
-    );
-    add_test_npc(
-        &mut world,
-        NPC_OID + 443,
-        90510,
-        "Monster",
-        1,
-        1000,
-        1900,
-        0,
-    );
+    let crabs = [
+        (NPC_OID + 441, 1100, 1000),
+        (NPC_OID + 442, 1000, 1200),
+        (NPC_OID + 443, 1000, 1900),
+    ];
+    named_npcs_at(&mut world, 90510, "Crab", &crabs);
     gm_cmd(&mut world, "delete 300");
     let mut lines = texts(&drain(&mut gm));
     lines.sort();
@@ -410,17 +393,7 @@ fn delete_npc_by_object_id_lines() {
         vec!["objectId is not set or invalid!".to_string()]
     );
 
-    named_npc(&mut world, 90511, "Toad");
-    add_test_npc(
-        &mut world,
-        NPC_OID + 451,
-        90511,
-        "Monster",
-        1,
-        1000,
-        1000,
-        0,
-    );
+    named_npcs_at(&mut world, 90511, "Toad", &[(NPC_OID + 451, 1000, 1000)]);
     gm_cmd_confirmed(
         &mut world,
         &format!("deleteNpcByObjectId objectId={}", NPC_OID + 451),
@@ -435,16 +408,12 @@ fn delete_npc_by_object_id_lines() {
 #[test]
 fn summon_lines_and_temporary_spawn() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
-    gm_cmd(&mut world, "summon");
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Usage: //summon <id> [count]".to_string()]
-    );
-    gm_cmd(&mut world, "summon abc");
-    assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Incorrect format for command 'summon'".to_string()]
-    );
+    for (line, answer) in [
+        ("summon", "Usage: //summon <id> [count]"),
+        ("summon abc", "Incorrect format for command 'summon'"),
+    ] {
+        assert_eq!(gm_answer(&mut world, &mut gm, line), [answer], "//{line}");
+    }
     named_npc(&mut world, 90512, "Slime");
     gm_cmd(&mut world, "summon 1090512 1");
     assert_eq!(
@@ -550,7 +519,7 @@ fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
     let second = world.data.spawn_data.spawns.len() - 1;
     let npc = crate::game_loop::npc::spawn::spawn_one(&mut world, second, 0, 0).unwrap();
     aim(&mut world, npc);
-    with_datapack_files(&[("data/spawns/t.xml", &xml)], |root| {
+    data::dist::with_datapack_files(&[("data/spawns/t.xml", &xml)], |root| {
         world.spawn_xml_root = Some(root.to_string());
         gm_cmd(&mut world, "delete");
         let content = std::fs::read_to_string(format!("{root}data/spawns/t.xml")).unwrap();

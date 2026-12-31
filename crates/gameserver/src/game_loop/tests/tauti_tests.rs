@@ -134,18 +134,13 @@ fn storm(
         game_loop::space::position::set_position(world, member, p);
     }
     combat::npc_receive_damage(world, axe[0], PLAYER, 1.0, combat::DamageHit::SKILL);
-    let near = casts(world, axe[0], Some(100), 60);
-    let set = [15165, 15167, 15169];
-    assert!(
-        near.len() >= 3 && near.iter().all(|s| set.contains(s)),
-        "{near:?}"
-    );
-    let far = casts(world, axe[0], Some(900), 60);
-    let set = [15163, 15168, 15169];
-    assert!(
-        far.len() >= 3 && far.iter().all(|s| set.contains(s)),
-        "{far:?}"
-    );
+    for (off, set) in [(100, [15165, 15167, 15169]), (900, [15163, 15168, 15169])] {
+        let cast = casts(world, axe[0], Some(off), 60);
+        assert!(
+            cast.len() >= 3 && cast.iter().all(|s| set.contains(s)),
+            "the raid {off} off: {cast:?}"
+        );
+    }
     assert_eq!(
         game_loop::space::position::pos_of(world, axe[0]),
         Some(p),
@@ -155,6 +150,22 @@ fn storm(
         game_loop::space::position::set_position(world, member, p);
     }
     axe[0]
+}
+
+/// The player speaks to `npc` about 10381 and presses `button`: it leads to a
+/// page that offers `next` (F226).
+#[track_caller]
+fn assert_button_offers(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc: i32,
+    button: &str,
+    next: &str,
+) {
+    talk(world, npc, Q10381);
+    drain(rx);
+    event(world, npc, Q10381, button);
+    assert!(any_html(rx).contains(next), "F226: {button}");
 }
 
 #[test]
@@ -168,17 +179,13 @@ fn q10381_to_the_seed_of_hellfire() {
     assert!(any_html(&mut rx).contains("Hurry to him"));
     event(&mut world, sizrak, Q10381, "33669-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10381), Some(1));
-    talk(&mut world, kbaldir, Q10381);
-    drain(&mut rx);
-    event(&mut world, kbaldir, Q10381, "32733-02.html");
-    assert!(any_html(&mut rx).contains("32733-03.html"), "F226");
+    let [button, next] = ["32733-02.html", "32733-03.html"];
+    assert_button_offers(&mut world, &mut rx, kbaldir, button, next);
     event(&mut world, kbaldir, Q10381, "32733-03.html");
     event(&mut world, kbaldir, Q10381, "32733-03.html");
     assert_eq!(item_count(&world, PLAYER, 34957), 1);
-    talk(&mut world, sizrak, Q10381);
-    drain(&mut rx);
-    event(&mut world, sizrak, Q10381, "33669-02.html");
-    assert!(any_html(&mut rx).contains("33669-03.html"), "F226");
+    let [button, next] = ["33669-02.html", "33669-03.html"];
+    assert_button_offers(&mut world, &mut rx, sizrak, button, next);
     event(&mut world, sizrak, Q10381, "33669-03.html");
     assert!(quest_completed(&world, PLAYER, Q10381));
     assert_eq!(item_count(&world, PLAYER, 34957), 0);

@@ -1,9 +1,24 @@
 //! Move orders, walks and what stops them, position reports, and sitting.
 
+use super::npc_tests::{casting_at_another, next_packet, select};
 use super::*;
 use crate::game_loop::character::sit_stand;
 use crate::game_loop::client::actions;
 use crate::game_loop::combat::death;
+use data::enums::AdminTeleportType;
+
+/// The click to move just made is answered with `ActionFailed`, moves 3001
+/// nowhere (`what`) and waits as their next action.
+#[track_caller]
+fn assert_click_saved(world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>, what: &str) {
+    use data::model::components::combat::QueuedAction;
+    next_packet(rx, server_packets::opcodes::ACTION_FAIL);
+    assert!(!world.objects.has_component::<Movement>(&3001), "{what}");
+    assert!(matches!(
+        world.objects.get_component::<QueuedAction>(&3001),
+        Some(QueuedAction::Move { .. })
+    ));
+}
 
 /// A move click during a cast is rejected (ActionFailed, cast keeps going)
 /// but saved as the next intention, and the move starts by itself once the
@@ -13,37 +28,16 @@ use crate::game_loop::combat::death;
 fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
     use data::model::components::combat::QueuedAction;
 
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    world.comp_mut::<Speeds>(3001).run_spd = 100.0;
-    world.comp_mut::<Speeds>(3001).running = true;
-
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert!(world.objects.has_component::<Casting>(&3001));
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, [mut a_rx, mut b_rx]) = casting_at_another();
 
     // Click to move mid-cast: rejected, cast intact, click remembered.
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
+    assert_click_saved(&world, &mut a_rx, "no move yet");
     assert!(a_rx.try_recv().is_err(), "nothing else while the cast runs");
     assert!(
         world.objects.has_component::<Casting>(&3001),
         "the cast is not aborted"
     );
-    assert!(
-        !world.objects.has_component::<Movement>(&3001),
-        "no move yet"
-    );
-    assert!(matches!(
-        world.objects.get_component::<QueuedAction>(&3001),
-        Some(QueuedAction::Move { .. })
-    ));
 
     // Launch (35 ticks) + finish (5 more, coolTime 0 frees the slot): the
     // queued click replays through the normal move pipeline.
@@ -53,8 +47,8 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
         !world.objects.has_component::<QueuedAction>(&3001),
         "queue consumed"
     );
-    let mv = world.comp::<Movement>(3001);
-    assert_eq!((mv.0.dest_x, mv.0.dest_y), (500, 0));
+    let mv = move_of(&world, 3001);
+    assert_eq!((mv.dest_x, mv.dest_y), (500, 0));
     let a_packets = drain(&mut a_rx);
     assert!(has_opcode(
         &a_packets,
@@ -72,14 +66,10 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
 /// attack intention stands until then.
 #[test]
 fn move_click_mid_swing_defers_to_swing_end() {
-    use data::model::components::combat::QueuedAction;
-
-    let (mut world, ..) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 21;
-    spawn_monster(&mut world, npc_oid, 30, 0, 100_000);
+    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 30);
 
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
     world.force_rolls([0, 99, 10]);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     drain(&mut a_rx);
@@ -88,14 +78,7 @@ fn move_click_mid_swing_defers_to_swing_end() {
         .attack_end_tick;
 
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(
-        !world.objects.has_component::<Movement>(&3001),
-        "no move mid-swing"
-    );
+    assert_click_saved(&world, &mut a_rx, "no move mid-swing");
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),
@@ -103,15 +86,11 @@ fn move_click_mid_swing_defers_to_swing_end() {
         ),
         "the attack intention stands until the saved move replays"
     );
-    assert!(matches!(
-        world.objects.get_component::<QueuedAction>(&3001),
-        Some(QueuedAction::Move { .. })
-    ));
 
     let remaining = swing_end - world.tick;
     advance_ticks(&mut world, remaining);
-    let mv = world.comp::<Movement>(3001);
-    assert_eq!((mv.0.dest_x, mv.0.dest_y), (500, 0));
+    let mv = move_of(&world, 3001);
+    assert_eq!((mv.dest_x, mv.dest_y), (500, 0));
     assert!(
         !world.objects.has_component::<Intent>(&3001),
         "MOVE_TO replaced the attack"
@@ -127,25 +106,17 @@ fn move_click_mid_swing_defers_to_swing_end() {
 #[test]
 fn move_to_location_interpolates_and_arrives() {
     let (mut world, ..) = test_world();
-    let mut mover_rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
+    let mut mover_rx = runner(&mut world);
     let mut bystander_rx = ingame_player(&mut world, 2, 4002, 500, 500, 0);
-    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
-    world.comp_mut::<Speeds>(4001).running = true;
 
     handle_move_to_location(&mut world, 1, &move_body((1000, 0, 0), (0, 0, 0), 1));
 
-    assert_eq!(
-        mover_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::MOVE_TO_LOCATION
-    );
+    next_packet(&mut mover_rx, server_packets::opcodes::MOVE_TO_LOCATION);
     assert!(
         mover_rx.try_recv().is_err(),
         "exactly one packet to the mover"
     );
-    assert_eq!(
-        bystander_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::MOVE_TO_LOCATION
-    );
+    next_packet(&mut bystander_rx, server_packets::opcodes::MOVE_TO_LOCATION);
 
     let total_ticks = world.comp::<Movement>(4001).0.total_ticks;
     assert_eq!(
@@ -153,26 +124,23 @@ fn move_to_location_interpolates_and_arrives() {
         "distance 1000 / speed 100 * 10 ticks-per-sec"
     );
 
-    // Half way: linear interpolation.
-    world.tick += total_ticks / 2;
-    crate::game_loop::space::movement::tick(&mut world);
-    let pos = world.position(4001);
-    assert_eq!((pos.x, pos.y, pos.z), (500, 0, 0));
-    assert!(world.objects.has_component::<Movement>(&4001));
-
-    // The rest of the way: a fraction of exactly 1 is still a step
-    // (`updatePosition` arrives only past 1), so it stands on the spot...
-    world.tick += total_ticks / 2;
-    crate::game_loop::space::movement::tick(&mut world);
-    let pos = world.position(4001);
-    assert_eq!((pos.x, pos.y, pos.z), (1000, 0, 0));
-    assert!(world.objects.has_component::<Movement>(&4001));
-    // ...and arrives on the next update: move data cleared, no StopMove.
-    world.tick += 1;
-    crate::game_loop::space::movement::tick(&mut world);
-    let pos = world.position(4001);
-    assert_eq!((pos.x, pos.y, pos.z), (1000, 0, 0));
-    assert!(!world.objects.has_component::<Movement>(&4001));
+    for (step, ticks, x, moving) in [
+        ("half way: linear interpolation", total_ticks / 2, 500, true),
+        // A fraction of exactly 1 is still a step (`updatePosition` arrives
+        // only past 1), so it stands on the spot...
+        ("the rest of the way", total_ticks / 2, 1000, true),
+        // ...and arrives on the next update: move data cleared, no StopMove.
+        ("the next update", 1, 1000, false),
+    ] {
+        world.tick += ticks;
+        crate::game_loop::space::movement::tick(&mut world);
+        assert_eq!(at(&world, 4001), (x, 0, 0), "{step}");
+        assert_eq!(
+            world.objects.has_component::<Movement>(&4001),
+            moving,
+            "{step}"
+        );
+    }
 }
 
 /// **A move click onto the spot the client stands on stops the walk.** Java's
@@ -223,6 +191,22 @@ fn a_move_click_onto_the_origin_stops_the_walk_for_everyone() {
     }
 }
 
+/// 4001, who runs at 100, in the row of cells the wall region's wall crosses
+/// at cell 10 (x 160 to 175).
+fn runner_by_the_wall(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    install_wall_region(&mut world);
+    let rx = ingame_runner(&mut world, 4001, x, 8);
+    (world, rx)
+}
+
+/// [`runner_by_the_wall`] at `from_x`, who has just clicked the ground at `to_x`.
+fn click_by_the_wall(from_x: i32, to_x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = runner_by_the_wall(from_x);
+    handle_move_to_location(&mut world, 1, &move_body((to_x, 8, 0), (from_x, 8, 0), 1));
+    (world, rx)
+}
+
 /// A click past a geodata wall used to just clamp; now a clamp that
 /// shortens the move by > 30 units defers the move to the path worker
 /// (Java: `CellPathFinding.findPath` inline): nothing moves yet, a
@@ -232,14 +216,9 @@ fn a_move_click_onto_the_origin_stops_the_walk_for_everyone() {
 #[test]
 fn a_blocked_move_waits_for_the_path_worker_and_walks_up_to_the_wall() {
     use data::model::components::space::PathWait;
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0); // cell 0
-    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
-
-    // Click to cell 20 (x = 328), on the far side of the wall at cell 10:
+    // From cell 0 to cell 20 (x = 328), on the far side of the wall at cell 10:
     // the clamp to cell 9 (x = 152) shortens 320 → 144, well over 30.
-    handle_move_to_location(&mut world, 1, &move_body((328, 8, 0), (8, 8, 0), 1));
+    let (mut world, mut mover_rx) = click_by_the_wall(8, 328);
 
     assert!(
         !world.objects.has_component::<Movement>(&4001),
@@ -273,31 +252,21 @@ fn a_blocked_move_waits_for_the_path_worker_and_walks_up_to_the_wall() {
 /// no pathfinding round-trip.
 #[test]
 fn move_destination_is_clamped_by_geodata() {
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut mover_rx = ingame_player(&mut world, 1, 4001, 120, 8, 0); // cell 7
-    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
-
-    // Click just past the wall (cell 11, x = 176; a click into the wall
-    // cell itself is refused, as `isCompletelyBlocked`): clamped to cell 9
+    // From cell 7 to just past the wall (cell 11, x = 176; a click into the
+    // wall cell itself is refused, as `isCompletelyBlocked`): clamped to cell 9
     // (x = 152), only 24 units short of the request.
-    handle_move_to_location(&mut world, 1, &move_body((176, 8, 0), (120, 8, 0), 1));
+    let (world, mut mover_rx) = click_by_the_wall(120, 176);
 
-    let md = world
-        .objects
-        .get_component::<Movement>(&4001)
-        .map(|m| m.0.clone())
-        .expect("move must start");
+    let md = move_of(&world, 4001);
     assert_eq!(
         (md.dest_x, md.dest_y),
         (152, 8),
         "clamped to cell 9, before the wall"
     );
-    let pkt = mover_rx.try_recv().unwrap();
-    assert_eq!(pkt[0], server_packets::opcodes::MOVE_TO_LOCATION);
-    let dest_x = i32::from_le_bytes(pkt[5..9].try_into().unwrap());
+    let pkt = next_packet(&mut mover_rx, server_packets::opcodes::MOVE_TO_LOCATION);
     assert_eq!(
-        dest_x, 152,
+        i32_at(&pkt, 5),
+        152,
         "MoveToLocation carries the clamped destination"
     );
 }
@@ -307,10 +276,7 @@ fn move_destination_is_clamped_by_geodata() {
 #[test]
 fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
     use data::model::movement::GeoPath;
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
-    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
+    let (mut world, mut mover_rx) = runner_by_the_wall(8);
     handle_move_to_location(&mut world, 1, &move_body((100, 8, 0), (8, 8, 0), 1));
     let (gtx, gty) = (world.geo.get_geo_x(100), world.geo.get_geo_y(8));
     world.comp_mut::<Movement>(4001).0.geo_path = Some(GeoPath {
@@ -357,8 +323,7 @@ fn path_worker_round_trip_walks_around_wall() {
     world.path = req_tx;
 
     // Player at cell (0, 1000) = (8, 16008); click to cell (20, 1000).
-    let mut mover_rx = ingame_player(&mut world, 1, 4001, 8, 16008, 0);
-    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
+    let mut mover_rx = ingame_runner(&mut world, 4001, 8, 16008);
     handle_move_to_location(&mut world, 1, &move_body((328, 16008, 0), (8, 16008, 0), 1));
     assert!(world.objects.has_component::<PathWait>(&4001));
 
@@ -373,11 +338,7 @@ fn path_worker_round_trip_walks_around_wall() {
     handle_path_result(&mut world, ev);
     assert!(!world.objects.has_component::<PathWait>(&4001));
 
-    let md = world
-        .objects
-        .get_component::<Movement>(&4001)
-        .map(|m| m.0.clone())
-        .expect("route move started");
+    let md = move_of(&world, 4001);
     let path = md.geo_path.expect("move carries the geodata route");
     assert_eq!(path.index, 0);
     assert!(
@@ -428,12 +389,7 @@ fn path_worker_round_trip_walks_around_wall() {
 /// (distance < 1) — Java cancels the movement with `ActionFailed`.
 #[test]
 fn move_into_wall_from_adjacent_cell_is_cancelled() {
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut mover_rx = ingame_player(&mut world, 1, 4001, 152, 8, 0); // cell 9
-    world.comp_mut::<Speeds>(4001).run_spd = 100.0;
-
-    handle_move_to_location(&mut world, 1, &move_body((168, 8, 0), (152, 8, 0), 1));
+    let (world, mut mover_rx) = click_by_the_wall(152, 168); // from cell 9
 
     assert!(
         !world.objects.has_component::<Movement>(&4001),
@@ -456,11 +412,7 @@ fn validate_position_reconciles_client_and_server() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 0);
-    {
-        let speeds = world.comp_mut::<Speeds>(4001);
-        speeds.run_spd = 600.0;
-        speeds.running = true;
-    }
+    set_running(&mut world, 4001, 600.0);
     // The enter-world revalidate pushes the initial compass code; do it here
     // so the reconciliation branches below are packet-exact.
     zones::revalidate_zone(&mut world, 4001, true);
@@ -486,9 +438,8 @@ fn validate_position_reconciles_client_and_server() {
     // Desync: 2000 units in one report — snap to the client, with z
     // pulled onto the geodata ground (server was above the client).
     handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, 0, 0));
-    let pos = world.position(4001);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 4001),
         (3000, 1000, 0),
         "snapped, z on the geodata floor"
     );
@@ -501,44 +452,34 @@ fn validate_position_reconciles_client_and_server() {
 /// (z 0 here), the terrain under the wyvern or the sea floor.
 #[test]
 fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-
-    // Wyvern rider at z 1500 reports 2000 units east and 700 lower.
-    let _rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 1500);
-    {
+    let fly = |world: &mut World| {
+        set_running(world, 4001, 600.0);
+        world.player_mut(4001).mount_type = 2;
+    };
+    let swim = |world: &mut World| {
         let speeds = world.comp_mut::<Speeds>(4001);
-        speeds.run_spd = 600.0;
-        speeds.running = true;
-    }
-    world.player_mut(4001).mount_type = 2;
-    // Set the server z outright: the old-z code would ground anything above 800.
-    world.position_mut(4001).z = 1500;
-    handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, 800, 0));
-    let pos = world.position(4001);
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (3000, 1000, 800),
-        "flyer stays aloft"
-    );
-
-    // Swimmer at z 300 reports 2000 units east and 200 lower (under the
-    // fall threshold, so the fall check stays out of it).
-    let _rx = ingame_player(&mut world, 2, 4002, 1000, 1000, 300);
-    {
-        let speeds = world.comp_mut::<Speeds>(4002);
         speeds.swim_run_spd = 600.0;
         speeds.running = true;
         speeds.swimming = true;
+    };
+    // Each reports 2000 units east of where the server has them, and lower:
+    // the swimmer by less than the fall threshold, so the fall check stays out
+    // of it.
+    let cases: [(&str, i32, i32, fn(&mut World)); 2] = [
+        ("flyer stays aloft", 1500, 800, fly),
+        ("swimmer stays in the water", 300, 100, swim),
+    ];
+    for (case, z, reported_z, start) in cases {
+        let (mut world, ..) = test_world();
+        install_wall_region(&mut world);
+        let _rx = ingame_player(&mut world, 1, 4001, 1000, 1000, z);
+        start(&mut world);
+        // Set the server z outright: the old-z code would ground anything above 800.
+        world.position_mut(4001).z = z;
+        let report = validate_position_body(3000, 1000, reported_z, 0);
+        handle_validate_position(&mut world, 1, &report);
+        assert_eq!(at(&world, 4001), (3000, 1000, reported_z), "{case}");
     }
-    world.position_mut(4002).z = 300;
-    handle_validate_position(&mut world, 2, &validate_position_body(3000, 1000, 100, 0));
-    let pos = world.position(4002);
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (3000, 1000, 100),
-        "swimmer stays in the water"
-    );
 }
 
 /// `ValidatePosition` is ignored while teleporting (Java's `isTeleporting()`
@@ -662,17 +603,24 @@ fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswere
     );
 }
 
+/// 3001 at the origin walking to cast skill 1177 (reach 619) at the monster
+/// `npc_oid`, 700 units away.
+pub(crate) fn walking_to_cast(npc_oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
+    spawn_targeted_monster(&mut world, &mut rx, npc_oid, 700);
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
+    assert!(
+        world.objects.has_component::<Intent>(&3001),
+        "walk-to-cast started"
+    );
+    (world, rx)
+}
+
 /// A move click while walking to cast abandons the cast intention (Java: the
 /// new MOVE_TO intention replaces CAST) — the player never casts.
 #[test]
 fn move_click_cancels_walk_to_cast() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 10;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(world.objects.has_component::<Intent>(&3001));
+    let (mut world, mut a_rx) = walking_to_cast(NPC_OID + 10);
 
     handle_move_to_location(&mut world, 1, &move_body((0, 300, 0), (0, 0, 0), 1));
     assert!(
@@ -696,16 +644,8 @@ fn move_click_cancels_walk_to_cast() {
 fn retarget_mid_walk_keeps_cast_intent() {
     // B in cast range, and far off to the side (the reported live repro).
     for (bx, by) in [(300, 300), (700, 1500)] {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let npc_a = NPC_OID + 60;
-        spawn_targeted_monster(&mut world, &mut a_rx, npc_a, 700);
-
-        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-        assert!(
-            world.objects.has_component::<Intent>(&3001),
-            "walk-to-cast started"
-        );
+        let (mut world, mut a_rx) = walking_to_cast(npc_a);
 
         // Walk a couple of ticks, then switch to monster B — the client emits
         // a target cancel followed by the new select click.
@@ -747,12 +687,10 @@ fn retarget_mid_walk_keeps_cast_intent() {
 /// in an arrive/re-path loop there and the cast never fires.
 #[test]
 fn walk_to_cast_boundary_rounding_still_casts() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 64;
     spawn_monster(&mut world, npc_oid, 500, 500, 5000);
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut a_rx);
+    select(&mut world, &mut a_rx, npc_oid);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     assert!(
@@ -782,13 +720,8 @@ fn walk_to_cast_boundary_rounding_still_casts() {
 /// arrival's `doCast` refuses it — round 37's tail tests).
 #[test]
 fn walk_to_cast_target_death_keeps_the_walk() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 11;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 700);
-
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(world.objects.has_component::<Intent>(&3001));
+    let (mut world, _rx) = walking_to_cast(npc_oid);
 
     world.vitals_mut(npc_oid).dead = true;
     advance_world(&mut world, 1);
@@ -825,9 +758,7 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     for oid in [3001, 3002] {
-        let sp = world.comp_mut::<Speeds>(oid);
-        sp.run_spd = 100.0;
-        sp.running = true;
+        set_running(&mut world, oid, 100.0);
     }
 
     drain(&mut a_rx);
@@ -1279,27 +1210,33 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
     );
 }
 
+/// The GM 4101 at (1000, 1000) by the wall region, their next click armed.
+fn gm_in_tele_mode(mode: AdminTeleportType) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    install_wall_region(&mut world);
+    let mut rx = ingame_player(&mut world, 1, 4101, 1000, 1000, 0);
+    world.player_mut(4101).tele_mode = mode;
+    drain(&mut rx);
+    (world, rx)
+}
+
+/// The GM, standing at `(from_x, 1000)`, clicks on `(x, 1000)`.
+fn click_east(world: &mut World, from_x: i32, x: i32) {
+    let click = move_body((x, 1000, 0), (from_x, 1000, 0), 1);
+    handle_move_to_location(world, 1, &click);
+}
+
 /// "Demonic mode" (`//instant_move`): the armed GM's next click teleports
 /// instead of walking, and the latch is spent — the click after it walks
 /// normally again (Java `MoveToLocation`'s `case DEMONIC`, which ends
 /// with `setTeleMode(NORMAL)`).
 #[test]
 fn demonic_tele_mode_teleports_the_click_and_disarms() {
-    use data::enums::AdminTeleportType;
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 4101, 1000, 1000, 0);
-    world.player_mut(4101).tele_mode = AdminTeleportType::Demonic;
-    drain(&mut rx);
+    let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Demonic);
 
-    handle_move_to_location(
-        &mut world,
-        1,
-        &move_body((1500, 1000, 0), (1000, 1000, 0), 1),
-    );
+    click_east(&mut world, 1000, 1500);
 
-    let pos = *world.position(4101);
-    assert_eq!((pos.x, pos.y), (1500, 1000), "warped to the click");
+    assert_eq!(pos(&world, 4101), (1500, 1000), "warped to the click");
     assert!(
         !world.objects.has_component::<Movement>(&4101),
         "a teleport, not a walk"
@@ -1321,11 +1258,7 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
 
     // Disarmed: the next click is an ordinary walk.
     world.player_mut(4101).teleporting = false;
-    handle_move_to_location(
-        &mut world,
-        1,
-        &move_body((1700, 1000, 0), (1500, 1000, 0), 1),
-    );
+    click_east(&mut world, 1500, 1700);
     assert!(
         world.objects.has_component::<Movement>(&4101),
         "back to walking"
@@ -1337,21 +1270,11 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
 /// latch armed, because Java's `case CHARGE` never calls `setTeleMode(NORMAL)`.
 #[test]
 fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
-    use data::enums::AdminTeleportType;
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 4102, 1000, 1000, 0);
-    world.player_mut(4102).tele_mode = AdminTeleportType::Charge;
-    drain(&mut rx);
+    let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Charge);
 
-    handle_move_to_location(
-        &mut world,
-        1,
-        &move_body((1600, 1000, 0), (1000, 1000, 0), 1),
-    );
+    click_east(&mut world, 1000, 1600);
 
-    let pos = *world.position(4102);
-    assert_eq!((pos.x, pos.y), (1600, 1000), "slid to the click");
+    assert_eq!(pos(&world, 4101), (1600, 1000), "slid to the click");
     let out = drain(&mut rx);
     assert!(
         has_opcode(&out, server_packets::opcodes::FLY_TO_LOCATION),
@@ -1370,7 +1293,7 @@ fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
         "a slide, not a teleport — no loading screen"
     );
     assert_eq!(
-        world.player(4102).tele_mode,
+        world.player(4101).tele_mode,
         AdminTeleportType::Charge,
         "charge mode is sticky until //teleto end"
     );
@@ -1382,25 +1305,16 @@ fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
 /// would arm the blink guard, which Java's Sayune hop does not.
 #[test]
 fn sayune_tele_mode_jumps_and_disarms() {
-    use data::enums::AdminTeleportType;
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 4103, 1000, 1000, 0);
+    let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Sayune);
     let mut onlooker_rx = ingame_player(&mut world, 2, 4105, 1100, 1000, 0);
-    world.player_mut(4103).tele_mode = AdminTeleportType::Sayune;
     drain(&mut rx);
     drain(&mut onlooker_rx);
 
-    handle_move_to_location(
-        &mut world,
-        1,
-        &move_body((1400, 1000, 0), (1000, 1000, 0), 1),
-    );
+    click_east(&mut world, 1000, 1400);
 
-    let pos = *world.position(4103);
-    assert_eq!((pos.x, pos.y), (1400, 1000));
+    assert_eq!(pos(&world, 4101), (1400, 1000));
     let jump = server_packets::ex_fly_move(
-        4103,
+        4101,
         server_packets::SAYUNE_ONE_WAY_LOC,
         -1,
         &[(-1, 1400, 1000, 0)],
@@ -1414,7 +1328,7 @@ fn sayune_tele_mode_jumps_and_disarms() {
         "no slide and no charge flourish"
     );
     let seen = server_packets::ex_fly_move_broadcast(
-        4103,
+        4101,
         server_packets::SAYUNE_ONE_WAY_LOC,
         -1,
         (1400, 1000, 0),
@@ -1424,7 +1338,7 @@ fn sayune_tele_mode_jumps_and_disarms() {
         drain(&mut onlooker_rx).iter().any(|p| p[..] == seen[..]),
         "the onlooker sees the jump"
     );
-    let gm = world.player(4103);
+    let gm = world.player(4101);
     assert_eq!(gm.tele_mode, AdminTeleportType::Normal, "one-shot latch");
     assert!(!gm.blink_active);
 }
@@ -1436,42 +1350,30 @@ fn sayune_tele_mode_jumps_and_disarms() {
 /// honoured as usual.
 #[test]
 fn a_slide_survives_the_clients_stale_position_report() {
-    use data::enums::AdminTeleportType;
-    let (mut world, ..) = test_world();
-    install_wall_region(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 4104, 1000, 1000, 0);
-    {
-        let speeds = world.comp_mut::<Speeds>(4104);
-        speeds.run_spd = 120.0;
-        speeds.running = true;
-    }
-    world.player_mut(4104).tele_mode = AdminTeleportType::Charge;
-    handle_move_to_location(
-        &mut world,
-        1,
-        &move_body((1400, 1000, 0), (1000, 1000, 0), 1),
-    );
+    let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Charge);
+    set_running(&mut world, 4101, 120.0);
+    click_east(&mut world, 1000, 1400);
     assert!(
-        world.player(4104).blink_active,
+        world.player(4101).blink_active,
         "the fly armed the blink guard"
     );
     drain(&mut rx);
 
     // The in-flight report from the old spot: swallowed, position kept.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
-    assert_eq!(world.position(4104).x, 1400, "the slide stands");
+    assert_eq!(world.position(4101).x, 1400, "the slide stands");
     // Java clears the guard 100 ms (one tick) after the swallowed report.
     assert!(
-        world.player(4104).blink_active,
+        world.player(4101).blink_active,
         "the guard stays up until its 100 ms task"
     );
     advance_ticks(&mut world, 1);
-    assert!(!world.player(4104).blink_active, "guard spent");
+    assert!(!world.player(4101).blink_active, "guard spent");
 
     // Guard spent: a genuine desync snaps the server to the client again.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
     assert_eq!(
-        world.position(4104).x,
+        world.position(4101).x,
         1000,
         "ordinary out-of-sync handling is back"
     );
@@ -1559,11 +1461,7 @@ fn register_door(world: &mut World, x: i32, open: bool) {
 
 /// A player at the origin who runs at 100.
 fn runner(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
-    let rx = ingame_player(world, 1, 4001, 0, 0, 0);
-    let speeds = world.comp_mut::<Speeds>(4001);
-    speeds.run_spd = 100.0;
-    speeds.running = true;
-    rx
+    ingame_runner(world, 4001, 0, 0)
 }
 
 /// `MoveToLocation` with `_movementMode` 0 and `Creature.updatePosition`'s
@@ -1722,9 +1620,7 @@ fn arriving_revalidates_the_zone() {
 fn an_attack_click_during_a_cast_is_refused_not_kept() {
     use data::model::components::combat::Intent;
 
-    let (mut world, ..) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    let (mut world, [mut rx, _b_rx]) = with_two_casters(combat_test_world().0, 3001, 3002, 100);
     let npc_oid = NPC_OID + 24;
     spawn_monster(&mut world, npc_oid, 30, 0, 100_000);
 
@@ -1754,9 +1650,7 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
 fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
     use data::model::components::combat::Intent;
 
-    let (mut world, ..) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
+    let (mut world, [mut rx, _b_rx]) = with_two_casters(combat_test_world().0, 3001, 3002, 100);
     world.player_mut(3001).level = 20;
     world.player_mut(3002).cursed_weapon_equipped_id = 8190;
     // Selected first: the request on a selected target is the forced attack.

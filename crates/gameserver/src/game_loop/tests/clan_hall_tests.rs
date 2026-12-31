@@ -13,7 +13,7 @@ const DIST: &str = data::DIST_GAME;
 /// folder below `clanHalls`; a hall with no known type is never up for auction.
 #[test]
 fn a_clan_hall_file_is_read() {
-    let halls = with_datapack_files(
+    let halls = data::dist::with_datapack_files(
         &[
             (
                 "data/residences/clanHalls/Town/first.xml",
@@ -154,6 +154,20 @@ fn fund_clan(world: &mut World, clan_id: i32, adena: i64) {
         .add_item(catalog, oid, ADENA_ID, adena);
 }
 
+/// Clan `id` of level 5 with `adena` in its warehouse.
+fn bidding_clan(world: &mut World, id: i32, adena: i64) {
+    world.clans.insert(id, mk_clan(id, 5));
+    fund_clan(world, id, adena);
+}
+
+/// `clan` bids `amount` for Onyx Hall and is now its highest bidder.
+#[track_caller]
+fn takes_the_lead(world: &mut World, clan: i32, amount: i64, bid_time: i64) {
+    let outcome = place_bid(world, ONYX, clan, amount, bid_time);
+    assert_eq!(outcome, BidOutcome::Accepted);
+    assert_eq!(highest_bidder(world, ONYX), Some((clan, amount)));
+}
+
 fn clan_adena(world: &World, clan_id: i32) -> i64 {
     world.clans[&clan_id].warehouse.0.count_of(ADENA_ID)
 }
@@ -165,11 +179,7 @@ fn a_clan_places_the_first_bid() {
     world.clans.insert(10, mk_clan(10, 4));
     fund_clan(&mut world, 10, 200_000_000);
 
-    assert_eq!(
-        place_bid(&mut world, ONYX, 10, 100_000_000, 0),
-        BidOutcome::Accepted
-    );
-    assert_eq!(highest_bidder(&world, ONYX), Some((10, 100_000_000)));
+    takes_the_lead(&mut world, 10, 100_000_000, 0);
     assert_eq!(clan_adena(&world, 10), 100_000_000, "the bid was escrowed");
 }
 
@@ -193,12 +203,8 @@ fn outbidding_refunds_and_tells_the_previous_highest() {
     place_bid(&mut world, ONYX, 10, 100_000_000, 0);
     drain(&mut rx);
 
-    assert_eq!(
-        place_bid(&mut world, ONYX, 20, 120_000_000, 1),
-        BidOutcome::Accepted
-    );
+    takes_the_lead(&mut world, 20, 120_000_000, 1);
 
-    assert_eq!(highest_bidder(&world, ONYX), Some((20, 120_000_000)));
     assert_eq!(
         clan_adena(&world, 10),
         200_000_000,
@@ -306,10 +312,8 @@ fn finalize_awards_to_the_highest_and_starts_the_lease() {
     use crate::game_loop::scheduler::ScheduledTask;
     let mut world = auction_world();
     world.forced_now_millis = Some(MONDAY_0830);
-    world.clans.insert(10, mk_clan(10, 5));
-    world.clans.insert(20, mk_clan(20, 5));
-    fund_clan(&mut world, 10, 200_000_000);
-    fund_clan(&mut world, 20, 400_000_000);
+    bidding_clan(&mut world, 10, 200_000_000);
+    bidding_clan(&mut world, 20, 400_000_000);
     place_bid(&mut world, ONYX, 10, 100_000_000, 0);
     place_bid(&mut world, ONYX, 20, 120_000_000, 1);
 
@@ -336,8 +340,7 @@ fn finalize_awards_to_the_highest_and_starts_the_lease() {
 #[test]
 fn cancelling_the_top_bid_refunds_it_less_the_tax() {
     let mut world = auction_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 200_000_000);
+    bidding_clan(&mut world, 10, 200_000_000);
     place_bid(&mut world, ONYX, 10, 100_000_000, 0);
     assert_eq!(clan_adena(&world, 10), 100_000_000);
 
@@ -404,8 +407,7 @@ fn the_next_bid_is_escrowed_when_the_top_bid_is_cancelled() {
         "clan 20 was charged nothing"
     );
 
-    world.clans.insert(40, mk_clan(40, 5));
-    fund_clan(&mut world, 40, 500_000_000);
+    bidding_clan(&mut world, 40, 500_000_000);
     place_bid(&mut world, ONYX, 40, 130_000_000, 3);
     assert!(cancel_bid(&mut world, ONYX, 10));
     assert_eq!(
@@ -427,8 +429,7 @@ fn placing_a_bid_persists_it() {
     world.id_pool = 0x3100_0000..0x3100_1000;
     world.clan_halls = load_clan_halls(DIST);
     crate::game_loop::clans::hall_auction::open_auctions(&mut world);
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 200_000_000);
+    bidding_clan(&mut world, 10, 200_000_000);
 
     place_bid(&mut world, ONYX, 10, 100_000_000, 42);
 
@@ -602,19 +603,21 @@ fn a_managers_hall_is_found_by_its_npc() {
     assert_eq!(hall_by_npc_id(&world, 504), None, "not an agent");
 }
 
+/// Pretend Onyx Hall's one door is a test door; its id.
+fn give_onyx_a_door(world: &mut World) -> i32 {
+    let door_id = 24190001;
+    let door = test_door(door_id, data::door_data::DoorOpenMethod::None);
+    crate::game_loop::npc::doors::spawn_door_for_test(world, door);
+    world.clan_halls.get_mut(&ONYX).unwrap().doors = vec![door_id];
+    door_id
+}
+
 /// **Opening the hall's doors opens them; closing closes them.**
 #[test]
 fn opening_a_halls_doors_toggles_them() {
-    use data::door_data::DoorOpenMethod;
     let (mut world, _db, _l) = combat_test_world();
     world.clan_halls = load_clan_halls(DIST);
-    let door_id = 24190001;
-    crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(door_id, DoorOpenMethod::None),
-    );
-    // Pretend Onyx Hall's door is this test door.
-    world.clan_halls.get_mut(&ONYX).unwrap().doors = vec![door_id];
+    let door_id = give_onyx_a_door(&mut world);
 
     open_close_hall_doors(&mut world, ONYX, true);
     assert!(world.geo.doors.is_open(door_id), "the door opened");
@@ -648,7 +651,7 @@ fn function_world() -> (World, db::CmdRx) {
 /// Manager's `removeFunction` names a type, not an id.
 #[test]
 fn the_function_catalogue_reads_each_functions_levels() {
-    let data = with_datapack_files(
+    let data = data::dist::with_datapack_files(
         &[(
             "data/ResidenceFunctions.xml",
             r#"<list>
@@ -746,8 +749,7 @@ fn an_expired_function_renews_or_drops() {
     world.clan_halls.get_mut(&ONYX).unwrap().owner_id = 10;
 
     // Money for one more period: the function renews when its timer fires.
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, tpl.cost_count + 1);
+    bidding_clan(&mut world, 10, tpl.cost_count + 1);
     set_function(&mut world, ONYX, HP_REGEN, 1, now - 1000);
     drain_db(&mut db);
     advance_ticks(&mut world, 1);
@@ -1181,6 +1183,24 @@ fn auctioneer_world() -> World {
     world
 }
 
+/// Clan 10 bid 100 million for Onyx Hall, then clan 20 bid 120 million.
+fn two_bids_for_onyx() -> World {
+    let mut world = auctioneer_world();
+    world.clans.insert(10, mk_clan(10, 5));
+    world.clans.insert(20, mk_clan(20, 5));
+    put_bid(&mut world, ONYX, 10, 100_000_000, 100);
+    put_bid(&mut world, ONYX, 20, 120_000_000, 200);
+    world
+}
+
+/// The page has none of `placeholders` left.
+#[track_caller]
+fn assert_filled(html: &str, placeholders: &[&str]) {
+    for ph in placeholders {
+        assert!(!html.contains(ph), "placeholder {ph} was filled: {html}");
+    }
+}
+
 /// **The hall list templates every free hall with its highest bid**, and omits
 /// owned halls (Java `getFreeAuctionableHall`).
 #[test]
@@ -1190,40 +1210,34 @@ fn the_hall_list_lists_free_halls_with_bids() {
     world.clan_halls.get_mut(&OTHER_HALL).unwrap().owner_id = 99; // owned → excluded
 
     let html = render_hall_list(&world, 0, 0).expect("a hall is free");
-    assert!(!html.contains("%agitList%"), "the row template is filled");
-    assert!(!html.contains("%pages%"), "the pager placeholder is filled");
-    assert!(
-        html.contains("auctionList id=27\""),
-        "Onyx (free) is listed"
-    );
-    assert!(html.contains("120000000"), "with its highest bid");
-    assert!(
-        !html.contains("auctionList id=22\""),
-        "the owned hall is not listed"
-    );
+    assert_filled(&html, &["%agitList%", "%pages%"]);
+    for (text, shown, what) in [
+        ("auctionList id=27\"", true, "Onyx (free) is listed"),
+        ("120000000", true, "with its highest bid"),
+        ("auctionList id=22\"", false, "the owned hall is not listed"),
+    ] {
+        assert_eq!(html.contains(text), shown, "{what}");
+    }
 }
 
 /// **A hall's info page fills in its auction fields** — rent, grade, current
 /// minimum bid, and the bid count.
 #[test]
 fn the_info_page_fills_the_auction_fields() {
-    let mut world = auctioneer_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    world.clans.insert(20, mk_clan(20, 5));
-    put_bid(&mut world, ONYX, 10, 100_000_000, 100);
-    put_bid(&mut world, ONYX, 20, 120_000_000, 200);
+    let world = two_bids_for_onyx();
 
     let html = render_hall_info(&world, ONYX, 0).expect("info page");
-    for ph in [
-        "%id%",
-        "%owner%",
-        "%rent%",
-        "%grade%",
-        "%minBid%",
-        "%bidNumber%",
-    ] {
-        assert!(!html.contains(ph), "placeholder {ph} was filled");
-    }
+    assert_filled(
+        &html,
+        &[
+            "%id%",
+            "%owner%",
+            "%rent%",
+            "%grade%",
+            "%minBid%",
+            "%bidNumber%",
+        ],
+    );
     assert!(html.contains("120000000"), "the highest bid is the minimum");
     assert!(html.contains("40000000"), "Onyx's rent (lease)");
     assert!(html.contains("30 square feet"), "grade B = 30");
@@ -1233,11 +1247,7 @@ fn the_info_page_fills_the_auction_fields() {
 /// **The bidder list shows every bidding clan, newest first.**
 #[test]
 fn the_bidder_list_orders_by_most_recent() {
-    let mut world = auctioneer_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    world.clans.insert(20, mk_clan(20, 5));
-    put_bid(&mut world, ONYX, 10, 100_000_000, 100); // older
-    put_bid(&mut world, ONYX, 20, 120_000_000, 200); // newer
+    let world = two_bids_for_onyx();
 
     let html = render_bidder_list(&world, ONYX, 0, 0).expect("bidder list");
     assert!(!html.contains("%bidderList%"), "the rows are filled");
@@ -1251,8 +1261,7 @@ fn the_bidder_list_orders_by_most_recent() {
 #[test]
 fn the_bid_form_shows_clan_adena() {
     let mut world = auctioneer_world();
-    world.clans.insert(10, mk_clan(10, 5));
-    fund_clan(&mut world, 10, 12_345_678);
+    bidding_clan(&mut world, 10, 12_345_678);
     put_bid(&mut world, ONYX, 20, 120_000_000, 100);
 
     let html = render_bid_form(&world, 10, ONYX, 0).expect("bid form");
@@ -1291,6 +1300,33 @@ fn manager_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Byt
     let npc = NPC_OID + 600;
     add_test_npc(&mut world, npc, npc_id, "Merchant", 70, 100, 100, 0);
     (world, db, rx, npc)
+}
+
+/// Everything the hall manager sends on `request`, which leaves Onyx Hall's
+/// HP recovery at `level`.
+#[track_caller]
+fn hp_regen_set(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc: i32,
+    request: &str,
+    level: i32,
+) -> Vec<Vec<u8>> {
+    event(world, npc, "ClanHallManager", request);
+    assert_eq!(function_level(world, ONYX, HP_REGEN), level, "{request}");
+    drain(rx)
+}
+
+/// The page the hall manager answers `request` with.
+#[track_caller]
+fn manager_page(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc: i32,
+    request: &str,
+) -> String {
+    event(world, npc, "ClanHallManager", request);
+    served_html(rx).unwrap_or_else(|| panic!("no page for {request}"))
 }
 
 /// The twelve decoration bytes of the first `AgitDecoInfo` in `pkts`, after
@@ -1360,17 +1396,13 @@ fn the_main_menu_buttons_open_their_pages() {
     set_function(&mut world, ONYX, 3, 1, far); // EXP_RESTORE 1: value 35
     drain(&mut rx);
 
-    event(&mut world, npc, "ClanHallManager", "useFunctions");
-    let html = served_html(&mut rx).expect("the function summary");
-    for ph in ["%hpFunction%", "%mpFunction%", "%resFunction%"] {
-        assert!(!html.contains(ph), "placeholder {ph} was filled");
-    }
+    let html = manager_page(&mut world, &mut rx, npc, "useFunctions");
+    assert_filled(&html, &["%hpFunction%", "%mpFunction%", "%resFunction%"]);
     assert!(html.contains("100%"), "HP regen is doubled: {html}");
     assert!(html.contains("35%"), "the EXP restore percent: {html}");
 
-    event(&mut world, npc, "ClanHallManager", "warehouse");
-    let html = served_html(&mut rx).expect("the warehouse page");
-    assert!(!html.contains("%lease%") && !html.contains("%payDate%"));
+    let html = manager_page(&mut world, &mut rx, npc, "warehouse");
+    assert_filled(&html, &["%lease%", "%payDate%"]);
     assert!(html.contains("40000000"), "Onyx's weekly rent: {html}");
     let paid_until = world.clan_halls[&ONYX].paid_until;
     assert!(
@@ -1378,8 +1410,7 @@ fn the_main_menu_buttons_open_their_pages() {
         "the next payment is the paid-until date: {html}"
     );
 
-    event(&mut world, npc, "ClanHallManager", "manageFunctions");
-    let html = served_html(&mut rx).expect("the function shop");
+    let html = manager_page(&mut world, &mut rx, npc, "manageFunctions");
     assert!(html.contains("[Manage Clan Hall]"), "{html}");
 }
 
@@ -1394,27 +1425,20 @@ fn a_function_is_bought_and_removed_through_the_dialog() {
     inventory::add_inventory_item(&mut world, MGR_PLAYER, ADENA_ID, 20_000);
     drain(&mut rx);
 
-    event(
+    let html = manager_page(
         &mut world,
+        &mut rx,
         npc,
-        "ClanHallManager",
         "manageFunctions selectFunction 1 1",
     );
-    let html = served_html(&mut rx).expect("the confirm page");
     assert!(html.contains("setFunction 1 1"), "the OK button: {html}");
     assert!(
         html.contains("<fstring p1=\"14000\" p2=\"1\">6</fstring>"),
         "the price line: {html}"
     );
 
-    event(
-        &mut world,
-        npc,
-        "ClanHallManager",
-        "manageFunctions setFunction 1 1",
-    );
-    let out = drain(&mut rx);
-    assert_eq!(function_level(&world, ONYX, HP_REGEN), 1, "bought");
+    let buy = "manageFunctions setFunction 1 1";
+    let out = hp_regen_set(&mut world, &mut rx, npc, buy, 1);
     assert_eq!(adena_of(&world, MGR_PLAYER), 6_000, "price charged");
     assert!(
         has_opcode(&out, 0x21), // InventoryUpdate
@@ -1436,36 +1460,30 @@ fn a_function_is_bought_and_removed_through_the_dialog() {
     );
 
     // The same level again: "already set", with its effect.
-    event(
+    let html = manager_page(
         &mut world,
+        &mut rx,
         npc,
-        "ClanHallManager",
         "manageFunctions selectFunction 1 1",
     );
-    let html = served_html(&mut rx).expect("the already-set page");
     assert!(
         html.contains("<fstring p1=\"200\">10</fstring>"),
         "the active effect: {html}"
     );
 
     // The recovery page lists it with a Deactivate link, and "none" for the rest.
-    event(
-        &mut world,
-        npc,
-        "ClanHallManager",
-        "manageFunctions recovery",
+    let html = manager_page(&mut world, &mut rx, npc, "manageFunctions recovery");
+    assert_filled(
+        &html,
+        &[
+            "%HPrecovery%",
+            "%HPprice%",
+            "%HPexpire%",
+            "%HPdeactive%",
+            "%MPrecovery%",
+            "%XPdeactive%",
+        ],
     );
-    let html = served_html(&mut rx).expect("the recovery page");
-    for ph in [
-        "%HPrecovery%",
-        "%HPprice%",
-        "%HPexpire%",
-        "%HPdeactive%",
-        "%MPrecovery%",
-        "%XPdeactive%",
-    ] {
-        assert!(!html.contains(ph), "placeholder {ph} was filled");
-    }
     assert!(html.contains("removeFunction confirm HP_REGEN"), "{html}");
     assert!(
         html.contains("<fstring p1=\"\" p2=\"\">4</fstring>"),
@@ -1480,23 +1498,16 @@ fn a_function_is_bought_and_removed_through_the_dialog() {
         "{html}"
     );
 
-    event(
+    let html = manager_page(
         &mut world,
+        &mut rx,
         npc,
-        "ClanHallManager",
         "manageFunctions removeFunction confirm HP_REGEN",
     );
-    let html = served_html(&mut rx).expect("the removal confirm page");
     assert!(html.contains("removeFunction remove HP_REGEN"), "{html}");
 
-    event(
-        &mut world,
-        npc,
-        "ClanHallManager",
-        "manageFunctions removeFunction remove HP_REGEN",
-    );
-    let out = drain(&mut rx);
-    assert_eq!(function_level(&world, ONYX, HP_REGEN), 0, "removed");
+    let remove = "manageFunctions removeFunction remove HP_REGEN";
+    let out = hp_regen_set(&mut world, &mut rx, npc, remove, 0);
     assert_eq!(
         deco_bytes(&out, ONYX).expect("AgitDecoInfo after the removal"),
         vec![0; 12],
@@ -1511,23 +1522,11 @@ fn an_s_grade_hall_gets_its_own_recovery_page() {
     let (mut world, _db, mut rx, npc) = manager_world(ONYX_MANAGER);
     drain(&mut rx);
 
-    event(
-        &mut world,
-        npc,
-        "ClanHallManager",
-        "manageFunctions recovery",
-    );
-    let html = served_html(&mut rx).expect("the B-grade page");
+    let html = manager_page(&mut world, &mut rx, npc, "manageFunctions recovery");
     assert!(!html.contains("selectFunction 1 2\""), "{html}");
 
     world.clan_halls.get_mut(&ONYX).unwrap().grade = ClanHallGrade::S;
-    event(
-        &mut world,
-        npc,
-        "ClanHallManager",
-        "manageFunctions recovery",
-    );
-    let html = served_html(&mut rx).expect("the S-grade page");
+    let html = manager_page(&mut world, &mut rx, npc, "manageFunctions recovery");
     assert!(html.contains("selectFunction 1 2\""), "{html}");
 }
 
@@ -1637,14 +1636,8 @@ fn the_door_manager_names_the_owner() {
 /// the open/close token before it acts, and answers with page 04 without it.
 #[test]
 fn a_bare_door_request_closes_nothing() {
-    use data::door_data::DoorOpenMethod;
     let (mut world, _db, mut rx, npc) = manager_world(ONYX_DOORMAN);
-    let door_id = 24190001;
-    crate::game_loop::npc::doors::spawn_door_for_test(
-        &mut world,
-        test_door(door_id, DoorOpenMethod::None),
-    );
-    world.clan_halls.get_mut(&ONYX).unwrap().doors = vec![door_id];
+    let door_id = give_onyx_a_door(&mut world);
     open_close_hall_doors(&mut world, ONYX, true);
     drain(&mut rx);
 
@@ -1727,10 +1720,8 @@ fn no_auction_stands_between_the_close_and_the_start() {
     use crate::game_loop::scheduler::ScheduledTask;
     let mut world = auction_world();
     world.forced_now_millis = Some(WEDNESDAY_1200);
-    world.clans.insert(10, mk_clan(10, 5));
-    world.clans.insert(20, mk_clan(20, 5));
-    fund_clan(&mut world, 10, 200_000_000);
-    fund_clan(&mut world, 20, 200_000_000);
+    bidding_clan(&mut world, 10, 200_000_000);
+    bidding_clan(&mut world, 20, 200_000_000);
     place_bid(&mut world, ONYX, 10, 100_000_000, 0);
     let tick = world.tick;
 
@@ -1939,10 +1930,7 @@ fn my_auction_rebid_and_map_show_their_pages() {
     put_bid(&mut world, ONYX, 10, 120_000_000, 1);
 
     let info = ask_auctioneer(&mut world, "my_auction").expect("the bid info page");
-    assert!(
-        !info.contains("%myBid%") && !info.contains("%id%"),
-        "{info}"
-    );
+    assert_filled(&info, &["%myBid%", "%id%"]);
     assert!(info.contains("120000000"), "the clan's own bid");
     assert!(info.contains("23/12/2026 11 hour 00 minutes"), "{info}");
     assert!(info.contains("50 hour(s) 30 minutes"), "{info}");

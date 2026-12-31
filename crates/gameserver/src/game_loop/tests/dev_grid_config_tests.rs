@@ -19,6 +19,17 @@ use super::*;
 use crate::game_loop::npc::ai::refresh_active_regions;
 use data::model::region::region_of;
 
+/// Player 100 in a world whose neighbour regions wake after `turn_on_secs` and
+/// sleep after 90, and the region they stand in.
+fn player_in_the_grid(turn_on_secs: i32) -> (World, (i32, i32, i32)) {
+    let (mut world, ..) = test_world();
+    world.cfg.general.grids_always_on = false;
+    world.cfg.general.grid_neighbor_turn_on_secs = turn_on_secs;
+    world.cfg.general.grid_neighbor_turn_off_secs = 90;
+    let (world, _rx) = with_player(world, 100);
+    (world, region_of(0, 0, 0))
+}
+
 /// **The grid keys are hysteresis, and the port had none.**
 ///
 /// A region stays awake for `GridNeighborTurnOffTime` after the last player
@@ -28,13 +39,7 @@ use data::model::region::region_of;
 /// enough for the walk to finish.
 #[test]
 fn a_region_stays_active_after_the_last_player_leaves() {
-    let (mut world, ..) = test_world();
-    world.cfg.general.grids_always_on = false;
-    world.cfg.general.grid_neighbor_turn_on_secs = 0;
-    world.cfg.general.grid_neighbor_turn_off_secs = 90;
-
-    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-    let home = region_of(0, 0, 0);
+    let (mut world, home) = player_in_the_grid(0);
     assert!(refresh_active_regions(&mut world).contains(&home));
 
     // The player walks well clear of the neighbourhood.
@@ -63,13 +68,7 @@ fn a_region_stays_active_after_the_last_player_leaves() {
 /// every mob standing next to them for a second on each region crossing.
 #[test]
 fn the_turn_on_delay_applies_to_neighbours_but_not_the_players_own_region() {
-    let (mut world, ..) = test_world();
-    world.cfg.general.grids_always_on = false;
-    world.cfg.general.grid_neighbor_turn_on_secs = 5;
-    world.cfg.general.grid_neighbor_turn_off_secs = 90;
-
-    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-    let home = region_of(0, 0, 0);
+    let (mut world, home) = player_in_the_grid(5);
     let neighbour = (home.0 + 1, home.1, home.2);
 
     let active = refresh_active_regions(&mut world);

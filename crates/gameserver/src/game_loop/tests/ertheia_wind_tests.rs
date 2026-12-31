@@ -3,6 +3,7 @@
 //! and Vorbos's line (10761–10764).
 
 use super::ertheia_newbie_tests::{ERTHEIA_FIGHTER, ertheia_world, kill_beside};
+use super::quest_kills_tests::{generous_champions, kill_as_champion};
 use super::*;
 use crate::game_loop::quests::dispatch;
 use crate::game_loop::space::position::pos_of;
@@ -163,23 +164,14 @@ fn q10756_and_q10770_drops_take_no_champion_bonus() {
         (Q10770, 30673, "30673-05.htm", 40, 20213, 39711),
     ] {
         let (mut world, _rx) = ertheia_world(level, ERTHEIA_FIGHTER);
-        world.cfg.champion = data::config::ChampionConfig {
-            enable: true,
-            rewards_amount: 5.0,
-            ..Default::default()
-        };
-        world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
+        generous_champions(&mut world);
         let giver = beside(&mut world, giver);
         talk(&mut world, giver, quest);
         event(&mut world, giver, quest, start);
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
 
         let mob = beside(&mut world, mob);
-        world.comp_mut::<model::npc::Npc>(mob).champion = true;
-        // Every roll of the kill hits, the quest's included.
-        world.force_rolls([0; 1000]);
-        game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
-        world.clear_forced_rolls();
+        kill_as_champion(&mut world, mob);
         assert_eq!(item_count(&world, PLAYER, item), 1, "{quest}");
     }
 }

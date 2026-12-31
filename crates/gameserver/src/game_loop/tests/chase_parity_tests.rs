@@ -23,6 +23,7 @@
 //! the slack band is (39, 139]. Skill 1177 has `cast_range` 600, so the cast
 //! reach is 619 and its band is (619, 719].
 
+use super::npc_tests::select;
 use super::*;
 use data::model::components::combat::{Immobilized, Intent};
 use data::model::components::space::{Following, Movement};
@@ -35,14 +36,7 @@ fn spawn_gremlin(world: &mut World, npc_oid: i32, x: i32) {
 /// [`spawn_gremlin`] with a height difference, for the `moveToLocation` z
 /// compensation.
 fn spawn_gremlin_at(world: &mut World, npc_oid: i32, x: i32, z: i32) {
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, x, 0, z, 5000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster_at(world, npc_oid, (x, 0, z), 5000);
 }
 
 fn x_of(world: &World, object_id: i32) -> i32 {
@@ -65,15 +59,29 @@ pub(super) fn attack_gremlin_on_tick(
     x: i32,
     click_tick: u64,
 ) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    attack_gremlin_after(x, 0, |world, _| world.tick = click_tick)
+}
+
+/// [`attack_gremlin_at`], the gremlin `z` up; `prepare` gets the world and the
+/// gremlin's id just before the click.
+fn attack_gremlin_after(
+    x: i32,
+    z: i32,
+    prepare: impl FnOnce(&mut World, i32),
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 21;
-    spawn_gremlin(&mut world, npc_oid, x);
-    world.tick = click_tick;
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
+    spawn_gremlin_at(&mut world, npc_oid, x, z);
+    prepare(&mut world, npc_oid);
+    select(&mut world, &mut rx, npc_oid);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
     (world, rx, npc_oid)
+}
+
+/// Gives the player a long-range weapon: `getPhysicalAttackRange()` 500, as a
+/// bow declares.
+fn hold_a_bow(world: &mut World) {
+    world.comp_mut::<CombatStats>(3001).atk_range = 500;
 }
 
 /// Runs the world until the first swing and returns the distance it was made at.
@@ -204,31 +212,10 @@ fn a_long_leg_is_revalidated_two_seconds_in_and_not_before() {
 /// Java's think moments finds the attacker inside `reach + 100`.
 #[test]
 fn a_fleeing_target_is_caught_inside_the_slack() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 21;
-    spawn_gremlin(&mut world, npc_oid, 300);
-    // 60 units a second, slower than the player, for 20 seconds.
-    world.objects.add_components(
-        &npc_oid,
-        Movement(model::movement::MoveData {
-            start_x: 300,
-            start_y: 0,
-            start_z: 0,
-            dest_x: 1500,
-            dest_y: 0,
-            dest_z: 0,
-            start_tick: world.tick,
-            total_ticks: 200,
-            speed: 0.0,
-            geo_path: None,
-            progress: None,
-            last_broadcast_tick: None,
-        }),
-    );
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
+    let (mut world, mut rx, npc_oid) = attack_gremlin_after(300, 0, |world, npc_oid| {
+        // 60 units a second, slower than the player, for 20 seconds.
+        set_walking(world, npc_oid, 300, 1500, 200);
+    });
     let distance = distance_at_first_swing(&mut world, &mut rx, npc_oid);
     assert!(distance <= 139, "swung {distance} away");
 }
@@ -242,43 +229,13 @@ fn a_fleeing_target_is_caught_inside_the_slack() {
 #[test]
 fn a_moving_pawn_is_chased_100_units_deeper() {
     fn chase_destination(target_moving: bool) -> i32 {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = NPC_OID + 23;
-        spawn_gremlin(&mut world, npc_oid, 1000);
-        // Long-range weapon: `getPhysicalAttackRange()` 500, as a bow declares.
-        world
-            .objects
-            .get_component_mut::<CombatStats>(&3001)
-            .unwrap()
-            .atk_range = 500;
-        if target_moving {
-            world.objects.add_components(
-                &npc_oid,
-                Movement(model::movement::MoveData {
-                    start_x: 1000,
-                    start_y: 0,
-                    start_z: 0,
-                    dest_x: 3000,
-                    dest_y: 0,
-                    dest_z: 0,
-                    start_tick: world.tick,
-                    total_ticks: 200,
-                    speed: 0.0,
-                    geo_path: None,
-                    progress: None,
-                    last_broadcast_tick: None,
-                }),
-            );
-        }
-
-        handle_action(&mut world, 1, &action_body(npc_oid, 0));
-        drain(&mut rx);
-        handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-        drain(&mut rx);
-
-        let Movement(m) = world.comp::<Movement>(3001);
-        m.dest_x
+        let (world, _rx, _npc_oid) = attack_gremlin_after(1000, 0, |world, npc_oid| {
+            hold_a_bow(world);
+            if target_moving {
+                set_walking(world, npc_oid, 1000, 3000, 200);
+            }
+        });
+        move_of(&world, 3001).dest_x
     }
 
     let standing = chase_destination(false);
@@ -298,17 +255,11 @@ fn a_moving_pawn_is_chased_100_units_deeper() {
 /// the movement tick that advances the path it lays down.
 #[test]
 fn a_rooted_attacker_gives_up_instead_of_walking() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 24;
-    spawn_gremlin(&mut world, npc_oid, 400);
     // `Creature.setImmobilized(true)` — movement-only, so the click itself is
     // still allowed through (`isAttackDisabled()` stays false).
-    world.objects.add_components(&3001, Immobilized);
-
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
+    let (world, mut rx, _npc_oid) = attack_gremlin_after(400, 0, |world, _| {
+        world.objects.add_components(&3001, Immobilized);
+    });
 
     assert!(
         !drain(&mut rx)
@@ -336,15 +287,13 @@ fn a_rooted_attacker_gives_up_instead_of_walking() {
 /// attacker would have given up.
 #[test]
 fn a_rooted_caster_keeps_waiting_where_an_attacker_gives_up() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 25;
     // 1500 units out: past skill 1177's cast reach of 600 + 9 + 10 = 619.
     spawn_gremlin(&mut world, npc_oid, 1500);
     world.objects.add_components(&3001, Immobilized);
 
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
+    select(&mut world, &mut rx, npc_oid);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     drain(&mut rx);
     combat::player_combat_tick(&mut world);
@@ -368,19 +317,8 @@ fn a_rooted_caster_keeps_waiting_where_an_attacker_gives_up() {
 /// moving-target slack, and stops at the strict 36 + picker-radius gate.
 #[test]
 fn a_pickup_walk_never_follows_and_so_never_gets_the_slack() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let item_oid = crate::game_loop::items::ground_items::spawn_ground_item(
-        &mut world,
-        57,
-        5,
-        0,
-        100,
-        0,
-        0,
-        0,
-        crate::game_loop::items::ground_items::DropSource::Player,
-    );
+    let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
+    let item_oid = drop_on_ground(&mut world, 57, 5, (100, 0, 0));
 
     combat::start_pickup_intent(&mut world, 3001, item_oid);
     drain(&mut rx);
@@ -410,28 +348,17 @@ fn a_pickup_walk_never_follows_and_so_never_gets_the_slack() {
 /// Player radius 9 + gremlin radius 10 = 19 units the port used to add to both.
 #[test]
 fn the_walk_destination_and_packet_carry_the_raw_offset() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 26;
-    spawn_gremlin(&mut world, npc_oid, 1000);
-    world.comp_mut::<CombatStats>(3001).atk_range = 500;
+    let (world, mut rx, _npc_oid) = attack_gremlin_after(1000, 0, |world, _| hold_a_bow(world));
 
-    handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    drain(&mut rx);
-    handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-
-    let Movement(m) = world.comp::<Movement>(3001);
     assert_eq!(
-        m.dest_x, 505,
+        move_of(&world, 3001).dest_x,
+        505,
         "walk ends 495 = offset - 5 from the pawn's centre, not 514 = offset + radii - 5"
     );
 
-    let pkt = drain(&mut rx)
-        .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::MOVE_TO_PAWN)
-        .expect("MoveToPawn broadcast");
+    let pkts = drain(&mut rx);
     assert_eq!(
-        i32::from_le_bytes(pkt[9..13].try_into().unwrap()),
+        i32_at(packet_of(&pkts, server_packets::opcodes::MOVE_TO_PAWN), 9),
         500,
         "`new MoveToPawn(actor, pawn, offset)` sends the raw offset, not offset + radii"
     );
@@ -444,17 +371,9 @@ fn the_walk_destination_and_packet_carry_the_raw_offset() {
 #[test]
 fn a_height_difference_shortens_the_walk_offset() {
     fn destination(target_z: i32) -> i32 {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        let npc_oid = NPC_OID + 27;
-        spawn_gremlin_at(&mut world, npc_oid, 1000, target_z);
-        world.comp_mut::<CombatStats>(3001).atk_range = 500;
-
-        handle_action(&mut world, 1, &action_body(npc_oid, 0));
-        drain(&mut rx);
-        handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-        let Movement(m) = world.comp::<Movement>(3001);
-        m.dest_x
+        let (world, _rx, _npc_oid) =
+            attack_gremlin_after(1000, target_z, |world, _| hold_a_bow(world));
+        move_of(&world, 3001).dest_x
     }
 
     assert_eq!(destination(0), 505, "level ground: offset 500");
@@ -519,13 +438,11 @@ fn a_follow_gives_up_only_past_3000_units() {
 #[test]
 fn a_shift_cast_refuses_without_collision_radii() {
     fn cast(shift: bool) -> (bool, bool, Vec<Vec<u8>>) {
-        let (mut world, _db_rx, _link_rx) = combat_test_world();
-        let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
         let npc_oid = NPC_OID + 31;
         // 610: outside the bare castRange 600, inside 600 + 9 + 10 = 619.
         spawn_gremlin(&mut world, npc_oid, 610);
-        handle_action(&mut world, 1, &action_body(npc_oid, 0));
-        drain(&mut rx);
+        select(&mut world, &mut rx, npc_oid);
 
         let body = if shift {
             magic_skill_use_body_shift(1177, false)

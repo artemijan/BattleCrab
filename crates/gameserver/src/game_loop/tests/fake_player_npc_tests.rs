@@ -59,7 +59,7 @@ fn running(world: &World, oid: i32) -> bool {
     world.comp_is::<Speeds>(oid, |s| s.running)
 }
 
-fn set_running(world: &mut World, oid: i32) {
+fn start_running(world: &mut World, oid: i32) {
     world.comp_mut::<Speeds>(oid).running = true;
 }
 
@@ -84,8 +84,8 @@ fn a_guard_is_open_to_a_monster() {
 #[test]
 fn a_dying_npc_walks_unless_a_fake_player() {
     let (mut world, mut rx) = npc_world();
-    set_running(&mut world, MOB);
-    set_running(&mut world, FPC);
+    start_running(&mut world, MOB);
+    start_running(&mut world, FPC);
     game_loop::npc::death::npc_do_die(&mut world, MOB, ME);
     assert!(!running(&world, MOB), "the corpse walks");
     assert!(

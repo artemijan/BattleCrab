@@ -48,6 +48,18 @@ fn install(world: &mut World) {
     add_quest_items(world, &[(DYE_ITEM, "Dye", false), (57, "Adena", false)]);
 }
 
+/// 3001 of this class with five dyes and 5000 adena; nothing waits in the queue.
+fn with_dyes(class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = cast_test_world();
+    install(&mut world);
+    let (mut world, mut rx) = with_caster(world, 3001);
+    set_class(&mut world, 3001, class_id);
+    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
+    give_item(&mut world, 3001, 9002, 57, 5000);
+    drain(&mut rx);
+    (world, rx)
+}
+
 fn str_of(world: &World, oid: i32) -> i32 {
     world.comp::<BaseStats>(oid).str_
 }
@@ -60,14 +72,8 @@ fn con_of(world: &World, oid: i32) -> i32 {
 /// stats, charges the cancel fee, and refunds the cancel count of dyes.
 #[test]
 fn a_drawn_dye_changes_the_stats_until_it_is_removed() {
-    let (mut world, ..) = cast_test_world();
-    install(&mut world);
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    set_class(&mut world, 3001, WARRIOR);
-    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
-    give_item(&mut world, 3001, 9002, 57, 5000);
+    let (mut world, mut rx) = with_dyes(WARRIOR);
     let (str0, con0) = (str_of(&world, 3001), con_of(&world, 3001));
-    drain(&mut rx);
 
     henna::handle_equip(&mut world, 1, DYE_ID);
 
@@ -114,13 +120,7 @@ fn a_drawn_dye_changes_the_stats_until_it_is_removed() {
 /// regular dye goes on.
 #[test]
 fn an_awakened_class_has_three_henna_slots() {
-    let (mut world, ..) = cast_test_world();
-    install(&mut world);
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    set_class(&mut world, 3001, SIGEL_PHOENIX_KNIGHT);
-    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
-    give_item(&mut world, 3001, 9002, 57, 5000);
-    drain(&mut rx);
+    let (mut world, mut rx) = with_dyes(SIGEL_PHOENIX_KNIGHT);
 
     henna::handle_equip(&mut world, 1, DYE_ID);
 
@@ -137,10 +137,7 @@ fn an_awakened_class_has_three_henna_slots() {
     drain(&mut rx);
     henna::handle_remove_list(&mut world, 1);
     let out = drain(&mut rx);
-    let list = out
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::HENNA_UNEQUIP_LIST)
-        .expect("HennaRemoveList");
+    let list = packet_of(&out, server_packets::opcodes::HENNA_UNEQUIP_LIST);
     // adena (8), max slots (4), then "used": 3 - (3 slots - 1 worn) = 1.
     assert_eq!(list[13..17], 1i32.to_le_bytes());
 }
@@ -210,20 +207,11 @@ fn stored_henna_folds_into_base_stats_on_load() {
 fn draw_and_remove_windows_carry_the_salvation_fields() {
     use commons::network::PacketReader;
 
-    let (mut world, ..) = cast_test_world();
-    install(&mut world);
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    set_class(&mut world, 3001, WARRIOR);
-    give_item(&mut world, 3001, 9001, DYE_ITEM, 5);
-    give_item(&mut world, 3001, 9002, 57, 5000);
-    drain(&mut rx);
+    let (mut world, mut rx) = with_dyes(WARRIOR);
 
     henna::handle_item_list(&mut world, 1);
     let out = drain(&mut rx);
-    let list = out
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::HENNA_EQUIP_LIST)
-        .expect("HennaEquipList");
+    let list = packet_of(&out, server_packets::opcodes::HENNA_EQUIP_LIST);
     let mut r = PacketReader::new(&list[1..]);
     r.read_bytes(8 + 4); // adena, slots
     assert_eq!(r.read_i32(), Some(1));
@@ -235,10 +223,7 @@ fn draw_and_remove_windows_carry_the_salvation_fields() {
     drain(&mut rx);
     henna::handle_remove_list(&mut world, 1);
     let out = drain(&mut rx);
-    let list = out
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::HENNA_UNEQUIP_LIST)
-        .expect("HennaRemoveList");
+    let list = packet_of(&out, server_packets::opcodes::HENNA_UNEQUIP_LIST);
     let mut r = PacketReader::new(&list[1..]);
     r.read_bytes(8);
     assert_eq!(r.read_i32(), Some(3), "no premium dye: max 3");

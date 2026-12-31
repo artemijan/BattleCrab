@@ -18,24 +18,22 @@ fn quest_q00623_the_finest_food() {
     // Thermal Antelope (21318) drops Horn of Antelope.
     register_npc(&mut world, 21318, "Monster", 71);
     let q = "Q00623_TheFinestFood";
-    talk(&mut world, NPC_OID, q);
-    event(&mut world, NPC_OID, q, "31521-03.htm");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    accept_quest(&mut world, NPC_OID, q, "31521-03.htm");
     // Two ingredients full and horn one short, so a single antelope kill tops
     // horn to its cap and flips cond → 2.
-    give_item(&mut world, 3001, 0x7199_0000, 7199, 100);
-    give_item(&mut world, 3001, 0x7200_0000, 7200, 100);
-    give_item(&mut world, 3001, 0x7201_0000, 7201, 99);
-    kill_mob(&mut world, NPC_OID + 1, 21318, 71, 0); // give_item_randomly roll_f64 → hit
-    assert_eq!(
-        item_count(&world, 3001, 7201),
-        100,
-        "antelope tops horn to 100"
-    );
-    assert_eq!(
-        quest_cond(&world, 3001, q),
-        Some(2),
-        "all three ingredients → cond 2"
+    assert_last_kill_ends_step(
+        &mut world,
+        (q, 2),
+        (NPC_OID + 1, 21318, 71),
+        (
+            &[
+                (0x7201_0000, 7201),
+                (0x7199_0000, 7199),
+                (0x7200_0000, 7200),
+            ],
+            100,
+        ),
+        "antelope tops horn to 100, all three ingredients → cond 2",
     );
     // Turn in: force reward roll 0 (< 120) → Ring of Aurakyra + 25000 adena, exit.
     let a = item_count(&world, 3001, 57);
@@ -64,17 +62,14 @@ fn quest_q00617_gather_the_flames() {
             (6883, "Recipe B", false),
         ],
     );
-    register_npc(&mut world, 22634, "Monster", 74);
     let q = "Q00617_GatherTheFlames";
-    talk(&mut world, NPC_OID, q);
-    event(&mut world, NPC_OID, q, "31539-03.htm");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // Kill 22634 (threshold 639): roll(1000)=0 < 639 → 2 torches (plain giveItems).
-    kill_mob(&mut world, NPC_OID + 2, 22634, 74, 0);
-    assert_eq!(
-        item_count(&world, 3001, 7264),
-        2,
-        "22634 drops 2 torches on a low roll"
+    assert_first_kill_brings(
+        &mut world,
+        (q, "31539-03.htm"),
+        (22634, 74),
+        (7264, 2),
+        "22634 drops 2 torches on a low roll",
     );
     // Vulcan: 1000 torches → one random S-grade recipe (force index 0 → 6881).
     give_item(&mut world, 3001, 0x7264_0000, 7264, 998);
@@ -113,14 +108,15 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
         ],
         &[(8785, "Dinosaur Fang Necklace", true)],
     );
-    register_npc(&mut world, 22214, "Monster", 75);
     let q = "Q00688_DefeatTheElrokianRaiders";
-    talk(&mut world, NPC_OID, q);
-    event(&mut world, NPC_OID, q, "32105-03.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // Kill Elroki: DROP_RATE 448 folded into the threshold, roll(1000)=0 < 448.
-    kill_mob(&mut world, NPC_OID + 1, 22214, 75, 0);
-    assert_eq!(item_count(&world, 3001, 8785), 1, "Elroki drops a necklace");
+    assert_first_kill_brings(
+        &mut world,
+        (q, "32105-03.html"),
+        (22214, 75),
+        (8785, 1),
+        "Elroki drops a necklace",
+    );
     // Per-necklace turn-in: 10 necklaces → 30000 adena.
     give_item(&mut world, 3001, 0x0688_0000, 8785, 9);
     let a = item_count(&world, 3001, 57);
@@ -146,13 +142,7 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
 
 #[test]
 fn quest_q00622_specialty_liquor_delivery() {
-    let jeremy = NPC_OID;
-    let boelin = NPC_OID + 1;
-    let kuber = NPC_OID + 2;
-    let crocus = NPC_OID + 3;
-    let naff = NPC_OID + 4;
-    let pulin = NPC_OID + 5;
-    let lietta = NPC_OID + 6;
+    let [jeremy, boelin, kuber, crocus, naff, pulin, lietta] = npc_oids();
     let (mut world, _rx) = quest_world(
         70,
         &[
@@ -171,25 +161,24 @@ fn quest_q00622_specialty_liquor_delivery() {
         ],
     );
     let q = "Q00622_SpecialtyLiquorDelivery";
-    talk(&mut world, jeremy, q);
-    event(&mut world, jeremy, q, "31521-03.htm");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
+    accept_quest(&mut world, jeremy, q, "31521-03.htm");
     assert_eq!(
         item_count(&world, 3001, 7197),
         5,
         "Jeremy hands over 5 drinks"
     );
     // Deliver to the five bartenders in order (Boelin, Kuber, Crocus, Naff, Pulin).
-    event(&mut world, boelin, q, "31547-02.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(2));
-    event(&mut world, kuber, q, "31546-02.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(3));
-    event(&mut world, crocus, q, "31545-02.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(4));
-    event(&mut world, naff, q, "31544-02.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(5));
-    event(&mut world, pulin, q, "31543-02.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(6));
+    walk_dialog(
+        &mut world,
+        q,
+        &[
+            (boelin, "31547-02.html", 2),
+            (kuber, "31546-02.html", 3),
+            (crocus, "31545-02.html", 4),
+            (naff, "31544-02.html", 5),
+            (pulin, "31543-02.html", 6),
+        ],
+    );
     assert_eq!(item_count(&world, 3001, 7197), 0, "all drinks delivered");
     assert_eq!(
         item_count(&world, 3001, 7198),
@@ -197,8 +186,7 @@ fn quest_q00622_specialty_liquor_delivery() {
         "five payment slips collected"
     );
     // Jeremy takes the five slips → cond 7.
-    event(&mut world, jeremy, q, "31521-06.html");
-    assert_eq!(quest_cond(&world, 3001, q), Some(7));
+    walk_dialog(&mut world, q, &[(jeremy, "31521-06.html", 7)]);
     assert_eq!(item_count(&world, 3001, 7198), 0, "slips consumed");
     // Lietta: roll(1000)=0 < 800 → Quick Step Potion + 18800 adena, exit.
     let a = item_count(&world, 3001, 57);
@@ -225,17 +213,14 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
             (8712, "Sirra's Blade Edge", false),
         ],
     );
-    register_npc(&mut world, 22200, "Monster", 75);
     let q = "Q00643_RiseAndFallOfTheElrokiTribe";
-    talk(&mut world, NPC_OID, q);
-    event(&mut world, NPC_OID, q, "quest_accept");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1));
     // MOBS1 always pays; roll(1000)=0 < 116 → 2 bones.
-    kill_mob(&mut world, NPC_OID + 1, 22200, 75, 0);
-    assert_eq!(
-        item_count(&world, 3001, 8776),
-        2,
-        "a MOBS1 dinosaur drops 2 bones"
+    assert_first_kill_brings(
+        &mut world,
+        (q, "quest_accept"),
+        (22200, 75),
+        (8776, 2),
+        "a MOBS1 dinosaur drops 2 bones",
     );
     // Sell at Singsing (32106-09): 1374 adena per bone.
     let a = item_count(&world, 3001, 57);

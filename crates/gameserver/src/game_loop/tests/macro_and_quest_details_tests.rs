@@ -2,8 +2,8 @@
 //! the way, 493's kill list, 623's last prize band.
 
 use super::level_82_tests::{ERMIAN, by_the_soldier, memo, press, take_up};
+use super::skill_and_panel_window_tests::macro_answer;
 use super::*;
-use crate::game_loop::client::shortcuts;
 use crate::game_loop::testutils::story::{PLAYER, beside, give_quest, kill, npc_here, ti_world};
 use data::model::components::social::Quests;
 use network::server_packets::opcodes;
@@ -14,14 +14,9 @@ use network::server_packets::opcodes;
 fn a_shortcut_macro_is_accepted() {
     let (mut world, _db_tx, _db_rx, _link) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    shortcuts::handle_request_make_macro(
-        &mut world,
-        1,
-        &make_macro_body(0, "loop", "d", &[(4, 0, 11, "")]),
-    );
-    let pkt = rx.try_recv().unwrap();
-    assert_eq!(pkt[0], server_packets::opcodes::MACRO_LIST);
-    assert_eq!(pkt[1], 1, "ADD");
+    let with_shortcut = make_macro_body(0, "loop", "d", &[(4, 0, 11, "")]);
+    let pkt = macro_answer(&mut world, &mut rx, &with_shortcut);
+    assert_eq!(pkt[..2], [server_packets::opcodes::MACRO_LIST, 1], "ADD");
     let macros = world.comp::<Macros>(3001);
     assert_eq!(macros.entries.len(), 1);
     assert_eq!(macros.entries[0].commands[0].kind, MacroType::Shortcut);

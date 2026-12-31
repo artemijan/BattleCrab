@@ -12,7 +12,7 @@ use network::server_packets::sm_ids;
 
 /// A world with bot reporting on, two players out in the open, and the
 /// reporter targeting the other.
-fn report_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+pub(super) fn report_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.cfg.bot_report = BotReportConfig {
         enabled: true,

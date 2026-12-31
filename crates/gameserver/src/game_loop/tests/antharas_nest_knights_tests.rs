@@ -1,7 +1,7 @@
 //! The Balthus Knights' start — the knights in Antharas'
 //! nest, Tariah's Steel Mind and the gem dragons' yoke in the cage.
 
-use super::balthus_knights_tests::{inside, knight};
+use super::balthus_knights_tests::{cage_of_gem_dragons, inside, knight};
 use super::*;
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests::QuestCtx;
@@ -97,16 +97,7 @@ fn tariah_steels_herself_where_she_stands() {
 /// yoked dragon still has the word to use a skill.
 #[test]
 fn the_yoke_holds_only_on_the_third_step() {
-    let (mut world, mut rx) = knight(139, 0, Q10553);
-    let mccoy = npc_here(&mut world, 34383);
-    menu(&mut world, PLAYER, mccoy, 10553, 2);
-    menu(&mut world, PLAYER, mccoy, 10553, 3);
-    let id = inside(&mut world, 270);
-    for oid in alive(&world, id, 24089) {
-        npc_do_die(&mut world, oid, PLAYER);
-    }
-    assert_eq!(quest_cond(&world, PLAYER, Q10553), Some(3));
-    pass_with_sweeps(&mut world, 8);
+    let (mut world, mut rx, id) = cage_of_gem_dragons();
     let dragon = alive(&world, id, 24097)[0];
     world
         .comp_mut::<Quests>(PLAYER)

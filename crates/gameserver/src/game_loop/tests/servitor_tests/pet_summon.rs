@@ -11,12 +11,8 @@ use super::*;
 /// identity two collars of the same kind are distinguished by.
 #[test]
 fn a_collar_summons_its_pet() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-
-    let pet = summon_pet(&mut world, OWNER).expect("summoned");
+    let (mut world, _rx) = owner_world();
+    let (collar, pet) = collar_and_wolf(&mut world);
 
     let link = world.comp::<PetOf>(pet);
     assert_eq!(
@@ -124,6 +120,26 @@ fn every_packet_tells_a_pet_from_a_servitor() {
 // Pet persistence (slice 7)
 // ---------------------------------------------------------------------------
 
+/// The Wolf out of its collar, and a second collar of the same kind in the bag:
+/// `(collar, spare)`, by object id.
+fn wolf_out_and_a_spare_collar(world: &mut World) -> (i32, i32) {
+    // `give_collar` registers the *pet* and NPC templates but not the collar's
+    // own `ItemTemplate`, without which the sell filter drops it, and giving it
+    // to the pet is refused, before the gates under test.
+    let mut tmpl = data::item_data::template::ItemTemplate::default();
+    tmpl.item_id = WOLF_COLLAR;
+    tmpl.name = "Wolf Collar".into();
+    tmpl.is_sellable = true;
+    tmpl.price = 100;
+    world.data.item_data.insert_for_test(tmpl);
+    let (collar, _pet) = collar_and_wolf(world);
+    // `give_collar` hard-codes one object id, so the spare is added by hand.
+    let spare = collar + 1;
+    give_item(world, OWNER, spare, WOLF_COLLAR, 1);
+    assert_ne!(collar, spare, "two distinct collar instances");
+    (collar, spare)
+}
+
 /// The collar can't be stored inside the pet it summons — it would become
 /// unreachable the moment the pet is unsummoned. The gate is the object id
 /// (`checkItemManipulation`): a second collar of the same kind goes in.
@@ -131,16 +147,7 @@ fn every_packet_tells_a_pet_from_a_servitor() {
 fn the_collar_cannot_be_given_to_its_own_pet() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    // Without its own template the collar is refused before the gate.
-    let mut tmpl = data::item_data::template::ItemTemplate::default();
-    tmpl.item_id = WOLF_COLLAR;
-    tmpl.name = "Wolf Collar".into();
-    world.data.item_data.insert_for_test(tmpl);
-    let collar = give_collar(&mut world);
-    let spare = collar + 1;
-    give_item(&mut world, OWNER, spare, WOLF_COLLAR, 1);
-    park_collar(&mut world, collar);
-    summon_pet(&mut world, OWNER).unwrap();
+    let (collar, spare) = wolf_out_and_a_spare_collar(&mut world);
 
     let give = |world: &mut World, object_id: i32| {
         // Past the transaction flood window.
@@ -195,25 +202,7 @@ fn a_pet_is_not_a_summon_target() {
 fn the_summoned_pets_collar_is_not_offered_for_sale() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    // `give_collar` registers the *pet* and NPC templates but not the collar's
-    // own `ItemTemplate`, without which the sell filter drops it for want of a
-    // template and the test below passes vacuously.
-    let mut tmpl = data::item_data::template::ItemTemplate::default();
-    tmpl.item_id = WOLF_COLLAR;
-    tmpl.name = "Wolf Collar".into();
-    tmpl.is_sellable = true;
-    tmpl.price = 100;
-    world.data.item_data.insert_for_test(tmpl);
-
-    let collar = give_collar(&mut world);
-    // A *second* collar of the same kind. `give_collar` hard-codes one object
-    // id, so the spare is added by hand — the point of this test is that the
-    // guard compares object ids, which needs two of them.
-    let spare = collar + 1;
-    give_item(&mut world, OWNER, spare, WOLF_COLLAR, 1);
-    assert_ne!(collar, spare, "two distinct collar instances");
-    park_collar(&mut world, collar);
-    summon_pet(&mut world, OWNER).expect("summoned");
+    let (collar, _spare) = wolf_out_and_a_spare_collar(&mut world);
 
     // Build the **real** `ExBuySellList` and count its sell entries. An earlier
     // draft re-implemented the filter inline here, which meant deleting the
@@ -239,7 +228,7 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
     // Baseline: unguarded, both collars are offered. Without it the assertion
     // below would also pass on a list empty for an unrelated reason — and it
     // nearly was: `give_collar` never registers the collar's own `ItemTemplate`,
-    // so before one was added above, *neither* collar appeared at all.
+    // so before the fixture added one, *neither* collar appeared at all.
     let unguarded = sell_entry_count(&world, None);
     let guarded = sell_entry_count(&world, active);
     assert!(
@@ -259,11 +248,8 @@ fn the_summoned_pets_collar_is_not_offered_for_sale() {
 /// to clear it would silently keep the item locked forever.
 #[test]
 fn unsummoning_releases_the_collar_for_sale() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).expect("summoned");
+    let (mut world, _rx) = owner_world();
+    let (collar, pet) = collar_and_wolf(&mut world);
     assert_eq!(
         crate::game_loop::servitor::active_pet_collar(&world, OWNER),
         Some(collar)
@@ -318,11 +304,8 @@ fn the_pet_window_orders_reach_the_pet() {
 /// session's fed/exp deltas ride out on the row, not with the entity.
 #[test]
 fn unsummoning_a_pet_refuses_in_combat_and_otherwise_stores_it() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
-    park_collar(&mut world, collar);
-    let pet = summon_pet(&mut world, OWNER).expect("summoned");
+    let (mut world, _rx) = owner_world();
+    let (collar, pet) = collar_and_wolf(&mut world);
 
     // In combat stance → refused, pet still out. `Summon.isInCombat()` is
     // its owner's.
@@ -384,15 +367,21 @@ fn using_a_collar_item_summons_the_pet() {
     );
 }
 
+/// [`OWNER`] holding a collar that works as the dist's item and skill say.
+fn owner_with_a_real_collar() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, _db, _l) = servitor_world();
+    world.data.item_data = dist::items_owned();
+    world.data.skill_data = dist::skills_owned();
+    let (mut world, rx) = with_caster(world, OWNER);
+    let collar = give_collar(&mut world);
+    (world, rx, collar)
+}
+
 /// `SummonItems`' own guards, which `ItemSkillsTemplate` has no reason to
 /// carry: one summon at a time.
 #[test]
 fn a_second_collar_click_is_refused_while_a_pet_is_out() {
-    let (mut world, _db, _l) = servitor_world();
-    world.data.item_data = dist::items_owned();
-    world.data.skill_data = dist::skills_owned();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let (mut world, mut rx, collar) = owner_with_a_real_collar();
     items::use_equipable_item(&mut world, CID, OWNER, collar);
     advance_ticks(&mut world, 60);
     let first = pet_of(&world, OWNER).expect("summoned");
@@ -419,11 +408,7 @@ fn a_second_collar_click_is_refused_while_a_pet_is_out() {
 /// feet the same click works.
 #[test]
 fn a_seated_player_cannot_use_a_collar() {
-    let (mut world, _db, _l) = servitor_world();
-    world.data.item_data = dist::items_owned();
-    world.data.skill_data = dist::skills_owned();
-    let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let collar = give_collar(&mut world);
+    let (mut world, mut rx, collar) = owner_with_a_real_collar();
     world.player_mut(OWNER).sitting = true;
     drain(&mut rx);
 

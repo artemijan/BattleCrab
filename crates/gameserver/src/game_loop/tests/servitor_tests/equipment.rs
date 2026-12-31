@@ -5,8 +5,8 @@ use super::*;
 
 const WOLF_ARMOR: i32 = 3891;
 
-/// Register Wolf's Hide Armor — a real chest-slot pet armour with defence.
-fn register_pet_armor(world: &mut World) {
+/// Wolf's Hide Armor: a chest piece for pets, as yet without stats.
+fn wolf_armor() -> data::item_data::template::ItemTemplate {
     let mut t = data::item_data::template::ItemTemplate::default();
     t.item_id = WOLF_ARMOR;
     t.name = "Wolf's Hide Armor".into();
@@ -14,7 +14,12 @@ fn register_pet_armor(world: &mut World) {
     t.body_part = data::item_data::SLOT_CHEST;
     // As the real 3891 declares it: the pet window refuses anything else.
     t.for_npc = true;
-    world.data.item_data.insert_for_test(t);
+    t
+}
+
+/// Register Wolf's Hide Armor — a real chest-slot pet armour with defence.
+fn register_pet_armor(world: &mut World) {
+    world.data.item_data.insert_for_test(wolf_armor());
     world
         .data
         .item_data
@@ -194,12 +199,7 @@ fn a_starving_pet_will_not_fetch() {
 /// A pet armour gated on a category, the way every real one is.
 fn register_gated_pet_armor(world: &mut World, category: &str) {
     use data::item_cond::{Cond, CondMessage, ItemCondition};
-    let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = WOLF_ARMOR;
-    t.name = "Gated Hide Armor".into();
-    t.kind = data::item_data::kinds::ItemKind::Armor;
-    t.body_part = data::item_data::SLOT_CHEST;
-    t.for_npc = true;
+    let mut t = wolf_armor();
     t.pre_conditions = vec![ItemCondition {
         node: Cond::CategoryType(vec![category.to_string()]),
         message: CondMessage::Sm {
@@ -269,6 +269,15 @@ fn pet_gear_must_be_for_npc_gated_and_of_the_pets_species() {
     }
 }
 
+/// The Wolf, a member of `category`, with armour for that category in its bag.
+fn pet_with_fitting_armor(world: &mut World, category: &str) -> (i32, i32) {
+    register_gated_pet_armor(world, category);
+    world.data.categories.insert_for_test(category, &[WOLF_NPC]);
+    let pet_oid = summoned_pet(world);
+    let armor = give_pet_item(world, 7_600_001, WOLF_ARMOR, 1);
+    (pet_oid, armor)
+}
+
 /// `PetInventory.restore`'s "check for equipped items from other pets": the
 /// owner keeps one item store, so gear worn by the last pet is re-judged
 /// against the one being summoned now.
@@ -276,13 +285,7 @@ fn pet_gear_must_be_for_npc_gated_and_of_the_pets_species() {
 fn a_summoned_pet_sheds_gear_that_belonged_to_another_species() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_gated_pet_armor(&mut world, "STRIDER_GROUP");
-    world
-        .data
-        .categories
-        .insert_for_test("STRIDER_GROUP", &[WOLF_NPC]);
-    let pet_oid = summoned_pet(&mut world);
-    let armor = give_pet_item(&mut world, 7_600_001, WOLF_ARMOR, 1);
+    let (pet_oid, armor) = pet_with_fitting_armor(&mut world, "STRIDER_GROUP");
     crate::game_loop::servitor::equip_pet_item(&mut world, OWNER, pet_oid, armor);
     assert!(pet_wears(&world, armor), "worn while the species matched");
 
@@ -307,13 +310,7 @@ fn a_summoned_pet_sheds_gear_that_belonged_to_another_species() {
 fn equipping_through_the_pet_window_says_so() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_gated_pet_armor(&mut world, "WOLF_GROUP");
-    world
-        .data
-        .categories
-        .insert_for_test("WOLF_GROUP", &[WOLF_NPC]);
-    let _pet = summoned_pet(&mut world);
-    let armor = give_pet_item(&mut world, 7_600_001, WOLF_ARMOR, 1);
+    let (_pet, armor) = pet_with_fitting_armor(&mut world, "WOLF_GROUP");
     drain(&mut rx);
 
     pet_use_item(&mut world, armor);

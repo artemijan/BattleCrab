@@ -21,11 +21,7 @@ fn ex_pet_info_of(packets: &[Vec<u8>], pet_oid: i32) -> Option<Vec<u8>> {
 /// classes write the same blocks behind different opcodes).
 #[test]
 fn others_see_a_summoned_pet_as_ex_pet_info() {
-    let (mut world, _db, _l) = servitor_world();
-    let mut owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let mut other_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
-    let _ = drain(&mut owner_rx);
-    let _ = drain(&mut other_rx);
+    let (mut world, [mut owner_rx, mut other_rx]) = owner_and_bystander();
 
     let pet_oid = summoned_pet(&mut world);
 
@@ -148,10 +144,7 @@ fn assert_one_entry(pkt: &[u8], change: i16, object_id: i32, item_id: i32, count
 fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    register_food(&mut world, 100);
-    let pet_oid = plain_wolf(&mut world);
-    put_food_in_pet(&mut world, 2);
-    world.comp_mut::<PetOf>(pet_oid).fed = 50;
+    let pet_oid = wolf_with_food(&mut world, 50);
     let food_oid = world.comp::<PetInventory>(OWNER).0.items()[0].object_id;
     let _ = drain(&mut rx);
 

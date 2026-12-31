@@ -22,11 +22,9 @@ fn gm_and_player() -> (
     UnboundedReceiver<bytes::Bytes>,
     UnboundedReceiver<bytes::Bytes>,
 ) {
-    let (mut world, _db_tx, _db_rx, _link) = admin_world();
+    let (mut world, mut gm, mut pl) = with_gm_and_other(GM, PL);
     world.data.root = data::DIST_GAME.to_string();
     world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
-    let mut gm = ingame_player_access(&mut world, 1, GM, 100);
-    let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));
     set_position(&mut world, PL, (5000, 5000, 0));
     drain(&mut gm);

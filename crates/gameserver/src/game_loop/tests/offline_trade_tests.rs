@@ -65,6 +65,16 @@ fn buy_two(world: &mut World, crystal: i32) {
     send(world, 2, cop::REQUEST_PRIVATE_STORE_BUY, w.into_bytes());
 }
 
+/// Player 5001 on client 1 with a store open.
+fn shopkeeper(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
+    let rx = ingame_player(world, 1, 5001, 100, 200, 0);
+    // The fixture doesn't register the account the way `AuthLogin` does; the
+    // logout notice is keyed off that registration.
+    world.login.accounts_in_gameserver.insert("bob".into(), 1);
+    open_sell_store(world, 5001, 4242, 3, 100);
+    rx
+}
+
 /// **Logging out with a store open leaves the shop standing.** The session is
 /// gone (so the socket closed and the login server was told), but the `Player`
 /// stays in the world with its store, and the rows are written straight away
@@ -73,11 +83,7 @@ fn buy_two(world: &mut World, crystal: i32) {
 fn a_logout_with_a_store_open_leaves_the_shop_behind() {
     let (mut world, _db_tx, mut db_rx, mut link_rx) = test_world();
     enable_offline(&mut world);
-    let _rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-    // The fixture doesn't register the account the way `AuthLogin` does; the
-    // logout notice is keyed off that registration.
-    world.login.accounts_in_gameserver.insert("bob".into(), 1);
-    open_sell_store(&mut world, 5001, 4242, 3, 100);
+    let _rx = shopkeeper(&mut world);
     drain_db(&mut db_rx);
 
     handle_logout(&mut world, 1);
@@ -185,6 +191,22 @@ fn an_arriving_player_sees_the_unattended_shop() {
     assert!(saw, "the shop is drawn for the arriving player");
 }
 
+/// The shop of `oid` is no more, nor its keeper in the world, nor its rows.
+#[track_caller]
+fn assert_shop_gone(world: &World, db_rx: &mut db::CmdRx, oid: i32, why: &str) {
+    assert!(!world.offline_traders.contains_key(&oid), "{why}");
+    assert!(
+        world.objects.get_component::<Player>(&oid).is_none(),
+        "{why}: the player is not in the world"
+    );
+    assert!(
+        drain_db(db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::ClearOfflineTrader { char_id } if *char_id == oid)),
+        "{why}: its rows are cleared"
+    );
+}
+
 /// **The shop keeps trading, and selling out ends it.** A purchase rewrites the
 /// stored rows (`onTransaction`); emptying the store closes it, and
 /// `OfflineDisconnectFinished` takes the seller out of the world.
@@ -223,20 +245,8 @@ fn buying_out_an_unattended_shop_sends_it_home() {
     // Buy the rest: the store empties, so the shop goes home.
     buy_two(&mut world, crystal);
 
-    assert!(
-        !world.offline_traders.contains_key(&5001),
-        "OfflineDisconnectFinished: a sold-out shop leaves"
-    );
-    assert!(
-        world.objects.get_component::<Player>(&5001).is_none(),
-        "…and the player is out of the world"
-    );
-    assert!(
-        drain_db(&mut db_rx)
-            .iter()
-            .any(|c| matches!(c, db::DbCommand::ClearOfflineTrader { char_id: 5001 })),
-        "its rows are cleared"
-    );
+    let why = "OfflineDisconnectFinished: a sold-out shop leaves";
+    assert_shop_gone(&world, &mut db_rx, 5001, why);
 }
 
 /// **`OfflineModeNoDamage`**: an unattended shop cannot be hurt.
@@ -382,20 +392,8 @@ fn stored_shops_come_back_at_boot() {
         "the *original* detach time is kept, so OfflineMaxDays keeps counting"
     );
 
-    assert!(
-        !world.offline_traders.contains_key(&5002),
-        "the eight-day-old shop is past OfflineMaxDays"
-    );
-    assert!(
-        world.objects.get_component::<Player>(&5002).is_none(),
-        "…and never enters the world"
-    );
-    assert!(
-        drain_db(&mut db_rx)
-            .iter()
-            .any(|c| matches!(c, db::DbCommand::ClearOfflineTrader { char_id: 5002 })),
-        "its rows are dropped"
-    );
+    let why = "the eight-day-old shop is past OfflineMaxDays";
+    assert_shop_gone(&world, &mut db_rx, 5002, why);
 
     // `RestoreOffliners = False` — the rows are read (the DB thread has no
     // config) but nothing comes back.
@@ -520,9 +518,7 @@ fn an_offline_shop_wears_one_of_the_configured_abnormal_effects() {
         let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
         enable_offline(&mut world);
         world.cfg.offline_trade.abnormal_effects = effects;
-        let _rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-        world.login.accounts_in_gameserver.insert("bob".into(), 1);
-        open_sell_store(&mut world, 5001, 4242, 3, 100);
+        let _rx = shopkeeper(&mut world);
         drain_db(&mut db_rx);
         handle_logout(&mut world, 1);
         abnormal::visual_effects(&world, 5001)

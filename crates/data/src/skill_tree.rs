@@ -1422,6 +1422,15 @@ mod tests {
         }
     }
 
+    /// A tree of these `(class id, entry)` rows.
+    fn tree<const N: usize>(entries: [(i32, SkillLearn); N]) -> SkillTreeData {
+        let mut data = SkillTreeData::empty();
+        for (class_id, entry) in entries {
+            data.insert_for_test(class_id, entry);
+        }
+        data
+    }
+
     /// The boot gap report claims that of everything the skill parser drops,
     /// only a named handful sits on a skill a player can actually learn — the
     /// rest is later-chronicle datapack content. That claim is the whole point
@@ -1609,10 +1618,11 @@ mod tests {
 
     #[test]
     fn available_skills_gates_by_level_and_next_skill_level_only() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(0, learn(91, 1, 5, 100));
-        data.insert_for_test(0, learn(91, 2, 10, 200));
-        data.insert_for_test(0, learn(3, 1, 5, 50));
+        let data = tree([
+            (0, learn(91, 1, 5, 100)),
+            (0, learn(91, 2, 10, 200)),
+            (0, learn(3, 1, 5, 50)),
+        ]);
 
         // Below the level gate: nothing learnable.
         assert!(avail(&data, 4, &FxHashMap::default()).is_empty());
@@ -1637,24 +1647,25 @@ mod tests {
     /// class's `<removeSkill>` cache, and a level above the skill's highest.
     #[test]
     fn available_skills_skips_auto_get_fs_removed_and_over_max() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(0, learn(1, 1, 1, 0));
-        data.insert_for_test(
-            0,
-            SkillLearn {
-                auto_get: true,
-                ..learn(2, 1, 1, 0)
-            },
-        );
-        data.insert_for_test(
-            0,
-            SkillLearn {
-                learned_by_fs: true,
-                ..learn(3, 1, 1, 0)
-            },
-        );
-        data.insert_for_test(0, learn(4, 1, 1, 0));
-        data.insert_for_test(0, learn(5, 1, 1, 0));
+        let mut data = tree([
+            (0, learn(1, 1, 1, 0)),
+            (
+                0,
+                SkillLearn {
+                    auto_get: true,
+                    ..learn(2, 1, 1, 0)
+                },
+            ),
+            (
+                0,
+                SkillLearn {
+                    learned_by_fs: true,
+                    ..learn(3, 1, 1, 0)
+                },
+            ),
+            (0, learn(4, 1, 1, 0)),
+            (0, learn(5, 1, 1, 0)),
+        ]);
         data.remove_skill_cache.insert(0, FxHashSet::from_iter([4]));
         let learner = Learner {
             class_id: 0,
@@ -1670,21 +1681,42 @@ mod tests {
         assert_eq!(ids, [1]);
     }
 
+    /// Classes 3 → 1 → 0, child first, with skills 30, 20 and 10, and the skill
+    /// 999 of the common tree.
+    fn family_tree() -> SkillTreeData {
+        let mut data = tree([
+            (0, learn(10, 1, 5, 100)),
+            (1, learn(20, 1, 20, 100)),
+            (3, learn(30, 1, 40, 100)),
+        ]);
+        data.set_parent_for_test(3, 1);
+        data.set_parent_for_test(1, 0);
+        data.common.push(learn(999, 1, 1, 0));
+        data
+    }
+
+    /// What `all_available_skills` gives a level-40 character that knows none.
+    fn all_ids(data: &SkillTreeData, class_id: i32, items: bool, divine: bool) -> Vec<i32> {
+        let mut ids: Vec<i32> = data
+            .all_available_skills(class_id, 40, &FxHashMap::default(), items, divine)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        ids.sort();
+        ids
+    }
+
     /// An awakened learner is offered only the class's own entries and its
     /// awakening-save skills — not the parent or common trees'.
     #[test]
     fn awakened_learners_see_only_their_own_tree_and_saved_skills() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(10, learn(100, 1, 1, 0));
-        data.insert_for_test(1, learn(200, 1, 1, 0));
-        data.insert_for_test(1, learn(300, 1, 1, 0));
-        data.set_parent_for_test(10, 1);
-        data.awakening_save.insert(10, FxHashSet::from_iter([300]));
+        let mut data = family_tree();
+        data.awakening_save.insert(3, FxHashSet::from_iter([20]));
         let known = FxHashMap::default();
         let ids = |awakened| {
             let learner = Learner {
-                class_id: 10,
-                level: 10,
+                class_id: 3,
+                level: 40,
                 known: &known,
                 awakened,
             };
@@ -1696,8 +1728,8 @@ mod tests {
             v.sort();
             v
         };
-        assert_eq!(ids(false), [100, 200, 300]);
-        assert_eq!(ids(true), [100, 300]);
+        assert_eq!(ids(false), [10, 20, 30, 999]);
+        assert_eq!(ids(true), [20, 30]);
     }
 
     /// `getNextAvailableSkills`: from the lowest `getLevel` above the
@@ -1705,11 +1737,12 @@ mod tests {
     /// and nothing at all once no entry lies above them.
     #[test]
     fn next_available_skills_lists_the_levels_still_ahead() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(0, learn(91, 1, 5, 0));
-        data.insert_for_test(0, learn(91, 2, 20, 0));
-        data.insert_for_test(0, learn(92, 1, 40, 0));
-        data.insert_for_test(0, learn(93, 1, 90, 0));
+        let data = tree([
+            (0, learn(91, 1, 5, 0)),
+            (0, learn(91, 2, 20, 0)),
+            (0, learn(92, 1, 40, 0)),
+            (0, learn(93, 1, 90, 0)),
+        ]);
         let next = |level, known: &FxHashMap<i32, i32>| {
             let learner = Learner {
                 class_id: 0,
@@ -1738,17 +1771,18 @@ mod tests {
     /// `<removeSkill>` takes that id out of the offer.
     #[test]
     fn a_known_skills_remove_list_drops_the_offered_entry() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(
-            0,
-            SkillLearn {
-                remove_skills: vec![(7, true)],
-                ..learn(50, 1, 1, 0)
-            },
-        );
-        data.insert_for_test(0, learn(50, 2, 1, 0));
-        data.insert_for_test(0, learn(7, 1, 1, 0));
-        data.insert_for_test(0, learn(8, 1, 1, 0));
+        let data = tree([
+            (
+                0,
+                SkillLearn {
+                    remove_skills: vec![(7, true)],
+                    ..learn(50, 1, 1, 0)
+                },
+            ),
+            (0, learn(50, 2, 1, 0)),
+            (0, learn(7, 1, 1, 0)),
+            (0, learn(8, 1, 1, 0)),
+        ]);
         assert_eq!(
             avail(&data, 10, &FxHashMap::default()),
             [(7, 1), (8, 1), (50, 1)]
@@ -1759,16 +1793,19 @@ mod tests {
 
     #[test]
     fn all_available_skills_returns_highest_reachable_level_per_skill() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(0, learn(91, 1, 5, 100));
-        data.insert_for_test(0, learn(91, 2, 10, 200));
-        data.insert_for_test(0, learn(91, 3, 20, 300));
-        data.insert_for_test(0, learn(3, 1, 5, 50));
-        let auto = SkillLearn {
-            auto_get: true,
-            ..learn(1000, 1, 1, 0)
-        };
-        data.insert_for_test(0, auto);
+        let data = tree([
+            (0, learn(91, 1, 5, 100)),
+            (0, learn(91, 2, 10, 200)),
+            (0, learn(91, 3, 20, 300)),
+            (0, learn(3, 1, 5, 50)),
+            (
+                0,
+                SkillLearn {
+                    auto_get: true,
+                    ..learn(1000, 1, 1, 0)
+                },
+            ),
+        ]);
 
         // Level below any gate: nothing but the level-1 autoGet skill.
         let mut got: Vec<(i32, i32)> =
@@ -1795,12 +1832,13 @@ mod tests {
 
     #[test]
     fn delevel_skill_changes_downgrades_or_removes_past_the_grace() {
-        let mut data = SkillTreeData::empty();
-        // Skill 91: level 1 @ getLevel 20, level 2 @ getLevel 40.
-        data.insert_for_test(0, learn(91, 1, 20, 100));
-        data.insert_for_test(0, learn(91, 2, 40, 200));
-        // Expertise (239): level 1 @ getLevel 20 — checked with no 9-lvl grace.
-        data.insert_for_test(0, learn(EXPERTISE_SKILL_ID, 1, 20, 0));
+        let data = tree([
+            // Skill 91: level 1 @ getLevel 20, level 2 @ getLevel 40.
+            (0, learn(91, 1, 20, 100)),
+            (0, learn(91, 2, 40, 200)),
+            // Expertise (239): level 1 @ getLevel 20 — checked with no 9-lvl grace.
+            (0, learn(EXPERTISE_SKILL_ID, 1, 20, 0)),
+        ]);
 
         let known = |pairs: &[(i32, i32)]| pairs.iter().copied().collect::<FxHashMap<i32, i32>>();
 
@@ -1846,36 +1884,16 @@ mod tests {
     /// so a query on a derived class reaches inherited + common skills.
     #[test]
     fn complete_entries_walk_parents_and_common() {
-        let mut data = SkillTreeData::empty();
-        // 3 (child) → 1 (parent) → 0 (grandparent); plus a common skill.
-        data.insert_for_test(0, learn(10, 1, 5, 100)); // grandparent skill
-        data.insert_for_test(1, learn(20, 1, 20, 100)); // parent skill
-        data.insert_for_test(3, learn(30, 1, 40, 100)); // child skill
-        data.set_parent_for_test(3, 1);
-        data.set_parent_for_test(1, 0);
-        data.common.push(learn(999, 1, 1, 0));
-
-        let mut ids: Vec<i32> = data
-            .all_available_skills(3, 40, &FxHashMap::default(), true, true)
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect();
-        ids.sort();
+        let data = family_tree();
         assert_eq!(
-            ids,
+            all_ids(&data, 3, true, true),
             vec![10, 20, 30, 999],
             "child reaches parent + grandparent + common skills"
         );
 
         // The parent (class 1) reaches only its own + grandparent + common, not
         // the child's skill 30.
-        let mut pids: Vec<i32> = data
-            .all_available_skills(1, 40, &FxHashMap::default(), true, true)
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect();
-        pids.sort();
-        assert_eq!(pids, vec![10, 20, 999]);
+        assert_eq!(all_ids(&data, 1, true, true), vec![10, 20, 999]);
     }
 
     /// The auto-learn path (`all_available_skills`) withholds book-gated skills
@@ -1883,26 +1901,19 @@ mod tests {
     /// `include_divine_inspiration` — matching Java's `giveAvailableSkills` gates.
     #[test]
     fn all_available_skills_gates_item_and_divine_inspiration() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(0, learn(50, 1, 5, 100)); // ordinary skill
-        data.insert_for_test(
-            0,
-            SkillLearn {
-                required_items: vec![(8618, 1)],
-                ..learn(60, 1, 5, 100)
-            },
-        ); // book-gated
-        data.insert_for_test(0, learn(DIVINE_INSPIRATION_SKILL_ID, 1, 5, 100)); // Divine Inspiration
+        let data = tree([
+            (0, learn(50, 1, 5, 100)), // ordinary skill
+            (
+                0,
+                SkillLearn {
+                    required_items: vec![(8618, 1)],
+                    ..learn(60, 1, 5, 100)
+                },
+            ), // book-gated
+            (0, learn(DIVINE_INSPIRATION_SKILL_ID, 1, 5, 100)), // Divine Inspiration
+        ]);
 
-        let ids = |items: bool, di: bool| {
-            let mut v: Vec<i32> = data
-                .all_available_skills(0, 40, &FxHashMap::default(), items, di)
-                .into_iter()
-                .map(|(id, _)| id)
-                .collect();
-            v.sort();
-            v
-        };
+        let ids = |items, divine| all_ids(&data, 0, items, divine);
         // Dist config (both on): everything.
         assert_eq!(ids(true, true), vec![50, 60, DIVINE_INSPIRATION_SKILL_ID]);
         // No required items: drop the book-gated 60 (DI is also item-gated in the

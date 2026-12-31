@@ -6,21 +6,16 @@
 
 mod common;
 
-use common::{find_file, wait_for_contents};
+use common::{ScratchCwd, find_file, wait_for_contents};
 use commons::audit::{self, AuditConfig, Category};
 use serde_json::Value;
 
 #[test]
 fn writes_ndjson_per_category() {
-    let dir = std::env::temp_dir().join(format!("l2r-audit-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("temp dir");
-
     // Run from inside the temp dir with a relative audit directory — the same
     // shape the servers use (`dist/game/log/audit`), and the only condition
     // under which a bad symlink target shows up.
-    let original_cwd = std::env::current_dir().expect("cwd");
-    std::env::set_current_dir(&dir).expect("enter temp dir");
+    let scratch = ScratchCwd::enter("audit");
 
     let config = AuditConfig {
         directory: "log/audit".to_string(),
@@ -77,6 +72,5 @@ fn writes_ndjson_per_category() {
         assert!(via_link.contains("Tester"));
     }
 
-    let _ = std::env::set_current_dir(&original_cwd);
-    let _ = std::fs::remove_dir_all(&dir);
+    scratch.leave();
 }

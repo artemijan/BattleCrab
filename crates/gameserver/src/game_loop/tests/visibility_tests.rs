@@ -57,6 +57,23 @@ fn clan_leader_crown_relation_sent_on_entering_view() {
     );
 }
 
+/// Players `first`, `first + 1`, … on clients 1, 2, …, one at each of `spots`;
+/// nothing waits in their queues.
+pub(super) fn players_at<const N: usize>(
+    world: &mut World,
+    first: i32,
+    spots: [(i32, i32, i32); N],
+) -> [UnboundedReceiver<bytes::Bytes>; N] {
+    let mut rxs = std::array::from_fn(|i| {
+        let (x, y, z) = spots[i];
+        ingame_player(world, i as u32 + 1, first + i as i32, x, y, z)
+    });
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    rxs
+}
+
 /// `World.player_regions` is what scopes every broadcast now, so the scoping
 /// itself is asserted here rather than only implied by the packets other tests
 /// happen to observe: a broadcast reaches the 3×3 block around the sender and
@@ -64,17 +81,17 @@ fn clan_leader_crown_relation_sent_on_entering_view() {
 #[test]
 fn a_broadcast_reaches_the_surrounding_block_and_nothing_beyond_it() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let _sender_rx = ingame_player(&mut world, 1, 6401, 0, 0, 0);
-    // Same cell.
-    let mut same_rx = ingame_player(&mut world, 2, 6402, 100, 100, 0);
-    // Adjacent cell (region is 2048 units): still inside the 3×3 block.
-    let mut adjacent_rx = ingame_player(&mut world, 3, 6403, 3000, 0, 0);
-    // Two cells out: outside the block.
-    let mut far_rx = ingame_player(&mut world, 4, 6404, 9000, 0, 0);
-
-    drain(&mut same_rx);
-    drain(&mut adjacent_rx);
-    drain(&mut far_rx);
+    let spots = [
+        (0, 0, 0),
+        // Same cell.
+        (100, 100, 0),
+        // Adjacent cell (region is 2048 units): still inside the 3×3 block.
+        (3000, 0, 0),
+        // Two cells out: outside the block.
+        (9000, 0, 0),
+    ];
+    let [_sender_rx, mut same_rx, mut adjacent_rx, mut far_rx] =
+        players_at(&mut world, 6401, spots);
 
     let packet = server_packets::action_failed();
     broadcast_to_others(&world, 6401, &packet);

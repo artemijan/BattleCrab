@@ -1,6 +1,33 @@
 use super::*;
 use crate::game_loop::client::shortcuts;
 
+/// Client 1 registers a shortcut. The answer is always `ShortCutRegister`, then
+/// `sendSkillList()`: `SkillList` + `AcquireSkillList`.
+#[track_caller]
+fn register_shortcut(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    body: &[u8],
+) -> Vec<Vec<u8>> {
+    shortcuts::handle_request_short_cut_reg(world, 1, body);
+    let packets = drain(rx);
+    assert_eq!(packets.len(), 3);
+    assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
+    packets
+}
+
+/// The macro "m", which does nothing.
+fn empty_macro(id: i32) -> Macro {
+    Macro {
+        id,
+        icon: 0,
+        name: "m".into(),
+        descr: String::new(),
+        acronym: String::new(),
+        commands: vec![],
+    }
+}
+
 /// Registering a skill shortcut echoes `ShortCutRegister` + a `SkillList` /
 /// `AcquireSkillList` re-send (Java's quirk) and persists; deleting it re-sends the whole
 /// (now empty) `ShortCutInit` and deletes the row.
@@ -9,10 +36,7 @@ fn register_and_delete_shortcut_round_trip() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
-    shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(2, 13, 1177, 1));
-    let packets = drain(&mut rx);
-    assert_eq!(packets.len(), 3);
-    assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
+    let packets = register_shortcut(&mut world, &mut rx, &shortcut_reg_body(2, 13, 1177, 1));
     assert_eq!(
         i32::from_le_bytes([packets[0][1], packets[0][2], packets[0][3], packets[0][4]]),
         2,
@@ -62,11 +86,7 @@ fn item_shortcut_without_item_not_stored_but_echoed() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
-    shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(1, 0, 999_999, 0));
-    let packets = drain(&mut rx);
-    // `ShortcutRegister`, then `sendSkillList()`: `SkillList` + `AcquireSkillList`.
-    assert_eq!(packets.len(), 3);
-    assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_REGISTER);
+    register_shortcut(&mut world, &mut rx, &shortcut_reg_body(1, 0, 999_999, 0));
     assert!(player_shortcuts(&world, 3001).is_empty(), "not stored");
     assert!(drain_db(&mut db_rx).is_empty(), "not persisted");
 }
@@ -79,52 +99,34 @@ fn make_macro_validations() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let macros_of = |world: &World| world.comp::<Macros>(3001).entries.len();
 
-    // Empty name.
-    shortcuts::handle_request_make_macro(
-        &mut world,
-        1,
-        &make_macro_body(0, "", "d", &[(1, 1177, 1, "")]),
-    );
-    assert_eq!(
-        sm_id(&rx.try_recv().unwrap()),
-        server_packets::sm_ids::ENTER_THE_NAME_OF_THE_MACRO
-    );
-
-    // Description over 32 chars.
-    shortcuts::handle_request_make_macro(
-        &mut world,
-        1,
-        &make_macro_body(0, "m", &"d".repeat(33), &[(1, 1177, 1, "")]),
-    );
-    assert_eq!(
-        sm_id(&rx.try_recv().unwrap()),
-        server_packets::sm_ids::MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS
-    );
-
-    // Command strings over 255 chars total.
+    use server_packets::sm_ids;
     let long = "x".repeat(256);
-    shortcuts::handle_request_make_macro(
-        &mut world,
-        1,
-        &make_macro_body(0, "m", "d", &[(3, 0, 0, long.as_str())]),
-    );
-    assert_eq!(
-        sm_id(&rx.try_recv().unwrap()),
-        server_packets::sm_ids::INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS
-    );
+    for (label, body, refusal) in [
+        (
+            "an empty name",
+            make_macro_body(0, "", "d", &[(1, 1177, 1, "")]),
+            sm_ids::ENTER_THE_NAME_OF_THE_MACRO,
+        ),
+        (
+            "a description over 32 chars",
+            make_macro_body(0, "m", &"d".repeat(33), &[(1, 1177, 1, "")]),
+            sm_ids::MACRO_DESCRIPTIONS_MAY_CONTAIN_UP_TO_32_CHARACTERS,
+        ),
+        (
+            "command strings over 255 chars total",
+            make_macro_body(0, "m", "d", &[(3, 0, 0, long.as_str())]),
+            sm_ids::INVALID_MACRO_REFER_TO_THE_HELP_FILE_FOR_INSTRUCTIONS,
+        ),
+    ] {
+        shortcuts::handle_request_make_macro(&mut world, 1, &body);
+        assert_eq!(sm_id(&rx.try_recv().unwrap()), refusal, "{label}");
+    }
 
     // Macro cap: with more than 48 stored, registration is refused.
     {
         let macros = world.comp_mut::<Macros>(3001);
         for i in 0..49 {
-            macros.entries.push(Macro {
-                id: 2000 + i,
-                icon: 0,
-                name: "m".into(),
-                descr: String::new(),
-                acronym: String::new(),
-                commands: vec![],
-            });
+            macros.entries.push(empty_macro(2000 + i));
         }
     }
     shortcuts::handle_request_make_macro(
@@ -336,20 +338,8 @@ fn enter_world_sends_macros_and_shortcut_panel() {
         character_type: 1,
         shared_reuse_group: -1,
     }];
-    chr.macros = vec![Macro {
-        id: 1000,
-        icon: 0,
-        name: "m".into(),
-        descr: String::new(),
-        acronym: String::new(),
-        commands: vec![],
-    }];
-    let bundle = Player::from_char(&world.data, &chr);
-    let (out_tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-    let s = get_test_session(1, out_tx, bundle);
-    world
-        .clients
-        .insert(1, ClientSession::Entering(Box::new(s)));
+    chr.macros = vec![empty_macro(1000)];
+    let mut rx = entering_char(&mut world, 1, &chr);
 
     handle_enter_world(&mut world, 1);
     let packets = drain(&mut rx);
@@ -379,14 +369,13 @@ fn enter_world_sends_macros_and_shortcut_panel() {
 /// level-1 subclass comes back with level-1 HP, MP and CP.
 #[test]
 fn from_char_sizes_vitals_by_the_active_subclass_level() {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
+    let data = dist::game_data_owned();
     let mut base = dummy_char(3002, "Main");
     // A Human Fighter (0) on a Warrior (1) subclass.
     base.class_id = 0;
     base.base_class_id = 0;
     base.level = 80;
-    let on_base = Player::from_char(&world.data, &base);
+    let on_base = Player::from_char(&data, &base);
     let mut sub = base.clone();
     sub.class_id = 1;
     sub.subclasses = vec![data::model::SubClass {
@@ -398,12 +387,12 @@ fn from_char_sizes_vitals_by_the_active_subclass_level() {
         vitality_points: 0,
         dual: false,
     }];
-    let on_sub = Player::from_char(&world.data, &sub);
+    let on_sub = Player::from_char(&data, &sub);
     // The same Warrior template, at level 1 on its own.
     let mut at_one = sub.clone();
     at_one.subclasses.clear();
     at_one.level = 1;
-    let fresh = Player::from_char(&world.data, &at_one);
+    let fresh = Player::from_char(&data, &at_one);
     assert_eq!(on_sub.player.level, 1);
     assert_eq!(on_sub.vitals.max_hp, fresh.vitals.max_hp);
     assert_eq!(on_sub.player_vitals.max_cp, fresh.player_vitals.max_cp);

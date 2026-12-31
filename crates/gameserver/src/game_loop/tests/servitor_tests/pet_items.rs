@@ -122,15 +122,10 @@ fn a_pet_cannot_use_a_refused_item() {
 #[test]
 fn a_loaded_pet_takes_the_weight_penalty() {
     use crate::game_loop::stats::weight;
-    const BRICK: i32 = 9600;
+    use crate::game_loop::tests::weight_tests::{BRICK, register_brick};
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let mut t = data::item_data::template::ItemTemplate::default();
-    t.item_id = BRICK;
-    t.name = "Brick".into();
-    t.weight = 1000;
-    t.is_stackable = true;
-    world.data.item_data.insert_for_test(t);
+    register_brick(&mut world);
     for level in 1..=4 {
         world.data.skill_data.insert_for_test(Skill {
             id: 4270,

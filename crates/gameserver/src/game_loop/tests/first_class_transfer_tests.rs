@@ -290,6 +290,16 @@ fn the_officers_death_fails_the_labyrinth() {
     assert_eq!(status(&world, id), -1);
 }
 
+/// Beside Sebion, who started Q10331, with the labyrinth done: cond 2.
+fn back_at_sebion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx) = ti_world(20);
+    let sebion = npc_here(&mut world, SEBION);
+    talk(&mut world, sebion, Q10331);
+    event(&mut world, sebion, Q10331, "32978-03.htm");
+    set_quest_var(&mut world, PLAYER, Q10331, "cond", "2");
+    (world, rx, sebion)
+}
+
 /// `QuestLink` probes Sebion's `onTalk` before it talks for real, and the
 /// probe must cost nothing. Java leaves `giveItems` unguarded under
 /// simulation, so its probe would hand out a second necklace and move the
@@ -297,17 +307,7 @@ fn the_officers_death_fails_the_labyrinth() {
 /// context here is inert: the `Quest` link behaves as a direct talk.
 #[test]
 fn the_quest_window_probe_does_not_run_the_talk_twice() {
-    let (mut world, mut rx) = ti_world(20);
-    let sebion = npc_here(&mut world, SEBION);
-    talk(&mut world, sebion, Q10331);
-    event(&mut world, sebion, Q10331, "32978-03.htm");
-    if let Some(q) = world
-        .objects
-        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
-        .and_then(|q| q.0.get_mut(Q10331))
-    {
-        q.vars.insert("cond".into(), "2".into());
-    }
+    let (mut world, mut rx, sebion) = back_at_sebion();
     drain(&mut rx);
     bypass(&mut world, 1, &format!("npc_{sebion}_Script"));
     assert_eq!(
@@ -326,17 +326,7 @@ fn the_quest_window_probe_does_not_run_the_talk_twice() {
 /// and a class off the Fighter's tree is refused as a cheat.
 #[test]
 fn franco_changes_a_human_fighter_into_a_warrior() {
-    let (mut world, mut rx) = ti_world(20);
-    let sebion = npc_here(&mut world, SEBION);
-    talk(&mut world, sebion, Q10331);
-    event(&mut world, sebion, Q10331, "32978-03.htm");
-    if let Some(q) = world
-        .objects
-        .get_component_mut::<data::model::components::social::Quests>(&PLAYER)
-        .and_then(|q| q.0.get_mut(Q10331))
-    {
-        q.vars.insert("cond".into(), "2".into());
-    }
+    let (mut world, mut rx, sebion) = back_at_sebion();
     talk(&mut world, sebion, Q10331);
     assert_eq!(quest_cond(&world, PLAYER, Q10331), Some(3));
     assert_eq!(item_count(&world, PLAYER, SARIL_NECKLACE), 1);

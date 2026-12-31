@@ -3,6 +3,14 @@
 
 use super::*;
 
+/// The caster in a world where `skill_id` opens chests.
+fn chest_opener(skill_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = cc2_world();
+    let open_chest = cc_skill(skill_id, SkillEffect::OpenChest, "NONE");
+    world.data.skill_data.insert_for_test(open_chest);
+    with_caster(world, CASTER)
+}
+
 /// **`OpenDoor`** — the lock-picking half of Unlock (27). Three outcomes, and
 /// the two refusals are different messages for different reasons: a door that
 /// is not `openMethod="BY_SKILL"` cannot be picked *at all* ("this door cannot
@@ -75,12 +83,7 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
 /// change.
 #[test]
 fn unlocking_a_chest_depends_on_the_level_band() {
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .data
-        .skill_data
-        .insert_for_test(cc_skill(9404, SkillEffect::OpenChest, "NONE"));
+    let (mut world, _out) = chest_opener(9404);
 
     let in_band = NPC_OID;
     let out_of_band = NPC_OID + 1;
@@ -138,12 +141,7 @@ fn unlocking_a_chest_depends_on_the_level_band() {
 /// non-crashing reading of the same code.
 #[test]
 fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
-    let (mut world, _db, _l) = cc2_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
-        .data
-        .skill_data
-        .insert_for_test(cc_skill(9405, SkillEffect::OpenChest, "NONE"));
+    let (mut world, _out) = chest_opener(9405);
     // A real experience table (the fixture ships an empty one, where the level
     // cap makes *every* award clamp to -1 and an exp assertion would pass no
     // matter what the gate does) and a chest that actually pays exp — 18265

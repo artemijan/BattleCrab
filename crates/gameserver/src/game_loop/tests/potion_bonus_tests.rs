@@ -64,6 +64,21 @@ fn an_instant_heal_adds_the_bonus_only_from_a_potion() {
     assert_eq!(hp(&world), 10.0 + 1000.0 + 25.0);
 }
 
+/// Level 1 of the datapack's `skill_id`, put into a test world.
+pub(super) fn copy_dist_skill(world: &mut World, skill_id: i32) {
+    let skill = dist::skills().get(skill_id, 1).unwrap().clone();
+    world.data.skill_data.insert_for_test(skill);
+}
+
+/// What one tick of the potion's buff gives a player low on HP.
+fn healed_by_a_tick(world: &mut World) -> f64 {
+    low_hp(world);
+    let before = hp_of(world, PLAYER);
+    let chain = effects::damage::tick_chain(world, PLAYER, 2037);
+    effects::handle_dam_over_time_tick(world, PLAYER, PLAYER, 2037, 1, chain);
+    hp_of(world, PLAYER) - before
+}
+
 /// Drinking Major Healing Potion: the regeneration buff remembers the potion,
 /// `ExRegenMax` shows `power + bonus / ticks`, and each tick heals that much
 /// more.
@@ -72,10 +87,7 @@ fn a_healing_potion_regenerates_with_the_bonus() {
     let (mut world, ..) = combat_test_world();
     world.data.item_data = dist::items_owned();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    world
-        .data
-        .skill_data
-        .insert_for_test(dist::skills().get(2037, 1).unwrap().clone());
+    copy_dist_skill(&mut world, 2037);
     give_item(&mut world, PLAYER, POTION_OID, 1539, 5);
     grant(&mut world, Stat::AdditionalPotionHp, 30.0);
     low_hp(&mut world);
@@ -95,20 +107,11 @@ fn a_healing_potion_regenerates_with_the_bonus() {
     assert_eq!(f64::from_le_bytes(regen[15..23].try_into().unwrap()), 60.0);
 
     // One tick with the potion's bonus, one without: 60 against 50.
-    let hp = |w: &World| w.vitals(PLAYER).cur_hp;
-    low_hp(&mut world);
-    let before = hp(&world);
-    let chain = effects::damage::tick_chain(&world, PLAYER, 2037);
-    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 2037, 1, chain);
-    let with_bonus = hp(&world) - before;
+    let with_bonus = healed_by_a_tick(&mut world);
     for b in &mut world.comp_mut::<Buffs>(PLAYER).0 {
         b.item_potion = false;
     }
-    low_hp(&mut world);
-    let before = hp(&world);
-    let chain = effects::damage::tick_chain(&world, PLAYER, 2037);
-    effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 2037, 1, chain);
-    let without = hp(&world) - before;
+    let without = healed_by_a_tick(&mut world);
     assert!(without > 0.0);
     assert!(
         (with_bonus / without - 1.2).abs() < 1e-9,

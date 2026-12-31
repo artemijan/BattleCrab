@@ -9,11 +9,7 @@ use super::*;
 /// runs out the caster can cast again.
 #[test]
 fn esc_aborts_cast_and_stale_tasks_noop() {
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+    let (mut world, [mut a_rx, mut b_rx]) = casting_skill_at_another(1177, true);
     drain(&mut a_rx);
     drain(&mut b_rx);
     let mp_after_start = pvit(&world, 3001).cur_mp;
@@ -67,11 +63,7 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
 /// `stopCasting(false)`), and no effects land.
 #[test]
 fn finish_phase_mp_shortfall_aborts_quietly() {
-    let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
+    let (mut world, [mut a_rx, mut b_rx]) = casting_skill_at_another(1177, true);
     drain(&mut a_rx);
     drain(&mut b_rx);
 
@@ -97,6 +89,33 @@ fn finish_phase_mp_shortfall_aborts_quietly() {
     assert_eq!(pvit(&world, 3002).cur_hp, 100.0, "no damage landed");
 }
 
+/// B has begun a slow self-cast when A nukes them, and the nuke has landed
+/// well before B's launch, with a roll that breaks any breakable cast. Both
+/// queues hold what followed the start of the nuke.
+fn nuke_lands_during_a_slow_cast(
+    world: &mut World,
+    a_rx: &mut UnboundedReceiver<bytes::Bytes>,
+    b_rx: &mut UnboundedReceiver<bytes::Bytes>,
+) {
+    // Hit = 9500 ms = 95 ticks; the nuke lands at 40.
+    handle_request_magic_skill_use(world, 2, &magic_skill_use_body(91, false));
+    assert!(world.objects.has_component::<Casting>(&3002));
+    handle_action(world, 1, &action_body(3002, 0));
+    handle_request_magic_skill_use(world, 1, &magic_skill_use_body(1177, true));
+    drain(a_rx);
+    drain(b_rx);
+
+    // The rolls: crit d1000 (rate 0 → miss regardless), the magic-success
+    // d100 (PvP accuracy branch, rate 98 → 0 lands, so damage is unreduced),
+    // the random-damage d21 (10 is the middle, i.e. a ×1.0 spread — the term
+    // `calcMagicDam` multiplies by, added when the formula-parity sweep found
+    // it missing), two more rolls ahead of the break (the hit's HP and MP
+    // absorb chances; either value takes nothing here), then the atk-break
+    // d100 → 0 always breaks (rate ≥ 1).
+    world.force_rolls([999, 0, 10, 50, 50, 0]);
+    advance_ticks(world, 45);
+}
+
 /// Incoming magic damage can break a victim's pre-launch cast
 /// (`Formulas.calcAtkBreak`): `MagicSkillCanceled` broadcast + SM 27 to
 /// the victim, and their stale launch task no-ops.
@@ -106,26 +125,7 @@ fn incoming_magic_damage_can_break_precast() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
 
-    // B starts a slow self-cast (hit = 9500 ms = 95 ticks).
-    handle_request_magic_skill_use(&mut world, 2, &magic_skill_use_body(91, false));
-    assert!(world.objects.has_component::<Casting>(&3002));
-
-    // A nukes B; the nuke lands at 40 ticks, well before B's launch.
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-
-    // Force the rolls: crit d1000 (rate 0 → miss regardless), the magic-success
-    // d100 (PvP accuracy branch, rate 98 → 0 lands, so damage is unreduced),
-    // the random-damage d21 (10 is the middle, i.e. a ×1.0 spread — the term
-    // `calcMagicDam` multiplies by, added when the formula-parity sweep found
-    // it missing), two more rolls ahead of the break (the hit's HP and MP
-    // absorb chances; either value takes nothing here), then the atk-break
-    // d100 → 0 always breaks (rate ≥ 1).
-    world.force_rolls([999, 0, 10, 50, 50, 0]);
-
-    advance_ticks(&mut world, 45);
+    nuke_lands_during_a_slow_cast(&mut world, &mut a_rx, &mut b_rx);
 
     assert!(
         !world.objects.has_component::<Casting>(&3002),
@@ -179,17 +179,7 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
         .0
         .push(mana_burst);
 
-    handle_request_magic_skill_use(&mut world, 2, &magic_skill_use_body(91, false));
-    assert!(world.objects.has_component::<Casting>(&3002));
-    handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-
-    // Crit miss, magic lands, ×1.0 spread, the HP and MP absorb chances, and
-    // a break roll of 0 that would interrupt any breakable cast.
-    world.force_rolls([999, 0, 10, 50, 50, 0]);
-    advance_ticks(&mut world, 45);
+    nuke_lands_during_a_slow_cast(&mut world, &mut a_rx, &mut b_rx);
 
     assert!(
         world.objects.has_component::<Casting>(&3002),
@@ -204,6 +194,18 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
     );
 }
 
+/// 3001 is casting, stands, and has no move left to resume.
+#[track_caller]
+fn assert_the_cast_dropped_the_move(world: &World, why: &str) {
+    use model::components::combat::QueuedAction;
+    assert!(world.objects.has_component::<Casting>(&3001));
+    assert!(
+        !world.objects.has_component::<Movement>(&3001),
+        "cast stops the move"
+    );
+    assert!(!world.objects.has_component::<QueuedAction>(&3001), "{why}");
+}
+
 /// Casting any skill while running stops the move for good — Java's
 /// `PlayerAI.changeIntention` saves the MOVE_TO as `_nextIntention` for a
 /// good-skill cast, but `SkillCaster.startCasting` immediately replaces the
@@ -212,12 +214,9 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
 /// began and does not resume walking.
 #[test]
 fn cast_discards_inflight_move() {
-    use model::components::combat::QueuedAction;
-
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    world.comp_mut::<Speeds>(3001).run_spd = 100.0;
-    world.comp_mut::<Speeds>(3001).running = true;
+    set_running(&mut world, 3001, 100.0);
 
     handle_move_to_location(&mut world, 1, &move_body((600, 0, 0), (0, 0, 0), 1));
     assert!(world.objects.has_component::<Movement>(&3001));
@@ -225,14 +224,9 @@ fn cast_discards_inflight_move() {
 
     // Slow Aura (good, self): the move stops and its destination is dropped.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
-    assert!(world.objects.has_component::<Casting>(&3001));
-    assert!(
-        !world.objects.has_component::<Movement>(&3001),
-        "cast stops the move"
-    );
-    assert!(
-        !world.objects.has_component::<QueuedAction>(&3001),
-        "good skill forgets the move (startCasting sets IDLE)"
+    assert_the_cast_dropped_the_move(
+        &world,
+        "good skill forgets the move (startCasting sets IDLE)",
     );
 
     // hit 9500 ms (95 ticks) + finish 5 ticks later: still standing.
@@ -251,15 +245,7 @@ fn cast_discards_inflight_move() {
     assert!(world.objects.has_component::<Movement>(&3001));
     handle_action(&mut world, 1, &action_body(3002, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert!(world.objects.has_component::<Casting>(&3001));
-    assert!(
-        !world.objects.has_component::<Movement>(&3001),
-        "cast stops the move"
-    );
-    assert!(
-        !world.objects.has_component::<QueuedAction>(&3001),
-        "bad skill forgets the move"
-    );
+    assert_the_cast_dropped_the_move(&world, "bad skill forgets the move");
     advance_ticks(&mut world, 45);
     assert!(
         !world.objects.has_component::<Movement>(&3001),

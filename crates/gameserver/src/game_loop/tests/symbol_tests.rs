@@ -124,13 +124,7 @@ fn a_hostile_aura_spares_a_neutral_bystander_and_catches_a_flagged_one() {
             p.reputation = reputation;
         }
         register_totem_template(&mut world);
-        world.data.skill_data.insert_for_test(aura_skill());
-        learn_skill(&mut world, CASTER, &symbol_skill());
-        handle_request_magic_skill_use_ground(
-            &mut world,
-            CID,
-            &ground_body(500, 0, 0, SYMBOL_SKILL),
-        );
+        cast_symbol(&mut world);
         advance_ticks(&mut world, 17);
         has_buff(&world, BYSTANDER, AURA_SKILL)
     };
@@ -157,23 +151,38 @@ fn flag_for_pvp(world: &mut World, oid: i32) {
     );
 }
 
+/// The caster and the flagged bystander at these x's, the totem's template
+/// registered; what each is sent.
+fn caster_and_flagged_bystander(
+    caster_x: i32,
+    bystander_x: i32,
+) -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, ..) = cast_test_world();
+    let out = ingame_caster(&mut world, CID, CASTER, caster_x, 0);
+    let bystander_out = ingame_caster(&mut world, BID, BYSTANDER, bystander_x, 0);
+    flag_for_pvp(&mut world, BYSTANDER);
+    register_totem_template(&mut world);
+    (world, [out, bystander_out])
+}
+
+/// The caster lays the symbol at (500, 0).
+fn cast_symbol(world: &mut World) {
+    world.data.skill_data.insert_for_test(aura_skill());
+    learn_skill(world, CASTER, &symbol_skill());
+    let body = ground_body(500, 0, 0, SYMBOL_SKILL);
+    handle_request_magic_skill_use_ground(world, CID, &body);
+}
+
 /// The full arc: ground-cast the symbol → the totem stands at the point →
 /// its pulses debuff the bystander in range but never the owner → it
 /// despawns on time and the pulses stop.
 #[test]
 fn a_seal_pulses_its_aura_and_expires() {
-    let (mut world, _db, _l) = cast_test_world();
     // The owner stands INSIDE the future aura radius (100 from the point) —
     // without the acting-player friendship hop they would be cursed too, so
     // the exemption assertion below actually bites.
-    let _out = ingame_caster(&mut world, CID, CASTER, 400, 0);
-    let _out2 = ingame_caster(&mut world, BID, BYSTANDER, 520, 0);
-    flag_for_pvp(&mut world, BYSTANDER);
-    register_totem_template(&mut world);
-    world.data.skill_data.insert_for_test(aura_skill());
-    learn_skill(&mut world, CASTER, &symbol_skill());
-
-    handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, SYMBOL_SKILL));
+    let (mut world, _outs) = caster_and_flagged_bystander(400, 520);
+    cast_symbol(&mut world);
     assert!(
         world.objects.has_component::<Casting>(&CASTER),
         "the symbol cast starts"
@@ -225,26 +234,13 @@ fn a_seal_pulses_its_aura_and_expires() {
 /// next pulse — the totem re-casts, it doesn't snapshot its victims.
 #[test]
 fn walking_into_a_live_seal_gets_cursed() {
-    let (mut world, _db, _l) = cast_test_world();
-    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let _out2 = ingame_caster(&mut world, BID, BYSTANDER, 900, 0); // far away
-    flag_for_pvp(&mut world, BYSTANDER);
+    // The bystander starts far away.
+    let (mut world, _outs) = caster_and_flagged_bystander(0, 900);
     // Long-lived totem for this one, so the walk-in happens mid-life.
-    world.data.npc_data.insert_for_test({
-        let mut t = data::npc_data::default_template(TOTEM_NPC);
-        t.type_name = "EffectPoint".into();
-        t.base_hp_max = 2444.0;
-        t.base_mp_max = 1345.0;
-        t.ai_params.insert("skill_delay".into(), "0.2".into());
+    edit_npc(&mut world, TOTEM_NPC, |t| {
         t.ai_params.insert("despawn_time".into(), "60".into());
-        t.ai_skill_params
-            .insert("union_skill".into(), (AURA_SKILL, 1));
-        t
     });
-    world.data.skill_data.insert_for_test(aura_skill());
-    learn_skill(&mut world, CASTER, &symbol_skill());
-
-    handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, SYMBOL_SKILL));
+    cast_symbol(&mut world);
     advance_ticks(&mut world, 15);
     assert!(
         !has_buff(&world, BYSTANDER, AURA_SKILL),
@@ -347,11 +343,7 @@ fn a_seal_is_titled_with_its_casters_name() {
         // The name rides as UTF-16LE somewhere inside a mixed packet, so look
         // for its byte sequence rather than decoding the whole buffer (whose
         // string fields are not 2-byte aligned from offset 0).
-        let needle: Vec<u8> = caster_name
-            .encode_utf16()
-            .flat_map(|u| u.to_le_bytes())
-            .collect();
-        pkt.windows(needle.len()).any(|w| w == needle)
+        contains_utf16(&pkt, &caster_name)
     };
     assert!(
         !wire_title(&world),
@@ -391,13 +383,10 @@ fn plain_summon_spawns_folk_with_despawn() {
     let (mut world, _db, _l) = cast_test_world();
     let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    let mut t = data::npc_data::default_template(TREE_NPC);
-    t.type_name = "Folk".into();
-    t.name = "Holiday Tree".into();
-    t.level = 1;
-    t.base_hp_max = 30.0;
-    t.base_mp_max = 30.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_with(&mut world, TREE_NPC, "Folk", 1, 30.0, |t| {
+        t.name = "Holiday Tree".into();
+        t.base_mp_max = 30.0;
+    });
 
     let tree = Skill {
         id: TREE_SKILL,

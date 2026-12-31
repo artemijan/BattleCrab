@@ -118,16 +118,14 @@ fn slot_cells(rendered: &str) -> rustc_hash::FxHashMap<(i32, i32), (i32, i32)> {
         let (a, b) = s.split_once(sep).expect("two coordinates");
         (a.parse().expect("dx"), b.parse().expect("dy"))
     };
-    let slots: Vec<(i32, i32)> = raw
-        .split("admin_ge xy_")
-        .skip(1)
-        .map(|s| pair(&s[..s.find('"').expect("quoted")], '_'))
-        .collect();
-    let cells: Vec<(i32, i32)> = rendered
-        .split("admin_ge ")
-        .skip(1)
-        .map(|s| pair(&s[..s.find('"').expect("quoted")], ' '))
-        .collect();
+    let pairs_after = |html: &str, button: &str, sep: char| -> Vec<(i32, i32)> {
+        let buttons = html.split(button).skip(1);
+        buttons
+            .map(|s| pair(&s[..s.find('"').expect("quoted")], sep))
+            .collect()
+    };
+    let slots = pairs_after(&raw, "admin_ge xy_", '_');
+    let cells = pairs_after(rendered, "admin_ge ", ' ');
     assert_eq!(slots.len(), cells.len(), "every button resolved to a cell");
     slots.into_iter().zip(cells).collect()
 }
@@ -271,6 +269,17 @@ fn geosave_writes_the_edited_region() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What `//path_find` is answered with.
+fn path_find(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<Vec<u8>> {
+    gm(world, 1, "path_find");
+    drain(rx)
+}
+
+/// Whether any of the packets carries `text`.
+fn carries_text(pkts: &[Vec<u8>], text: &str) -> bool {
+    pkts.iter().any(|p| contains_utf16(p, text))
+}
+
 /// **`//path_find` dumps the route the cell pathfinder returns**, and answers
 /// Java's two refusals: no target, and pathfinding switched off in
 /// `GeoEngine.ini`.
@@ -279,34 +288,29 @@ fn path_find_reports_route_target_and_config() {
     let (mut world, mut rx, _) = geo_world(0);
     drain(&mut rx);
 
-    gm(&mut world, 1, "path_find");
+    let answer = path_find(&mut world, &mut rx);
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| contains_utf16(p, "No Target!")),
+        carries_text(&answer, "No Target!"),
         "Java refuses without a target"
     );
 
     // Target a second player a few cells east; the route is a straight walk.
     let _victim = ingame_player(&mut world, 2, 7971, 500, 100, 0);
     world.objects.add_components(&7970, TargetRef(Some(7971)));
-    gm(&mut world, 1, "path_find");
-    let pkts = drain(&mut rx);
+    let answer = path_find(&mut world, &mut rx);
     assert!(
-        pkts.iter().any(|p| contains_utf16(p, "x:")),
+        carries_text(&answer, "x:"),
         "each node of the route is printed"
     );
     assert!(
-        !pkts.iter().any(|p| contains_utf16(p, "No Route!")),
+        !carries_text(&answer, "No Route!"),
         "a clear walk finds a route"
     );
 
     world.path_finding = 0;
-    gm(&mut world, 1, "path_find");
+    let answer = path_find(&mut world, &mut rx);
     assert!(
-        drain(&mut rx)
-            .iter()
-            .any(|p| contains_utf16(p, "PathFinding is disabled.")),
+        carries_text(&answer, "PathFinding is disabled."),
         "Config.PATHFINDING < 1 short-circuits"
     );
 }

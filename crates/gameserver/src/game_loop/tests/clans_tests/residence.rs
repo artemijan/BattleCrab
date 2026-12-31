@@ -25,12 +25,9 @@ fn residence_learn() -> data::pledge_skill_tree::PledgeSkillLearn {
     }
 }
 
-/// **A castle-owning clan's member gets the castle's residential skills on
-/// login, and loses them when the castle is gone** (Java `Player.enterWorld` +
-/// `AbstractResidence.removeResidentialSkills`).
-#[test]
-fn residential_skills_granted_on_login_and_stripped() {
-    let (mut world, mut db_rx, _link) = quest_test_world();
+/// A world where residence 3 grants the passive skill 593.
+fn residence_world() -> (World, db::CmdRx) {
+    let (mut world, db_rx, _link) = quest_test_world();
     world
         .data
         .skill_data
@@ -39,6 +36,15 @@ fn residential_skills_granted_on_login_and_stripped() {
         .data
         .pledge_skill_trees
         .insert_for_test(residence_learn(), false);
+    (world, db_rx)
+}
+
+/// **A castle-owning clan's member gets the castle's residential skills on
+/// login, and loses them when the castle is gone** (Java `Player.enterWorld` +
+/// `AbstractResidence.removeResidentialSkills`).
+#[test]
+fn residential_skills_granted_on_login_and_stripped() {
+    let (mut world, mut db_rx) = residence_world();
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain_db(&mut db_rx);
     let clan_id = 0x3000_0056;
@@ -62,21 +68,8 @@ fn residential_skills_granted_on_login_and_stripped() {
 /// online member loses them, the captor's gains them (Java `Castle.setOwner`).
 #[test]
 fn capturing_a_castle_moves_residential_skills() {
-    use data::model::siege::{Siege, SiegeClanType};
-    let (mut world, mut db_rx, _link) = quest_test_world();
-    world
-        .data
-        .skill_data
-        .insert_for_test(passive_clan_test_skill(593));
-    world
-        .data
-        .pledge_skill_trees
-        .insert_for_test(residence_learn(), false);
-    let mut siege = Siege::new(3);
-    siege.in_progress = true;
-    siege.add_clan(500, SiegeClanType::Owner);
-    siege.add_clan(700, SiegeClanType::Attacker);
-    world.sieges.insert(3, siege);
+    let (mut world, mut db_rx) = residence_world();
+    siege_under_way(&mut world, 3, 500, 700);
     // Defender clan 500 owns castle 3; attacker clan 700 owns nothing. Both
     // leaders online.
     let _def = ingame_player(&mut world, 1, 8002, 0, 0, 0);
@@ -115,15 +108,7 @@ fn capturing_a_castle_moves_residential_skills() {
 /// membership would leave the buff on them for good.
 #[test]
 fn residential_skills_follow_joining_and_leaving() {
-    let (mut world, mut db_rx, _link) = quest_test_world();
-    world
-        .data
-        .skill_data
-        .insert_for_test(passive_clan_test_skill(593));
-    world
-        .data
-        .pledge_skill_trees
-        .insert_for_test(residence_learn(), false);
+    let (mut world, mut db_rx) = residence_world();
     let _leader = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _recruit = ingame_player(&mut world, 2, 3003, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001]);

@@ -132,6 +132,17 @@ fn character_delete_refuses_bonds_mail_and_clans() {
     }
 }
 
+/// Client 1 is gone, "bob" with it, and the login server hears of it next.
+#[track_caller]
+fn assert_signed_out(world: &World, link_rx: &mut UnboundedReceiver<LoginLinkCommand>) {
+    assert!(world.clients.get(&1).is_none());
+    assert!(!world.login.accounts_in_gameserver.contains_key("bob"));
+    assert!(matches!(
+        link_rx.try_recv().unwrap(),
+        LoginLinkCommand::PlayerLogout { .. }
+    ));
+}
+
 #[test]
 fn wrong_session_key_closes_connection() {
     let (mut world, _db_tx, _db_rx, mut link_rx) = test_world();
@@ -143,12 +154,7 @@ fn wrong_session_key_closes_connection() {
 
     handle_player_auth_response(&mut world, "bob".to_string(), Some(key), false);
     assert_eq!(out_rx.try_recv().unwrap(), server_packets::login_fail(0, 1));
-    assert!(world.clients.get(&1).is_none());
-    assert!(!world.login.accounts_in_gameserver.contains_key("bob"));
-    assert!(matches!(
-        link_rx.try_recv().unwrap(),
-        LoginLinkCommand::PlayerLogout { .. }
-    ));
+    assert_signed_out(&world, &mut link_rx);
 }
 
 /// One client asks and leaves, another comes in under the same account name.
@@ -243,21 +249,22 @@ fn shutdown_saves_all_online_players() {
     assert_eq!(world.objects.count::<Player>(), 2);
 }
 
+/// Client 1 restarted out of player 5001 and is back at the character list,
+/// which shows `listed`. Nothing waits in its queue.
+pub(super) fn restarted(listed: CharData) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    handle_request_restart(&mut world, 1);
+    on_characters_loaded(&mut world, 1, "bob".into(), vec![listed], true);
+    drain(&mut out_rx); // RestartResponse + CharSelectionInfo
+    (world, out_rx)
+}
+
 /// A second select → enter-world round trip works on the restarted session
 /// (the original relogin bug: the restart packet was ignored entirely).
 #[test]
 fn restart_then_reenter_world() {
-    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-    handle_request_restart(&mut world, 1);
-    on_characters_loaded(
-        &mut world,
-        1,
-        "bob".into(),
-        vec![dummy_char(5001, "P5001")],
-        true,
-    );
-    while out_rx.try_recv().is_ok() {} // RestartResponse + CharSelectionInfo
+    let (mut world, mut out_rx) = restarted(dummy_char(5001, "P5001"));
 
     select_unchanged(&mut world, 1, 0);
     assert_eq!(
@@ -265,14 +272,7 @@ fn restart_then_reenter_world() {
         server_packets::opcodes::CHAR_SELECTED
     );
     handle_enter_world(&mut world, 1);
-    assert!(
-        world.objects.has_component::<Player>(&5001),
-        "player re-entered the world"
-    );
-    assert!(matches!(
-        world.clients.get(&1),
-        Some(ClientSession::InGame(_))
-    ));
+    assert_still_playing(&world, 5001);
 }
 
 /// `Player.canLogout` refuses a restart and a logout while in combat stance:
@@ -441,17 +441,13 @@ fn enter_world_exchanges_char_info_with_nearby_players_only() {
 /// `EnterWorld` itself sends no `ExUISetting`.
 #[test]
 fn entering_client_gets_the_saved_key_layout() {
-    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-    handle_request_restart(&mut world, 1);
     let mut ch = dummy_char(5001, "P5001");
     // 200 stored the way Java stores it: as the signed byte -56.
     ch.variables = vec![(
         model::components::player::UI_KEY_MAPPING.to_string(),
         "7\t0\t-56".to_string(),
     )];
-    on_characters_loaded(&mut world, 1, "bob".into(), vec![ch], true);
-    while out_rx.try_recv().is_ok() {}
+    let (mut world, mut out_rx) = restarted(ch);
 
     select_unchanged(&mut world, 1, 0);
     send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
@@ -508,12 +504,7 @@ fn a_kick_from_login_saves_and_removes_the_character() {
         world.objects.get_component::<Player>(&7001).is_none(),
         "and leaves the world"
     );
-    assert!(world.clients.get(&1).is_none());
-    assert!(!world.login.accounts_in_gameserver.contains_key("bob"));
-    assert!(matches!(
-        link_rx.try_recv().unwrap(),
-        LoginLinkCommand::PlayerLogout { .. }
-    ));
+    assert_signed_out(&world, &mut link_rx);
 }
 
 /// Client `id` at the character list of account "bob", showing `chars`.
@@ -530,6 +521,24 @@ pub(super) fn at_lobby(
     out_rx
 }
 
+/// The slot the next character list of client 1 highlights.
+fn active_slot(world: &World) -> i32 {
+    match world.clients.get(&1) {
+        Some(ClientSession::InLobby(s)) => s.state.next_active_id,
+        _ => panic!("still at the lobby"),
+    }
+}
+
+/// Client 1's list is read again, to come back with slot 0 highlighted.
+#[track_caller]
+fn assert_reloads_from_slot_0(world: &World, db_rx: &mut db::CmdRx) {
+    assert!(matches!(
+        db_rx.try_recv().unwrap(),
+        db::DbCommand::LoadCharacters { client_id: 1, .. }
+    ));
+    assert_eq!(active_slot(world), 0);
+}
+
 /// `CharacterDelete` and `CharacterRestore` end with `CharSelectionInfo(…, 0)`
 /// whatever happened — an empty slot included — so the list comes back with
 /// the first slot highlighted, not the last one played.
@@ -540,10 +549,6 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
     played.last_access = 99;
     let chars = vec![dummy_char(555, "First"), played];
     let mut out_rx = at_lobby(&mut world, 1, chars.clone());
-    let active_of = |world: &World| match world.clients.get(&1) {
-        Some(ClientSession::InLobby(s)) => s.state.next_active_id,
-        _ => panic!("still at the lobby"),
-    };
 
     // No character in slot 5: UNKNOWN, and the list again.
     handle_character_delete(&mut world, 1, &int_body(5));
@@ -551,11 +556,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
         out_rx.try_recv().unwrap(),
         server_packets::char_delete_fail(1)
     );
-    assert!(matches!(
-        db_rx.try_recv().unwrap(),
-        db::DbCommand::LoadCharacters { client_id: 1, .. }
-    ));
-    assert_eq!(active_of(&world), 0);
+    assert_reloads_from_slot_0(&world, &mut db_rx);
     on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
     let list = out_rx.try_recv().unwrap();
     let play_ok1 = match world.clients.get(&1) {
@@ -578,15 +579,15 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
         server_packets::char_selection_info("bob", play_ok1, &chars, -1, &ctx),
         "not the most recently played"
     );
-    assert_eq!(active_of(&world), -1, "a later list is the usual one again");
+    assert_eq!(
+        active_slot(&world),
+        -1,
+        "a later list is the usual one again"
+    );
 
     // Restore of an empty slot: no restore, the list all the same.
     handle_character_restore(&mut world, 1, &int_body(5));
-    assert!(matches!(
-        db_rx.try_recv().unwrap(),
-        db::DbCommand::LoadCharacters { client_id: 1, .. }
-    ));
-    assert_eq!(active_of(&world), 0);
+    assert_reloads_from_slot_0(&world, &mut db_rx);
     // A real restore asks for the list with the first slot highlighted too.
     on_characters_loaded(&mut world, 1, "bob".into(), chars.clone(), true);
     handle_character_restore(&mut world, 1, &int_body(1));
@@ -594,7 +595,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
         db_rx.try_recv().unwrap(),
         db::DbCommand::RestoreCharacter { char_id: 556, .. }
     ));
-    assert_eq!(active_of(&world), 0);
+    assert_eq!(active_slot(&world), 0);
 }
 
 /// `Logout` is valid in `AUTHENTICATED` and `IN_GAME` only: one sent while
@@ -623,14 +624,7 @@ fn logout_while_entering_is_ignored() {
 fn selecting_a_character_still_in_the_world_takes_it_over() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
     let _old = ingame_player(&mut world, 1, 5001, 100, 200, 0);
-    world
-        .comp_mut::<model::components::combat::AttackState>(5001)
-        .stance_until_tick = world.tick + 10;
-    on_disconnect(&mut world, 1);
-    assert!(
-        world.objects.has_component::<Player>(&5001),
-        "fighting: the character stays for the combat time"
-    );
+    drop_while_fighting(&mut world, 1, 5001, 10);
     while db_rx.try_recv().is_ok() {}
 
     let mut out_rx = at_lobby(&mut world, 2, vec![dummy_char(5001, "P5001")]);
@@ -813,21 +807,9 @@ async fn character_create_inserts_into_real_schema() {
     let test_db = migration::testing::migrated_db("create").await;
     let url = test_db.url.clone();
 
-    let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_event_tx, db_event_rx) = std::sync::mpsc::channel();
-    let db_handle = db::spawn(
-        url,
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        db_cmd_rx,
-        crate::game_loop::channel::db_event_tx(db_event_tx),
-    );
+    let event_tx = crate::game_loop::channel::db_event_tx(db_event_tx);
+    let (db_tx, db_handle) = db::spawn_with_defaults(url, event_tx);
 
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let data = GameData {

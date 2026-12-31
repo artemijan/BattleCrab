@@ -186,6 +186,15 @@ pub(crate) fn ingame_caster(
     out_rx
 }
 
+/// [`dummy_char`], named after its id and standing at `(x, y, z)`.
+fn char_at(object_id: i32, (x, y, z): (i32, i32, i32)) -> CharData {
+    let mut chr = dummy_char(object_id, &format!("P{object_id}"));
+    chr.x = x;
+    chr.y = y;
+    chr.z = z;
+    chr
+}
+
 /// Puts a bare `Player` (built from `dummy_char`) straight into `InGame`,
 /// the same session-transition chain the other tests use, and returns its
 /// outbound packet receiver.
@@ -197,10 +206,7 @@ pub(crate) fn ingame_player(
     y: i32,
     z: i32,
 ) -> UnboundedReceiver<bytes::Bytes> {
-    let mut chr = dummy_char(object_id, &format!("P{object_id}"));
-    chr.x = x;
-    chr.y = y;
-    chr.z = z;
+    let chr = char_at(object_id, (x, y, z));
     let bundle = Player::from_char(&world.data, &chr);
     ingame_bundle(world, client_id, vec![], bundle)
 }
@@ -267,11 +273,17 @@ pub(crate) fn entering_player(
     y: i32,
     z: i32,
 ) -> UnboundedReceiver<bytes::Bytes> {
-    let mut chr = dummy_char(object_id, &format!("P{object_id}"));
-    chr.x = x;
-    chr.y = y;
-    chr.z = z;
-    let player = Player::from_char(&world.data, &chr);
+    let chr = char_at(object_id, (x, y, z));
+    entering_char(world, client_id, &chr)
+}
+
+/// [`entering_player`] for a character of the test's own.
+pub(crate) fn entering_char(
+    world: &mut World,
+    client_id: u32,
+    chr: &CharData,
+) -> UnboundedReceiver<bytes::Bytes> {
+    let player = Player::from_char(&world.data, chr);
     let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel();
     let s = get_test_session(client_id, out_tx, player);
     world
@@ -516,4 +528,160 @@ pub(crate) fn set_mp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
 
 pub(crate) fn set_vitality(world: &mut World, oid: i32, points: i32) {
     world.player_mut(oid).vitality_points = points;
+}
+
+/// `oid` a moment after setting off along the x axis, `ticks` from arriving.
+pub(crate) fn set_walking(world: &mut World, oid: i32, from_x: i32, to_x: i32, ticks: u64) {
+    let walk = model::movement::MoveData {
+        start_x: from_x,
+        start_y: 0,
+        start_z: 0,
+        dest_x: to_x,
+        dest_y: 0,
+        dest_z: 0,
+        start_tick: world.tick,
+        total_ticks: ticks,
+        speed: 0.0,
+        geo_path: None,
+        progress: None,
+        last_broadcast_tick: None,
+    };
+    world
+        .objects
+        .add_components(&oid, model::components::space::Movement(walk));
+}
+
+/// The move `oid` is on; fails when they stand.
+#[track_caller]
+pub(crate) fn move_of(world: &World, oid: i32) -> model::movement::MoveData {
+    let movement = world.comp_opt::<model::components::space::Movement>(oid);
+    movement.expect("they are moving").0.clone()
+}
+
+/// `oid` runs, at `speed`.
+pub(crate) fn set_running(world: &mut World, oid: i32, speed: f64) {
+    let speeds = world.comp_mut::<model::components::stats::Speeds>(oid);
+    speeds.run_spd = speed;
+    speeds.running = true;
+}
+
+/// Full HP and MP for everyone in `oids`.
+pub(crate) fn heal_up(world: &mut World, oids: &[i32]) {
+    for &oid in oids {
+        let v = world.vitals_mut(oid);
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
+    }
+}
+
+/// Client 1 challenges `rival`, who plays on `rival_client` and accepts. A
+/// party duel is between the two parties they lead.
+pub(crate) fn accepted_challenge(
+    world: &mut World,
+    rival: i32,
+    rival_client: u32,
+    party_duel: bool,
+) {
+    let party_duel = i32::from(party_duel);
+    let name = world.player(rival).name.clone();
+    let challenge = packet_body(&[&name.as_str(), &party_duel]);
+    combat::duel::handle_request_duel_start(world, 1, &challenge);
+    let yes = packet_body(&[&party_duel, &0, &1]);
+    combat::duel::handle_request_duel_answer(world, rival_client, &yes);
+}
+
+/// An [`admin_world`] with `gm` (access 100) on client 1 and the plain player
+/// `other` on client 2; nothing waits in either queue.
+pub(crate) fn with_gm_and_other(
+    gm: i32,
+    other: i32,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, ..) = admin_world();
+    let [gm_rx, other_rx] = enter_with_access(&mut world, [(gm, 100), (other, 0)]);
+    (world, gm_rx, other_rx)
+}
+
+/// [`with_gm_and_other`], the GM having `other` targeted.
+pub(crate) fn with_gm_targeting(
+    gm: i32,
+    other: i32,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, gm_rx, other_rx) = with_gm_and_other(gm, other);
+    let target = model::components::combat::TargetRef(Some(other));
+    world.objects.add_components(&gm, target);
+    (world, gm_rx, other_rx)
+}
+
+/// Each `(object id, access level)` in game, on clients 1 and up; nothing waits
+/// in their queues.
+pub(crate) fn enter_with_access<const N: usize>(
+    world: &mut World,
+    players: [(i32, i32); N],
+) -> [UnboundedReceiver<bytes::Bytes>; N] {
+    let mut client_id = 0;
+    let mut queues = players.map(|(oid, access_level)| {
+        client_id += 1;
+        ingame_player_access(world, client_id, oid, access_level)
+    });
+    for rx in &mut queues {
+        drain(rx);
+    }
+    queues
+}
+
+/// Two healthy players 100 apart, `a` having challenged `b`, who accepted.
+pub(crate) fn accepted_duel(
+    world: &mut World,
+    a: i32,
+    b: i32,
+) -> (
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let a_rx = ingame_caster(world, 1, a, 0, 0);
+    let b_rx = ingame_caster(world, 2, b, 100, 0);
+    heal_up(world, &[a, b]);
+    accepted_challenge(world, b, 2, false);
+    (a_rx, b_rx)
+}
+
+/// `oid`'s client drops while they fight: Java leaves the player in the world
+/// for the rest of the combat time, here `ticks`.
+#[track_caller]
+pub(crate) fn drop_while_fighting(world: &mut World, client_id: u32, oid: i32, ticks: u64) {
+    let until = world.tick + ticks;
+    let fight = world.comp_mut::<model::components::combat::AttackState>(oid);
+    fight.stance_until_tick = until;
+    on_disconnect(world, client_id);
+    let here = world.objects.has_component::<Player>(&oid);
+    assert!(here, "fighting: the character stays for the combat time");
+}
+
+/// `oid` is in the world and client 1 plays.
+#[track_caller]
+pub(crate) fn assert_still_playing(world: &World, oid: i32) {
+    let here = world.objects.has_component::<Player>(&oid);
+    assert!(here, "{oid} is in the world");
+    let session = world.clients.get(&1);
+    assert!(matches!(session, Some(ClientSession::InGame(_))));
+}
+
+/// An [`ingame_player`] on client 1 who runs at 100.
+pub(crate) fn ingame_runner(
+    world: &mut World,
+    oid: i32,
+    x: i32,
+    y: i32,
+) -> UnboundedReceiver<bytes::Bytes> {
+    let rx = ingame_player(world, 1, oid, x, y, 0);
+    set_running(world, oid, 100.0);
+    rx
 }

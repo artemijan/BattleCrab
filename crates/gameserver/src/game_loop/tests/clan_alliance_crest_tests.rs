@@ -2,7 +2,7 @@
 //! message run, ally-crest persistence and dissolution, crest replacement and
 //! length handling.
 
-use super::clans_tests::install_clan;
+use super::clans_tests::{install_clan, two_clans};
 use super::*;
 
 use crate::game_loop::clans;
@@ -30,11 +30,7 @@ fn ally(world: &mut World, clans: &[i32]) {
 /// Java's placeholder friend-list message.
 #[test]
 fn an_alliance_invite_is_asked_and_accepted() {
-    let (mut world, mut db_rx, _l) = quest_test_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    install_clan(&mut world, 5001, &[3003]);
+    let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = two_clans();
     ally(&mut world, &[5000]);
     world.clans.get_mut(&5000).unwrap().ally_crest_id = 77;
 
@@ -70,11 +66,7 @@ fn an_alliance_invite_is_asked_and_accepted() {
 /// Leaving clears the ally crest on the leaver's stored row too.
 #[test]
 fn leaving_an_alliance_clears_the_stored_ally_crest() {
-    let (mut world, mut db_rx, _l) = quest_test_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    install_clan(&mut world, 5001, &[3003]);
+    let (mut world, mut db_rx, _rxs) = two_clans();
     ally(&mut world, &[5000, 5001]);
     for clan in [5000, 5001] {
         world.clans.get_mut(&clan).unwrap().ally_crest_id = 77;
@@ -134,11 +126,7 @@ fn the_ally_window_lists_clans_between_rules() {
 /// member, not only the leader clan.
 #[test]
 fn dissolving_an_alliance_drops_its_crest_everywhere() {
-    let (mut world, mut db_rx, _l) = quest_test_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001]);
-    install_clan(&mut world, 5001, &[3003]);
+    let (mut world, mut db_rx, _rxs) = two_clans();
     ally(&mut world, &[5000, 5001]);
     world.crests.insert(
         40,

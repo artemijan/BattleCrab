@@ -180,16 +180,29 @@ fn a_follow_given_up_stops_the_walk() {
 
 // --- Out of view -------------------------------------------------------------------
 
+/// The monster `npc_oid`, targeted by `ME`, who is out of its view, with
+/// `NEAR` in it.
+fn one_out_of_view(
+    npc_oid: i32,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, ..) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, ME, HOLDER_X, 0);
+    let near_rx = ingame_caster(&mut world, 2, NEAR, NEAR_X, 0);
+    spawn_targeted_monster(&mut world, &mut rx, npc_oid, NPC_X);
+    (world, rx, near_rx)
+}
+
 /// `removeVisibleObject(object, oldRegion)`: `setTarget(null)` runs only in
 /// the surrounding regions. The player beside the NPC's region loses the
 /// selection; the one two regions away keeps it.
 #[test]
 fn a_despawn_releases_only_the_selections_around_it() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, ME, HOLDER_X, 0);
-    let mut near_rx = ingame_caster(&mut world, 2, NEAR, NEAR_X, 0);
     let npc_oid = NPC_OID + 4_401;
-    spawn_targeted_monster(&mut world, &mut rx, npc_oid, NPC_X);
+    let (mut world, _rx, mut near_rx) = one_out_of_view(npc_oid);
     world
         .objects
         .add_components(&NEAR, TargetRef(Some(npc_oid)));
@@ -208,11 +221,8 @@ fn a_despawn_releases_only_the_selections_around_it() {
 /// walks on to the NPC's last spot; one in view forgets it and goes IDLE.
 #[test]
 fn a_despawned_npc_is_forgotten_only_by_casters_in_view() {
-    let (mut world, _db, _l) = combat_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, ME, HOLDER_X, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, NEAR, NEAR_X, 0);
     let npc_oid = NPC_OID + 4_201;
-    spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, NPC_X);
+    let (mut world, mut a_rx, mut b_rx) = one_out_of_view(npc_oid);
     handle_action(&mut world, 2, &action_body(npc_oid, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
     handle_request_magic_skill_use(&mut world, 2, &magic_skill_use_body(1177, false));

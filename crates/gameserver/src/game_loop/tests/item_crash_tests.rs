@@ -442,13 +442,18 @@ fn mailed_items_and_their_payment_are_in_one_place() {
     }
 }
 
+/// [`A`] sends [`B`] a letter with four crystals; its id.
+fn send_four_crystals(world: &mut World) -> i32 {
+    let crystal = item_oid(world, A, CRYSTAL);
+    let body = letter(&format!("P{B}"), &[(crystal, 4)], 0);
+    on_packet(world, 1, body);
+    world.mail.inbox(B)[0].id
+}
+
 #[test]
 fn a_cancelled_letter_gives_the_items_back_once() {
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
-    let crystal = item_oid(&world, A, CRYSTAL);
-    let body = letter(&format!("P{B}"), &[(crystal, 4)], 0);
-    on_packet(&mut world, 1, body);
-    let id = world.mail.inbox(B)[0].id;
+    let id = send_four_crystals(&mut world);
     send_ex(
         &mut world,
         1,
@@ -616,10 +621,7 @@ fn a_bid_and_the_adena_behind_it_are_in_one_place() {
 fn an_expired_letter_is_back_with_its_sender_at_once() {
     for sender_online in [true, false] {
         let (mut world, mut db_rx, mut disk, _rxs) = three_players();
-        let crystal = item_oid(&world, A, CRYSTAL);
-        let body = letter(&format!("P{B}"), &[(crystal, 4)], 0);
-        on_packet(&mut world, 1, body);
-        let id = world.mail.inbox(B)[0].id;
+        let id = send_four_crystals(&mut world);
         if !sender_online {
             crate::game_loop::net::store_and_remove_player(&mut world, A);
         }

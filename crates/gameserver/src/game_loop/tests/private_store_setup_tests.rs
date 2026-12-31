@@ -165,25 +165,7 @@ fn a_slot_overflow_clears_the_wanted_list() {
         },
     );
     let lines: Vec<(i32, i64, i64)> = (0..20).map(|_| (1458, 1, 1)).collect();
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::SET_PRIVATE_STORE_LIST_BUY);
-    w.write_i32(lines.len() as i32);
-    for &(item_id, count, price) in &lines {
-        w.write_i32(item_id);
-        w.write_i16(0);
-        w.write_i16(0);
-        w.write_i64(count);
-        w.write_i64(price);
-        w.write_i32(0);
-        w.write_i32(0);
-        for _ in 0..8 {
-            w.write_i16(0);
-        }
-        w.write_i32(0);
-        w.write_u8(0);
-        w.write_u8(0);
-    }
-    on_packet(&mut world, 1, w.into_bytes());
+    on_packet(&mut world, 1, buy_store_packet(&lines));
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED

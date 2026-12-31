@@ -36,7 +36,7 @@ const SCROLLS: &str = r#"<list>
 /// `player` in game, with the sword, the scrolls and the support registered.
 fn enchant_world(player: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
-    world.data.enchant = with_datapack_files(
+    world.data.enchant = data::dist::with_datapack_files(
         &[
             (data::enchant_data::GROUPS_FILE, GROUPS),
             (data::enchant_data::ITEMS_FILE, SCROLLS),
@@ -257,27 +257,21 @@ fn a_scroll_with_a_random_range_rolls_its_enchant_step() {
     let sword_oid = item_oid(&world, PLAYER, BLADE);
     let level = |w: &World| enchant_level(w, PLAYER, sword_oid).unwrap();
 
-    let arm = |world: &mut World| arm_enchant(world, scroll_oid, sword_oid);
-    let do_enchant = |world: &mut World| on_packet(world, 1, do_enchant_packet(sword_oid, 0));
-
-    // Roll order per attempt: the success check (`roll_f64`) consumes one
-    // forced value, then the step roll consumes the next. `roll(3)` returns an
-    // index in 0..3, so the step is `min + index`.
-    arm(&mut world);
-    // Java's anti-autoenchant guard punishes an Enchant pressed within 2 s of
-    // the last window interaction, so the window has to age before the press.
-    world.tick += 20;
-    world.force_roll(0); // success
-    world.force_roll(2); // index 2 → step 1 + 2 = 3
-    do_enchant(&mut world);
-    assert_eq!(level(&world), 3, "the top of the range is +3, not +1");
-
-    arm(&mut world);
-    world.tick += 20;
-    world.force_roll(0); // success
-    world.force_roll(0); // index 0 → step 1
-    do_enchant(&mut world);
-    assert_eq!(level(&world), 4, "the bottom of the range is +1");
+    // `roll(3)` returns an index in 0..3, so the step is `min + index`.
+    for (index, enchanted, why) in [
+        (2, 3, "the top of the range is +3, not +1"),
+        (0, 4, "the bottom of the range is +1"),
+    ] {
+        arm_enchant(&mut world, scroll_oid, sword_oid);
+        // Java's anti-autoenchant guard punishes an Enchant pressed within 2 s of
+        // the last window interaction, so the window has to age before the press.
+        world.tick += 20;
+        // The success check (`roll_f64`) consumes one forced value, then the
+        // step roll consumes the next.
+        world.force_rolls([0, index]);
+        on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+        assert_eq!(level(&world), enchanted, "{why}");
+    }
 
     assert_eq!(
         item_count(&world, PLAYER, STEP_SCROLL),

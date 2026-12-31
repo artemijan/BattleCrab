@@ -158,6 +158,16 @@ fn mounting_disarms_the_weapon_and_cursed_refuses() {
     );
 }
 
+/// 4001 on a wyvern at `(at, at)`, flying at `speed`.
+fn wyvern_rider(world: &mut World, at: i32, speed: f64) -> UnboundedReceiver<bytes::Bytes> {
+    let rx = ingame_player(world, 1, 4001, at, at, 0);
+    set_running(world, 4001, speed);
+    let p = world.player_mut(4001);
+    p.mount_type = 2;
+    p.mount_npc_id = 12621;
+    rx
+}
+
 /// **A flying player's move click goes straight through the geodata wall.**
 /// The same click that defers a walker to the path worker (see
 /// `move_blocked_by_wall_defers_to_path_worker`) starts a direct move for a
@@ -168,26 +178,12 @@ fn mounting_disarms_the_weapon_and_cursed_refuses() {
 fn flying_move_ignores_geodata_and_allows_vertical_flight() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 4001, 8, 8, 0);
-    {
-        let speeds = world.comp_mut::<Speeds>(4001);
-        speeds.run_spd = 100.0;
-        speeds.running = true;
-    }
-    {
-        let p = world.player_mut(4001);
-        p.mount_type = 2;
-        p.mount_npc_id = 12621;
-    }
+    let mut rx = wyvern_rider(&mut world, 8, 100.0);
     drain(&mut rx);
 
     // Across the wall at cell 10 — a walker would get PathWait, no Movement.
     handle_move_to_location(&mut world, 1, &move_body((328, 8, 0), (8, 8, 0), 1));
-    let md = world
-        .objects
-        .get_component::<Movement>(&4001)
-        .map(|m| m.0.clone())
-        .expect("the flight starts immediately");
+    let md = move_of(&world, 4001);
     assert_eq!(
         (md.dest_x, md.dest_y),
         (328, 8),
@@ -200,10 +196,7 @@ fn flying_move_ignores_geodata_and_allows_vertical_flight() {
         "no path-worker handoff while flying"
     );
     assert_eq!(
-        drain(&mut rx)
-            .iter()
-            .filter(|pk| pk[0] == server_packets::opcodes::MOVE_TO_LOCATION)
-            .count(),
+        drain_count(&mut rx, server_packets::opcodes::MOVE_TO_LOCATION),
         1,
         "MoveToLocation broadcast to the mover"
     );
@@ -211,11 +204,7 @@ fn flying_move_ignores_geodata_and_allows_vertical_flight() {
     // Straight up: dx = dy = 0, dz > 0 — Java's verticalMovementOnly.
     world.objects.remove_component::<Movement>(&4001);
     handle_move_to_location(&mut world, 1, &move_body((8, 8, 500), (8, 8, 0), 1));
-    let md = world
-        .objects
-        .get_component::<Movement>(&4001)
-        .map(|m| m.0.clone())
-        .expect("vertical flight starts");
+    let md = move_of(&world, 4001);
     assert!(md.dest_z >= 500, "climbing to the requested z (head level)");
 }
 
@@ -226,24 +215,13 @@ fn flying_move_ignores_geodata_and_allows_vertical_flight() {
 #[test]
 fn validate_position_trusts_flying_client_z() {
     let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 0);
-    {
-        let speeds = world.comp_mut::<Speeds>(4001);
-        speeds.run_spd = 600.0;
-        speeds.running = true;
-    }
-    {
-        let p = world.player_mut(4001);
-        p.mount_type = 2;
-        p.mount_npc_id = 12621;
-    }
+    let mut rx = wyvern_rider(&mut world, 1000, 600.0);
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
 
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 3000, 0));
-    let pos = world.position(4001);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 4001),
         (1000, 1000, 3000),
         "the flying client's z is adopted verbatim"
     );
@@ -477,11 +455,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
 /// hero byte to 0, so the flag could never reach the client.
 #[test]
 fn settruehero_is_a_separate_flag_from_sethero() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8950, 100);
-    let mut ob_rx = ingame_player_access(&mut world, 2, 8951, 0);
-    drain(&mut gm_rx);
-    drain(&mut ob_rx);
+    let (mut world, _gm_rx, mut ob_rx) = with_gm_and_other(8950, 8951);
     // Java's `settruehero` needs a target (INVALID_TARGET otherwise); self.
     world.objects.add_components(&8950, TargetRef(Some(8950)));
 

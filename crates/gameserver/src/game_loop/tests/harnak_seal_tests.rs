@@ -1,24 +1,15 @@
 //! Harnak Underground Ruins: the two seals after the Wraith's half HP.
 
 use super::awakening_tests::{
-    HARNAK, HARNAKS_WRAITH, HERMUNCUS, KRAKIA_BATHUS, PLAYER, SEAL_CONTROL_DEVICE, at_the_wraith,
-    cond, enter_harnak, event_beside, started_at_cond_2, strike_at,
+    HARNAK, HARNAKS_WRAITH, HERMUNCUS, PLAYER, SEAL_CONTROL_DEVICE, cond, event_beside,
+    started_at_cond_2, wraith_at_half_hp,
 };
 use super::*;
 
 /// The Wraith at half HP: the seals are out.
 fn seals_out() -> (World, UnboundedReceiver<bytes::Bytes>, i32, Vec<i32>) {
     let (mut world, rx) = started_at_cond_2();
-    let id = enter_harnak(&mut world);
-    advance_ticks(&mut world, 101);
-    world.instances.set_status(id, 2);
-    world
-        .instances
-        .set_var(id, "waveNpcId", i64::from(KRAKIA_BATHUS));
-    let wraith = at_the_wraith(&mut world, id);
-    for hp in [70.0, 55.0, 45.0] {
-        strike_at(&mut world, wraith, hp);
-    }
+    let id = wraith_at_half_hp(&mut world);
     advance_ticks(&mut world, 2);
     let seals = alive(&world, id, SEAL_CONTROL_DEVICE);
     assert_eq!(seals.len(), 2);

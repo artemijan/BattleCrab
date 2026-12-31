@@ -22,6 +22,25 @@ fn set_up_speaker(world: &mut World, oid: i32, level: i32) {
         .add_components(&oid, PlayerVariables::default());
 }
 
+/// A speaker at the origin (client 1) and a listener at `place` (client 2),
+/// both of level 40; nothing waits in either queue.
+fn speaker_and_listener(
+    (x, y, z): (i32, i32, i32),
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, ..) = test_world();
+    let mut speaker_rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
+    let mut listener_rx = ingame_player(&mut world, 2, 2002, x, y, z);
+    set_up_speaker(&mut world, 2001, 40);
+    set_up_speaker(&mut world, 2002, 40);
+    drain(&mut speaker_rx);
+    drain(&mut listener_rx);
+    (world, speaker_rx, listener_rx)
+}
+
 fn used(world: &World, oid: i32) -> i32 {
     let vars = world.comp_opt::<PlayerVariables>(oid);
     vars.map_or(0, |v| v.get_int(WORLD_CHAT_USED, 0))
@@ -41,21 +60,13 @@ fn quota_left(pkts: &[Vec<u8>]) -> Option<i32> {
 /// corner of the map must still hear it.
 #[test]
 fn a_world_chat_line_reaches_every_online_player_and_spends_a_point() {
-    let (mut world, ..) = test_world();
-    let mut speaker_rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    let mut listener_rx = ingame_player(&mut world, 2, 2002, 900_000, 900_000, 0);
-    set_up_speaker(&mut world, 2001, 40);
-    set_up_speaker(&mut world, 2002, 40);
-    drain(&mut speaker_rx);
-    drain(&mut listener_rx);
+    let (mut world, mut speaker_rx, mut listener_rx) = speaker_and_listener((900_000, 900_000, 0));
 
     chat::handle_say2(&mut world, 1, &world_body("hello world"));
 
     let heard = drain(&mut listener_rx);
-    let say = heard
-        .iter()
-        .find(|p| p[0] == opcodes::SAY2)
-        .expect("a listener on the other side of the map still hears world chat");
+    // A listener on the other side of the map still hears world chat.
+    let say = packet_of(&heard, opcodes::SAY2);
     let (oid, ty, name, text, _) = parse_creature_say(say);
     assert_eq!(
         (oid, ty, name.as_str(), text.as_str()),
@@ -89,19 +100,13 @@ fn a_world_chat_line_reaches_every_online_player_and_spends_a_point() {
 /// swap the two branches and this case reports the quota message instead.
 #[test]
 fn level_quota_and_reuse_each_refuse_with_their_own_message() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    let mut listener_rx = ingame_player(&mut world, 2, 2002, 0, 0, 0);
-    set_up_speaker(&mut world, 2001, 40);
-    set_up_speaker(&mut world, 2002, 40);
+    let (mut world, mut rx, mut listener_rx) = speaker_and_listener((0, 0, 0));
 
     // --- Under the minimum level, with the quota also exhausted. ---
     world.player_mut(2001).level = 39;
     world
         .comp_mut::<PlayerVariables>(2001)
         .set_int(WORLD_CHAT_USED, 10);
-    drain(&mut rx);
-    drain(&mut listener_rx);
 
     chat::handle_say2(&mut world, 1, &world_body("too low"));
     assert_eq!(
@@ -151,14 +156,8 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
 /// refusal message, so the speaker's own stream is asserted empty too.
 #[test]
 fn the_disabled_channel_is_silent_not_refused() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    let mut listener_rx = ingame_player(&mut world, 2, 2002, 0, 0, 0);
-    set_up_speaker(&mut world, 2001, 40);
-    set_up_speaker(&mut world, 2002, 40);
+    let (mut world, mut rx, mut listener_rx) = speaker_and_listener((0, 0, 0));
     world.cfg.general.world_chat_enabled = false;
-    drain(&mut rx);
-    drain(&mut listener_rx);
 
     chat::handle_say2(&mut world, 1, &world_body("silence"));
 
@@ -173,14 +172,8 @@ fn the_disabled_channel_is_silent_not_refused() {
 /// A jailed speaker is refused (`JailDisableChat`), and a GM is not.
 #[test]
 fn jail_silences_world_chat_unless_gm() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    let mut listener_rx = ingame_player(&mut world, 2, 2002, 0, 0, 0);
-    set_up_speaker(&mut world, 2001, 40);
-    set_up_speaker(&mut world, 2002, 40);
+    let (mut world, mut rx, mut listener_rx) = speaker_and_listener((0, 0, 0));
     world.player_mut(2001).jailed = true;
-    drain(&mut rx);
-    drain(&mut listener_rx);
 
     chat::handle_say2(&mut world, 1, &world_body("let me out"));
     assert_eq!(

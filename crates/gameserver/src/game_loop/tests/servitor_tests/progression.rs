@@ -179,17 +179,15 @@ fn a_level_synced_pet_follows_its_owners_level() {
 /// its exp one short of that level's row.
 #[test]
 fn a_pet_stops_below_the_max_pet_level() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
+    let (mut world, _rx, pet_oid) = owner_with_pet();
 
     add_pet_exp(&mut world, OWNER, 10_000_000.0, 0.0);
     assert_eq!(
-        world.comp::<PetOf>(pet_oid).level,
+        pet_level(&world, pet_oid),
         3,
         "MAX_PET_LEVEL 4 is never reached"
     );
-    assert_eq!(world.comp::<PetOf>(pet_oid).exp, 79_999);
+    assert_eq!(pet_exp(&world, pet_oid), 79_999);
 }
 
 /// Java throws when the species has no row for `MAX_PET_LEVEL`, before any exp
@@ -293,9 +291,7 @@ fn a_pet_gains_exp_but_never_sp() {
 /// A duel death costs nothing — Java skips the penalty entirely there.
 #[test]
 fn a_duel_death_costs_the_pet_no_experience() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
+    let (mut world, _rx, pet_oid) = owner_with_pet();
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
     let before = pet_exp(&world, pet_oid);
 

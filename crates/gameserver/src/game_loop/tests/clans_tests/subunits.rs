@@ -3,6 +3,11 @@
 
 use super::*;
 
+/// Pair (1) or unpair (0) the sponsor and the academy member P3003.
+fn mentor_body(set: i32, sponsor: &str) -> Vec<u8> {
+    packet_body(&[&set, &sponsor, &"P3003"])
+}
+
 fn reorganize_body(member_name: &str, new_pledge_type: i32, selected_member: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(1); // isMemberSelected
@@ -336,14 +341,7 @@ fn a_sponsor_can_be_paired_and_unpaired() {
     drain_db(&mut db_rx);
 
     // Deliberately "wrong" order: the sponsor first, the apprentice second.
-    let pair = |set: i32, sponsor: &str| {
-        let mut w = PacketWriter::new();
-        w.write_i32(set);
-        w.write_string(sponsor);
-        w.write_string("P3003");
-        w.into_bytes()
-    };
-    academy::handle_set_academy_master(&mut world, 1, &pair(1, "P3001"));
+    academy::handle_set_academy_master(&mut world, 1, &mentor_body(1, "P3001"));
 
     let sponsor = world.player(3001);
     let apprentice = world.player(3003);
@@ -372,7 +370,7 @@ fn a_sponsor_can_be_paired_and_unpaired() {
 
     // The apprentice cannot take a second sponsor while the first stands.
     drain(&mut a_rx);
-    academy::handle_set_academy_master(&mut world, 1, &pair(1, "P3005"));
+    academy::handle_set_academy_master(&mut world, 1, &mentor_body(1, "P3005"));
     assert_eq!(
         texts(&drain(&mut a_rx)),
         ["Remove previous connections first."]
@@ -387,7 +385,7 @@ fn a_sponsor_can_be_paired_and_unpaired() {
     assert!(drain_db(&mut db_rx).is_empty(), "and nothing is stored");
 
     // Unpair.
-    academy::handle_set_academy_master(&mut world, 1, &pair(0, "P3001"));
+    academy::handle_set_academy_master(&mut world, 1, &mentor_body(0, "P3001"));
     let sponsor = world.player(3001);
     let apprentice = world.player(3003);
     assert_eq!((sponsor.apprentice, sponsor.sponsor), (0, 0));
@@ -398,16 +396,9 @@ fn a_sponsor_can_be_paired_and_unpaired() {
 /// would inherit a phantom sponsor, and `isAcademyMember()` would stay true.
 #[test]
 fn leaving_the_clan_clears_the_academy_state() {
-    let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
-    install_clan(&mut world, 5000, &[3001, 3003]);
+    let (mut world, mut db_rx, [_a_rx, mut b_rx]) = clan_of_two(3003);
     put_in_academy(&mut world, 3003, 20);
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_string("P3001");
-    w.write_string("P3003");
-    academy::handle_set_academy_master(&mut world, 1, &w.into_bytes());
+    academy::handle_set_academy_master(&mut world, 1, &mentor_body(1, "P3001"));
     drain(&mut b_rx);
     drain_db(&mut db_rx);
 
@@ -445,11 +436,7 @@ fn an_offline_members_sponsor_link_blocks_a_new_pairing() {
     }
     drain(&mut a_rx);
 
-    let mut w = PacketWriter::new();
-    w.write_i32(1);
-    w.write_string("P3001");
-    w.write_string("P3003");
-    academy::handle_set_academy_master(&mut world, 1, &w.into_bytes());
+    academy::handle_set_academy_master(&mut world, 1, &mentor_body(1, "P3001"));
     assert_eq!(
         world.player(3001).apprentice,
         0,

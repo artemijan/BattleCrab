@@ -1,5 +1,6 @@
 //! Instances (G27) slice 1: id allocation + cross-instance invisibility.
 
+use super::visibility_tests::players_at;
 use super::*;
 
 use data::model::components::space::InstanceId;
@@ -134,7 +135,7 @@ fn an_instance_door_shuts_its_own_way_alone() {
         ..world.data.door_data.get(TEST_DOOR_ID).unwrap().clone()
     };
     crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
-    let mut instance = door_template_with_door(912);
+    let mut instance = template_with_door(912);
     instance.doors[0].open_by_default = Some(false);
     world.data.instance_templates.insert_for_test(instance);
     let a = instances::create_from_template(&mut world, 912).expect("instance a");
@@ -164,7 +165,7 @@ fn seed_door_template(world: &mut World) {
     });
 }
 
-fn door_template_with_door(template_id: i32) -> InstanceTemplate {
+fn template_with_door(template_id: i32) -> InstanceTemplate {
     InstanceTemplate {
         name: Some("Doored".into()),
         enter_type: data::instance_data::EnterType::Fixed,
@@ -178,17 +179,23 @@ fn door_template_with_door(template_id: i32) -> InstanceTemplate {
     }
 }
 
+/// The template [`doored_world`] knows: an instance with that one door.
+const DOORED: i32 = 910;
+
+fn doored_world() -> World {
+    let (mut world, ..) = test_world();
+    seed_door_template(&mut world);
+    let doored = template_with_door(DOORED);
+    world.data.instance_templates.insert_for_test(doored);
+    world
+}
+
 #[test]
 fn instance_doors_are_private_copies_toggled_independently() {
-    let (mut world, _tx, _db, _l) = test_world();
-    seed_door_template(&mut world);
-    world
-        .data
-        .instance_templates
-        .insert_for_test(door_template_with_door(910));
+    let mut world = doored_world();
 
-    let a = instances::create_from_template(&mut world, 910).expect("instance a");
-    let b = instances::create_from_template(&mut world, 910).expect("instance b");
+    let a = instances::create_from_template(&mut world, DOORED).expect("instance a");
+    let b = instances::create_from_template(&mut world, DOORED).expect("instance b");
 
     // Each instance spawned its own private door copy, tagged into it and
     // closed by default.
@@ -216,14 +223,9 @@ fn instance_doors_are_private_copies_toggled_independently() {
 
 #[test]
 fn destroying_an_instance_despawns_its_doors() {
-    let (mut world, _tx, _db, _l) = test_world();
-    seed_door_template(&mut world);
-    world
-        .data
-        .instance_templates
-        .insert_for_test(door_template_with_door(911));
+    let mut world = doored_world();
 
-    let iid = instances::create_from_template(&mut world, 911).expect("instance");
+    let iid = instances::create_from_template(&mut world, DOORED).expect("instance");
     let door = world.instances.get(iid).unwrap().doors[0];
     assert!(world.objects.get_component::<Door>(&door).is_some());
 
@@ -256,13 +258,19 @@ fn create_from_template_spawns_only_the_default_group() {
     assert!(instances::create_from_template(&mut world, 99999).is_none());
 }
 
+/// Player 100 at 1000, 1000 of the overworld, and an instance of
+/// [`seed_instance_template`]'s that nobody is in yet; its id.
+fn beside_an_instance() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, ..) = test_world();
+    seed_instance_template(&mut world, 900, 30001);
+    let rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
+    let iid = instances::create_from_template(&mut world, 900).expect("template");
+    (world, rx, iid)
+}
+
 #[test]
 fn enter_then_exit_round_trips_position_and_membership() {
-    let (mut world, _tx, _db, _l) = test_world();
-    seed_instance_template(&mut world, 900, 30001);
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-
-    let iid = instances::create_from_template(&mut world, 900).expect("template");
+    let (mut world, _rx, iid) = beside_an_instance();
 
     instances::enter(&mut world, 100, iid);
     assert_eq!(instance_of(&world, 100), iid, "player is inside");
@@ -283,11 +291,7 @@ fn enter_then_exit_round_trips_position_and_membership() {
 
 #[test]
 fn destroy_ousts_members_and_despawns_npcs() {
-    let (mut world, _tx, _db, _l) = test_world();
-    seed_instance_template(&mut world, 900, 30001);
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-
-    let iid = instances::create_from_template(&mut world, 900).expect("template");
+    let (mut world, _rx, iid) = beside_an_instance();
     let npc_oid = world.instances.get(iid).unwrap().npcs[0];
     instances::enter(&mut world, 100, iid);
 
@@ -336,11 +340,7 @@ fn instanced_npc_despawn_reaches_only_the_instance() {
 
 #[test]
 fn empty_check_destroys_only_when_still_empty() {
-    let (mut world, _tx, _db, _l) = test_world();
-    seed_instance_template(&mut world, 900, 30001);
-    let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-
-    let iid = instances::create_from_template(&mut world, 900).expect("template");
+    let (mut world, _rx, iid) = beside_an_instance();
     instances::enter(&mut world, 100, iid);
     instances::exit(&mut world, 100); // arms the empty check
 
@@ -358,15 +358,10 @@ fn empty_check_destroys_only_when_still_empty() {
 #[test]
 fn broadcast_is_scoped_to_the_instance() {
     let (mut world, _tx, _db, _l) = test_world();
-    let mut rx_a = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
-    let mut rx_b = ingame_player(&mut world, 2, 200, 1000, 1000, 0);
-    let mut rx_c = ingame_player(&mut world, 3, 300, 1000, 1000, 0);
+    let [mut rx_a, mut rx_b, mut rx_c] = players_at(&mut world, 100, [(1000, 1000, 0); 3]);
     // A and C share instance 7; B stays in the overworld.
     world.objects.add_components(&100, InstanceId(7));
-    world.objects.add_components(&300, InstanceId(7));
-    for rx in [&mut rx_a, &mut rx_b, &mut rx_c] {
-        drain(rx);
-    }
+    world.objects.add_components(&102, InstanceId(7));
 
     broadcast_to_others(&world, 100, &[0xAB, 0xCD]);
 

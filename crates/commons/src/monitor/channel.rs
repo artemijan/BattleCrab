@@ -318,6 +318,21 @@ mod tests {
         Box::leak(Box::new(ProviderSlot::new()))
     }
 
+    /// A channel of `service` with one sample at each of `timestamps`.
+    async fn serve_samples(service: &'static str, timestamps: &[u64]) -> std::net::SocketAddr {
+        let ring = Arc::new(Ring::new(10));
+        for &ts in timestamps {
+            ring.push(sample(ts));
+        }
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(accept_loop(
+            listener,
+            Channel::new(service, ring, no_provider(), None),
+        ));
+        addr
+    }
+
     async fn ask(listener_addr: std::net::SocketAddr, request: &[u8]) -> String {
         let mut stream = TcpStream::connect(listener_addr).await.unwrap();
         stream.write_all(request).await.unwrap();
@@ -328,16 +343,7 @@ mod tests {
 
     #[tokio::test]
     async fn serves_only_samples_newer_than_since_then_closes() {
-        let ring = Arc::new(Ring::new(10));
-        for ts in [5000, 10000, 15000] {
-            ring.push(sample(ts));
-        }
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(accept_loop(
-            listener,
-            Channel::new("game_server", ring, no_provider(), None),
-        ));
+        let addr = serve_samples("game_server", &[5000, 10000, 15000]).await;
 
         let out = ask(addr, b"since 5000\n").await;
         let ts: Vec<u64> = out
@@ -356,14 +362,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_malformed_request_is_refused_not_fatal() {
-        let ring = Arc::new(Ring::new(10));
-        ring.push(sample(5000));
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(accept_loop(
-            listener,
-            Channel::new("login_server", ring, no_provider(), None),
-        ));
+        let addr = serve_samples("login_server", &[5000]).await;
 
         let bad = ask(addr, b"hello\n").await;
         assert!(bad.contains("\"error\""), "got {bad:?}");

@@ -4,7 +4,6 @@
 use super::*;
 
 use crate::game_loop::space::{boats, shuttles};
-use data::DIST_GAME;
 use data::model::boat::{DockSchedule, DwellStage, Fare, InVehicle, RouteDef, VehiclePathPoint};
 use data::zone_data::ZoneKind;
 use network::client_packets::ex_opcodes as exop;
@@ -87,13 +86,28 @@ fn in_peace(world: &World, oid: i32) -> bool {
     crate::game_loop::space::zones::has_zone_flag(world, oid, ZoneKind::Peace)
 }
 
+/// [`RIDER`] at `(x, 1000)` and a ferry anchored at (1000, 1000).
+fn by_the_ferry(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, RIDER, x, 1000, -3600);
+    let boat = anchored_ferry(&mut world);
+    drain(&mut rx);
+    (world, rx, boat)
+}
+
+/// [`RIDER`] on the deck of an anchored ferry, at `seat`.
+fn aboard(seat: (i32, i32, i32)) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut rx, boat) = by_the_ferry(1000);
+    boats::board(&mut world, RIDER, boat, seat);
+    drain(&mut rx);
+    (world, rx, boat)
+}
+
 /// `RequestGetOnVehicle`'s `setInsideZone(ZoneId.PEACE, true)` and
 /// `RequestGetOffVehicle`'s `false`: the deck is a peace zone for the ride.
 #[test]
 fn a_ferry_rider_is_in_a_peace_zone_until_they_step_off() {
-    let (mut world, ..) = test_world();
-    let _rx = ingame_player(&mut world, 1, RIDER, 1000, 1000, -3600);
-    let boat = anchored_ferry(&mut world);
+    let (mut world, _rx, boat) = by_the_ferry(1000);
     assert!(!in_peace(&world, RIDER), "open ground before boarding");
 
     boats::board(&mut world, RIDER, boat, (20, 30, 0));
@@ -108,14 +122,10 @@ fn a_ferry_rider_is_in_a_peace_zone_until_they_step_off() {
 /// ferry is, whatever their seat; the seat is what the packets carry.
 #[test]
 fn a_rider_stands_where_the_ferry_is_not_at_the_seat() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, RIDER, 1100, 1000, -3600);
-    let boat = anchored_ferry(&mut world);
-    drain(&mut rx);
+    let (mut world, mut rx, boat) = by_the_ferry(1100);
 
     boats::board(&mut world, RIDER, boat, (20, 30, 0));
-    let p = *world.position(RIDER);
-    assert_eq!((p.x, p.y, p.z), (1000, 1000, -3600));
+    assert_eq!(at(&world, RIDER), (1000, 1000, -3600));
     let packets = drain(&mut rx);
     let get_on = packets
         .iter()
@@ -129,10 +139,7 @@ fn a_rider_stands_where_the_ferry_is_not_at_the_seat() {
 /// re-seats the rider.
 #[test]
 fn boarding_refusals_answer_action_failed_and_reboarding_reseats() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, RIDER, 2500, 1000, -3600);
-    let boat = anchored_ferry(&mut world);
-    drain(&mut rx);
+    let (mut world, mut rx, boat) = by_the_ferry(2500);
 
     boats::board(&mut world, RIDER, boat, (0, 0, 0));
     assert!(world.objects.get_component::<InVehicle>(&RIDER).is_none());
@@ -155,11 +162,7 @@ fn boarding_refusals_answer_action_failed_and_reboarding_reseats() {
 /// `GetOffVehicle`, in that order.
 #[test]
 fn stepping_off_checks_the_range_and_stops_on_deck_first() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, RIDER, 1000, 1000, -3600);
-    let boat = anchored_ferry(&mut world);
-    boats::board(&mut world, RIDER, boat, (12, 34, 5));
-    drain(&mut rx);
+    let (mut world, mut rx, boat) = aboard((12, 34, 5));
 
     boats::disembark(&mut world, RIDER, boat, (3000, 1000, -3600));
     assert!(world.objects.get_component::<InVehicle>(&RIDER).is_some());
@@ -175,19 +178,14 @@ fn stepping_off_checks_the_range_and_stops_on_deck_first() {
     packets.retain(|p| step_off.contains(&p[0]));
     assert_eq!(opcodes_of(&packets), step_off);
     assert_eq!(ints(&packets[0], 1, 5), vec![RIDER, boat, 12, 34, 5]);
-    let p = *world.position(RIDER);
-    assert_eq!((p.x, p.y), (1200, 1000));
+    assert_eq!(pos(&world, RIDER), (1200, 1000));
 }
 
 /// `RequestMoveToLocationInVehicle`'s stop answers with the seat the server
 /// holds (`getInVehiclePosition()`), not the client's point.
 #[test]
 fn a_stop_on_deck_reports_the_held_seat() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, RIDER, 1000, 1000, -3600);
-    let boat = anchored_ferry(&mut world);
-    boats::board(&mut world, RIDER, boat, (7, 8, 0));
-    drain(&mut rx);
+    let (mut world, mut rx, boat) = aboard((7, 8, 0));
 
     boats::move_in_vehicle(&mut world, RIDER, boat, (90, 90, 0), (90, 90, 0));
     let packets = drain(&mut rx);
@@ -199,11 +197,7 @@ fn a_stop_on_deck_reports_the_held_seat() {
 /// riding a boat." and `ActionFailed`; the seat stays.
 #[test]
 fn a_transformed_rider_cannot_walk_the_deck() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, RIDER, 1000, 1000, -3600);
-    let boat = anchored_ferry(&mut world);
-    boats::board(&mut world, RIDER, boat, (0, 0, 0));
-    drain(&mut rx);
+    let (mut world, mut rx, boat) = aboard((0, 0, 0));
     world.player_mut(RIDER).transform_id = 105;
 
     boats::move_in_vehicle(&mut world, RIDER, boat, (50, 0, 0), (0, 0, 0));
@@ -224,11 +218,7 @@ fn a_transformed_rider_cannot_walk_the_deck() {
 /// this round only an action block stopped them.
 #[test]
 fn a_rooted_rider_cannot_walk_the_deck() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, RIDER, 1000, 1000, -3600);
-    let boat = anchored_ferry(&mut world);
-    boats::board(&mut world, RIDER, boat, (0, 0, 0));
-    drain(&mut rx);
+    let (mut world, mut rx, boat) = aboard((0, 0, 0));
     world
         .objects
         .add_components(&RIDER, data::model::components::combat::Immobilized);
@@ -242,28 +232,7 @@ fn a_rooted_rider_cannot_walk_the_deck() {
 #[test]
 fn a_rooted_lift_rider_cannot_walk_about_the_lift() {
     const LIFT_RIDER: i32 = 3001;
-    const CRUMA: (i32, i32, i32) = (17728, 114176, -3502);
-    let (mut world, ..) = combat_test_world();
-    world.data.shuttles = data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
-    let doors = data::DoorData::load_from(DIST_GAME);
-    for id in [20210004, 20210005] {
-        let t = doors.get(id).unwrap().clone();
-        let (low, high) = (t.z_min(), t.z_max());
-        std::sync::Arc::get_mut(&mut world.geo)
-            .unwrap()
-            .doors
-            .register(id, t.node_x, t.node_y, low, high, t.open_by_default);
-        world.data.door_data.insert_for_test(t);
-    }
-    crate::game_loop::npc::doors::spawn_doors(&mut world);
-    let mut rx = ingame_caster(&mut world, 1, LIFT_RIDER, CRUMA.0 - 200, CRUMA.1);
-    crate::game_loop::space::position::set_position(
-        &mut world,
-        LIFT_RIDER,
-        (CRUMA.0 - 200, CRUMA.1, -3440),
-    );
-    shuttles::spawn_all(&mut world);
-    let lift = *world.shuttles.last().unwrap();
+    let (mut world, mut rx, lift) = super::shuttle_tests::beside_the_lift();
 
     let body = |ints: &[i32]| -> Vec<u8> { ints.iter().flat_map(|v| v.to_le_bytes()).collect() };
     send_ex(
@@ -398,17 +367,23 @@ fn ferry_announcements_reach_the_broadcast_radius() {
     );
 }
 
+/// The ferries of a server that just booted, and player 100 on the Gludin dock:
+/// what they were sent since.
+pub(super) fn on_the_gludin_dock_at_boot() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    world.cfg.general.allow_boat = true;
+    let mut rx = ingame_player(&mut world, 1, 100, -95_686, 150_700, -3610);
+    drain(&mut rx);
+    boats::spawn_boats(&mut world);
+    (world, rx)
+}
+
 /// `getNewBoat(..., heading)`: a ferry is put at its dock facing the harbor's
 /// way, and whoever stands there is shown it so (they all used to face 0,
 /// east, until they first sailed).
 #[test]
 fn a_ferry_is_shown_facing_its_harbors_way() {
-    let (mut world, _tx, _db, _l) = test_world();
-    world.cfg.general.allow_boat = true;
-    // On the Gludin dock.
-    let mut rx = ingame_player(&mut world, 1, 100, -95_686, 150_700, -3610);
-    drain(&mut rx);
-    boats::spawn_boats(&mut world);
+    let (world, mut rx) = on_the_gludin_dock_at_boot();
 
     let shown: Vec<Vec<u8>> = drain(&mut rx)
         .into_iter()

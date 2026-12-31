@@ -27,13 +27,7 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 /// A level-55 pet of species `npc_id`, summoned by the Buffalo's collar.
 fn register_pet(world: &mut World, npc_id: i32) {
-    let mut t = data::npc_data::default_template(npc_id);
-    t.type_name = "Pet".into();
-    t.name = format!("Pet {npc_id}");
-    t.level = 55;
-    t.base_hp_max = 800.0;
-    t.base_mp_max = 800.0;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_vitals(world, npc_id, "Pet", 55, 800.0, 800.0);
     world
         .data
         .pet_data
@@ -95,6 +89,19 @@ fn set_owner_hp(world: &mut World, hp: f64) {
     v.dead = false;
 }
 
+/// A baby buffalo that can heal, right after its script's heal tick found the
+/// owner at `owner_hp` of 1000 and drew `rolls`: Heal Trick's, then Greater Heal
+/// Trick's.
+fn after_heal_tick(owner_hp: f64, rolls: [i32; 2]) -> (World, i32) {
+    let (mut world, _rx) = baby_pet_world();
+    let pet = summon_baby(&mut world);
+    give_pet_magic_attack(&mut world, pet);
+    set_owner_hp(&mut world, owner_hp);
+    world.force_rolls(rolls);
+    baby_pets::handle_heal_tick(&mut world, pet);
+    (world, pet)
+}
+
 /// **The auto-heal.** A wounded owner gets a heal ordered at them without
 /// asking. The assertion is on the *cast the script starts* — its skill, its
 /// level and its target — rather than on the HP that lands, because the timer
@@ -102,14 +109,8 @@ fn set_owner_hp(world: &mut World, hp: f64) {
 /// The cast then does restore HP.
 #[test]
 fn a_baby_pet_heals_its_wounded_owner() {
-    let (mut world, _rx) = baby_pet_world();
-    let pet = summon_baby(&mut world);
-    give_pet_magic_attack(&mut world, pet);
-    set_owner_hp(&mut world, 100.0); // 10 % — under both thresholds
-    // Both rolls succeed (`<= 25` and `<= 75`).
-    world.force_rolls([0, 0]);
-
-    baby_pets::handle_heal_tick(&mut world, pet);
+    // 10 % is under both thresholds; both rolls succeed (`<= 25` and `<= 75`).
+    let (mut world, pet) = after_heal_tick(100.0, [0, 0]);
 
     let cast = world.comp::<Casting>(pet);
     // At 10 % both are ordered, but `checkUseConditions` refuses a pet that is
@@ -129,14 +130,9 @@ fn a_baby_pet_heals_its_wounded_owner() {
 /// succeeds.
 #[test]
 fn the_greater_heal_is_held_back_for_an_emergency() {
-    let (mut world, _rx) = baby_pet_world();
-    let pet = summon_baby(&mut world);
-    give_pet_magic_attack(&mut world, pet);
-    set_owner_hp(&mut world, 500.0); // 50 %
-    // Heal Trick's roll fails (> 25), Greater Heal Trick's succeeds (<= 75).
-    world.force_rolls([90, 0]);
-
-    baby_pets::handle_heal_tick(&mut world, pet);
+    // Half of the HP. Heal Trick's roll fails (> 25), Greater Heal Trick's
+    // succeeds (<= 75).
+    let (world, pet) = after_heal_tick(500.0, [90, 0]);
 
     // Observed on the tick itself: the timer reschedules, so waiting for HP
     // would let a *later* tick's random rolls heal and hide the gate.

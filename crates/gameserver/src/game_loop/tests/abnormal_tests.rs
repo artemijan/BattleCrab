@@ -74,6 +74,27 @@ fn damage_at_hp(world: &mut World, skill_id: i32, hp_fraction: f64) -> f64 {
     1_000_000.0 - hp_of(world, NPC_OID)
 }
 
+/// `skill_id` does `at_full` damage at full HP and more the closer the caster
+/// is to death.
+#[track_caller]
+fn assert_harder_the_closer_to_death(
+    world: &mut World,
+    skill_id: i32,
+    at_full: f64,
+    why_at_full: &str,
+) {
+    let [full, half, dying] = [1.0, 0.5, 0.01].map(|hp| damage_at_hp(world, skill_id, hp));
+    assert_eq!(
+        full, at_full,
+        "at full HP the multiplier is 0 — {why_at_full}"
+    );
+    assert!(half > 0.0, "half HP: {half}");
+    assert!(
+        dying > half * 1.5,
+        "the closer to death the harder it hits ({half} -> {dying})"
+    );
+}
+
 /// The two players most of these tests need, 50 apart, and what each is sent.
 fn caster_and_victim(
     world: &mut World,

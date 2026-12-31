@@ -92,19 +92,17 @@ async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
         tls_key().acceptor(),
     ));
 
+    let (listener, addr) = listen().await;
+    let (gs_listener, gs_addr) = listen().await;
+    loginserver::serve(ctx, listener, gs_listener);
+    (addr, gs_addr)
+}
+
+/// A listener on a free local port, and its address.
+async fn listen() -> (tokio::net::TcpListener, std::net::SocketAddr) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(loginserver::network::client_connection::accept_loop(
-        ctx.clone(),
-        listener,
-    ));
-    let gs_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let gs_addr = gs_listener.local_addr().unwrap();
-    tokio::spawn(loginserver::gs_link::listener::accept_loop(
-        ctx,
-        gs_listener,
-    ));
-    (addr, gs_addr)
+    (listener, addr)
 }
 
 /// The next packet of either server.
@@ -123,6 +121,17 @@ impl LoginClient {
     }
     async fn recv(&mut self) -> Vec<u8> {
         read_packet(&mut self.read).await
+    }
+    /// Sends a packet of `opcode` with the two loginOk ints and then `rest`;
+    /// returns the answer.
+    async fn ask(&mut self, opcode: u8, (ok1, ok2): (i32, i32), rest: &[u8]) -> Vec<u8> {
+        let mut w = PacketWriter::new();
+        w.write_u8(opcode);
+        w.write_i32(ok1);
+        w.write_i32(ok2);
+        w.write_bytes(rest);
+        self.send(&w.into_bytes()).await;
+        self.recv().await
     }
 }
 
@@ -164,40 +173,46 @@ async fn try_login(
         return None;
     }
     assert_eq!(reply[0], 0x03, "LoginOk");
-    let login_ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
-    let login_ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
+    let login_ok = (int_at(&reply, 1), int_at(&reply, 5));
 
     // RequestServerList.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    c.send(&w.into_bytes()).await;
-    assert_eq!(c.recv().await[0], 0x04, "ServerList");
+    let list = c.ask(0x05, login_ok, &[]).await;
+    assert_eq!(list[0], 0x04, "ServerList");
 
-    // RequestServerLogin → PlayOk.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    w.write_u8(1);
-    c.send(&w.into_bytes()).await;
-    let play = c.recv().await;
+    // RequestServerLogin for server 1 → PlayOk.
+    let play = c.ask(0x02, login_ok, &[1]).await;
     if play[0] == 0x06 {
         return None;
     }
     assert_eq!(play[0], 0x07, "PlayOk");
-    let play_ok1 = i32::from_le_bytes(play[1..5].try_into().unwrap());
-    let play_ok2 = i32::from_le_bytes(play[5..9].try_into().unwrap());
-    Some((login_ok1, login_ok2, play_ok1, play_ok2))
+    Some((login_ok.0, login_ok.1, int_at(&play, 1), int_at(&play, 5)))
 }
 
 // ---------- game server ----------
 
-/// The datapack, parsed off the async threads from the cwd (`dist/game`) the
-/// caller has set, while the databases and the login server start.
-fn load_game_data() -> tokio::task::JoinHandle<data::GameData> {
-    tokio::task::spawn_blocking(data::GameData::load)
+/// What a game server starts on.
+struct Ground {
+    /// A fresh game database with the real schema, from the migrations.
+    db: commons::db::testing::TestDb,
+    data: data::GameData,
+    /// The login server's port for clients, and the one for game servers.
+    login_addr: std::net::SocketAddr,
+    gs_addr: std::net::SocketAddr,
+}
+
+/// Moves to `dist/game` and gets everything ready at once: the datapack is
+/// parsed off the async threads while the databases and the login server start.
+async fn prepare(db_tag: &str) -> Ground {
+    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
+    let data = tokio::task::spawn_blocking(data::GameData::load);
+    let (db, (login_addr, gs_addr)) =
+        tokio::join!(migration::testing::migrated_db(db_tag), start_login());
+    Ground {
+        db,
+        data: data.await.unwrap(),
+        login_addr,
+        gs_addr,
+    }
 }
 
 /// `security` is the shipped `Security.ini` defaults unless the test says
@@ -209,7 +224,6 @@ async fn start_game(
     data: data::GameData,
     security: data::config::SecurityConfig,
 ) -> std::net::SocketAddr {
-    use db::DbCommand;
     use gameserver::game_loop::channel::GameEvent;
     use gameserver::game_loop::{self, GameThreadChannels, Shutdown};
     use network::connection::{self, NetworkConfig};
@@ -221,21 +235,8 @@ async fn start_game(
     let db_event_tx = gameserver::game_loop::channel::db_event_tx(events_tx.clone());
     let path_event_tx = gameserver::game_loop::channel::path_event_tx(events_tx);
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
-    let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<DbCommand>();
 
-    db::spawn(
-        db_url,
-        1,
-        7,
-        db::IdManagerBoot::dist(false),
-        db::GroundItemBootConfig {
-            save_dropped_item: false,
-            clear_dropped_item_table: false,
-            empty_dropped_item_table_after_load: false,
-        },
-        db_cmd_rx,
-        db_event_tx,
-    );
+    let (db_tx, _db_thread) = db::spawn_with_defaults(db_url, db_event_tx);
 
     let geo = Arc::new(geo::GeoEngine::empty());
     let (path_tx, path_req_rx) = std::sync::mpsc::channel();
@@ -286,8 +287,7 @@ async fn start_game(
     };
     tokio::spawn(loginlink::run(link_cfg, link_rx, login_tx, login_ready_rx));
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
+    let (listener, addr) = listen().await;
     let net_cfg = Arc::new(NetworkConfig {
         tls: tls_key().acceptor(),
         protocol_list: vec![110],
@@ -464,13 +464,12 @@ async fn enter_lobby(
 /// still runs with the shipped `Security.ini` defaults.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn every_starting_class_creates_and_enters_the_world() {
-    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
-    let data = load_game_data();
-    let (test_db, (login_addr, gs_addr)) = tokio::join!(
-        migration::testing::migrated_db("e2e_classes"),
-        start_login()
-    );
-    let data = data.await.unwrap();
+    let Ground {
+        db: test_db,
+        data,
+        login_addr,
+        gs_addr,
+    } = prepare("e2e_classes").await;
     let templates = Arc::new(data.player_templates.clone());
     let security = data::config::SecurityConfig {
         enable_connection_flood_protection: false,
@@ -581,14 +580,14 @@ async fn create_and_enter(
 // suite's longest test).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn full_login_to_character_create() {
-    std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
-    let data = load_game_data();
-    // A fresh game database with the real schema, from the migrations.
-    let (test_db, (login_addr, gs_addr)) =
-        tokio::join!(migration::testing::migrated_db("e2e"), start_login());
+    // `data` is the server's datapack, and the one the HP/MP checks below read.
+    let Ground {
+        db: test_db,
+        data,
+        login_addr,
+        gs_addr,
+    } = prepare("e2e").await;
     let db_url = test_db.url.clone();
-    // The server's datapack, and the one the HP/MP checks below read.
-    let data = data.await.unwrap();
     let game_addr = start_game(
         gs_addr,
         db_url.clone(),

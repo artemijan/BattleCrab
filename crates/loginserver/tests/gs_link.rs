@@ -8,49 +8,22 @@ mod common;
 use std::time::Duration;
 
 use common::{
-    Client, SimGameServer, TestServer, connect_with_key, login, open_link, start_server,
-    start_server_with, test_config, wait_for_player_in_game, wait_until,
+    Client, HEXID, SessionInts, SimGameServer, TestServer, assert_login_fail, connect_with_key,
+    game_server_auth, link_with_key, login, login_ok, open_link, report_in_game, send_registration,
+    session_ints, start_server, start_server_with, test_config, wait_until, with_login_key,
 };
-use commons::crypt::NewCrypt;
 use commons::network::{PacketReader, PacketWriter};
 use loginserver::context::Timeouts;
 use loginserver::gs_table::hexid_from_string;
 
-/// The stock hexid seeded in the test `gameservers` table (same as dist).
-const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
-
-/// Connect + key exchange + GameServerAuth, exactly like `LoginServerThread`.
+/// Registers with the stock hexid and checks what the login server calls it.
 async fn register_game_server(
     gs_addr: std::net::SocketAddr,
     desired_id: u8,
     port: u16,
 ) -> SimGameServer {
-    let mut new_key = [0u8; 16];
-    new_key[0] = 0x42;
-    for (i, b) in new_key.iter_mut().enumerate().skip(1) {
-        *b = (i as u8).wrapping_mul(29).wrapping_add(3);
-    }
-    let mut gs = connect_with_key(gs_addr, &new_key).await;
-    gs.crypt = NewCrypt::new(&new_key);
-
-    // GameServerAuth (AuthRequest sender layout).
-    let hexid = hexid_from_string(HEXID).unwrap();
-    let mut w = PacketWriter::new();
-    w.write_u8(0x01);
-    w.write_u8(desired_id);
-    w.write_u8(0); // acceptAlternate
-    w.write_u8(0); // reserveHost
-    w.write_i16(port as i16);
-    w.write_i32(5000); // maxPlayers
-    w.write_i32(hexid.len() as i32);
-    w.write_bytes(&hexid);
-    w.write_i32(1); // subnet/host pair count
-    w.write_string("0.0.0.0/0");
-    w.write_string("127.0.0.1");
-    gs.send(w.into_bytes()).await;
-
-    // AuthResponse.
-    let resp = gs.recv().await.expect("no AuthResponse");
+    let auth = game_server_auth(desired_id, false, port, 5000);
+    let (gs, resp) = send_registration(gs_addr, auth, HEXID).await;
     let mut r = PacketReader::new(&resp);
     assert_eq!(r.read_u8().unwrap(), 0x02, "AuthResponse opcode");
     assert_eq!(r.read_u8().unwrap(), desired_id, "assigned server id");
@@ -74,55 +47,56 @@ async fn set_status_normal(server: &TestServer, gs: &mut SimGameServer) {
     .await;
 }
 
-/// Server list, then server 1 → `PlayOk`. Returns the session key, the loginOk
-/// pair (from `login_ok`, the `LoginOk` packet) first.
-async fn select_server(client: &mut Client, login_ok: &[u8]) -> [i32; 4] {
-    let login_ok1 = i32::from_le_bytes(login_ok[1..5].try_into().unwrap());
-    let login_ok2 = i32::from_le_bytes(login_ok[5..9].try_into().unwrap());
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    client.send(&w.into_bytes()).await;
-    let _ = client.recv().await.expect("no ServerList");
+/// The login server with game server 1 on port 7777, open to everybody.
+async fn with_open_game_server() -> (TestServer, SimGameServer) {
+    let server = start_server(test_config()).await;
+    let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
+    set_status_normal(&server, &mut gs).await;
+    (server, gs)
+}
 
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
+/// RequestServerLogin for server 1 → `PlayOk`, whose session ints it returns.
+async fn select_server(client: &mut Client, login_key: SessionInts) -> SessionInts {
+    let mut w = with_login_key(0x02, login_key);
     w.write_u8(1);
     client.send(&w.into_bytes()).await;
     let play = client.recv().await.expect("no PlayOk");
-    assert_eq!(play[0], 0x07, "PlayOk");
-    let play_ok1 = i32::from_le_bytes(play[1..5].try_into().unwrap());
-    let play_ok2 = i32::from_le_bytes(play[5..9].try_into().unwrap());
-    [login_ok1, login_ok2, play_ok1, play_ok2]
+    assert_eq!(play[0], 0x07, "PlayOk opcode");
+    session_ints(&play)
+}
+
+/// The game server asks whether `key` (playOk, then loginOk) is the session of
+/// `account`. Returns the verdict and the key the answer is about.
+async fn validate_session(gs: &mut SimGameServer, account: &str, key: [i32; 4]) -> (u8, [i32; 4]) {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x05);
+    w.write_string(account);
+    for part in key {
+        w.write_i32(part);
+    }
+    gs.send(w.into_bytes()).await;
+
+    let auth = gs.recv().await.expect("no PlayerAuthResponse");
+    let mut r = PacketReader::new(&auth);
+    assert_eq!(r.read_u8().unwrap(), 0x03, "PlayerAuthResponse opcode");
+    assert_eq!(r.read_string().unwrap(), account);
+    let accepted = r.read_u8().unwrap();
+    (accepted, [(); 4].map(|()| r.read_i32().unwrap()))
 }
 
 #[tokio::test]
 async fn full_end_to_end_login_through_gs() {
-    let server = start_server(test_config()).await;
-    let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
-    set_status_normal(&server, &mut gs).await;
+    let (server, mut gs) = with_open_game_server().await;
 
     // Client logs in, in mixed case, and requests the server list.
     let (mut client, reply) = login(server.addr, "TestUser", "pw").await;
-    assert_eq!(reply[0], 0x03, "LoginOk");
-    let login_ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
-    let login_ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
+    let login_key = login_ok(&reply);
 
     // The LS asks the GS for character counts on login — drain it.
     let req = gs.recv().await.expect("no RequestCharacters");
     assert_eq!(req[0], 0x05, "RequestCharacters opcode");
 
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    client.send(&w.into_bytes()).await;
-
-    let list = client.recv().await.expect("no ServerList");
-    assert_eq!(list[0], 0x04, "ServerList opcode");
+    let list = client.server_list(login_key).await;
     assert_eq!(list[1], 1, "one server");
     let mut r = PacketReader::new(&list[3..]);
     assert_eq!(r.read_u8().unwrap(), 1, "server id");
@@ -134,37 +108,15 @@ async fn full_end_to_end_login_through_gs() {
     assert_eq!(r.read_i16().unwrap(), 5000, "max players");
     assert_eq!(r.read_u8().unwrap(), 0x01, "server is up");
 
-    // RequestServerLogin → PlayOk.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    w.write_u8(1);
-    client.send(&w.into_bytes()).await;
-
-    let play = client.recv().await.expect("no PlayOk");
-    assert_eq!(play[0], 0x07, "PlayOk opcode");
-    let play_ok1 = i32::from_le_bytes(play[1..5].try_into().unwrap());
-    let play_ok2 = i32::from_le_bytes(play[5..9].try_into().unwrap());
+    let [play_ok1, play_ok2] = select_server(&mut client, login_key).await;
 
     // The game server validates the session key with the login server. It
     // sends the account in lowercase (`AuthLogin` lowercases it), so the login
     // server must key its sessions by the lowercase name: a mixed-case login
     // once never reached character selection.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_string("testuser");
-    w.write_i32(play_ok1);
-    w.write_i32(play_ok2);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    gs.send(w.into_bytes()).await;
-
-    let auth = gs.recv().await.expect("no PlayerAuthResponse");
-    let mut r = PacketReader::new(&auth);
-    assert_eq!(r.read_u8().unwrap(), 0x03, "PlayerAuthResponse opcode");
-    assert_eq!(r.read_string().unwrap(), "testuser");
-    assert_eq!(r.read_u8().unwrap(), 1, "session accepted");
+    let key = [play_ok1, play_ok2, login_key[0], login_key[1]];
+    let (accepted, _) = validate_session(&mut gs, "testuser", key).await;
+    assert_eq!(accepted, 1, "session accepted");
 }
 
 #[tokio::test]
@@ -172,19 +124,12 @@ async fn account_on_gs_gets_kicked_on_relogin() {
     let server = start_server(test_config()).await;
     let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
 
-    // GS reports the account as in-game (PlayerInGame).
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
-    w.write_i16(1);
-    w.write_string("dualgs");
-    gs.send(w.into_bytes()).await;
-    wait_for_player_in_game(&server).await;
+    report_in_game(&server, &mut gs, "dualgs").await;
 
     // Account exists (create via first login on another name path): create directly.
     let (_c, reply) = login(server.addr, "dualgs", "pw").await;
     // ALREADY_ON_GS → ACCOUNT_IN_USE for the client...
-    assert_eq!(reply[0], 0x01, "LoginFail opcode");
-    assert_eq!(reply[1], 0x07, "REASON_ACCOUNT_IN_USE");
+    assert_login_fail(&reply, 0x07, "REASON_ACCOUNT_IN_USE");
 
     // ...and a KickPlayer command for the game server.
     let kick = gs.recv().await.expect("no KickPlayer");
@@ -199,19 +144,11 @@ async fn wrong_hexid_rejected() {
     config.accept_new_gameserver = false;
     let server = start_server(config).await;
 
-    let new_key = [0x11u8; 16];
-    let mut gs = connect_with_key(server.gs_addr, &new_key).await;
-    gs.crypt = NewCrypt::new(&new_key);
+    let mut gs = link_with_key(server.gs_addr, &[0x11; 16]).await;
 
     // Auth with a hexid that doesn't match server 1's registration.
     let bad_hexid = hexid_from_string("1234abcd").unwrap();
-    let mut w = PacketWriter::new();
-    w.write_u8(0x01);
-    w.write_u8(1);
-    w.write_u8(0);
-    w.write_u8(0);
-    w.write_i16(7777);
-    w.write_i32(100);
+    let mut w = game_server_auth(1, false, 7777, 100);
     w.write_i32(bad_hexid.len() as i32);
     w.write_bytes(&bad_hexid);
     w.write_i32(0);
@@ -255,7 +192,6 @@ async fn a_key_of_a_bad_length_is_refused_and_frees_the_slot() {
 #[tokio::test]
 async fn forged_sizes_in_the_registration_are_refused() {
     let server = start_server(test_config()).await;
-    let key = [0x11u8; 16];
     for (hex_size, pair_count) in [
         (-1, 0),
         (0, 0),
@@ -264,15 +200,8 @@ async fn forged_sizes_in_the_registration_are_refused() {
         (4, -1),
         (4, i32::MAX),
     ] {
-        let mut gs = connect_with_key(server.gs_addr, &key).await;
-        gs.crypt = NewCrypt::new(&key);
-        let mut w = PacketWriter::new();
-        w.write_u8(0x01);
-        w.write_u8(1);
-        w.write_u8(0);
-        w.write_u8(0);
-        w.write_i16(7777);
-        w.write_i32(100);
+        let mut gs = link_with_key(server.gs_addr, &[0x11; 16]).await;
+        let mut w = game_server_auth(1, false, 7777, 100);
         w.write_i32(hex_size);
         w.write_bytes(&vec![1; hex_size.clamp(0, 65) as usize]);
         w.write_i32(pair_count);
@@ -324,13 +253,12 @@ async fn a_known_server_needs_no_accept_new_game_server() {
 /// answer says which session key it is about.
 #[tokio::test]
 async fn a_logout_does_not_undo_a_login_under_way() {
-    let server = start_server(test_config()).await;
-    let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
-    set_status_normal(&server, &mut gs).await;
+    let (server, mut gs) = with_open_game_server().await;
     let (mut client, reply) = login(server.addr, "owner", "pw").await;
-    assert_eq!(reply[0], 0x03, "LoginOk");
+    let login_key = login_ok(&reply);
     let _ = gs.recv().await; // drain RequestCharacters
-    let [login_ok1, login_ok2, play_ok1, play_ok2] = select_server(&mut client, &reply).await;
+    let _ = client.server_list(login_key).await;
+    let [play_ok1, play_ok2] = select_server(&mut client, login_key).await;
 
     let mut w = PacketWriter::new();
     w.write_u8(0x03);
@@ -338,21 +266,9 @@ async fn a_logout_does_not_undo_a_login_under_way() {
     gs.send(w.into_bytes()).await;
 
     for (play_ok1, accepted) in [(play_ok1.wrapping_add(1), 0), (play_ok1, 1)] {
-        let key = [play_ok1, play_ok2, login_ok1, login_ok2];
-        let mut w = PacketWriter::new();
-        w.write_u8(0x05);
-        w.write_string("owner");
-        for part in key {
-            w.write_i32(part);
-        }
-        gs.send(w.into_bytes()).await;
-
-        let auth = gs.recv().await.expect("no PlayerAuthResponse");
-        let mut r = PacketReader::new(&auth);
-        assert_eq!(r.read_u8().unwrap(), 0x03, "PlayerAuthResponse opcode");
-        assert_eq!(r.read_string().unwrap(), "owner");
-        assert_eq!(r.read_u8().unwrap(), accepted);
-        assert_eq!([(); 4].map(|()| r.read_i32().unwrap()), key);
+        let key = [play_ok1, play_ok2, login_key[0], login_key[1]];
+        let answer = validate_session(&mut gs, "owner", key).await;
+        assert_eq!(answer, (accepted, key));
     }
 }
 

@@ -253,12 +253,9 @@ fn npc_mid_swing_does_not_swing_again() {
     assert_eq!(swings(&mut out), 1, "the next swing once it ended");
 }
 
-/// Round 8: `Creature.doAttack` refuses a non-GM swing with an
-/// `isAttackWeapon="false"` weapon (the flags, the corroded rods): the
-/// fishing-rod line for a rod, "That weapon cannot perform any attacks."
-/// otherwise — no Attack packet.
-#[test]
-fn a_non_attack_weapon_cannot_swing() {
+/// [`ATTACKER`] with a sword whose template says `isAttackWeapon="false"`, and a
+/// monster [`NPC_OID`] in reach of it; nothing waits in the queue.
+pub(super) fn holding_a_non_attack_weapon() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = melee_world();
     let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
     world
@@ -268,6 +265,16 @@ fn a_non_attack_weapon_cannot_swing() {
     equip(&mut world, SWORD_ID);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
     drain(&mut out);
+    (world, out)
+}
+
+/// Round 8: `Creature.doAttack` refuses a non-GM swing with an
+/// `isAttackWeapon="false"` weapon (the flags, the corroded rods): the
+/// fishing-rod line for a rod, "That weapon cannot perform any attacks."
+/// otherwise — no Attack packet.
+#[test]
+fn a_non_attack_weapon_cannot_swing() {
+    let (mut world, mut out) = holding_a_non_attack_weapon();
 
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
     let pkts = drain(&mut out);

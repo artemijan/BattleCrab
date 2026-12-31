@@ -12,16 +12,21 @@ fn worn(world: &World, oid: i32, item: i32) -> bool {
     world.bag(oid).paperdoll_slot_of(item).is_some()
 }
 
-/// A store owner is told why, and gets `ActionFailed`.
-#[test]
-fn a_store_owner_cannot_use_items() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
+/// [`PLAYER`] on client 1 with the weapon `object_id` in the bag.
+fn with_a_weapon(object_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = with_player(test_world().0, PLAYER);
     world
         .data
         .item_data
         .insert_for_test(gear(7701, ItemKind::Weapon, SLOT_R_HAND));
-    give_item(&mut world, PLAYER, 50_001, 7701, 1);
+    give_item(&mut world, PLAYER, object_id, 7701, 1);
+    (world, rx)
+}
+
+/// A store owner is told why, and gets `ActionFailed`.
+#[test]
+fn a_store_owner_cannot_use_items() {
+    let (mut world, mut rx) = with_a_weapon(50_001);
     world.player_mut(PLAYER).store_type = 1;
     drain(&mut rx);
 
@@ -124,13 +129,7 @@ fn unequip_by_slot() {
     use data::model::inventory::PaperdollSlot;
 
     const ARROWS: i32 = 50_007;
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    world
-        .data
-        .item_data
-        .insert_for_test(gear(7705, ItemKind::Weapon, SLOT_R_HAND));
-    give_item(&mut world, PLAYER, 50_006, 7705, 1);
+    let (mut world, mut rx) = with_a_weapon(50_006);
     items::handle_use_item(&mut world, 1, &use_item_body(50_006));
     assert!(worn(&world, PLAYER, 50_006));
     drain(&mut rx);

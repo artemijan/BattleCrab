@@ -182,6 +182,14 @@ fn the_mithril_mine_closes_when_kegor_falls() {
     feed_kegor(&mut world);
 }
 
+/// The player leaves the instance and has `npc` let them into `hideout` again.
+fn leave_and_come_back(world: &mut World, npc: i32, hideout: &str) {
+    instances::exit(world, PLAYER);
+    seconds(world, 2);
+    warp_to_npc(world, npc);
+    talk(world, npc, hideout);
+}
+
 /// The hideout talk, the steward, the castle. F207: Sirra again after a
 /// break, and the castle only for the quest.
 #[test]
@@ -205,10 +213,7 @@ fn q10285_meeting_sirra() {
     assert_eq!(quest_cond(&world, PLAYER, Q10285), Some(5));
     assert_eq!(inner(&world, 32762).len(), 1, "Sirra");
 
-    instances::exit(&mut world, PLAYER);
-    seconds(&mut world, 2);
-    warp_to_npc(&mut world, rafforty);
-    talk(&mut world, rafforty, "JiniaGuildHideout2");
+    leave_and_come_back(&mut world, rafforty, "JiniaGuildHideout2");
     assert_eq!(quest_cond(&world, PLAYER, Q10285), Some(5), "F207: kept");
     assert_eq!(inner(&world, 32762).len(), 1, "F207: Sirra is back");
     let sirra = inner_talk(&mut world, 32762, Q10285);
@@ -361,10 +366,7 @@ fn q10286_the_hideout() {
     event(&mut world, jinia, Q10286, "32760-05.html");
     assert_eq!(inner(&world, 32762).len(), 1, "one Sirra");
 
-    instances::exit(&mut world, PLAYER);
-    seconds(&mut world, 2);
-    warp_to_npc(&mut world, rafforty);
-    talk(&mut world, rafforty, "JiniaGuildHideout3");
+    leave_and_come_back(&mut world, rafforty, "JiniaGuildHideout3");
     assert_eq!(quest_cond(&world, PLAYER, Q10286), Some(3), "F208: kept");
     let sirra = inner_talk(&mut world, 32762, Q10286);
     event(&mut world, sirra, Q10286, "32762-04.html");

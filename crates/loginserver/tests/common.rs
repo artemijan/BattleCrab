@@ -19,11 +19,14 @@ use loginserver::config::LoginConfig;
 use loginserver::context::{LoginContext, Timeouts};
 use loginserver::controller::{ControllerHandle, ControllerSettings, spawn};
 use loginserver::gs_link::packets::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
-use loginserver::network::client_connection;
+use loginserver::gs_table::{GameServerTable, hexid_from_string};
 use num_bigint_dig::BigUint;
 use tokio::io::{ReadHalf, WriteHalf};
-use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::net::{TcpListener, TcpStream};
+
+/// The stock hexid of game server 1 (same as dist).
+pub const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
 
 /// The key of every login server in a test.
 pub fn tls_key() -> &'static ServerKey {
@@ -80,6 +83,22 @@ pub struct TestServer {
     _test_db: commons::db::testing::TestDb,
 }
 
+/// The game server table with the stock row of server 1, named as in dist.
+pub async fn stock_gs_table(db: &DatabaseConnection) -> GameServerTable {
+    let registered = entities::repo::gameservers::register(db, 1, HEXID, "").await;
+    registered.unwrap();
+    let mut table = GameServerTable::load(db).await;
+    table.server_names.insert(1, "Bartz".to_string());
+    table
+}
+
+/// A listener on a free local port, and its address.
+async fn listen() -> (TcpListener, std::net::SocketAddr) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    (listener, addr)
+}
+
 pub async fn start_server(config: LoginConfig) -> TestServer {
     start_server_with(config, Timeouts::default()).await
 }
@@ -87,12 +106,7 @@ pub async fn start_server(config: LoginConfig) -> TestServer {
 pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestServer {
     let test_db = migration::testing::migrated_db("login").await;
     let db = commons::db::connect(&test_db.url, 2).await.unwrap();
-    // Seed the stock gameservers row + server names like dist data.
-    entities::repo::gameservers::register(&db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
-        .await
-        .unwrap();
-    let mut gs_table = loginserver::gs_table::GameServerTable::load(&db).await;
-    gs_table.server_names.insert(1, "Bartz".to_string());
+    let mut gs_table = stock_gs_table(&db).await;
     gs_table.server_names.insert(2, "Sieghardt".to_string());
 
     let controller = spawn(
@@ -110,16 +124,9 @@ pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestS
     ctx.timeouts = timeouts;
     let ctx = Arc::new(ctx);
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(client_connection::accept_loop(ctx.clone(), listener));
-
-    let gs_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let gs_addr = gs_listener.local_addr().unwrap();
-    tokio::spawn(loginserver::gs_link::listener::accept_loop(
-        ctx,
-        gs_listener,
-    ));
+    let (listener, addr) = listen().await;
+    let (gs_listener, gs_addr) = listen().await;
+    loginserver::serve(ctx, listener, gs_listener);
 
     TestServer {
         addr,
@@ -142,8 +149,14 @@ pub async fn wait_until(what: &str, done: impl AsyncFn() -> bool) {
     panic!("never happened: {what}");
 }
 
-/// Waits until game server 1 has reported one player in game.
-pub async fn wait_for_player_in_game(server: &TestServer) {
+/// Game server 1 reports `account` as its one player (`PlayerInGame`), and the
+/// login server has taken note.
+pub async fn report_in_game(server: &TestServer, gs: &mut SimGameServer, account: &str) {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x02);
+    w.write_i16(1);
+    w.write_string(account);
+    gs.send(w.into_bytes()).await;
     wait_until("a player in game", async || {
         server.controller.status_snapshot().await[0].players == 1
     })
@@ -294,6 +307,56 @@ pub async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimG
     gs
 }
 
+/// Connect + key exchange: the link uses `key` from here on.
+pub async fn link_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGameServer {
+    let mut gs = connect_with_key(gs_addr, key).await;
+    gs.crypt = NewCrypt::new(key);
+    gs
+}
+
+/// `GameServerAuth` (the `AuthRequest` sender layout) as far as the hexid,
+/// which comes next with its length and then the hosts.
+pub fn game_server_auth(
+    desired_id: u8,
+    accept_alternate: bool,
+    port: u16,
+    max_players: i32,
+) -> PacketWriter {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x01);
+    w.write_u8(desired_id);
+    w.write_u8(u8::from(accept_alternate));
+    w.write_u8(0); // reserveHost
+    w.write_i16(port as i16);
+    w.write_i32(max_players);
+    w
+}
+
+/// Connect + key exchange + `auth` finished with `hexid` and one host, exactly
+/// like `LoginServerThread`. Returns the link and the answer.
+pub async fn send_registration(
+    gs_addr: std::net::SocketAddr,
+    mut auth: PacketWriter,
+    hexid: &str,
+) -> (SimGameServer, Vec<u8>) {
+    let mut new_key = [0u8; 16];
+    new_key[0] = 0x42;
+    for (i, b) in new_key.iter_mut().enumerate().skip(1) {
+        *b = (i as u8).wrapping_mul(29).wrapping_add(3);
+    }
+    let mut gs = link_with_key(gs_addr, &new_key).await;
+
+    let hexid = hexid_from_string(hexid).unwrap();
+    auth.write_i32(hexid.len() as i32);
+    auth.write_bytes(&hexid);
+    auth.write_i32(1); // subnet/host pair count
+    auth.write_string("0.0.0.0/0");
+    auth.write_string("127.0.0.1");
+    gs.send(auth.into_bytes()).await;
+    let answer = gs.recv().await.expect("no AuthResponse");
+    (gs, answer)
+}
+
 pub struct Client {
     pub read: ReadHalf<tls::Stream>,
     pub write: WriteHalf<tls::Stream>,
@@ -313,6 +376,54 @@ impl Client {
     pub async fn recv(&mut self) -> Option<Vec<u8>> {
         read_frame(&mut self.read, 8192).await.unwrap()
     }
+
+    /// Asks for the server list with `login_key` and returns it.
+    pub async fn server_list(&mut self, login_key: SessionInts) -> Vec<u8> {
+        self.send(&request_server_list(login_key)).await;
+        self.recv_server_list().await
+    }
+
+    pub async fn recv_server_list(&mut self) -> Vec<u8> {
+        let list = self.recv().await.expect("no ServerList");
+        assert_eq!(list[0], 0x04, "ServerList opcode");
+        list
+    }
+}
+
+/// Half a session key, as `LoginOk` and `PlayOk` carry it.
+pub type SessionInts = [i32; 2];
+
+/// The two ints after the opcode.
+pub fn session_ints(packet: &[u8]) -> SessionInts {
+    [1, 5].map(|at| i32::from_le_bytes(packet[at..at + 4].try_into().unwrap()))
+}
+
+/// The session ints of `reply`, which has to be `LoginOk`.
+#[track_caller]
+pub fn login_ok(reply: &[u8]) -> SessionInts {
+    assert_eq!(reply[0], 0x03, "LoginOk");
+    session_ints(reply)
+}
+
+/// `reply` is `LoginFail` with `reason`, called `name`.
+#[track_caller]
+pub fn assert_login_fail(reply: &[u8], reason: u8, name: &str) {
+    assert_eq!(reply[0], 0x01, "LoginFail opcode");
+    assert_eq!(reply[1], reason, "{name}");
+}
+
+/// A client packet that starts with the session ints of `LoginOk`.
+pub fn with_login_key(opcode: u8, login_key: SessionInts) -> PacketWriter {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcode);
+    for part in login_key {
+        w.write_i32(part);
+    }
+    w
+}
+
+pub fn request_server_list(login_key: SessionInts) -> Vec<u8> {
+    with_login_key(0x05, login_key).into_bytes()
 }
 
 /// Connect + RequestAuthLogin; returns the first auth reply packet.

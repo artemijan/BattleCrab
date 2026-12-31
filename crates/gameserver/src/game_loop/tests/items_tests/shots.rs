@@ -8,14 +8,7 @@ use data::model::ShotType;
 /// A standing 1,000,000-HP target (npc 40001) at x 40, with combat stats.
 fn spawn_dummy(world: &mut World) -> i32 {
     let npc_oid = NPC_OID + 9;
-    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
-    world.npc_regions.insert(extra.1.0, npc_oid);
-    world.objects.spawn(npc_oid, (npc, extra));
-    let cs = data::model::npc_stats::npc_combat_stats(
-        world.data.npc_data.get(40001).unwrap(),
-        &world.data.stat_bonus,
-    );
-    world.objects.add_components(&npc_oid, cs);
+    spawn_monster(world, npc_oid, 40, 0, 1_000_000);
     npc_oid
 }
 
@@ -122,6 +115,31 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     );
 }
 
+/// The damage of two casts of `skill` by 3001, the first with nothing charged,
+/// the second with `shot`. Both take the same `rolls`, and `npc_oid` is healed
+/// between them.
+fn damage_bare_and_charged(
+    world: &mut World,
+    npc_oid: i32,
+    skill: &Skill,
+    shot: ShotType,
+    rolls: &[i32],
+) -> (f64, f64) {
+    let start_hp = nvit(world, npc_oid).cur_hp;
+    let cast = |world: &mut World| {
+        world.force_rolls(rolls.iter().copied());
+        effects::apply_skill_effects(world, 3001, npc_oid, skill);
+        start_hp - nvit(world, npc_oid).cur_hp
+    };
+    let bare = cast(world);
+    world.vitals_mut(npc_oid).cur_hp = start_hp;
+    world.player_mut(3001).charge_shot(shot);
+    let charged = cast(world);
+    // The charge is spent once the cast has gone over all its targets.
+    effects::shots::uncharge_cast_shot(world, 3001, skill);
+    (bare, charged)
+}
+
 /// A charged spiritshot doubles a magic attack's damage and is spent
 /// (`calcMagicDam` `sps` bonus + `Skill` uncharge).
 #[test]
@@ -141,23 +159,13 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     assert_eq!(skill.magic_type, 1, "test skill must be magic");
     drain(&mut a_rx);
 
-    let start_hp = nvit(&world, npc_oid).cur_hp;
-    // Control cast (no shot), non-crit. The trailing 0 pins the `MagicFailures`
-    // success roll — unforced it resists ~3 % of the time against this mob, and
-    // the halved damage reads as "the shot did nothing".
-    world.force_rolls([999_999, 0]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    let base = start_hp - nvit(&world, npc_oid).cur_hp;
+    // Non-crit. The trailing 0 pins the `MagicFailures` success roll — unforced
+    // it resists ~3 % of the time against this mob, and the halved damage reads
+    // as "the shot did nothing".
+    let rolls = [999_999, 0];
+    let (base, ss) =
+        damage_bare_and_charged(&mut world, npc_oid, &skill, ShotType::Spiritshots, &rolls);
     assert!(base > 0.0, "control nuke dealt damage");
-    world.vitals_mut(npc_oid).cur_hp = start_hp;
-
-    // Charged spiritshot cast, identical crit + success rolls.
-    world.player_mut(3001).charge_shot(ShotType::Spiritshots);
-    world.force_rolls([999_999, 0]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    // The charge is spent once the cast has gone over all its targets.
-    effects::shots::uncharge_cast_shot(&mut world, 3001, &skill);
-    let ss = start_hp - nvit(&world, npc_oid).cur_hp;
 
     assert!(
         (ss - base * 2.01).abs() < 1e-6,
@@ -195,7 +203,6 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
         .random_dmg = 0;
     drain(&mut a_rx);
 
-    let start_hp = nvit(&world, npc_oid).cur_hp;
     // **Four** forced high rolls per cast, in the order the path draws them:
     // the unconditional top-of-cast magic-crit roll (unused for a physical
     // skill), the two `calcShldUse` rolls, then the physical-skill crit roll.
@@ -205,23 +212,13 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
     // this queue: with only two values forced, the crit roll fell through to
     // the real RNG and the two casts could disagree — the test then failed
     // about two full-suite runs in three while still passing in isolation.
-    // Control cast (no shot).
-    world.force_rolls([999_999, 999_999, 999_999, 999_999]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    let base = start_hp - nvit(&world, npc_oid).cur_hp;
+    let rolls = [999_999; 4];
+    let (base, ss) =
+        damage_bare_and_charged(&mut world, npc_oid, &skill, ShotType::Soulshots, &rolls);
     assert!(
         base > 0.0,
         "physical skill dealt damage (was a silent no-op before)"
     );
-    world.vitals_mut(npc_oid).cur_hp = start_hp;
-
-    // Charged soulshot cast, identical (failed) crit rolls.
-    world.player_mut(3001).charge_shot(ShotType::Soulshots);
-    world.force_rolls([999_999, 999_999, 999_999, 999_999]);
-    effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
-    // The charge is spent once the cast has gone over all its targets.
-    effects::shots::uncharge_cast_shot(&mut world, 3001, &skill);
-    let ss = start_hp - nvit(&world, npc_oid).cur_hp;
 
     assert!(
         (ss - base * 2.01).abs() < 1e-6,

@@ -252,10 +252,7 @@ fn respawnall_puts_the_grand_bosses_back() {
     send(&mut world, 1, cop::DLG_ANSWER, yes);
 
     // The command really ran: it tells the GMs so.
-    let texts: Vec<String> = drain(&mut gm_rx)
-        .iter()
-        .filter_map(|p| system_message_text(p))
-        .collect();
+    let texts = texts(&drain(&mut gm_rx));
     assert!(
         texts.iter().any(|t| t == "NPC respawn completed!"),
         "//respawnall ran: {texts:?}"

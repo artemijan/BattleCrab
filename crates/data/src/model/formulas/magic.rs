@@ -592,16 +592,29 @@ mod tests {
         assert!(!roll(0.0, true, 30));
     }
 
+    /// A negative skill of a caster with `crit_rate` crits on every roll below
+    /// `rate` and on none from there up. `defence` is the target's rate and add,
+    /// `levels` the caster's and the target's.
+    #[track_caller]
+    fn assert_magic_crit_rate(crit_rate: f64, defence: (f64, f64), levels: (i32, i32), rate: i32) {
+        let crits = |roll| {
+            let (def_rate, def_add) = defence;
+            calc_magic_crit(
+                crit_rate, true, def_rate, def_add, levels.0, levels.1, 200.0, roll,
+            )
+        };
+        assert!(crits(rate - 1), "{} is a crit", rate - 1);
+        assert!(!crits(rate), "{rate} is none");
+    }
+
     /// The defender's `DEFENCE_MAGIC_CRITICAL_RATE` strips `min(0.8, value −
     /// 1)` after `_ADD` is subtracted.
     #[test]
     fn magic_crit_reads_the_defenders_reduction() {
         // 100 · (1 − 0.5) = 50.
-        assert!(calc_magic_crit(100.0, true, 1.5, 0.0, 40, 40, 200.0, 49));
-        assert!(!calc_magic_crit(100.0, true, 1.5, 0.0, 40, 40, 200.0, 50));
+        assert_magic_crit_rate(100.0, (1.5, 0.0), (40, 40), 50);
         // (100 − 20) · 1 = 80.
-        assert!(calc_magic_crit(100.0, true, 1.0, 20.0, 40, 40, 200.0, 79));
-        assert!(!calc_magic_crit(100.0, true, 1.0, 20.0, 40, 40, 200.0, 80));
+        assert_magic_crit_rate(100.0, (1.0, 20.0), (40, 40), 80);
     }
 
     /// The level term fires when **either** side is 78+: `+ √level + (level −
@@ -610,12 +623,10 @@ mod tests {
     #[test]
     fn magic_crit_level_term() {
         // 100 + √81 + 3/25 = 109.
-        assert!(calc_magic_crit(100.0, true, 1.0, 0.0, 81, 78, 200.0, 108));
-        assert!(!calc_magic_crit(100.0, true, 1.0, 0.0, 81, 78, 200.0, 109));
+        assert_magic_crit_rate(100.0, (1.0, 0.0), (81, 78), 109);
         // Only the target is 78: 100 + √40 + (−38/25 → −1) = 105.32.
-        assert!(calc_magic_crit(100.0, true, 1.0, 0.0, 40, 78, 200.0, 105));
-        assert!(!calc_magic_crit(100.0, true, 1.0, 0.0, 40, 78, 200.0, 106));
+        assert_magic_crit_rate(100.0, (1.0, 0.0), (40, 78), 106);
         // The cap still binds: 1000 at level 80 stays 200.
-        assert!(!calc_magic_crit(1000.0, true, 1.0, 0.0, 80, 80, 200.0, 200));
+        assert_magic_crit_rate(1000.0, (1.0, 0.0), (80, 80), 200);
     }
 }

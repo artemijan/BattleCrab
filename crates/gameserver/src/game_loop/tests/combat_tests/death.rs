@@ -68,6 +68,17 @@ fn swing_at(
     drain(rx)
 }
 
+/// A 100 HP monster beside player 3001 dies of the first swing; its id.
+#[track_caller]
+fn kill_in_one_swing(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
+    let npc_oid = NPC_OID + 7;
+    spawn_monster(world, npc_oid, 30, 0, 100);
+    swing_at(world, rx, npc_oid);
+    advance_world(world, 12);
+    assert!(nvit(world, npc_oid).dead);
+    npc_oid
+}
+
 /// The killer of a monster gets XP/SP (level-up: SocialAction 2122 + SM 96)
 /// and auto-loots its adena (SM 28 + InventoryUpdate; memory-first — the loot
 /// persists on the next flush, not on pickup).
@@ -77,12 +88,8 @@ fn a_kill_pays_xp_sp_a_level_and_the_loot() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     // Level 5 exactly at its threshold +500 (table: L5 = 4000, L6 = 5000).
     world.player_mut(3001).exp = 4500;
-    let npc_oid = NPC_OID + 7;
-    spawn_monster(&mut world, npc_oid, 30, 0, 100);
-    swing_at(&mut world, &mut a_rx, npc_oid);
-    advance_world(&mut world, 12);
+    let npc_oid = kill_in_one_swing(&mut world, &mut a_rx);
 
-    assert!(nvit(&world, npc_oid).dead);
     let packets = drain(&mut a_rx);
     assert!(
         packets
@@ -137,11 +144,7 @@ fn a_kill_pays_xp_sp_a_level_and_the_loot() {
 fn a_killed_monster_decays_for_good_without_a_respawn_time() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let npc_oid = NPC_OID + 7;
-    spawn_monster(&mut world, npc_oid, 30, 0, 100);
-    swing_at(&mut world, &mut a_rx, npc_oid);
-    advance_world(&mut world, 12);
-    assert!(nvit(&world, npc_oid).dead);
+    let npc_oid = kill_in_one_swing(&mut world, &mut a_rx);
 
     advance_world(&mut world, 1);
     assert!(!world.objects.has_component::<Intent>(&3001));
@@ -271,10 +274,8 @@ fn player_death_penalty_and_revive_to_village() {
 
     // To village: teleport to the region respawn point.
     world.force_roll(0); // random respawn-point pick
-    handle_request_restart_point(&mut world, 1, &int_body(0)); // TO_VILLAGE
-    let pos = world.position(3001);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        restart_at(&mut world, 0),
         (1000, 1000, 12),
         "respawn point z lifted by 5 (teleToLocation)"
     );
@@ -361,15 +362,7 @@ fn a_feather_of_blessing_resurrects_in_place() {
 #[test]
 fn dead_monster_decays_and_respawns() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut line = spawn_line(40001);
-    line.loc = Some(data::spawn_data::FixedLoc {
-        x: 30,
-        y: 0,
-        z: 0,
-        heading: 0,
-    });
-    line.respawn_secs = 3;
-    world.data.spawn_data.spawns.push(spawn_line_template(line));
+    add_spawn_point(&mut world, 40001, (30, 0), 3);
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = game_loop::npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     world.comp_mut::<TargetRef>(3001).0 = Some(npc_oid);

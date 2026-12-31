@@ -20,12 +20,19 @@ fn enable_board(world: &mut World) {
     world.data.root = DIST.to_string();
 }
 
-#[test]
-fn board_button_opens_custom_home_with_navigation() {
+/// The board on, and `player` alone in the world at `spot`; nothing waits in
+/// their queue.
+fn board_world(player: i32, (x, y): (i32, i32)) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7001, 0, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, player, x, y, 0);
     drain(&mut rx);
+    (world, rx)
+}
+
+#[test]
+fn board_button_opens_custom_home_with_navigation() {
+    let (mut world, mut rx) = board_world(7001, (0, 0));
 
     // The board button opens at `BBSDefault` (`_bbshome`).
     handle_parse_command(&mut world, 1, "_bbshome");
@@ -59,11 +66,8 @@ fn board_button_opens_custom_home_with_navigation() {
 
 #[test]
 fn board_offline_when_disabled_sends_system_message() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
+    let (mut world, mut rx) = board_world(7002, (0, 0));
     world.cfg.community_board.enabled = false;
-    let mut rx = ingame_player(&mut world, 1, 7002, 0, 0, 0);
-    drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbshome");
     let pkts = drain(&mut rx);
@@ -144,10 +148,7 @@ fn the_heal_is_paid_for_and_covers_the_pet() {
 
 #[test]
 fn teleport_action_moves_player_and_hides_board() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7004, 0, 0, 0);
-    drain(&mut rx);
+    let (mut world, mut rx) = board_world(7004, (0, 0));
 
     let board = &mut world.cfg.community_board;
     board.enable_teleports = true;
@@ -233,10 +234,7 @@ fn delevel_action_drops_one_level_for_a_fee() {
 
 #[test]
 fn teleport_to_unlisted_destination_is_refused() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7005, 100, 200, 0);
-    drain(&mut rx);
+    let (mut world, _rx) = board_world(7005, (100, 200));
 
     // Coordinates not present in any gatekeeper html — anti-exploit reject.
     handle_parse_command(&mut world, 1, "_bbsteleport;999999 999999 999999");
@@ -248,18 +246,20 @@ fn teleport_to_unlisted_destination_is_refused() {
     );
 }
 
-#[test]
-fn premium_buy_grants_status_and_serves_thankyou() {
-    let (mut world, _tx, _rx, _l) = test_world();
-    enable_board(&mut world);
+/// The board sells premium at `price` adena a day.
+fn sell_premium(world: &mut World, price: i64) {
     // `EnablePremiumSystem` is False in Java's `Config` defaults (and so in
     // `PremiumConfig::default`); this dist's PremiumSystem.ini turns it on.
     world.cfg.premium.enabled = true;
     // Salvation ships `CommunityPremiumSystem = False` (Java's default too).
     world.cfg.community_board.community_premium_system = true;
-    world.cfg.community_board.premium_price_per_day = 0; // free — isolate the grant path
-    let mut rx = ingame_player(&mut world, 1, 7101, 0, 0, 0);
-    drain(&mut rx);
+    world.cfg.community_board.premium_price_per_day = price;
+}
+
+#[test]
+fn premium_buy_grants_status_and_serves_thankyou() {
+    let (mut world, mut rx) = board_world(7101, (0, 0));
+    sell_premium(&mut world, 0); // free — isolate the grant path
 
     handle_parse_command(&mut world, 1, "_bbspremium;7");
 
@@ -286,9 +286,7 @@ fn premium_buy_grants_status_and_serves_thankyou() {
 fn premium_buy_refused_without_currency() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     enable_board(&mut world);
-    world.cfg.premium.enabled = true;
-    world.cfg.community_board.community_premium_system = true;
-    world.cfg.community_board.premium_price_per_day = 1000;
+    sell_premium(&mut world, 1000);
     let mut rx = ingame_player(&mut world, 1, 7102, 0, 0, 0);
     inventory::add_inventory_item(&mut world, 7102, ADENA_ID, 2_999);
     drain(&mut rx);
@@ -318,13 +316,8 @@ fn premium_buy_refused_without_currency() {
 #[test]
 fn premium_buy_rejects_out_of_range_days() {
     for (days, sold) in [(-1, false), (0, false), (1, true), (30, true), (31, false)] {
-        let (mut world, ..) = test_world();
-        enable_board(&mut world);
-        world.cfg.premium.enabled = true;
-        world.cfg.community_board.community_premium_system = true;
-        world.cfg.community_board.premium_price_per_day = 0;
-        let mut rx = ingame_player(&mut world, 1, 7103, 0, 0, 0);
-        drain(&mut rx);
+        let (mut world, mut rx) = board_world(7103, (0, 0));
+        sell_premium(&mut world, 0);
 
         handle_parse_command(&mut world, 1, &format!("_bbspremium;{days}"));
         assert_eq!(world.premium.contains_key("bob"), sold, "{days} days");
@@ -338,10 +331,7 @@ fn premium_buy_rejects_out_of_range_days() {
 
 #[test]
 fn homepage_link_serves_homepage() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7200, 0, 0, 0);
-    drain(&mut rx);
+    let (mut world, mut rx) = board_world(7200, (0, 0));
 
     handle_parse_command(&mut world, 1, "_bbslink");
     let pkts = drain(&mut rx);
@@ -797,10 +787,7 @@ fn npc_trace_marks_a_spawn_line() {
 
 #[test]
 fn npc_trace_without_a_spawn_messages_the_player() {
-    let (mut world, ..) = test_world();
-    enable_board(&mut world);
-    let mut rx = ingame_player(&mut world, 1, 7302, 0, 0, 0);
-    drain(&mut rx);
+    let (mut world, mut rx) = board_world(7302, (0, 0));
 
     handle_parse_command(&mut world, 1, "_bbs_npc_trace 999999");
     let pkts = drain(&mut rx);

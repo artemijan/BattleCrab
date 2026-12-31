@@ -286,20 +286,9 @@ fn death_link_scales_with_the_casters_missing_hp() {
     world.cfg.character.magic_failures = false;
     world.data.skill_data.insert_for_test(link);
 
-    let [at_full, at_half, at_death] =
-        [1.0, 0.5, 0.01].map(|hp| damage_at_hp(&mut world, 9401, hp));
-
     // At full HP the multiplier is 0, so the power is 0 and only
     // `calcMagicDam`'s `Math.max(1, damage)` floor lands.
-    assert_eq!(
-        at_full, 1.0,
-        "at full HP the multiplier is 0 — the 1-damage floor"
-    );
-    assert!(at_half > 0.0, "half HP: {at_half}");
-    assert!(
-        at_death > at_half * 1.5,
-        "the closer to death the harder it hits ({at_half} → {at_death})"
-    );
+    assert_harder_the_closer_to_death(&mut world, 9401, 1.0, "the 1-damage floor");
 }
 
 /// **`RebalanceHP`** (Balance Life 1043) — pool the party's HP and set everyone

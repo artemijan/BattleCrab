@@ -14,19 +14,19 @@ use network::server_packets::opcodes;
 const PLAYER: i32 = 8961;
 const MOB: i32 = 9361;
 
-fn player_at(world: &mut World, x: i32, y: i32) -> UnboundedReceiver<bytes::Bytes> {
-    let rx = ingame_player(world, 1, PLAYER, x, y, 0);
-    let s = world.comp_mut::<Speeds>(PLAYER);
-    s.run_spd = 100.0;
-    s.running = true;
-    rx
+#[track_caller]
+fn dest(world: &World, oid: i32) -> (i32, i32, i32) {
+    let m = move_of(world, oid);
+    (m.dest_x, m.dest_y, m.dest_z)
 }
 
-fn dest(world: &World, oid: i32) -> (i32, i32, i32) {
-    let Some(Movement(m)) = world.objects.get_component::<Movement>(&oid) else {
-        panic!("no move");
-    };
-    (m.dest_x, m.dest_y, m.dest_z)
+/// A world with the fence at x 160..176 across the row y 16008, and the route
+/// searches asked for in it.
+fn fenced_world() -> (World, std::sync::mpsc::Receiver<PathRequest>) {
+    let (mut world, ..) = test_world();
+    install_fence_region(&mut world);
+    let paths = observe_paths(&mut world);
+    (world, paths)
 }
 
 /// [`PLAYER`] at (8, 16008) sent to pick up an item at x 400, behind the
@@ -37,17 +37,7 @@ fn pick_up_behind_the_fence(
 ) -> (i32, PathRequest, std::sync::mpsc::Receiver<PathRequest>) {
     install_fence_region(world);
     let paths = observe_paths(world);
-    let item = crate::game_loop::items::ground_items::spawn_ground_item(
-        world,
-        57,
-        5,
-        0,
-        400,
-        16008,
-        0,
-        0,
-        crate::game_loop::items::ground_items::DropSource::Player,
-    );
+    let item = drop_on_ground(world, 57, 5, (400, 16008, 0));
     combat::start_pickup_intent(world, PLAYER, item);
     let mut sent = requests(&paths);
     assert_eq!(sent.len(), 1, "the fence cut the line: one search");
@@ -74,23 +64,28 @@ fn route_to(to: (i32, i32, i32)) -> Option<Vec<(i32, i32, i32)>> {
     Some(vec![(8, 16200, 0), (390, 16200, 0), to])
 }
 
+/// [`MOB`], sent past the fence, goes straight through its line: no clamp and
+/// no search.
+#[track_caller]
+fn assert_walks_straight(world: &mut World, paths: &std::sync::mpsc::Receiver<PathRequest>) {
+    ai::move_npc_to(world, MOB, 400, 16008, 0);
+    assert_eq!(dest(world, MOB), (400, 16008, 0));
+    assert!(requests(paths).is_empty());
+}
+
 /// `disregardingGeodata = region == null || !region.areNeighborsActive()`:
 /// with no player near, a mob walks straight through the fence's line
 /// without a clamp or a search; with one near, the clamp cuts the walk and
 /// it asks for a path.
 #[test]
 fn an_npc_in_an_inactive_region_moves_off_the_geodata() {
-    let (mut world, ..) = test_world();
-    install_fence_region(&mut world);
-    let paths = observe_paths(&mut world);
+    let (mut world, paths) = fenced_world();
     add_test_npc(&mut world, MOB, 99_361, "Monster", 20, 8, 16008, 0);
 
-    ai::move_npc_to(&mut world, MOB, 400, 16008, 0);
-    assert_eq!(dest(&world, MOB), (400, 16008, 0));
-    assert!(requests(&paths).is_empty());
+    assert_walks_straight(&mut world, &paths);
 
     world.objects.remove_component::<Movement>(&MOB);
-    let _rx = player_at(&mut world, 8, 16008);
+    let _rx = ingame_runner(&mut world, PLAYER, 8, 16008);
     ai::move_npc_to(&mut world, MOB, 400, 16008, 0);
     assert!(world.objects.get_component::<Movement>(&MOB).is_none());
     assert!(world.objects.has_component::<PathWait>(&MOB));
@@ -101,26 +96,19 @@ fn an_npc_in_an_inactive_region_moves_off_the_geodata() {
 /// skips the clamp and the search.
 #[test]
 fn a_friendly_npc_moves_off_the_geodata() {
-    let (mut world, ..) = test_world();
-    install_fence_region(&mut world);
-    let paths = observe_paths(&mut world);
-    let _rx = player_at(&mut world, 8, 16008);
+    let (mut world, paths) = fenced_world();
+    let _rx = ingame_runner(&mut world, PLAYER, 8, 16008);
     add_test_npc(&mut world, MOB, 99_362, "FriendlyNpc", 20, 8, 16008, 0);
 
-    ai::move_npc_to(&mut world, MOB, 400, 16008, 0);
-
-    assert_eq!(dest(&world, MOB), (400, 16008, 0));
-    assert!(requests(&paths).is_empty());
+    assert_walks_straight(&mut world, &paths);
 }
 
 /// `directMove`: the player attack chase is clamped by `getValidLocation`
 /// and never searches.
 #[test]
 fn the_player_attack_chase_is_clamped() {
-    let (mut world, ..) = test_world();
-    install_fence_region(&mut world);
-    let paths = observe_paths(&mut world);
-    let _rx = player_at(&mut world, 8, 16008);
+    let (mut world, paths) = fenced_world();
+    let _rx = ingame_runner(&mut world, PLAYER, 8, 16008);
     add_test_npc(&mut world, MOB, 99_363, "Monster", 20, 400, 16008, 0);
 
     combat::start_attack_intent(&mut world, 1, PLAYER, MOB);
@@ -138,7 +126,7 @@ fn the_player_attack_chase_is_clamped() {
 #[test]
 fn a_pick_up_chase_searches_and_goes_straight_without_a_path() {
     let (mut world, ..) = test_world();
-    let mut rx = player_at(&mut world, 8, 16008);
+    let mut rx = ingame_runner(&mut world, PLAYER, 8, 16008);
     let (item, sent, paths) = pick_up_behind_the_fence(&mut world);
     assert!(sent.playable && !sent.attackable);
     assert!(sent.to.0 > 300);
@@ -166,7 +154,7 @@ fn a_pick_up_chase_searches_and_goes_straight_without_a_path() {
 #[test]
 fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
     let (mut world, ..) = test_world();
-    let mut rx = player_at(&mut world, 8, 16008);
+    let mut rx = ingame_runner(&mut world, PLAYER, 8, 16008);
     let (_, sent, _paths) = pick_up_behind_the_fence(&mut world);
     answer_path(&mut world, sent.to, route_to(sent.to));
 
@@ -222,7 +210,7 @@ fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
 #[test]
 fn a_move_to_in_attack_announces_move_to_pawn_at_offset_zero() {
     let (mut world, ..) = test_world();
-    let mut rx = player_at(&mut world, 0, 0);
+    let mut rx = ingame_runner(&mut world, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB, 99_364, "Monster", 20, 100, 0, 0);
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&MOB) {
         ai.intention = NpcIntention::Attack;
@@ -249,7 +237,7 @@ fn a_move_to_in_attack_announces_move_to_pawn_at_offset_zero() {
 #[test]
 fn every_long_leg_arms_the_revalidate() {
     let (mut world, ..) = test_world();
-    let _rx = player_at(&mut world, 0, 0);
+    let _rx = ingame_runner(&mut world, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB, 99_365, "Monster", 20, 0, 500, 0);
     world.tick = 50;
     let armed = |world: &World, oid: i32| {
@@ -305,21 +293,17 @@ fn routed_mob(world: &mut World) {
 #[test]
 fn an_npc_on_a_route_ignores_a_re_path_to_the_same_cell() {
     let (mut world, ..) = test_world();
-    let _rx = player_at(&mut world, 0, 0);
+    let _rx = ingame_runner(&mut world, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB, 99_364, "Monster", 20, 100, 0, 0);
     routed_mob(&mut world);
 
     ai::move_npc_to(&mut world, MOB, 405, 3, 0);
-    let Some(Movement(m)) = world.objects.get_component::<Movement>(&MOB) else {
-        panic!("still moving");
-    };
+    let m = move_of(&world, MOB);
     assert_eq!(m.dest_x, 200, "the route's segment walks on");
     assert!(m.geo_path.is_some());
 
     ai::move_npc_to(&mut world, MOB, 900, 0, 0);
-    let Some(Movement(m)) = world.objects.get_component::<Movement>(&MOB) else {
-        panic!("moving");
-    };
+    let m = move_of(&world, MOB);
     assert_eq!(m.dest_x, 900, "a new move, off the route");
     assert!(m.geo_path.is_none());
 }
@@ -331,7 +315,7 @@ fn an_npc_on_a_route_ignores_a_re_path_to_the_same_cell() {
 #[test]
 fn an_npc_move_under_one_unit_arrives_at_once() {
     let (mut world, ..) = test_world();
-    let _rx = player_at(&mut world, 0, 0);
+    let _rx = ingame_runner(&mut world, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB, 99_364, "Monster", 20, 100, 0, 0);
 
     let ai = world.comp_mut::<NpcAi>(MOB);

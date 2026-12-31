@@ -220,6 +220,26 @@ game_data_catalogues! {
     }
 }
 
+/// Run `load` on a throwaway datapack root (ending in `/`, as the loaders
+/// expect) that holds just `files`, each a path below the root and its text.
+pub fn with_datapack_files<T>(files: &[(&str, &str)], load: impl FnOnce(&str) -> T) -> T {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "l2r_datapack_{}_{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    for (path, text) in files {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+    let out = load(&format!("{}/", root.display()));
+    let _ = std::fs::remove_dir_all(root);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

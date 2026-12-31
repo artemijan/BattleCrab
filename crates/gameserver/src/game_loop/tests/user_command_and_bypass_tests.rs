@@ -73,10 +73,9 @@ fn loc_inside_a_respawn_zone_names_the_restart_region() {
     );
 }
 
-/// **`/unstuck` refuses a jailed player with Java's line, and an observer
-/// silently.** Neither starts the escape.
-#[test]
-fn unstuck_refuses_jailed_players_and_observers() {
+/// Player 3001 on client 1, healthy, in a world with the escape skill
+/// `/unstuck` casts, and nothing sent yet.
+fn ready_to_escape() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.skill_data.insert_for_test(Skill {
         id: 2099,
@@ -87,8 +86,16 @@ fn unstuck_refuses_jailed_players_and_observers() {
     });
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world.vitals_mut(3001).cur_hp = 100.0;
-    world.player_mut(3001).jailed = true;
     drain(&mut rx);
+    (world, rx)
+}
+
+/// **`/unstuck` refuses a jailed player with Java's line, and an observer
+/// silently.** Neither starts the escape.
+#[test]
+fn unstuck_refuses_jailed_players_and_observers() {
+    let (mut world, mut rx) = ready_to_escape();
+    world.player_mut(3001).jailed = true;
 
     user_cmd(&mut world, 1, 52);
     let pkts = drain(&mut rx);
@@ -115,18 +122,8 @@ fn unstuck_refuses_jailed_players_and_observers() {
 /// before the unmodified cast.
 #[test]
 fn unstuck_at_the_stock_interval_sends_the_retail_line() {
-    let (mut world, ..) = test_world();
+    let (mut world, mut rx) = ready_to_escape();
     world.cfg.character.unstuck_interval = 300;
-    world.data.skill_data.insert_for_test(Skill {
-        id: 2099,
-        name: "Escape".into(),
-        magic_type: 2,
-        hit_time: 300_000,
-        ..Default::default()
-    });
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world.vitals_mut(3001).cur_hp = 100.0;
-    drain(&mut rx);
 
     user_cmd(&mut world, 1, 52);
     let pkts = drain(&mut rx);

@@ -9,20 +9,15 @@ const MOB_ID: i32 = 43000;
 const RAID_ID: i32 = 43001;
 
 fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = combat_test_world();
+    let mut made = combat_test_world();
     for (id, type_name) in [(MOB_ID, "Monster"), (RAID_ID, "RaidBoss")] {
-        let mut t = data::npc_data::default_template(id);
-        t.type_name = type_name.into();
-        t.name = format!("Regen {id}");
-        t.level = 20;
-        t.base_hp_max = 1000.0;
-        t.base_mp_max = 500.0;
+        register_npc_vitals(&mut made.0, id, type_name, 20, 1000.0, 500.0);
         // 8.5 is the most common hpRegen in the datapack (5467 templates).
-        t.base_hp_reg = 8.5;
-        t.base_mp_reg = 2.0;
-        world.data.npc_data.insert_for_test(t);
+        edit_npc(&mut made.0, id, |t| {
+            (t.base_hp_reg, t.base_mp_reg) = (8.5, 2.0);
+        });
     }
-    (world, db, l)
+    made
 }
 
 fn place(world: &mut World, npc_id: i32, cur_hp: f64) -> i32 {

@@ -1,7 +1,7 @@
 //! A GM's shift-click on what is already targeted, on a decoy, and
 //! `//fakechat` and `//quest_info`.
 
-use super::shift_click_tests::shift_click;
+use super::shift_click_tests::{place_static_object, shift_click};
 use super::*;
 use data::door_data::DoorOpenMethod;
 
@@ -29,22 +29,7 @@ fn a_second_gm_shift_click_on_the_target_revalidates_its_location() {
         test_door(9001, DoorOpenMethod::None),
     );
     let _pl = ingame_player(&mut world, 2, PL, 50, 2, 3);
-    world.objects.spawn(
-        STATIC_OID,
-        (
-            data::model::static_object::StaticObj {
-                object_id: STATIC_OID,
-                static_id: 24220001,
-                mesh: 0,
-            },
-            data::model::components::space::Position {
-                x: 40,
-                y: 2,
-                z: 3,
-                heading: 0,
-            },
-        ),
-    );
+    place_static_object(&mut world, STATIC_OID, 0);
 
     for (label, oid, window) in [
         ("door", door, true),

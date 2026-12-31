@@ -471,7 +471,7 @@ fn enchanted_armour_adds_max_hp_and_jewellery_does_not() {
         </enchantHP>
     </list>"#;
     let (mut world, _rx) = caster_world();
-    world.data.enchant_hp_bonus = crate::game_loop::testutils::with_datapack_files(
+    world.data.enchant_hp_bonus = data::dist::with_datapack_files(
         &[("data/stats/enchantHPBonus.xml", BONUSES)],
         data::EnchantHpBonusData::load_from,
     )
@@ -573,11 +573,11 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
             ..Default::default()
         });
     }
-    world.data.agathions = crate::game_loop::testutils::with_datapack_files(
-        &[("data/AgathionData.xml", CHARMS)],
-        |root| data::AgathionData::load_from(root, &world.data.item_data, &world.data.skill_data),
-    )
-    .into();
+    world.data.agathions =
+        data::dist::with_datapack_files(&[("data/AgathionData.xml", CHARMS)], |root| {
+            data::AgathionData::load_from(root, &world.data.item_data, &world.data.skill_data)
+        })
+        .into();
     world.player_mut(PLAYER).entered_world = true;
     let granted = |world: &World| {
         let mut v: Vec<(i32, i32)> = world

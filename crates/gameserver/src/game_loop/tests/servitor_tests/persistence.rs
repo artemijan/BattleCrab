@@ -343,13 +343,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     add_great_wolf(&mut world);
     // The Great Snow Wolf collar (10307) restores to the Great Wolf (9882).
-    let mut t = data::npc_data::default_template(GREAT_WOLF_NPC + 12);
-    t.type_name = "Pet".into();
-    t.name = "Great Snow Wolf".into();
-    t.level = 55;
-    t.base_hp_max = 900.0;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
+    register_summon(&mut world, GREAT_WOLF_NPC + 12, "Pet", 55, 900.0, 0.0);
     let level_55 = data::pet_data::PetLevel {
         max_meal: 300,
         exp: 1_000_000,
@@ -380,6 +374,16 @@ fn restore_reads_the_level_off_the_collar_enchant() {
 // Buff sharing (`Skill.isSharedWithSummon`)
 // ---------------------------------------------------------------------------
 
+/// [`OWNER`]'s servitor of skill 1111, with [`servitor_wind_walk`] just landed
+/// on it.
+fn wind_walking_servitor(world: &mut World) -> i32 {
+    let buff = servitor_wind_walk(1200);
+    world.data.skill_data.insert_for_test(buff.clone());
+    let servitor = summon_servitor(world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
+    effects::apply_continuous_effects(world, OWNER, servitor, &buff, None);
+    servitor
+}
+
 /// Java `Summon.unSummon` → `storeEffect(true)` and `onSpawn` →
 /// `restoreEffects()`: a servitor put away mid-session and summoned again
 /// comes back with the buffs it left with, and their time left.
@@ -387,10 +391,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
 fn a_servitor_summoned_again_comes_back_with_its_buffs() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let buff = servitor_wind_walk(1200);
-    world.data.skill_data.insert_for_test(buff.clone());
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    let servitor = wind_walking_servitor(&mut world);
     world.tick += 200 * 10;
 
     unsummon(&mut world, servitor);
@@ -452,10 +453,7 @@ fn a_pet_summoned_again_comes_back_with_its_buffs() {
 fn a_servitor_that_died_comes_back_bare() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let buff = servitor_wind_walk(1200);
-    world.data.skill_data.insert_for_test(buff.clone());
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    let servitor = wind_walking_servitor(&mut world);
     // An earlier put-away left something stored.
     unsummon(&mut world, servitor);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
@@ -486,10 +484,7 @@ fn summon_buffs_are_not_kept_with_the_config_off() {
     let (mut world, _db, _l) = servitor_world();
     world.cfg.character.summon_store_skill_cooltime = false;
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let buff = servitor_wind_walk(1200);
-    world.data.skill_data.insert_for_test(buff.clone());
-    let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
-    effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
+    let servitor = wind_walking_servitor(&mut world);
     unsummon(&mut world, servitor);
     assert_eq!(stored_servitor_buffs(&world, 1111), None);
     let back = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();

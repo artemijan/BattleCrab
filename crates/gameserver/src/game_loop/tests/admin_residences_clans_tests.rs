@@ -1,6 +1,7 @@
 //! The GM's commands over castles, forts, clan halls and clans.
 
-use super::admin_player_commands_tests::gm_cmd_confirmed;
+use super::admin_player_commands_tests::{gm_cmd_confirmed, no_teleport_scatter};
+use super::packet_gap_tests::found_clan;
 use super::*;
 
 use data::model::components::combat::TargetRef;
@@ -20,8 +21,7 @@ fn gm_and_players() -> (
 ) {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
+    no_teleport_scatter(&mut world);
     let mut gm_rx = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     let mut other = ingame_player_access(&mut world, 3, OTHER, 0);
@@ -37,14 +37,7 @@ fn aim(world: &mut World, at: Option<i32>) {
 
 /// Clan `id` led by `leader`, with `members` on the roster and in the clan.
 fn clan(world: &mut World, id: i32, leader: i32, members: &[i32]) {
-    let mut c = test_clan(id, leader);
-    c.members = members.iter().map(|&m| clan_member_p(m)).collect();
-    world.clans.insert(id, c);
-    for &m in members {
-        if let Some(p) = world.objects.get_component_mut::<Player>(&m) {
-            p.clan_id = id;
-        }
-    }
+    found_clan(world, test_clan(id, leader), members);
 }
 
 // --- AdminCastle -----------------------------------------------------------------

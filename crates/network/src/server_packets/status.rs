@@ -126,6 +126,10 @@ pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    fn int_at(packet: &[u8], at: usize) -> i32 {
+        i32::from_le_bytes(packet[at..at + 4].try_into().unwrap())
+    }
+
     /// Java `StatusUpdate.addUpdate`: a playable's HP/MP/CP change is
     /// *visible* and carries the caster (`addCaster`, the healer); anything
     /// else — a level, a door's HP, an NPC — writes caster 0 and visible 0.
@@ -133,12 +137,8 @@ mod tests {
     fn status_update_marks_a_playables_vitals_visible_with_the_caster() {
         let healed = status_update(7, true, 9, &[(status_update_type::CUR_HP, 500)]);
         assert_eq!(healed[0], opcodes::STATUS_UPDATE);
-        assert_eq!(i32::from_le_bytes(healed[1..5].try_into().unwrap()), 7);
-        assert_eq!(
-            i32::from_le_bytes(healed[5..9].try_into().unwrap()),
-            9,
-            "caster"
-        );
+        assert_eq!(int_at(&healed, 1), 7);
+        assert_eq!(int_at(&healed, 5), 9, "caster");
         assert_eq!(healed[9], 1, "visible");
         assert_eq!(healed[10], 1, "one entry");
 
@@ -170,6 +170,6 @@ mod tests {
         assert_eq!(pkt.len(), 4 + 2 * 14);
         let one = relation_changed(1, 0x80, true, -5, 1);
         assert_eq!(pkt[4..18], one[2..], "each entry is the SEND_ONE body");
-        assert_eq!(i32::from_le_bytes(pkt[18..22].try_into().unwrap()), 2);
+        assert_eq!(int_at(&pkt, 18), 2);
     }
 }

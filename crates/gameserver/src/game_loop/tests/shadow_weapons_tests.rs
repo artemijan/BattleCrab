@@ -144,6 +144,16 @@ fn equip_shadow_weapon(world: &mut World, rx: &mut UnboundedReceiver<bytes::Byte
     oid
 }
 
+/// A player wearing a shadow weapon with `mana` left; nothing waits in the
+/// queue.
+fn wearing_a_shadow_weapon(mana: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, _db_rx) = shadow_test_world();
+    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
+    let item_oid = equip_shadow_weapon(&mut world, &mut rx);
+    world.bag_mut(PLAYER_OID).set_mana_left(item_oid, mana);
+    (world, rx, item_oid)
+}
+
 /// Equipping burns the first point (Java `Player.useEquipableItem`) and arms
 /// the 60 s beat; each beat burns one more while it stays on.
 #[test]
@@ -227,13 +237,8 @@ fn only_an_equip_and_wear_spend_mana() {
 /// the whole point of a *shadow* weapon.
 #[test]
 fn at_zero_mana_the_shadow_weapon_unequips_and_disappears() {
-    let (mut world, _db_rx) = shadow_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
-    drain(&mut rx);
-    let item_oid = equip_shadow_weapon(&mut world, &mut rx);
     // Fast-forward to the last point.
-    world.bag_mut(PLAYER_OID).set_mana_left(item_oid, 1);
-    drain(&mut rx);
+    let (mut world, mut rx, item_oid) = wearing_a_shadow_weapon(1);
 
     advance_world(
         &mut world,
@@ -266,12 +271,7 @@ fn at_zero_mana_the_shadow_weapon_unequips_and_disappears() {
 /// the counter passes it.
 #[test]
 fn the_mana_countdown_warns_at_ten_five_and_one() {
-    let (mut world, _db_rx) = shadow_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
-    drain(&mut rx);
-    let item_oid = equip_shadow_weapon(&mut world, &mut rx);
-    world.bag_mut(PLAYER_OID).set_mana_left(item_oid, 11);
-    drain(&mut rx);
+    let (mut world, mut rx, _) = wearing_a_shadow_weapon(11);
 
     let mut seen = Vec::new();
     for _ in 0..10 {

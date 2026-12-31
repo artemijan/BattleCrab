@@ -39,6 +39,35 @@ fn link_world() -> (
     (world, db_tx, db_rx, link_rx)
 }
 
+/// Players 3001 and 3002 in earshot of each other, on clients 1 and 2, and a
+/// [`LINKED_ITEM`] in `owner`'s bag, by object id; nothing waits in either
+/// queue.
+fn item_held_by(
+    owner: i32,
+) -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+    i32,
+) {
+    let (mut world, ..) = link_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
+    let item_oid =
+        inventory::add_inventory_item(&mut world, owner, LINKED_ITEM, 1).expect("granted")[0];
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+    (world, a_rx, b_rx, item_oid)
+}
+
+/// Player 3001 says `text` with a link to the item behind it.
+fn say_with_link(world: &mut World, text: &str, item_oid: i32) {
+    say(
+        world,
+        &format!("{text} {}", item_link(item_oid, "Squire's Sword")),
+    );
+}
+
 fn request_item_link(world: &mut World, client_id: u32, object_id: i32) {
     send_ex(world, client_id, 0x1E, &object_id.to_le_bytes());
 }
@@ -68,18 +97,9 @@ fn item_link_answers(pkts: &[Vec<u8>]) -> Vec<&Vec<u8>> {
 /// line and clicks the link, and the server answers with that item's row.
 #[test]
 fn a_shift_clicked_item_can_be_inspected_by_the_reader() {
-    let (mut world, ..) = link_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    let item_oid =
-        inventory::add_inventory_item(&mut world, 3001, LINKED_ITEM, 1).expect("granted")[0];
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, mut a_rx, mut b_rx, item_oid) = item_held_by(3001);
 
-    say(
-        &mut world,
-        &format!("look {}", item_link(item_oid, "Squire's Sword")),
-    );
+    say_with_link(&mut world, "look", item_oid);
     assert!(
         has_opcode(&drain(&mut b_rx), server_packets::opcodes::SAY2),
         "the line carrying the link is broadcast"
@@ -110,13 +130,7 @@ fn a_shift_clicked_item_can_be_inspected_by_the_reader() {
 /// answered, so a client cannot read a stranger's inventory by guessing ids.
 #[test]
 fn an_unpublished_item_is_never_answered() {
-    let (mut world, ..) = link_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    let item_oid =
-        inventory::add_inventory_item(&mut world, 3001, LINKED_ITEM, 1).expect("granted")[0];
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, _a_rx, mut b_rx, item_oid) = item_held_by(3001);
 
     request_item_link(&mut world, 2, item_oid);
 
@@ -130,18 +144,9 @@ fn an_unpublished_item_is_never_answered() {
 /// drops the whole line — a player cannot link someone else's item.
 #[test]
 fn linking_an_item_you_do_not_own_drops_the_line() {
-    let (mut world, ..) = link_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    let other_oid =
-        inventory::add_inventory_item(&mut world, 3002, LINKED_ITEM, 1).expect("granted")[0];
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, _a_rx, mut b_rx, other_oid) = item_held_by(3002);
 
-    say(
-        &mut world,
-        &format!("mine {}", item_link(other_oid, "Squire's Sword")),
-    );
+    say_with_link(&mut world, "mine", other_oid);
 
     assert!(
         !has_opcode(&drain(&mut b_rx), server_packets::opcodes::SAY2),
@@ -157,13 +162,7 @@ fn linking_an_item_you_do_not_own_drops_the_line() {
 /// — 500 chars with a link, 105 without.
 #[test]
 fn an_item_link_raises_the_chat_length_cap() {
-    let (mut world, ..) = link_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    let item_oid =
-        inventory::add_inventory_item(&mut world, 3001, LINKED_ITEM, 1).expect("granted")[0];
-    drain(&mut a_rx);
-    drain(&mut b_rx);
+    let (mut world, mut a_rx, mut b_rx, item_oid) = item_held_by(3001);
 
     // A link plus enough padding to clear the 105-char cap but stay under 500.
     let line = format!(
@@ -200,17 +199,8 @@ fn an_item_link_raises_the_chat_length_cap() {
 /// does when the instance is dropped at logout.
 #[test]
 fn logging_out_kills_the_publishers_links() {
-    let (mut world, ..) = link_world();
-    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
-    let item_oid =
-        inventory::add_inventory_item(&mut world, 3001, LINKED_ITEM, 1).expect("granted")[0];
-    drain(&mut a_rx);
-    drain(&mut b_rx);
-    say(
-        &mut world,
-        &format!("wts {}", item_link(item_oid, "Squire's Sword")),
-    );
+    let (mut world, mut a_rx, mut b_rx, item_oid) = item_held_by(3001);
+    say_with_link(&mut world, "wts", item_oid);
     drain(&mut a_rx);
     drain(&mut b_rx);
 
