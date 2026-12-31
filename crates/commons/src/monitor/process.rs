@@ -56,6 +56,7 @@ pub fn cpu_micros() -> u64 {
 /// Resident set size in bytes: `/proc/self/statm`'s second field (resident
 /// pages) times the page size.
 #[cfg(target_os = "linux")]
+#[must_use]
 pub fn rss_bytes() -> Option<u64> {
     let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
     let pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
