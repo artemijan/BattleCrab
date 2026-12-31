@@ -43,7 +43,7 @@ fn the_pvp_bonus_is_a_difference_of_the_deliverys_own_stat_pair() {
         let _rx = caster_and_victim(&mut world);
         let bonuses = |world: &World| {
             [None, Some(&physical), Some(&magical)]
-                .map(|skill| effects::pvp_pve_bonus_for_test(world, CASTER, VICTIM, skill))
+                .map(|skill| effects::pvp_pve_bonus(world, CASTER, VICTIM, skill))
         };
         assert_eq!(bonuses(&world), [1.0; 3], "{label}: no stats granted");
 
@@ -92,7 +92,7 @@ fn a_dragon_weapon_reads_the_targets_dragon_defence() {
         world
             .objects
             .add_components(&CASTER, Inventory::from_rows(&[row]));
-        effects::pvp_pve_bonus_for_test(world, CASTER, victim, None)
+        effects::pvp_pve_bonus(world, CASTER, victim, None)
     };
     assert_eq!(
         bonus_with(&mut world, PLAIN),
@@ -129,7 +129,7 @@ fn the_pve_penalty_bites_on_high_level_mobs_and_spares_raids() {
 
     let mut bonus = |attacker_level: i32, target: i32| {
         set_level(&mut world, CASTER, attacker_level);
-        effects::pvp_pve_bonus_for_test(&world, CASTER, target, None)
+        effects::pvp_pve_bonus(&world, CASTER, target, None)
     };
     for (level, expected) in [(85, 1.0), (84, 1.0), (83, 0.6), (82, 0.5), (78, 0.5)] {
         assert_eq!(

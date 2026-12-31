@@ -173,10 +173,7 @@ pub(super) fn disable_beast_auto_shots(world: &mut World, owner: i32) {
 /// `Creature.doAttack`'s `!isChargedShot(SOULSHOTS)`.
 pub(crate) fn recharge_shots(world: &mut World, summon_oid: i32, physical: bool) -> bool {
     let charged = |world: &World| {
-        world
-            .objects
-            .get_component::<data::model::components::combat::ChargedShots>(&summon_oid)
-            .is_some_and(|c| c.soulshot)
+        crate::game_loop::items::summon_shot_charged(world, summon_oid, true, false)
     };
     if !physical {
         return charged(world);

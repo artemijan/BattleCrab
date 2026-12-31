@@ -13,7 +13,7 @@ use crate::game_loop::quests::QuestCtx;
 use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 use data::model::components::player::AdminFlags;
 use data::model::components::social::Quests;
-use data::model::npc::{AggroList, NpcAi, NpcIntention};
+use data::model::npc::{NpcAi, NpcIntention};
 use network::server_packets::sm_ids;
 
 const Q10709: &str = "Q10709_TheStolenSeed";
@@ -47,11 +47,7 @@ fn max_hp(world: &World, oid: i32) -> f64 {
 }
 
 fn damage_on(world: &World, npc: i32, from: i32) -> f64 {
-    world
-        .objects
-        .get_component::<AggroList>(&npc)
-        .and_then(|a| a.0.get(&from))
-        .map_or(0.0, |i| i.damage)
+    aggro_on(world, npc, from).damage
 }
 
 /// 10709: Akum and the Embryo open with a point of damage each way — a real

@@ -39,10 +39,7 @@ fn hardin_world(class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 }
 
 fn page(name: &str, npc: i32) -> String {
-    dist_page(
-        &format!("data/scripts/ai/areas/TalkingIsland/Hardin/{name}"),
-        npc,
-    )
+    script_page("ai/areas/TalkingIsland/Hardin", name, npc)
 }
 
 fn offers(html: &str, class: i32) -> bool {

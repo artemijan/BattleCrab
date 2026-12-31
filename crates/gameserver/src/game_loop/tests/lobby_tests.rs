@@ -604,16 +604,10 @@ fn logout_while_entering_is_ignored() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _out_rx = at_lobby(&mut world, 1, vec![dummy_char(555, "Hero")]);
     select_unchanged(&mut world, 1, 0);
-    assert!(matches!(
-        world.clients.get(&1),
-        Some(ClientSession::Entering(_))
-    ));
+    assert!(is_entering(&world, 1));
 
     handle_logout(&mut world, 1);
-    assert!(matches!(
-        world.clients.get(&1),
-        Some(ClientSession::Entering(_))
-    ));
+    assert!(is_entering(&world, 1));
 
     // From the character list it closes the connection.
     let _out_rx = at_lobby(&mut world, 2, vec![]);
@@ -673,10 +667,7 @@ fn selecting_a_character_still_in_the_world_takes_it_over() {
             .any(|p| p[0] == server_packets::opcodes::CHARACTER_SELECTION_INFO),
         "the select carries on instead of a list"
     );
-    assert!(matches!(
-        world.clients.get(&2),
-        Some(ClientSession::Entering(_))
-    ));
+    assert!(is_entering(&world, 2));
 
     // The old disconnect's combat timer finds the character taken over.
     handle_enter_world(&mut world, 2);

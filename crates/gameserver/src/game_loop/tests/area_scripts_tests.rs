@@ -194,15 +194,9 @@ fn pagan_keys_honor_auto_loot() {
     world.cfg.character.auto_loot = false;
     world.force_roll(5);
     quests::notify_kill(&mut world, 5001, NPC_OID, ZOMBIE_WORKER, false);
-    let mut ground = None;
-    world
-        .objects
-        .for_each_mut::<&model::components::commerce::GroundItem>(|g| {
-            if g.item_id == ANTEROOM_KEY {
-                ground = Some((g.owner_id, g.count));
-            }
-        });
-    assert_eq!(ground, Some((5001, 1)), "killer-protected ground key");
+    let keys = ground_items_of(&world, ANTEROOM_KEY);
+    let ground: Vec<_> = keys.iter().map(|g| (g.owner_id, g.count)).collect();
+    assert_eq!(ground, [(5001, 1)], "killer-protected ground key");
     assert_eq!(item_count(&world, 5001, ANTEROOM_KEY), 0);
 
     // Auto-loot on: straight to the inventory.
@@ -725,12 +719,6 @@ fn trex_template() -> data::npc_data::NpcTemplate {
     t
 }
 
-/// `npc`'s script variable, 0 when it has none.
-fn npc_var(world: &World, npc: i32, name: &str) -> i32 {
-    let vars = &world.comp::<model::npc::Npc>(npc).vars;
-    vars.get(name).copied().unwrap_or(0)
-}
-
 /// A wanderer entering the Tyrannosaurus's range triggers the curiosity
 /// pause (the new aggro-range-enter hook), and only after the 6 s
 /// `TREX_ATTACK` does it charge.
@@ -806,12 +794,7 @@ fn ancient_egg_wakes_the_jungle() {
     world.force_roll(10);
     world.force_roll(0);
     quests::notify_attack(&mut world, 5001, NPC_OID + 700, EGG, None, false, 1.0);
-    let hates = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<AggroList>(&oid)
-            .is_some_and(|a| a.0.contains_key(&5001))
-    };
+    let hates = |world: &World, oid: i32| hate_entry(world, oid, 5001).is_some();
     assert!(hates(&world, NPC_OID + 701), "the jungle answers");
     assert!(!hates(&world, NPC_OID + 702), "but not from a screen away");
 }
@@ -832,12 +815,7 @@ fn sprigant_casts_its_trap() {
     world.data.skill_data.insert_for_test(trap);
     let sprigant =
         game_loop::npc::spawn::spawn_npc_at(&mut world, SPRIGANT, 100, 0, 0, 0).expect("spawned");
-    let casting = |world: &World| {
-        world
-            .objects
-            .get_component::<Casting>(&sprigant)
-            .map(|c| c.0.skill_id)
-    };
+    let casting = |world: &World| casting_skill(world, sprigant);
 
     for round in 1..=2 {
         advance_ticks(&mut world, 149);

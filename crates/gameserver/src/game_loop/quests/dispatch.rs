@@ -955,12 +955,7 @@ pub(crate) fn forget_seen_creature(world: &mut World, creature: i32) {
 /// seen creature. One that leaves the block is forgotten and seen anew when it
 /// comes back, like one that teleports ([`forget_seen_creature`]).
 pub(crate) fn handle_creature_see_sweep(world: &mut World) {
-    let is_teleporting = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::Player>(&oid)
-            .is_some_and(|p| p.teleporting)
-    };
+    use crate::game_loop::helpers::is_teleporting;
     let registry = world.quests.clone();
     let mut watchers: Vec<(
         i32,

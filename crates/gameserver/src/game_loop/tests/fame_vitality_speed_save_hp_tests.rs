@@ -11,9 +11,7 @@ use data::model::stats::{Stat, StatModifierType};
 const PLAYER: i32 = 3001;
 
 fn player_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = combat_test_world();
-    let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    (world, rx)
+    with_caster(combat_test_world().0, PLAYER)
 }
 
 /// A skill of one instant effect.

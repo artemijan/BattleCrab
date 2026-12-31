@@ -237,7 +237,12 @@ fn faction_recruits(
 /// (`addFactionCallId(NURSE)`) and Orfen (`registerMobs`) — so the dispatch is
 /// a direct match on the recruit's npc id rather than a listener registry.
 /// Every listener starts by bailing while the recruit is mid-cast.
-fn on_faction_call_script(world: &mut World, recruit_oid: i32, caller_oid: i32, attacker_oid: i32) {
+pub(crate) fn on_faction_call_script(
+    world: &mut World,
+    recruit_oid: i32,
+    caller_oid: i32,
+    attacker_oid: i32,
+) {
     /// Queen Ant's healer minion; heals the hurt caller with Recovery (4020,1).
     const NURSE: i32 = 29003;
     /// Orfen's melee minion; 1-in-20 to open with Blow (4067,4) on the attacker.
@@ -292,17 +297,6 @@ fn on_faction_call_script(world: &mut World, recruit_oid: i32, caller_oid: i32, 
         }
         _ => {}
     }
-}
-
-/// Test hook.
-#[cfg(test)]
-pub(crate) fn on_faction_call_script_for_test(
-    world: &mut World,
-    recruit_oid: i32,
-    caller_oid: i32,
-    attacker_oid: i32,
-) {
-    on_faction_call_script(world, recruit_oid, caller_oid, attacker_oid);
 }
 
 /// A faction-mate answering a call — `AttackableAI.onActionAggression`: seed

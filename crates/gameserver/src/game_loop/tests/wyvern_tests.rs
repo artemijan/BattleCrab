@@ -259,9 +259,7 @@ fn validate_position_trusts_flying_client_z() {
 
 /// Player 100 + the Gludio castle wyvern manager (35101) as npc oid 701.
 fn wyvern_manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, _db, _link) = quest_test_world();
-    add_test_npc(&mut world, 701, 35101, "Merchant", 75, 0, 0, 0);
-    let rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    let (world, rx, _db) = castle_staff_world(35101);
     (world, rx)
 }
 

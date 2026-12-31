@@ -30,10 +30,8 @@ fn world_with(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, npc)
 }
 
-fn breathe(world: &mut World, levels: i32) {
-    for _ in 0..levels {
-        shilens_breath::increase(world, PLAYER);
-    }
+fn breathe(world: &mut World, levels: usize) {
+    beats(world, levels, |w| shilens_breath::increase(w, PLAYER));
 }
 
 /// F96: the judge's "weaken" really leaves level 2. Java applies level 2 on

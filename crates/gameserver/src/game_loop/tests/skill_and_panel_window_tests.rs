@@ -19,15 +19,6 @@ const ACTIVE: i32 = 3;
 /// Soulshot (D-grade), `etcitem_type` SOULSHOT.
 const SOULSHOT_D: i32 = 1463;
 
-fn ints(bytes: &[u8]) -> Vec<i32> {
-    bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| i32::from_le_bytes(*c))
-        .collect()
-}
-
 /// `SkillList`: Java sorts the toggles after everything else, and the
 /// closing `_lastLearnedSkillId` is 0 unless a learn set it (it was -1).
 #[test]
@@ -75,7 +66,7 @@ fn skill_cool_time_leaves_out_toggles() {
             .collect(),
     );
     let pkt = server_packets::skill_cool_time(&reuses, 0, &skills);
-    let f = ints(&pkt[1..]);
+    let f = i32s(&pkt[1..]);
     assert_eq!(f[0], 1, "one entry");
     assert_eq!(f[1], ACTIVE);
 }
@@ -92,7 +83,7 @@ fn storage_max_count_reads_the_config_limits() {
     cfg.warehouse_slots_no_dwarf = 111;
     let mods = data::model::components::stats::StatModifiers::default();
     let pkt = network::enter_world::ex_storage_max_count(0, false, &cfg, &mods);
-    let f = ints(&pkt[3..]);
+    let f = i32s(&pkt[3..]);
     assert_eq!(f.len(), 12);
     assert_eq!(f[1], 111, "warehouse");
     assert_eq!(f[2], 77, "freight");
@@ -101,10 +92,7 @@ fn storage_max_count_reads_the_config_limits() {
 }
 
 fn shortcut_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    world.data.item_data = dist::items_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    (world, rx)
+    with_dist_items(test_world().0, PLAYER)
 }
 
 /// `PlayerInventory.removeItem` → `removeItemFromShortcut`: an item that

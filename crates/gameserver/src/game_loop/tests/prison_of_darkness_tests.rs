@@ -256,23 +256,12 @@ fn the_cannons_light() {
         [22965, 22966, 22967, 22979, 22980, 22981].map(|id| npc_count(world, id))
     };
     assert_eq!(counts(&mut world), [0, 0, 1, 1, 1, 0]);
-    let ground = |world: &mut World, item: i32| {
-        let mut count = 0;
-        world
-            .objects
-            .for_each_mut::<&model::components::commerce::GroundItem>(|g| {
-                if g.item_id == item {
-                    count += g.count;
-                }
-            });
-        count
+    let ground = |world: &World, item: i32| -> i64 {
+        ground_items_of(world, item).iter().map(|g| g.count).sum()
     };
     let escort = npcs_of(&mut world, 22979)[0];
     game_loop::npc::death::npc_do_die(&mut world, escort, PLAYER);
-    assert_eq!(
-        (ground(&mut world, FRAGMENT), ground(&mut world, 17613)),
-        (1, 1)
-    );
+    assert_eq!((ground(&world, FRAGMENT), ground(&world, 17613)), (1, 1));
     advance_world(&mut world, 220);
     assert_eq!(counts(&mut world)[4], 0, "its time is up");
 
@@ -281,6 +270,6 @@ fn the_cannons_light() {
         world.force_rolls([roll]);
         quests::notify_kill(&mut world, PLAYER, phantom, 22967, false);
         world.clear_forced_rolls();
-        assert_eq!(ground(&mut world, CANNONBALL), balls);
+        assert_eq!(ground(&world, CANNONBALL), balls);
     }
 }

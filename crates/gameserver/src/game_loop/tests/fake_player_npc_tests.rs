@@ -232,24 +232,14 @@ fn kill_mob_by_fake(world: &mut World) {
     game_loop::npc::death::npc_do_die(world, MOB, FPC);
 }
 
-fn ground_loot(world: &mut World) -> Vec<i32> {
-    let mut out = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&GroundItem, &Position)>(|(g, _)| {
-            if g.item_id == LOOT {
-                out.push(g.object_id);
-            }
-        });
-    out
+fn ground_loot(world: &World) -> Vec<i32> {
+    let stacks = ground_items_of(world, LOOT);
+    stacks.iter().map(|g| g.object_id).collect()
 }
 
 fn fake_drops(world: &World) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<fake_player::FakePlayerDrops>(&FPC)
-        .map(|d| d.0.clone())
-        .unwrap_or_default()
+    let drops = world.comp_opt::<fake_player::FakePlayerDrops>(FPC);
+    drops.map_or(Vec::new(), |d| d.0.clone())
 }
 
 /// `FakePlayerCanDropItems` off: a fake player's kill drops nothing. On, but
@@ -261,7 +251,7 @@ fn without_pickup_a_fake_players_loot_just_lands() {
         let (mut world, _rx) = npc_world();
         world.cfg.custom_misc.fake_player_can_drop_items = can_drop;
         kill_mob_by_fake(&mut world);
-        assert_eq!(ground_loot(&mut world).len(), stacks, "drops: {can_drop}");
+        assert_eq!(ground_loot(&world).len(), stacks, "drops: {can_drop}");
         assert!(fake_drops(&world).is_empty(), "drops: {can_drop}");
     }
 }
@@ -276,7 +266,7 @@ fn a_fake_player_drops_and_picks_up_its_loot() {
     world.cfg.custom_misc.fake_player_can_drop_items = true;
     world.cfg.custom_misc.fake_player_can_pickup = true;
     kill_mob_by_fake(&mut world);
-    let items = ground_loot(&mut world);
+    let items = ground_loot(&world);
     assert_eq!(items.len(), 1, "one stack on the ground");
     let item = items[0];
     assert_eq!(fake_drops(&world), vec![item]);

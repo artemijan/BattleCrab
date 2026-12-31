@@ -462,21 +462,18 @@ async fn unreadable_item_variations_refuse_the_character() {
             DbEvent::SelectedCharacterLoaded { chr, .. } => chr,
             _ => panic!("expected SelectedCharacterLoaded"),
         };
-        let augments = |items: &[ItemRow]| {
-            items
-                .iter()
-                .map(|i| (i.augment_mineral, i.augment_option1, i.augment_option2))
-                .collect::<Vec<_>>()
-        };
+        let augment = |i: &ItemRow| (i.augment_mineral, i.augment_option1, i.augment_option2);
         let whole = there.then(|| vec![(8723, 14_561, 16_340)]);
         assert_eq!(
-            selected.map(|c| augments(&c.items)),
+            selected.map(|c| c.items.iter().map(augment).collect::<Vec<_>>()),
             whole,
             "selected after {from} -> {to}"
         );
         let listed = test_db.reload();
         assert_eq!(
-            listed.first().map(|c| augments(&c.items)),
+            listed
+                .first()
+                .map(|c| c.items.iter().map(augment).collect::<Vec<_>>()),
             whole,
             "listed after {from} -> {to}"
         );
@@ -688,13 +685,6 @@ async fn shortcuts_and_macros_persist() {
 
     let test_db = TestDb::boot("g96").await;
 
-    let sc = |slot: i32, kind: ShortcutType, id: i32, level: i32| db::NewShortcut {
-        slot,
-        page: 0,
-        kind,
-        id,
-        level,
-    };
     let preset = Macro {
         id: 10000,
         icon: 1,
@@ -724,13 +714,39 @@ async fn shortcuts_and_macros_persist() {
         count: 1,
         paperdoll_index: Some(5),
     }];
-    data.shortcuts = vec![
-        sc(0, ShortcutType::Action, 2, 0),
-        sc(1, ShortcutType::Item, 2369, 0),
-        sc(2, ShortcutType::Item, 999, 0), // item the class didn't get — dropped
-        sc(3, ShortcutType::Skill, 1177, 1),
-        sc(4, ShortcutType::Macro, 10000, 0),
-    ];
+    let action = db::NewShortcut {
+        slot: 0,
+        page: 0,
+        kind: ShortcutType::Action,
+        id: 2,
+        level: 0,
+    };
+    let item = db::NewShortcut {
+        slot: 1,
+        kind: ShortcutType::Item,
+        id: 2369,
+        ..action
+    };
+    // An item the class didn't get — dropped.
+    let missing_item = db::NewShortcut {
+        slot: 2,
+        id: 999,
+        ..item
+    };
+    let skill = db::NewShortcut {
+        slot: 3,
+        kind: ShortcutType::Skill,
+        id: 1177,
+        level: 1,
+        ..action
+    };
+    let macro_shortcut = db::NewShortcut {
+        slot: 4,
+        kind: ShortcutType::Macro,
+        id: 10000,
+        ..action
+    };
+    data.shortcuts = vec![action, item, missing_item, skill, macro_shortcut];
     data.macros = vec![preset.clone()];
 
     let loaded = test_db.create(data);
@@ -1540,15 +1556,11 @@ async fn listings_and_sent_attachments_outlive_the_owners_save() {
     let test_db = TestDb::boot("commission").await;
     let loaded = test_db.create_with_items("Seller", &[(1876, 10), (57, 500)]);
     let char_id = loaded.object_id;
-    let by_item = |id: i32| {
-        loaded
-            .items
-            .iter()
-            .find(|r| r.item_id == id)
-            .unwrap()
-            .clone()
+    let row_of = |item_id| {
+        let at = loaded.items.iter().position(|r| r.item_id == item_id);
+        loaded.items[at.unwrap()].clone()
     };
-    let (ore, adena) = (by_item(1876), by_item(57));
+    let (ore, adena) = (row_of(1876), row_of(57));
 
     // The ore goes up for sale whole, the adena into a letter.
     let mut listed = ore.clone();

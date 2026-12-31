@@ -67,15 +67,6 @@ fn show(world: &World, packet: Vec<u8>) {
     crate::game_loop::helpers::send_to_client(world, 1, packet);
 }
 
-/// The press as the client sends it, with no page recorded for it.
-fn press(world: &mut World, command: &str) {
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(command),
-    );
-}
-
 fn tutorial_press(world: &mut World, command: &str) {
     quests::handle_tutorial_bypass(world, 1, command, true);
 }
@@ -105,13 +96,13 @@ fn a_page_may_carry_another_scripts_button() {
     world.objects.add_components(&PLAYER, LastFolkNpc(FOREIGN));
     let page = "<a action=\"bypass -h Script EchoTest ping\">Enter</a>";
     show(&world, server_packets::npc_html_message(FOREIGN, page));
-    press(&mut world, "Script EchoTest ping");
+    unoffered_bypass(&mut world, "Script EchoTest ping");
     assert_eq!(take(&log), [format!("ping {FOREIGN}")]);
 
     let command = format!("npc_{FOREIGN}_Script EchoTest ping");
     let page = format!("<a action=\"bypass -h {command}\">Enter</a>");
     show(&world, server_packets::npc_html_message(FOREIGN, &page));
-    press(&mut world, &command);
+    unoffered_bypass(&mut world, &command);
     assert_eq!(take(&log), [format!("ping {FOREIGN}")]);
 }
 

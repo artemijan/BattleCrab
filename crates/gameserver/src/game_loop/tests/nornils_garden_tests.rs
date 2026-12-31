@@ -5,7 +5,9 @@ use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
-use crate::game_loop::testutils::story::{MATE, PLAYER, mate_on, npc_here, open_chat, ti_world};
+use crate::game_loop::testutils::story::{
+    MATE, PLAYER, mate_on, npc_here, open_chat, slay_all, ti_world,
+};
 
 const SCRIPT: &str = "NornilsGarden";
 const Q10387: &str = "Q10387_SoullessOne";
@@ -28,10 +30,9 @@ fn clones(world: &World) -> usize {
     living_of(world, 19299..=19304).len()
 }
 
-fn slay_all(world: &mut World, ids: std::ops::RangeInclusive<i32>) {
-    for npc in living_of(world, ids) {
-        npc_do_die(world, npc, PLAYER);
-    }
+fn slay_kinds(world: &mut World, ids: std::ops::RangeInclusive<i32>) {
+    let npcs = living_of(world, ids);
+    slay_all(world, &npcs);
 }
 
 fn stand_at(world: &mut World, npc: i32) {
@@ -95,14 +96,14 @@ fn three_halls_and_spicula_zero() {
     let clone = living_of(&world, 19302..=19302)[0];
     let hate = world.comp::<model::npc::AggroList>(clone);
     assert!(hate.0.contains_key(&PLAYER), "they come for the player");
-    slay_all(&mut world, 19299..=19304);
+    slay_kinds(&mut world, 19299..=19304);
     assert!(!targetable(&world, boz));
     pass(&mut world, 21);
     assert_eq!(clones(&world), 5);
     assert!(targetable(&world, boz));
     npc_do_die(&mut world, boz, PLAYER);
     assert_eq!(doors(&world), [true, false, false]);
-    slay_all(&mut world, 19299..=19304);
+    slay_kinds(&mut world, 19299..=19304);
     pass(&mut world, 41);
     assert_eq!(clones(&world), 0, "no more of them");
 
@@ -120,7 +121,7 @@ fn three_halls_and_spicula_zero() {
     }
     pass(&mut world, 16);
     assert!(!doors(&world)[1], "the clones first");
-    slay_all(&mut world, 19299..=19304);
+    slay_kinds(&mut world, 19299..=19304);
     pass(&mut world, 16);
     assert_eq!(doors(&world), [true, true, false], "F220");
     assert_eq!(clones(&world), 9);
@@ -128,10 +129,10 @@ fn three_halls_and_spicula_zero() {
     assert_eq!(clones(&world), 9, "once");
 
     // The third.
-    slay_all(&mut world, 19403..=19403);
+    slay_kinds(&mut world, 19403..=19403);
     pass(&mut world, 11);
     assert!(!doors(&world)[2]);
-    slay_all(&mut world, 19299..=19304);
+    slay_kinds(&mut world, 19299..=19304);
     pass(&mut world, 11);
     assert_eq!(doors(&world), [true; 3], "F220");
 

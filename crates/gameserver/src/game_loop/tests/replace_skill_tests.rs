@@ -3,7 +3,9 @@
 
 use super::skill_learn_npc_tests::teach_with_shortcuts;
 use super::*;
+use crate::game_loop::stats::context::with_stat_ctx;
 use data::model::components::skills::{ReplacedSkills, SkillBook};
+use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::effects::StatModifierEffect;
 use data::model::stats::Stat;
 
@@ -71,29 +73,21 @@ fn add_max_magic_critical_rate_lifts_the_cap() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let cap = world.data.combat_caps.max_m_crit_rate;
-    let pump = |stat, amount| StatModifierEffect {
-        stat,
-        amount,
-        ..Default::default()
+    let pump = |world: &mut World, id, stat, amount| {
+        let effect = StatModifierEffect {
+            stat,
+            amount,
+            ..Default::default()
+        };
+        let buff = ActiveBuff::passive_pump(id, 1, vec![effect]);
+        with_stat_ctx(world, PLAYER, |ctx| ctx.apply(buff));
     };
     let m_crit = |w: &World| {
         w.comp::<model::components::stats::CombatStats>(PLAYER)
             .m_crit_hit
     };
-    crate::game_loop::stats::context::with_stat_ctx(&mut world, PLAYER, |ctx| {
-        ctx.apply(data::model::skill::active_buff::ActiveBuff::passive_pump(
-            9750,
-            1,
-            vec![pump(Stat::MagicCriticalRate, 100_000.0)],
-        ))
-    });
+    pump(&mut world, 9750, Stat::MagicCriticalRate, 100_000.0);
     assert_eq!(m_crit(&world), cap);
-    crate::game_loop::stats::context::with_stat_ctx(&mut world, PLAYER, |ctx| {
-        ctx.apply(data::model::skill::active_buff::ActiveBuff::passive_pump(
-            9751,
-            1,
-            vec![pump(Stat::AddMaxMagicCriticalRate, 350.0)],
-        ))
-    });
+    pump(&mut world, 9751, Stat::AddMaxMagicCriticalRate, 350.0);
     assert_eq!(m_crit(&world), cap + 350.0);
 }

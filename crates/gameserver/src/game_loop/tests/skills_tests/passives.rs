@@ -323,14 +323,7 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     let cfg = world.cfg.character.clone();
 
     // `ex(0x2F)` = one opcode byte + the two-byte ex id, then 12 ints.
-    let fields = |bytes: &[u8]| -> Vec<i32> {
-        bytes[3..]
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
-            .collect()
-    };
+    let fields = |bytes: &[u8]| i32s(&bytes[3..]);
 
     let mut bare = dummy_char(5303, "Bare");
     bare.race = 0; // human, not a dwarf
@@ -577,14 +570,6 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
 // (`CreatureStat.java:995`). The port's gate used to answer only the
 // equipment conditions; these pin the rest against real dist skills, each
 // switched by the event that re-reads it.
-
-/// Whether the pump has `skill_id`'s passive buff up on `oid`.
-pub(crate) fn pumped(world: &World, oid: i32, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|x| x.passive && x.skill_id == skill_id))
-}
 
 /// `CheckLevel`: Santa's Blessed Weapon (8315) is the level 1–19 band of the
 /// event weapon's P.Atk bonus. A level change re-reads it (`rewardSkills`'

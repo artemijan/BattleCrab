@@ -8,8 +8,13 @@ pub(crate) fn served_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<St
 
 /// Whether any packet is a `SystemMessage` with the given id.
 pub(crate) fn has_sm(out: &[Vec<u8>], id: i16) -> bool {
+    find_sm(out, id).is_some()
+}
+
+/// The first system message `id`.
+pub(crate) fn find_sm(out: &[Vec<u8>], id: i16) -> Option<&Vec<u8>> {
     out.iter()
-        .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE && sm_id(p) == id)
+        .find(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE && sm_id(p) == id)
 }
 
 pub(crate) fn find_ex_opcode(
@@ -46,20 +51,35 @@ pub(crate) fn drain(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<Vec<u8>> {
     drain_rx(rx).iter().map(|p| p.to_vec()).collect()
 }
 
+/// What `act` makes the client see, without what was waiting before it.
+pub(crate) fn seen_after(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    act: impl FnOnce(&mut World),
+) -> Vec<Vec<u8>> {
+    drain(rx);
+    act(world);
+    drain(rx)
+}
+
 /// How many packets waiting on `rx` carry `opcode`. Drains the queue.
 pub(crate) fn drain_count(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) -> usize {
-    drain(rx)
-        .iter()
-        .filter(|p| p.first() == Some(&opcode))
-        .count()
+    count_opcode(&drain(rx), opcode)
+}
+
+/// The `EX` packets waiting on `rx` with sub-opcode `sub`. Drains the queue.
+pub(crate) fn drain_ex(rx: &mut UnboundedReceiver<bytes::Bytes>, sub: i16) -> Vec<Vec<u8>> {
+    drain(rx).into_iter().filter(|p| is_ex(p, sub)).collect()
+}
+
+/// The `opcode` packets among `pkts`, each with its place in the order sent.
+pub(crate) fn sent_at(pkts: &[Vec<u8>], opcode: u8) -> Vec<(usize, Vec<u8>)> {
+    let numbered = pkts.iter().cloned().enumerate();
+    numbered.filter(|(_, p)| p[0] == opcode).collect()
 }
 
 pub(crate) fn requests(rx: &std::sync::mpsc::Receiver<PathRequest>) -> Vec<PathRequest> {
-    let mut out = Vec::new();
-    while let Ok(r) = rx.try_recv() {
-        out.push(r);
-    }
-    out
+    rx.try_iter().collect()
 }
 
 /// The object id carried by a `CharInfo` (opcode + GC byte + x/y/z/vehicle).
@@ -145,10 +165,7 @@ pub(crate) fn radar_markers(pkts: &[Vec<u8>]) -> Vec<(i32, i32, i32, i32, i32)> 
 /// of [`ids_after_opcode`], over the broadcasts [`is_for`] describes. Packets
 /// too short to carry an id are skipped rather than panicking.
 pub(crate) fn subject_ids(pkts: &[Vec<u8>], opcode: u8) -> Vec<i32> {
-    pkts.iter()
-        .filter(|p| p.len() >= 5 && p[0] == opcode)
-        .map(|p| i32::from_le_bytes(p[1..5].try_into().unwrap()))
-        .collect()
+    i32s_at(pkts, opcode, 1)
 }
 
 /// The string of a `SystemMessage` whose first parameter is `Text` (the shape
@@ -211,14 +228,16 @@ pub(crate) fn sysmsg_int(p: &[u8]) -> Option<i32> {
     None
 }
 
-/// Decode a `PlaySound` (0x9E) packet's sound-file string.
-pub(crate) fn play_sound_name(pkt: &[u8]) -> Option<String> {
-    if pkt[0] != server_packets::opcodes::PLAY_SOUND {
-        return None;
-    }
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
+/// The string of a packet body that holds an int and then the string.
+fn string_after_int(body: &[u8]) -> Option<String> {
+    let mut r = commons::network::PacketReader::new(body);
     r.read_i32()?;
     r.read_string()
+}
+
+/// Decode a `PlaySound` (0x9E) packet's sound-file string.
+pub(crate) fn play_sound_name(pkt: &[u8]) -> Option<String> {
+    string_after_int(pkt.strip_prefix(&[server_packets::opcodes::PLAY_SOUND])?)
 }
 
 pub(crate) fn sound_names(pkts: &[Vec<u8>]) -> Vec<String> {
@@ -241,9 +260,7 @@ pub(crate) fn decode_quest_html(pkt: &[u8]) -> Option<String> {
     if !is_ex(pkt, server_packets::opcodes::EX_NPC_QUEST_HTML_MESSAGE) {
         return None;
     }
-    let mut r = commons::network::PacketReader::new(&pkt[3..]);
-    r.read_i32()?;
-    r.read_string()
+    string_after_int(&pkt[3..])
 }
 
 /// The html of whichever packet carried it — a `.html` page rides
@@ -289,12 +306,7 @@ pub(crate) fn quest_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
 }
 
 pub(crate) fn decode_npc_html(pkt: &[u8]) -> Option<String> {
-    if pkt[0] != server_packets::opcodes::NPC_HTML_MESSAGE {
-        return None;
-    }
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    r.read_i32()?;
-    r.read_string()
+    string_after_int(pkt.strip_prefix(&[server_packets::opcodes::NPC_HTML_MESSAGE])?)
 }
 
 /// A dist html page as the server would serve it: read from the datapack under
@@ -306,6 +318,11 @@ pub(crate) fn dist_page(relative: &str, object_id: i32) -> String {
     let path = format!("{}{relative}", data::DIST_GAME);
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("dist page {path}"));
     data::htm_cache::strip_htm(&raw).replace("%objectId%", &object_id.to_string())
+}
+
+/// [`dist_page`] of a file in the datapack's `data/scripts/{dir}`.
+pub(crate) fn script_page(dir: &str, file: &str, npc: i32) -> String {
+    dist_page(&format!("data/scripts/{dir}/{file}"), npc)
 }
 
 pub(crate) fn compass_code(pkt: &[u8]) -> Option<i32> {
@@ -335,9 +352,7 @@ pub(crate) fn door_packet_closed(p: &[u8]) -> i32 {
 }
 
 pub(crate) fn count_system_messages(pkts: &[Vec<u8>]) -> usize {
-    pkts.iter()
-        .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
-        .count()
+    count_opcode(pkts, server_packets::opcodes::SYSTEM_MESSAGE)
 }
 
 /// The text of an `S1_2` SystemMessage (id 1983) — how `sendMessage` reaches
@@ -441,6 +456,25 @@ pub(crate) fn sm_ids_of(pkts: &[Vec<u8>]) -> Vec<i16> {
     ids_after_opcode(pkts, server_packets::opcodes::SYSTEM_MESSAGE)
 }
 
+/// The bytes read as ints; a tail shorter than one is dropped.
+pub(crate) fn i32s(bytes: &[u8]) -> Vec<i32> {
+    let (ints, _) = bytes.as_chunks::<4>();
+    ints.iter().map(|c| i32::from_le_bytes(*c)).collect()
+}
+
+/// The int at byte `at` of every `opcode` packet in `pkts` that reaches so far.
+pub(crate) fn i32s_at(pkts: &[Vec<u8>], opcode: u8, at: usize) -> Vec<i32> {
+    pkts.iter()
+        .filter(|p| p.len() >= at + 4 && p[0] == opcode)
+        .map(|p| i32_at(p, at))
+        .collect()
+}
+
+/// The lines, by id, of the NPCs heard speaking.
+pub(crate) fn npc_say_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
+    i32s_at(pkts, server_packets::opcodes::NPC_SAY, 9)
+}
+
 pub(crate) fn i32_at(p: &[u8], at: usize) -> i32 {
     i32::from_le_bytes(p[at..at + 4].try_into().unwrap())
 }
@@ -460,4 +494,19 @@ pub(crate) fn last_user_info_mask(pkts: &[Vec<u8>]) -> Option<[u8; 3]> {
         .rev()
         .find(|p| p[0] == network::user_info::OPCODE_USER_INFO)
         .map(|p| p[11..14].try_into().unwrap())
+}
+
+/// The content of a `ShowBoard` packet, past its opcode, the show/hide byte
+/// and the eight fixed navigation strings.
+pub(crate) fn cb_content(pkt: &[u8]) -> String {
+    assert_eq!(
+        pkt[0],
+        server_packets::opcodes::SHOW_BOARD,
+        "a ShowBoard packet"
+    );
+    let mut r = commons::network::PacketReader::new(&pkt[2..]);
+    for _ in 0..8 {
+        r.read_string().unwrap();
+    }
+    r.read_string().unwrap()
 }

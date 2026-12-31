@@ -164,6 +164,14 @@ pub(crate) fn attr_f64(e: &BytesStart, key: &str) -> Option<f64> {
     attr_str(e, key).and_then(|v| v.parse().ok())
 }
 
+/// The table a loader's own `parse` makes of `content` alone.
+#[cfg(test)]
+pub(crate) fn parsed<T: Default>(parse: fn(&mut T, &str), content: &str) -> T {
+    let mut data = T::default();
+    parse(&mut data, content);
+    data
+}
+
 /// Every attribute of `e` as `(name, value)` pairs, in document order.
 ///
 /// The readers above answer "what is attribute X"; this one answers "what

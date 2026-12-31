@@ -123,12 +123,7 @@ fn a_pet_coming_into_view_is_introduced_with_ex_pet_info() {
 /// The `PetInventoryUpdate` packets among `packets`, in send order, each
 /// with its index.
 fn pet_inventory_updates(packets: &[Vec<u8>]) -> Vec<(usize, Vec<u8>)> {
-    packets
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| p[0] == server_packets::opcodes::PET_INVENTORY_UPDATE)
-        .map(|(i, p)| (i, p.clone()))
-        .collect()
+    sent_at(packets, server_packets::opcodes::PET_INVENTORY_UPDATE)
 }
 
 /// `AbstractInventoryUpdate.writeItems` with one entry: `byte 0, int 0,
@@ -209,7 +204,7 @@ fn taking_from_the_pet_sends_pet_inventory_update() {
     crate::game_loop::servitor::handle_get_item_from_pet(
         &mut world,
         CID,
-        &transfer_body(in_pet, 2),
+        &item_count_body(in_pet, 2),
     );
     let packets = drain(&mut rx);
     let updates = pet_inventory_updates(&packets);
@@ -225,7 +220,7 @@ fn taking_from_the_pet_sends_pet_inventory_update() {
     crate::game_loop::servitor::handle_get_item_from_pet(
         &mut world,
         CID,
-        &transfer_body(in_pet, 3),
+        &item_count_body(in_pet, 3),
     );
     let updates = pet_inventory_updates(&drain(&mut rx));
     assert_eq!(updates.len(), 1);

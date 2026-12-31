@@ -109,10 +109,6 @@ fn npc_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
     served_html(rx).unwrap_or_default()
 }
 
-fn page(dir: &str, file: &str, npc: i32) -> String {
-    dist_page(&format!("data/scripts/{dir}/{file}"), npc)
-}
-
 /// Kill every living monster of the instance.
 fn clear_monsters(world: &mut World, id: i32) {
     let monsters: Vec<i32> = world
@@ -199,7 +195,7 @@ fn an_ertheia_fighter_becomes_a_marauder() {
     assert_eq!(quest_cond(&world, PLAYER, Q10751), Some(2));
     assert_eq!(
         quest_html(&mut rx),
-        page(
+        script_page(
             "quests/Q10751_WindsOfFateEncounters",
             "33931-03.htm",
             navari
@@ -230,7 +226,7 @@ fn an_ertheia_fighter_becomes_a_marauder() {
     first_talk_at(&mut world, telesha);
     assert_eq!(
         npc_html(&mut rx),
-        page(
+        script_page(
             "quests/Q10751_WindsOfFateEncounters",
             "33981-01.html",
             telesha
@@ -243,7 +239,7 @@ fn an_ertheia_fighter_becomes_a_marauder() {
     first_talk_at(&mut world, wizard);
     assert_eq!(
         npc_html(&mut rx),
-        page("ai/others/MysteriousWizard", "33980-05.html", wizard)
+        script_page("ai/others/MysteriousWizard", "33980-05.html", wizard)
     );
     event_at(&mut world, wizard, Q10751, "33980-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10751), Some(7));
@@ -268,10 +264,16 @@ fn katalin_offers_q10752_to_a_level_76_marauder() {
     let dir = "quests/Q10752_WindsOfFateAPromise";
     drain(&mut rx);
     talk_at(&mut world, katalin, Q10752);
-    assert_eq!(npc_html(&mut rx), page(dir, "33943-12.html", katalin));
+    assert_eq!(
+        npc_html(&mut rx),
+        script_page(dir, "33943-12.html", katalin)
+    );
     set_level(&mut world, PLAYER, 76);
     talk_at(&mut world, katalin, Q10752);
-    assert_eq!(quest_html(&mut rx), page(dir, "33943-01.htm", katalin));
+    assert_eq!(
+        quest_html(&mut rx),
+        script_page(dir, "33943-01.htm", katalin)
+    );
     event_at(&mut world, katalin, Q10752, "33943-05.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10752), Some(1));
 }
@@ -333,7 +335,7 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
     first_talk_at(&mut world, kain);
     assert_eq!(
         npc_html(&mut rx),
-        page("instances/FortressOfTheDead", "33979.html", kain)
+        script_page("instances/FortressOfTheDead", "33979.html", kain)
     );
     event_at(&mut world, kain, FORTRESS, "spawnWizard");
     let wizard = alive(&world, id, MYSTERIOUS_WIZARD)[0];
@@ -341,7 +343,7 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
     first_talk_at(&mut world, wizard);
     assert_eq!(
         npc_html(&mut rx),
-        page("ai/others/MysteriousWizard", "33980.html", wizard)
+        script_page("ai/others/MysteriousWizard", "33980.html", wizard)
     );
     event_at(&mut world, wizard, WIZARD_AI, "33980-01.html");
     event_at(&mut world, wizard, FORTRESS, "endCinematic");
@@ -427,13 +429,13 @@ fn athreas_boxes_turn_up_her_belongings() {
     event_at(&mut world, athrea, Q10753, "30758-02.html");
     assert_eq!(
         npc_html(&mut rx),
-        page("quests/Q10753_WindsOfFateChoices", "busy.html", athrea)
+        script_page("quests/Q10753_WindsOfFateChoices", "busy.html", athrea)
     );
 
     first_talk_at(&mut world, boxes[0]);
     assert_eq!(
         npc_html(&mut rx),
-        page("quests/Q10753_WindsOfFateChoices", "33997.html", boxes[0])
+        script_page("quests/Q10753_WindsOfFateChoices", "33997.html", boxes[0])
     );
     world.force_roll(99);
     event_at(&mut world, boxes[0], Q10753, "open");
@@ -443,7 +445,7 @@ fn athreas_boxes_turn_up_her_belongings() {
     first_talk_at(&mut world, boxes[0]);
     assert_eq!(
         npc_html(&mut rx),
-        page("quests/Q10753_WindsOfFateChoices", "33997-1.html", boxes[0]),
+        script_page("quests/Q10753_WindsOfFateChoices", "33997-1.html", boxes[0]),
         "an opened box"
     );
     for &b in &boxes[1..5] {
@@ -479,7 +481,7 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
     first_talk_at(&mut world, kain);
     assert_eq!(
         npc_html(&mut rx),
-        page("instances/ChamberOfProphecies", "31639.html", kain)
+        script_page("instances/ChamberOfProphecies", "31639.html", kain)
     );
     event_at(&mut world, kain, CHAMBER, "teleport");
     assert_eq!(pos(&world, PLAYER), (-88_503, 184_754));
@@ -509,7 +511,7 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
     first_talk_at(&mut world, wizard);
     assert_eq!(
         npc_html(&mut rx),
-        page("instances/ChamberOfProphecies", "33980.html", wizard)
+        script_page("instances/ChamberOfProphecies", "33980.html", wizard)
     );
     event_at(&mut world, wizard, CHAMBER, "33980-05.html");
     assert_eq!(world.instances.status(id), 6);
@@ -540,7 +542,7 @@ fn navari_makes_a_sayhas_seer() {
     talk_at(&mut world, navari, Q10753);
     assert_eq!(
         npc_html(&mut rx),
-        page("quests/Q10753_WindsOfFateChoices", "33931-01.html", navari)
+        script_page("quests/Q10753_WindsOfFateChoices", "33931-01.html", navari)
     );
     event_at(&mut world, navari, Q10753, "33931-04a.html");
     assert_eq!(class_id(&world, PLAYER), SAYHA_SEER);

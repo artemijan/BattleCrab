@@ -5,9 +5,7 @@ use super::*;
 
 /// Give `oid` a million HP, so that no hit under test meets the clamp.
 fn deep_pool(world: &mut World, oid: i32) {
-    let v = world.vitals_mut(oid);
-    v.max_hp = 1_000_000;
-    v.cur_hp = 1_000_000.0;
+    set_hp_pool(world, oid, 1_000_000.0, 1_000_000);
 }
 
 /// A lethal nuke kills (G9): HP hits 0, the victim is dead, and `Die` with

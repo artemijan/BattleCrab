@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::game_loop::character::faction;
-use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{
     MATE, PLAYER, kill, mate_on, new_day, npc_here, ti_world,
 };
@@ -150,16 +149,11 @@ fn q665_second_mission() {
     assert!(any_html(&mut rx).contains("34267-06a.html"));
     event(&mut world, arcturus, Q665, "34267-07a.html");
     assert_eq!(quest_cond(&world, PLAYER, Q665), Some(3));
-    let log = |world: &mut World| {
-        let script = world.quests.by_name(Q665).expect("registered").clone();
-        let mut ctx = quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
-        script.npc_log_list(&mut ctx)
-    };
-    assert_eq!(log(&mut world), [(66505, true, 0)]);
+    assert_eq!(quest_log(&mut world, PLAYER, Q665), [(66505, true, 0)]);
     mate_on(&mut world, Q665, 1, 100);
     kill(&mut world, 26136);
     assert_eq!(quest_cond(&world, PLAYER, Q665), Some(3));
-    assert_eq!(log(&mut world), [(66505, true, 1)]);
+    assert_eq!(quest_log(&mut world, PLAYER, Q665), [(66505, true, 1)]);
     kill(&mut world, 25877);
     assert_eq!(quest_cond(&world, PLAYER, Q665), Some(5));
     assert_eq!(quest_cond(&world, MATE, Q665), Some(1));

@@ -202,27 +202,6 @@ pub fn valid_members(
 mod tests {
     use super::*;
 
-    /// The id is what `RequestPartyChangeDistribution` sends and what the loot
-    /// rule is stored as, so it is pinned against Java's
-    /// `PartyDistributionType` rather than left to declaration order.
-    #[test]
-    fn loot_rule_ids_match_java_and_round_trip() {
-        let expected = [
-            (LootRule::FindersKeepers, 0),
-            (LootRule::Random, 1),
-            (LootRule::RandomIncludingSpoil, 2),
-            (LootRule::ByTurn, 3),
-            (LootRule::ByTurnIncludingSpoil, 4),
-        ];
-        for (rule, id) in expected {
-            assert_eq!(rule.id(), id, "{rule:?}");
-            assert_eq!(LootRule::from_id(id), Some(rule));
-        }
-        for id in [i32::MIN, -1, 5, i32::MAX] {
-            assert_eq!(LootRule::from_id(id), None, "{id}");
-        }
-    }
-
     #[test]
     fn bonus_ladder_matches_java() {
         assert_eq!(base_exp_sp_bonus(1), 1.0);

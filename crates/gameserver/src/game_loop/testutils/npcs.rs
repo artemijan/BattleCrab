@@ -55,13 +55,26 @@ pub(crate) fn test_territory() -> Territory {
     }
 }
 
+/// `target`'s row on `npc`'s aggro list, all zero without one.
+pub(crate) fn aggro_on(world: &World, npc: i32, target: i32) -> model::npc::AggroInfo {
+    let list = world.comp_opt::<AggroList>(npc);
+    list.and_then(|a| a.0.get(&target).copied())
+        .unwrap_or_default()
+}
+
 pub(crate) fn hate_on(world: &World, npc: i32, target: i32) -> f64 {
-    world
-        .objects
-        .get_component::<AggroList>(&npc)
-        .and_then(|a| a.0.get(&target))
-        .map(|i| i.hate)
-        .unwrap_or(0.0)
+    aggro_on(world, npc, target).hate
+}
+
+/// `None` for a target that is not on the list, unlike one hated 0.
+pub(crate) fn hate_entry(world: &World, npc: i32, target: i32) -> Option<f64> {
+    let list = world.comp_opt::<AggroList>(npc)?;
+    list.0.get(&target).map(|i| i.hate)
+}
+
+/// How many the NPC has on its aggro list.
+pub(crate) fn hate_count(world: &World, npc: i32) -> usize {
+    world.comp_opt::<AggroList>(npc).map_or(0, |a| a.0.len())
 }
 
 /// The write side of [`hate_on`]: seed one aggro row on an already-spawned NPC,
@@ -110,7 +123,8 @@ pub(crate) fn register_npc_hp(
     level: i32,
     hp: f64,
 ) {
-    register_npc_vitals(world, npc_id, type_name, level, hp, 0.0);
+    register_npc(world, npc_id, type_name, level);
+    edit_npc(world, npc_id, |t| t.base_hp_max = hp);
 }
 
 /// [`register_npc_hp`] with an MP pool too, for the casters.
@@ -122,12 +136,8 @@ pub(crate) fn register_npc_vitals(
     hp: f64,
     mp: f64,
 ) {
-    let mut t = data::npc_data::default_template(npc_id);
-    t.type_name = type_name.into();
-    t.level = level;
-    t.base_hp_max = hp;
-    t.base_mp_max = mp;
-    world.data.npc_data.insert_for_test(t);
+    register_npc_hp(world, npc_id, type_name, level, hp);
+    edit_npc(world, npc_id, |t| t.base_mp_max = mp);
 }
 
 /// The quest-drop beat: spawn `npc_id` at `(x, y, 0)` with `level`, arm `roll`
@@ -312,6 +322,13 @@ pub(crate) fn slay(world: &mut World, player: i32, npc: i32) {
     game_loop::npc::death::npc_do_die(world, npc, player);
 }
 
+/// [`slay`] every living `npc_id` of the instance.
+pub(crate) fn slay_every(world: &mut World, player: i32, id: i32, npc_id: i32) {
+    for npc in alive(world, id, npc_id) {
+        slay(world, player, npc);
+    }
+}
+
 pub(crate) fn hit(world: &mut World, player: i32, npc: i32) {
     combat::npc_receive_damage(world, npc, player, 1.0, combat::DamageHit::default());
 }
@@ -364,6 +381,19 @@ pub(crate) fn has_script_timer(world: &World, script: &str, event: &str, npc: i3
 #[track_caller]
 pub(crate) fn script_value(world: &World, npc: i32) -> i32 {
     world.comp::<model::npc::Npc>(npc).script_value
+}
+
+/// `npc`'s script variable, 0 when it has none.
+#[track_caller]
+pub(crate) fn npc_var(world: &World, npc: i32, name: &str) -> i32 {
+    let vars = &world.comp::<model::npc::Npc>(npc).vars;
+    vars.get(name).copied().unwrap_or(0)
+}
+
+/// The NPCs `owner` has summoned, the despawned ones among them too.
+pub(crate) fn summoned_npcs(world: &World, owner: i32) -> Vec<i32> {
+    let summoned = world.comp_opt::<model::components::summons::SummonedNpcs>(owner);
+    summoned.map_or(Vec::new(), |s| s.0.clone())
 }
 
 /// Change the template `npc_id` in place.

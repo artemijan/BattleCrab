@@ -36,7 +36,7 @@ fn each_level_attribute_gates_its_own_effect() {
         </skill></list>"#,
     );
     let powers = |level, sub| {
-        super::effect_scope_tests::heal_powers(
+        data::model::skill::effects::SkillEffect::heal_powers_for_test(
             &skills
                 .get_enchanted(9960, level, sub)
                 .unwrap_or_else(|| panic!("level {level}, sub-level {sub} is built"))

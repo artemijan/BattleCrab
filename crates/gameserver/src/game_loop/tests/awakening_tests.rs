@@ -72,27 +72,15 @@ fn talk_beside(world: &mut World, npc: i32) {
 }
 
 fn page(file: &str, npc: i32) -> String {
-    dist_page(
-        &format!("data/scripts/quests/Q10338_SeizeYourDestiny/{file}"),
-        npc,
-    )
+    script_page("quests/Q10338_SeizeYourDestiny", file, npc)
 }
 
 fn master_page(file: &str, npc: i32) -> String {
-    dist_page(
-        &format!("data/scripts/ai/areas/TalkingIsland/AwakeningMaster/{file}"),
-        npc,
-    )
+    script_page("ai/areas/TalkingIsland/AwakeningMaster", file, npc)
 }
 
 pub(super) fn cond(world: &World) -> Option<i32> {
     quest_cond(world, PLAYER, Q10338)
-}
-
-fn kill_all(world: &mut World, id: i32, npc_id: i32) {
-    for npc in alive(world, id, npc_id) {
-        game_loop::npc::death::npc_do_die(world, npc, PLAYER);
-    }
 }
 
 /// Strike `npc` at `hp_percent` of its HP (`onAttack`).
@@ -234,7 +222,7 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
     assert_eq!(status(&world, id), 1);
     assert_eq!(world.instances.get_var(id, "currentNpc"), 27440);
     for (i, &guard) in FIRST_ROOM.iter().enumerate() {
-        kill_all(&mut world, id, guard);
+        slay_every(&mut world, PLAYER, id, guard);
         if let Some(&next) = FIRST_ROOM.get(i + 1) {
             assert_eq!(world.instances.get_var(id, "currentNpc"), i64::from(next));
         }
@@ -251,7 +239,7 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
     for (wave, count) in [(1, 1), (2, 3), (3, 11)] {
         assert_eq!(world.instances.get_var(id, "wave"), wave);
         assert_eq!(alive(&world, id, KRAKIA_BATHUS).len(), count, "wave {wave}");
-        kill_all(&mut world, id, KRAKIA_BATHUS);
+        slay_every(&mut world, PLAYER, id, KRAKIA_BATHUS);
         advance_ticks(&mut world, 2);
     }
 
@@ -282,7 +270,7 @@ fn striking_out_of_turn_rouses_the_first_room() {
     strike_at(&mut world, seknus, 100.0);
     assert_eq!(status(&world, id), 0);
     for guard in FIRST_ROOM {
-        kill_all(&mut world, id, guard);
+        slay_every(&mut world, PLAYER, id, guard);
     }
     assert_eq!(status(&world, id), 1);
     advance_ticks(&mut world, 2);

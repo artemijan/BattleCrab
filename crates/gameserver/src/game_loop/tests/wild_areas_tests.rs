@@ -11,21 +11,11 @@ use crate::game_loop::quests::{
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, npc_here, open_chat, strike, ti_world, unhurt_world,
+    PLAYER, SPOT, npc_here, open_chat, page_after, strike, ti_world, unhurt_world,
 };
-use data::model::components::commerce::GroundItem;
-use data::model::components::player::AdminFlags;
 use data::model::npc::Npc;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
-
-fn ground_items(world: &mut World, item: i32) -> usize {
-    let mut n = 0;
-    world
-        .objects
-        .for_each_mut::<&GroundItem>(|i| n += usize::from(i.item_id == item));
-    n
-}
 
 #[test]
 fn the_outposts_serve_their_allies() {
@@ -37,11 +27,8 @@ fn the_outposts_serve_their_allies() {
         let guide = npc_here(&mut world, npcs[1]);
         let hierarch = npc_here(&mut world, npcs[0]);
         let keeper = npc_here(&mut world, gatekeeper);
-        let mut page = |world: &mut World, npc: i32| {
-            drain(&mut rx);
-            open_chat(world, npc);
-            any_html(&mut rx)
-        };
+        let mut page =
+            |world: &mut World, npc: i32| page_after(world, &mut rx, |w| open_chat(w, npc));
         let stranger = page(&mut world, hierarch);
         give_item(&mut world, PLAYER, 999_200, marks + 3, 1);
         assert_ne!(page(&mut world, hierarch), stranger);
@@ -139,12 +126,12 @@ fn dinner_is_served_at_the_campfire() {
     assert!(living(&world, 18933).is_empty(), "the fire went out");
     hit(&mut world, PLAYER, cook);
     slay(&mut world, PLAYER, cook);
-    assert_eq!(ground_items(&mut world, 15492), 1);
+    assert_eq!(ground_items_of(&world, 15492).len(), 1);
     let cook = npc_here(&mut world, 18908);
     hit(&mut world, PLAYER, cook);
     pass(&mut world, 61);
     slay(&mut world, PLAYER, cook);
-    assert_eq!(ground_items(&mut world, 15492), 1, "too late");
+    assert_eq!(ground_items_of(&world, 15492).len(), 1, "too late");
 }
 
 /// F271: an attacked cook feeds the attacker porridge, turns invulnerable
@@ -162,11 +149,7 @@ fn a_cook_under_attack_serves_porridge() {
         super::frintezza_tests::cast_ids(&drain(&mut rx)).contains(&6330),
         "porridge"
     );
-    let invul = |w: &World| {
-        w.objects
-            .get_component::<AdminFlags>(&cook)
-            .is_some_and(|f| f.invul)
-    };
+    let invul = |w: &World| w.admin_flags(cook).invul;
     assert!(!invul(&world));
     pass(&mut world, 60);
     assert!(invul(&world), "a minute on");
@@ -255,7 +238,7 @@ fn the_treasure_of_the_silent_valley() {
         hit(&mut world, PLAYER, chest);
     }
     assert!(is_dead(&world, chest));
-    assert_eq!(ground_items(&mut world, 13799), 1);
+    assert_eq!(ground_items_of(&world, 13799).len(), 1);
     pass(&mut world, 61);
     assert!(is_dead(&world, captain));
 }
@@ -332,12 +315,17 @@ fn a_struck_yin_fragment_calls_its_guards() {
 }
 
 #[test]
-fn a_spicula_goes_for_the_golem_at_work() {
-    let (mut world, _rx) = unhurt_world(95);
-    let golem = npc_here(&mut world, 19309);
-    let spicula = npc_here(&mut world, 23246);
-    pass(&mut world, 6);
-    assert!(hate_on(&world, spicula, golem) > 0.0);
+fn some_go_for_another_npc_nearby() {
+    for (label, prey, hunter, seconds) in [
+        ("a spicula, the golem at work", 19309, 23246, 6),
+        ("the wharf patrol, a monster", 22769, 32628, 11),
+    ] {
+        let (mut world, _rx) = unhurt_world(95);
+        let prey = npc_here(&mut world, prey);
+        let hunter = npc_here(&mut world, hunter);
+        pass(&mut world, seconds);
+        assert!(hate_on(&world, hunter, prey) > 0.0, "{label}");
+    }
 }
 
 #[test]
@@ -452,15 +440,6 @@ fn the_scene_at_the_altar_plays_to_its_end() {
     for line in (1_802_348..=1_802_358).chain([1_802_379]) {
         assert!(says(&heard, line), "{line}");
     }
-}
-
-#[test]
-fn the_patrol_attacks_a_monster() {
-    let (mut world, _rx) = unhurt_world(95);
-    let patrol = npc_here(&mut world, 32628);
-    let monster = npc_here(&mut world, 22769);
-    pass(&mut world, 11);
-    assert!(hate_on(&world, patrol, monster) > 0.0);
 }
 
 /// The Altar of Souls: each boss for its stone, one at a time, appearing as

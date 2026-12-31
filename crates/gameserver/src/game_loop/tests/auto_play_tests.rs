@@ -8,17 +8,6 @@ use data::model::components::player::AutoPlaySettings;
 
 const PLAYER: i32 = 3001;
 
-fn play_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    world.id_pool = 0x4D00_0000..0x4D00_0100;
-    world.cfg.auto_play.enabled = true;
-    // The dist gates the panel on premium; the loop itself does not, so the
-    // tests drive the loop directly and leave that gate to its own test.
-    world.cfg.auto_play.premium_only = false;
-    let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    (world, rx)
-}
-
 fn add_mob(world: &mut World, oid: i32, npc_id: i32, x: i32, y: i32) {
     add_test_npc(world, oid, npc_id, "Monster", 10, x, y, 0);
 }
@@ -36,7 +25,7 @@ fn set(world: &mut World, f: impl FnOnce(&mut AutoPlaySettings)) {
 /// `.play <toggle>` flips exactly the setting it names, and `percent` clamps.
 #[test]
 fn the_panel_toggles_each_setting() {
-    let (mut world, mut rx) = play_world();
+    let (mut world, mut rx) = auto_play_player(PLAYER);
 
     // `AutoPlaySettingsHolder`'s initial values.
     assert!(settings_of(&world).pickup, "loot starts on");
@@ -78,7 +67,7 @@ fn the_panel_toggles_each_setting() {
 /// The loop finds the **nearest** valid monster and attacks it.
 #[test]
 fn the_loop_targets_the_nearest_monster() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     add_mob(&mut world, 4001, 20001, 500, 0);
     add_mob(&mut world, 4002, 20002, 200, 0);
     set(&mut world, |s| s.active = true);
@@ -95,7 +84,7 @@ fn the_loop_targets_the_nearest_monster() {
 /// A dead target is dropped and replaced on the next pass.
 #[test]
 fn a_dead_target_is_released() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     add_mob(&mut world, 4001, 20001, 200, 0);
     set(&mut world, |s| s.active = true);
     play::tick(&mut world);
@@ -114,7 +103,7 @@ fn a_dead_target_is_released() {
 /// `isRespectfulHunting`: a mob already fighting someone else is skipped.
 #[test]
 fn respectful_hunting_skips_a_busy_mob() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     add_mob(&mut world, 4001, 20001, 200, 0);
     add_mob(&mut world, 4002, 20002, 400, 0);
     // The near mob is fighting somebody else.
@@ -146,7 +135,7 @@ fn respectful_hunting_skips_a_busy_mob() {
 /// `isShortRange` halves the scan: a mob at 900 units is out of reach.
 #[test]
 fn short_range_limits_the_scan() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     add_mob(&mut world, 4001, 20001, 900, 0);
     set(&mut world, |s| {
         s.active = true;
@@ -171,7 +160,7 @@ fn short_range_limits_the_scan() {
 /// Mode 3 wants NPCs, so a monster no longer qualifies.
 #[test]
 fn the_target_mode_filters_what_counts() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     add_mob(&mut world, 4001, 20001, 200, 0);
     add_test_npc(&mut world, 4002, 30001, "Folk", 10, 300, 0, 0);
     set(&mut world, |s| {
@@ -193,7 +182,7 @@ fn the_target_mode_filters_what_counts() {
 fn loot_in_reach_is_picked_up_unless_ignored() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
 
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     insert_adena_template(&mut world);
     world.cfg.auto_play.ignored_pickup_items.insert(57);
     // Unowned loot 30 units away — inside the 70-unit reach.
@@ -223,7 +212,7 @@ const BUFF_SKILL: i32 = 1204;
 const ATTACK_SKILL: i32 = 3;
 
 fn use_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, rx) = play_world();
+    let (mut world, rx) = auto_play_player(PLAYER);
     insert_skill_item(&mut world, SHOT, 9201);
     insert_skill_item(&mut world, POTION, 9202);
     let v = world.vitals_mut(PLAYER);
@@ -241,7 +230,7 @@ fn auto_use(world: &World) -> AutoUseSettings {
 #[test]
 fn supply_items_are_used_and_missing_ones_forgotten() {
     let (mut world, _rx) = use_world();
-    give_to_player(&mut world, SHOT, 2, 0x4D00_0010, PLAYER);
+    give_item(&mut world, PLAYER, 0x4D00_0010, SHOT, 2);
     set(&mut world, |s| s.active = true);
     world.objects.add_components(
         &PLAYER,
@@ -268,7 +257,7 @@ fn supply_items_are_used_and_missing_ones_forgotten() {
 #[test]
 fn the_potion_drinks_below_the_threshold() {
     let (mut world, _rx) = use_world();
-    give_to_player(&mut world, POTION, 1, 0x4D00_0020, PLAYER);
+    give_item(&mut world, PLAYER, 0x4D00_0020, POTION, 1);
     set(&mut world, |s| {
         s.active = true;
         s.potion_percent = 70;
@@ -303,7 +292,7 @@ fn the_potion_drinks_below_the_threshold() {
 #[test]
 fn a_peace_zone_stops_items_and_buffs() {
     let (mut world, _rx) = use_world();
-    give_to_player(&mut world, SHOT, 2, 0x4D00_0030, PLAYER);
+    give_item(&mut world, PLAYER, 0x4D00_0030, SHOT, 2);
     world.data.skill_data.insert_for_test(Skill {
         id: BUFF_SKILL,
         name: "Wind Walk".into(),
@@ -435,9 +424,9 @@ fn the_potion_page_is_one_slot() {
         abnormal_type: "HP_RECOVER".into(),
         ..Default::default()
     });
-    give_to_player(&mut world, POTION, 1, 0x4D00_0040, PLAYER);
-    give_to_player(&mut world, SHOT, 1, 0x4D00_0041, PLAYER);
-    give_to_player(&mut world, POTION_2, 1, 0x4D00_0042, PLAYER);
+    give_item(&mut world, PLAYER, 0x4D00_0040, POTION, 1);
+    give_item(&mut world, PLAYER, 0x4D00_0041, SHOT, 1);
+    give_item(&mut world, PLAYER, 0x4D00_0042, POTION_2, 1);
     say(&mut world, &format!(".playpotion 1 {POTION}"));
     assert_eq!(auto_use(&world).potion_item, POTION);
     say(&mut world, &format!(".playpotion 1 {SHOT}"));
@@ -459,7 +448,7 @@ fn starting_ends_spawn_protection_and_a_teleport_stops_the_loop() {
     use crate::game_loop::automation::play::is_auto_playing;
     use crate::game_loop::combat::spawn_protection;
 
-    let (mut world, mut rx) = play_world();
+    let (mut world, mut rx) = auto_play_player(PLAYER);
     world.cfg.character.player_spawn_protection = 600;
     spawn_protection::arm(&mut world, PLAYER);
     assert!(spawn_protection::is_protected(&world, PLAYER));

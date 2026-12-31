@@ -213,16 +213,11 @@ fn buying_out_an_unattended_shop_sends_it_home() {
     );
     let rewritten = drain_db(&mut db_rx)
         .into_iter()
-        .find_map(|c| match c {
-            db::DbCommand::StoreOfflineTrader {
-                char_id: 5001,
-                items,
-                ..
-            } => Some(items),
-            _ => None,
-        })
-        .expect("the rows follow the sale");
-    assert_eq!(rewritten, vec![(crystal, 2, 100)], "two crystals left");
+        .find(|c| matches!(c, db::DbCommand::StoreOfflineTrader { char_id: 5001, .. }));
+    let Some(db::DbCommand::StoreOfflineTrader { items, .. }) = rewritten else {
+        panic!("the rows follow the sale");
+    };
+    assert_eq!(items, vec![(crystal, 2, 100)], "two crystals left");
     assert_eq!(world.bag(5002).count_of(1458), 2, "the buyer got them");
 
     // Buy the rest: the store empties, so the shop goes home.

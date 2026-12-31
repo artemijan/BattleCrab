@@ -136,31 +136,39 @@ const CLIENT_RENAMED: &[(&str, &str)] = &[(
 )];
 
 #[test]
-fn server_opcodes_are_javas() {
-    let java = java_table(include_str!("data/java_server_packets.txt"));
-    let rust = rust_consts(SERVER_OPCODES, &["u8"]);
-    assert_matches_java("server opcodes", &rust, &java, SERVER_RENAMED);
-}
-
-#[test]
-fn extended_server_opcodes_are_javas() {
-    let java = java_table(include_str!("data/java_ex_server_packets.txt"));
-    let rust = rust_consts(SERVER_OPCODES, &["i16", "u16"]);
-    assert_matches_java("extended server opcodes", &rust, &java, SERVER_EX_RENAMED);
-}
-
-#[test]
-fn client_opcodes_are_javas() {
-    let java = java_table(include_str!("data/java_client_packets.txt"));
-    let rust = rust_consts(CLIENT_OPCODES, &["u8"]);
-    assert_matches_java("client opcodes", &rust, &java, CLIENT_RENAMED);
-}
-
-#[test]
-fn extended_client_opcodes_are_javas() {
-    let java = java_table(include_str!("data/java_ex_client_packets.txt"));
-    let rust = rust_consts(CLIENT_EX_OPCODES, &["u16"]);
-    assert_matches_java("extended client opcodes", &rust, &java, CLIENT_EX_RENAMED);
+fn opcodes_are_javas() {
+    for (what, java, rust, types, renamed) in [
+        (
+            "server opcodes",
+            include_str!("data/java_server_packets.txt"),
+            SERVER_OPCODES,
+            &["u8"][..],
+            SERVER_RENAMED,
+        ),
+        (
+            "extended server opcodes",
+            include_str!("data/java_ex_server_packets.txt"),
+            SERVER_OPCODES,
+            &["i16", "u16"],
+            SERVER_EX_RENAMED,
+        ),
+        (
+            "client opcodes",
+            include_str!("data/java_client_packets.txt"),
+            CLIENT_OPCODES,
+            &["u8"],
+            CLIENT_RENAMED,
+        ),
+        (
+            "extended client opcodes",
+            include_str!("data/java_ex_client_packets.txt"),
+            CLIENT_EX_OPCODES,
+            &["u16"],
+            CLIENT_EX_RENAMED,
+        ),
+    ] {
+        assert_matches_java(what, &rust_consts(rust, types), &java_table(java), renamed);
+    }
 }
 
 /// Extended client opcodes the port names differently from Java's

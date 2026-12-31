@@ -72,7 +72,7 @@ fn peace_zone_mode_says_whom_a_peace_zone_protects() {
 
         // The mask says it is a peace zone: the fixture has no zone geometry,
         // so the config branch is what is under test, not the lookup.
-        let masked = crate::game_loop::space::zones::apply_zone_config_for_test(
+        let masked = crate::game_loop::space::zones::apply_zone_config(
             &world,
             100,
             (0, 0, 0),
@@ -98,8 +98,7 @@ fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
 
     for key in [false, true] {
         world.cfg.general.jail_is_pvp = key;
-        let masked =
-            crate::game_loop::space::zones::apply_zone_config_for_test(&world, 100, jail, 0);
+        let masked = crate::game_loop::space::zones::apply_zone_config(&world, 100, jail, 0);
         assert_eq!(
             masked & ZoneKind::Pvp.bit() != 0,
             key,
@@ -109,8 +108,7 @@ fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
 
     // …and never outside it.
     world.cfg.general.jail_is_pvp = true;
-    let masked =
-        crate::game_loop::space::zones::apply_zone_config_for_test(&world, 100, (0, 0, 0), 0);
+    let masked = crate::game_loop::space::zones::apply_zone_config(&world, 100, (0, 0, 0), 0);
     assert_eq!(
         masked & ZoneKind::Pvp.bit(),
         0,

@@ -247,19 +247,17 @@ fn olympiad_persistence_round_trips() {
 
     // Shutdown save: the SaveOlympiad command carries the loaded state back.
     olympiad::save_all(&world);
-    let (cycle, period, nobles) = drain_db(&mut db_rx)
-        .into_iter()
-        .find_map(|c| match c {
-            DbCommand::SaveOlympiad {
-                current_cycle,
-                period,
-                nobles,
-                ..
-            } => Some((current_cycle, period, nobles)),
-            _ => None,
-        })
-        .expect("SaveOlympiad emitted");
-    assert_eq!((cycle, period), (3, 1));
+    let mut sent = drain_db(&mut db_rx).into_iter();
+    let Some(DbCommand::SaveOlympiad {
+        current_cycle,
+        period,
+        nobles,
+        ..
+    }) = sent.find(|c| matches!(c, DbCommand::SaveOlympiad { .. }))
+    else {
+        panic!("SaveOlympiad emitted");
+    };
+    assert_eq!((current_cycle, period), (3, 1));
     assert_eq!(nobles.len(), 1);
     assert_eq!(nobles[0].char_id, 500);
     assert_eq!(nobles[0].points, 45);

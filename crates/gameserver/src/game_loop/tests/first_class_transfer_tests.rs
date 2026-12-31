@@ -41,10 +41,7 @@ fn in_labyrinth() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
 
 /// The question marks among the packets, by id.
 fn question_marks(pkts: &[Vec<u8>]) -> Vec<i32> {
-    pkts.iter()
-        .filter(|p| p[0] == TUTORIAL_SHOW_QUESTION_MARK)
-        .map(|p| i32::from_le_bytes(p[2..6].try_into().unwrap()))
-        .collect()
+    i32s_at(pkts, TUTORIAL_SHOW_QUESTION_MARK, 2)
 }
 
 /// The three class transfers (10331, 10360 and Day of Destiny's shared 101):

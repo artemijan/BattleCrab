@@ -2,6 +2,94 @@
 
 use super::*;
 
+/// One value in a packet. Its type says how it is written, so a value that is
+/// not an `i32` needs its type: `&0u8`.
+pub(crate) trait BodyField {
+    fn put(&self, w: &mut PacketWriter);
+}
+
+impl BodyField for u8 {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_u8(*self);
+    }
+}
+
+impl BodyField for i16 {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_i16(*self);
+    }
+}
+
+impl BodyField for i32 {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_i32(*self);
+    }
+}
+
+impl BodyField for i64 {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_i64(*self);
+    }
+}
+
+impl BodyField for &str {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_string(self);
+    }
+}
+
+/// A string with its length in front, for the few packets that hold one.
+pub(crate) struct SizedStr<'a>(pub(crate) &'a str);
+
+impl BodyField for SizedStr<'_> {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_sized_string(self.0);
+    }
+}
+
+/// The parts of a pair one after another; so with three, such as x, y, z.
+impl<A: BodyField, B: BodyField> BodyField for (A, B) {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_bytes(&packet_body(&[&self.0, &self.1]));
+    }
+}
+
+impl<A: BodyField, B: BodyField, C: BodyField> BodyField for (A, B, C) {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_bytes(&packet_body(&[&self.0, &self.1, &self.2]));
+    }
+}
+
+/// A list: how many, as an `i32`, then each.
+impl<T: BodyField> BodyField for &[T] {
+    fn put(&self, w: &mut PacketWriter) {
+        w.write_i32(self.len() as i32);
+        self.iter().for_each(|field| field.put(w));
+    }
+}
+
+/// A trailing field the client may leave out.
+impl<T: BodyField> BodyField for Option<T> {
+    fn put(&self, w: &mut PacketWriter) {
+        self.iter().for_each(|field| field.put(w));
+    }
+}
+
+/// The values one after another, as the client writes them:
+/// `packet_body(&[&object_id, &"name", &0u8])`.
+pub(crate) fn packet_body(fields: &[&dyn BodyField]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    for field in fields {
+        field.put(&mut w);
+    }
+    w.into_bytes()
+}
+
+/// The body that names `count` of an item: object id, count.
+pub(crate) fn item_count_body(object_id: i32, count: i64) -> Vec<u8> {
+    packet_body(&[&object_id, &count])
+}
+
 /// `MultiSellChoose` body — list id, entry id, amount, then the tail the
 /// server ignores.
 pub(crate) fn multisell_choose_body(list_id: i32, entry_id: i32, amount: i64) -> Vec<u8> {
@@ -25,26 +113,15 @@ pub(crate) fn multisell_choose_body(list_id: i32, entry_id: i32, amount: i64) ->
 }
 
 pub(crate) fn magic_skill_use_body(magic_id: i32, ctrl: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(magic_id);
-    w.write_i32(if ctrl { 1 } else { 0 });
-    w.write_u8(0); // shiftPressed
-    w.into_bytes()
+    packet_body(&[&magic_id, &i32::from(ctrl), &0u8]) // no shift
 }
 
 pub(crate) fn magic_skill_use_body_shift(magic_id: i32, ctrl: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(magic_id);
-    w.write_i32(if ctrl { 1 } else { 0 });
-    w.write_u8(1); // shiftPressed — Java `dontMove`
-    w.into_bytes()
+    packet_body(&[&magic_id, &i32::from(ctrl), &1u8]) // shift: Java `dontMove`
 }
 
 pub(crate) fn use_item_body(object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(object_id);
-    w.write_i32(0); // ctrl
-    w.into_bytes()
+    packet_body(&[&object_id, &0]) // ctrl
 }
 
 /// A whole `UseItem` packet — [`use_item_body`] behind its opcode, for the
@@ -54,19 +131,11 @@ pub(crate) fn use_item_packet(object_id: i32) -> Vec<u8> {
 }
 
 pub(crate) fn action_body(object_id: i32, action_id: u8) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(object_id);
-    w.write_i32(0); // origin_x — unused
-    w.write_i32(0); // origin_y — unused
-    w.write_i32(0); // origin_z — unused
-    w.write_u8(action_id);
-    w.into_bytes()
+    packet_body(&[&object_id, &(0, 0, 0), &action_id]) // the origin is unused
 }
 
 pub(crate) fn target_canceld_body(target_lost: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i16(if target_lost { 1 } else { 0 });
-    w.into_bytes()
+    packet_body(&[&i16::from(target_lost)])
 }
 
 pub(crate) fn move_body(
@@ -74,15 +143,7 @@ pub(crate) fn move_body(
     origin: (i32, i32, i32),
     movement_mode: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(target.0);
-    w.write_i32(target.1);
-    w.write_i32(target.2);
-    w.write_i32(origin.0);
-    w.write_i32(origin.1);
-    w.write_i32(origin.2);
-    w.write_i32(movement_mode);
-    w.into_bytes()
+    packet_body(&[&target, &origin, &movement_mode])
 }
 
 /// A client only sends a bypass or link a page offered it
@@ -145,53 +206,30 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
 }
 
 pub(crate) fn bypass_body(command: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(command);
-    w.into_bytes()
+    packet_body(&[&command])
 }
 
 pub(crate) fn validate_position_body(x: i32, y: i32, z: i32, heading: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(heading);
-    w.write_i32(0); // vehicle id
-    w.into_bytes()
+    packet_body(&[&(x, y, z), &heading, &0]) // vehicle id
 }
 
-/// `RequestActionUse` body — actionId + ctrl + shift.
+/// `RequestActionUse` body — actionId + ctrl (an int, not a byte) + shift.
 pub(crate) fn action_use_body(action_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(action_id);
-    w.write_i32(0); // ctrl (an int, not a byte)
-    w.write_u8(0); // shift
-    w.into_bytes()
+    packet_body(&[&action_id, &0, &0u8])
 }
 
 pub(crate) fn attack_request_body(object_id: i32) -> Vec<u8> {
     attack_request_body_shift(object_id, false)
 }
 
+/// `Attack` has the layout of `Action`: 0 is a simple click, 1 a shift click.
 pub(crate) fn attack_request_body_shift(object_id: i32, shift: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(object_id);
-    w.write_i32(0); // origin x
-    w.write_i32(0); // origin y
-    w.write_i32(0); // origin z
-    w.write_u8(if shift { 1 } else { 0 }); // 0 simple / 1 shift click
-    w.into_bytes()
+    action_body(object_id, u8::from(shift))
 }
 
 pub(crate) fn shortcut_reg_body(kind: i32, combined_slot: i32, id: i32, level: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(kind);
-    w.write_i32(combined_slot);
-    w.write_i32(id);
-    w.write_i16(level as i16);
-    w.write_i16(0); // sub-level
-    w.write_i32(1); // character type: player
-    w.into_bytes()
+    // Sub-level 0, character type 1: the player.
+    packet_body(&[&kind, &combined_slot, &id, &(level as i16), &0i16, &1])
 }
 
 pub(crate) fn make_macro_body(
@@ -218,32 +256,19 @@ pub(crate) fn make_macro_body(
 }
 
 pub(crate) fn say2_body(text: &str, chat_type: i32, target: Option<&str>) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(text);
-    w.write_i32(chat_type);
-    if let Some(t) = target {
-        w.write_string(t);
-    }
-    w.into_bytes()
+    packet_body(&[&text, &chat_type, &target])
 }
 
 pub(crate) fn join_party_body(name: &str, loot_rule_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.write_i32(loot_rule_id);
-    w.into_bytes()
+    packet_body(&[&name, &loot_rule_id])
 }
 
 pub(crate) fn int_body(v: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(v);
-    w.into_bytes()
+    packet_body(&[&v])
 }
 
 pub(crate) fn name_body(name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.into_bytes()
+    packet_body(&[&name])
 }
 
 pub(crate) fn ex_packet(sub: u16, body: &[u8]) -> Vec<u8> {
@@ -253,70 +278,35 @@ pub(crate) fn ex_packet(sub: u16, body: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn acquire_skill_body(skill_id: i32, skill_level: i32, acquire_type: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(skill_id);
-    w.write_i32(skill_level);
-    w.write_i32(acquire_type);
-    w.into_bytes()
+    packet_body(&[&skill_id, &skill_level, &acquire_type])
 }
 
 pub(crate) fn friend_answer_body(response: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0);
-    w.write_i32(response);
-    w.into_bytes()
+    packet_body(&[&0u8, &response])
 }
 
 pub(crate) fn buy_body(list_id: i32, lines: &[(i32, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(list_id);
-    w.write_i32(lines.len() as i32);
-    for &(item_id, count) in lines {
-        w.write_i32(item_id);
-        w.write_i64(count);
-    }
-    w.into_bytes()
+    packet_body(&[&list_id, &lines])
 }
 
 pub(crate) fn sell_body(list_id: i32, lines: &[(i32, i32, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(list_id);
-    w.write_i32(lines.len() as i32);
-    for &(object_id, item_id, count) in lines {
-        w.write_i32(object_id);
-        w.write_i32(item_id);
-        w.write_i64(count);
-    }
-    w.into_bytes()
+    packet_body(&[&list_id, &lines])
 }
 
 /// `RequestRefundItem` ex-packet body (after the sub-opcode).
 pub(crate) fn refund_body(list_id: i32, indexes: &[i32]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(list_id);
-    w.write_i32(indexes.len() as i32);
-    for &idx in indexes {
-        w.write_i32(idx);
-    }
-    w.into_bytes()
+    packet_body(&[&list_id, &indexes])
 }
 
 /// `SendBypassBuildCmd` (0x74) body — the raw `//command` text (no `admin_`).
 pub(crate) fn build_cmd_body(command: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(command);
-    w.into_bytes()
+    packet_body(&[&command])
 }
 
 pub(crate) fn dlg_answer_body(message_id: i32, answer: i32, requester_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(message_id);
-    w.write_i32(answer);
-    w.write_i32(requester_id);
-    w.into_bytes()
+    packet_body(&[&message_id, &answer, &requester_id])
 }
 
-/// Build a `//command` (SendBypassBuildCmd) packet from a full command line.
 /// A packet as the client sends it.
 pub(crate) fn send(world: &mut World, client_id: u32, opcode: u8, body: Vec<u8>) {
     on_packet(world, client_id, [vec![opcode], body].concat());
@@ -327,14 +317,14 @@ pub(crate) fn send_ex(world: &mut World, client_id: u32, sub: u16, body: &[u8]) 
     on_packet(world, client_id, ex_packet(sub, body));
 }
 
+/// [`send_ex`] with one int in it.
+pub(crate) fn send_ex_int(world: &mut World, client_id: u32, sub: u16, v: i32) {
+    send_ex(world, client_id, sub, &int_body(v));
+}
+
 /// `//command`, as a GM types it; without the slashes.
 pub(crate) fn gm(world: &mut World, client_id: u32, command: &str) {
-    send(
-        world,
-        client_id,
-        cop::SEND_BYPASS_BUILD_CMD,
-        build_cmd_body(command),
-    );
+    on_packet(world, client_id, build_admin(command));
 }
 
 /// A click on a page's button. See [`handle_request_bypass_to_server`].
@@ -342,6 +332,13 @@ pub(crate) fn bypass(world: &mut World, client_id: u32, command: &str) {
     handle_request_bypass_to_server(world, client_id, &bypass_body(command));
 }
 
+/// `RequestBypassToServer` from client 1 as the client sends it, with no page
+/// recorded for it.
+pub(crate) fn unoffered_bypass(world: &mut World, command: &str) {
+    game_loop::client::bypass::handle_request_bypass_to_server(world, 1, &bypass_body(command));
+}
+
+/// The whole `//command` packet.
 pub(crate) fn build_admin(command_line: &str) -> Vec<u8> {
     [
         vec![cop::SEND_BYPASS_BUILD_CMD],
@@ -351,21 +348,12 @@ pub(crate) fn build_admin(command_line: &str) -> Vec<u8> {
 }
 
 pub(crate) fn user_cmd_body(id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(id);
-    w.into_bytes()
+    packet_body(&[&id])
 }
 
-/// `RequestDropItem` body.
+/// A whole `RequestDropItem` packet.
 pub(crate) fn drop_packet_for(item_oid: i32, count: i64, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_DROP_ITEM);
-    w.write_i32(item_oid);
-    w.write_i64(count);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.into_bytes()
+    packet_body(&[&cop::REQUEST_DROP_ITEM, &item_oid, &count, &(x, y, z)])
 }
 
 pub(crate) fn say(world: &mut World, text: &str) {
@@ -377,13 +365,7 @@ pub(crate) fn say(world: &mut World, text: &str) {
 }
 
 pub(crate) fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
-    let mut p = vec![network::client_packets::opcodes::REQUEST_DROP_ITEM];
-    p.extend_from_slice(&oid.to_le_bytes());
-    p.extend_from_slice(&count.to_le_bytes());
-    for v in [1010i32, 1000, -3000] {
-        p.extend_from_slice(&v.to_le_bytes());
-    }
-    p
+    drop_packet_for(oid, count, 1010, 1000, -3000)
 }
 
 /// The body all three crest-setting requests share: length, then bitmap.

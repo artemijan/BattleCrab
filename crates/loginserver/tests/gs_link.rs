@@ -8,65 +8,16 @@ mod common;
 use std::time::Duration;
 
 use common::{
-    HandshakedClient, TestServer, login, start_server, start_server_with, test_config,
-    wait_for_player_in_game, wait_until,
+    HandshakedClient, SimGameServer, TestServer, connect_with_key, login, open_link, start_server,
+    start_server_with, test_config, wait_for_player_in_game, wait_until,
 };
 use commons::crypt::NewCrypt;
-use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
+use commons::network::{PacketReader, PacketWriter};
 use loginserver::context::Timeouts;
-use loginserver::gs_link::packets::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
 use loginserver::gs_table::hexid_from_string;
-use num_bigint_dig::BigUint;
-use tokio::net::TcpStream;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 
 /// The stock hexid seeded in the test `gameservers` table (same as dist).
 const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
-
-struct SimGameServer {
-    read: OwnedReadHalf,
-    write: OwnedWriteHalf,
-    crypt: NewCrypt,
-}
-
-impl SimGameServer {
-    async fn send(&mut self, body: Vec<u8>) {
-        let data = gs_encrypt(&self.crypt, body);
-        write_frame(&mut self.write, &data).await.unwrap();
-    }
-
-    async fn recv(&mut self) -> Option<Vec<u8>> {
-        let mut data = read_frame(&mut self.read, 65533).await.unwrap()?;
-        assert!(gs_decrypt(&self.crypt, &mut data), "GS-link checksum");
-        Some(data)
-    }
-}
-
-/// Connects and reads `InitLS`: the link and the login server's RSA modulus. A
-/// connection hung up on at once is tried again, since the login server gives a
-/// closed link's slot back just after it closes the socket.
-async fn open_link(gs_addr: std::net::SocketAddr) -> (SimGameServer, BigUint) {
-    for _ in 0..200 {
-        let (read, write) = TcpStream::connect(gs_addr).await.unwrap().into_split();
-        let mut gs = SimGameServer {
-            read,
-            write,
-            crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
-        };
-        let Some(init) = gs.recv().await else {
-            tokio::time::sleep(Duration::from_millis(25)).await;
-            continue;
-        };
-        // Protocol rev + RSA modulus (BigInteger.toByteArray()).
-        let mut r = PacketReader::new(&init);
-        assert_eq!(r.read_u8().unwrap(), 0x00, "InitLS opcode");
-        assert_eq!(r.read_i32().unwrap(), 0x0106, "protocol rev");
-        let key_len = r.read_i32().unwrap() as usize;
-        let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
-        return (gs, modulus);
-    }
-    panic!("no InitLS: the login server refuses every connection");
-}
 
 /// Connect + key exchange + GameServerAuth, exactly like `LoginServerThread`.
 async fn register_game_server(
@@ -269,23 +220,6 @@ async fn wrong_hexid_rejected() {
     let fail = gs.recv().await.expect("no LoginServerFail");
     assert_eq!(fail[0], 0x01, "LoginServerFail opcode");
     assert_eq!(fail[1], 3, "REASON_WRONG_HEXID");
-}
-
-/// Connect and send `key` as the session Blowfish key, the first half of the
-/// handshake. The link still uses the static key afterwards.
-async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGameServer {
-    let (mut gs, modulus) = open_link(gs_addr).await;
-
-    let c = BigUint::from_bytes_be(key).modpow(&BigUint::from(65537u32), &modulus);
-    let cb = c.to_bytes_be();
-    let mut block = vec![0u8; 64];
-    block[64 - cb.len()..].copy_from_slice(&cb);
-    let mut w = PacketWriter::new();
-    w.write_u8(0x00);
-    w.write_i32(block.len() as i32);
-    w.write_bytes(&block);
-    gs.send(w.into_bytes()).await;
-    gs
 }
 
 /// The next packet is `LoginServerFail` with `NOT_AUTHED`, and then the login

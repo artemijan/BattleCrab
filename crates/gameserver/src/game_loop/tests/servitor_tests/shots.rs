@@ -52,10 +52,7 @@ fn a_pet_charges_shots_from_its_owner() {
 
 /// Whether `item_id` is still armed for auto-use on the owner.
 fn toggle_is_on(world: &World, item_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&OWNER)
-        .is_some_and(|p| p.auto_shots.contains(&item_id))
+    world.player(OWNER).auto_shots.contains(&item_id)
 }
 
 /// The `(item_id, enable, shot_type)` of every `ExAutoSoulShot` in `packets`.

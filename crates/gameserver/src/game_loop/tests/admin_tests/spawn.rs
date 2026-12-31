@@ -229,14 +229,6 @@ fn admin_spawnat_creates_npc_at_coords() {
 
 // --- `//scan` (AdminScan) ---------------------------------------------------
 
-/// A GM and the datapack's pages, `scan.htm` among them.
-fn scan_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    (world, gm_rx)
-}
-
 /// `//scan`'s range is a 3D sphere (Java `getVisibleObjectsInRange` measures
 /// `calculateDistance3D`, default radius 1000): an NPC on a floor 2000 z away
 /// is horizontally on top of the GM yet out of range — the Tower of Insolence
@@ -244,7 +236,7 @@ fn scan_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// dumped every stacked floor into one client-crashing html.
 #[test]
 fn scan_range_is_a_3d_sphere() {
-    let (mut world, mut gm_rx) = scan_world();
+    let (mut world, mut gm_rx) = player_with_pages(5001, 100);
     let mut scan = |world: &mut World| {
         drain(&mut gm_rx);
         gm(world, 1, "scan");
@@ -274,7 +266,7 @@ fn scan_range_is_a_3d_sphere() {
 /// (with the radius) is what keeps the dialog under the client's html limit.
 #[test]
 fn scan_paginates_at_fifteen_rows() {
-    let (mut world, mut gm_rx) = scan_world();
+    let (mut world, mut gm_rx) = player_with_pages(5001, 100);
     for i in 0..20 {
         scan_npc(&mut world, NPC_OID + i, 5001, 100 + i, 0, 0);
     }

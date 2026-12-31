@@ -263,17 +263,7 @@ fn freight_send_delivers_to_an_offline_character() {
         saved.is_some() && saved < sent,
         "the sender is saved without the items before the recipient has them"
     );
-    let delivered = cmds.into_iter().find_map(|c| match c {
-        db::DbCommand::AddFreightItems {
-            owner_id: 9902,
-            items,
-            ..
-        } => Some(items),
-        _ => None,
-    });
-    let items = delivered.expect("the freight rows were written");
-    assert_eq!(items.len(), 1);
-    assert_eq!((items[0].item_id, items[0].count), (FREIGHTABLE, 4));
+    assert_eq!(freight_rows(cmds, 9902), [(FREIGHTABLE, 4)]);
 }
 
 /// **The freight refuses what it may not carry.** A non-freightable item and a
@@ -349,9 +339,8 @@ fn send_package(world: &mut World, recipient: i32, lines: &[(i32, i64)]) {
 }
 
 /// What an `AddFreightItems` for `owner` wrote, as (item id, count).
-fn freight_rows(db: &mut db::CmdRx, owner: i32) -> Vec<(i32, i64)> {
-    drain_db(db)
-        .into_iter()
+fn freight_rows(cmds: Vec<db::DbCommand>, owner: i32) -> Vec<(i32, i64)> {
+    cmds.into_iter()
         .filter_map(|c| match c {
             db::DbCommand::AddFreightItems {
                 owner_id, items, ..
@@ -380,11 +369,17 @@ fn freight_send_refuses_one_stack_named_twice() {
         send_package(&mut world, 9912, &lines);
         if !online {
             warehouse::on_freight_preview(&mut world, 1, 9912, Vec::new());
-            assert!(freight_rows(&mut db, 9912).is_empty(), "held send");
+            assert!(
+                freight_rows(drain_db(&mut db), 9912).is_empty(),
+                "held send"
+            );
             // With the preview there it used to run at once.
             world.tick += 1_000;
             send_package(&mut world, 9912, &lines);
-            assert!(freight_rows(&mut db, 9912).is_empty(), "direct send");
+            assert!(
+                freight_rows(drain_db(&mut db), 9912).is_empty(),
+                "direct send"
+            );
         }
         assert_eq!(live_freight(&world, 9912, 10649), 0, "nothing arrived");
         assert_eq!(
@@ -407,14 +402,11 @@ fn freight_send_refuses_one_stack_named_twice() {
 #[test]
 fn freight_send_carries_two_different_items() {
     let (mut world, _rx, mut db) = freight_sender(9915, &[]);
-    let second = (10650..60_000)
-        .find(|&id| {
-            world
-                .data
-                .item_data
-                .get(id)
-                .is_some_and(|t| t.is_freightable && t.is_stackable)
-        })
+    let templates = world.data.item_data.all();
+    let second = templates
+        .filter(|t| t.item_id > 10649 && t.is_freightable && t.is_stackable)
+        .map(|t| t.item_id)
+        .min()
         .expect("a second freightable stack");
     for id in [10649, second] {
         inventory::add_inventory_item(&mut world, 9915, id, 10).unwrap();
@@ -426,7 +418,7 @@ fn freight_send_carries_two_different_items() {
     warehouse::on_freight_preview(&mut world, 1, 9916, Vec::new());
     send_package(&mut world, 9916, &lines);
 
-    let mut rows = freight_rows(&mut db, 9916);
+    let mut rows = freight_rows(drain_db(&mut db), 9916);
     rows.sort_unstable();
     assert_eq!(rows, [(10649, 4), (second, 10)]);
     let inv = world.bag(9915);
@@ -449,10 +441,8 @@ fn removing_more_than_the_stack_takes_nothing() {
 
 /// What `owner`'s freight holds of an item, in the world.
 fn live_freight(world: &World, owner: i32, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<data::model::inventory::Freight>(&owner)
-        .map_or(0, |f| f.0.count_of(item_id))
+    let freight = world.comp_opt::<data::model::inventory::Freight>(owner);
+    freight.map_or(0, |f| f.0.count_of(item_id))
 }
 
 /// A recipient without a client may still be in the world: a disconnect waiting
@@ -475,7 +465,7 @@ fn freight_reaches_a_recipient_who_is_here_without_a_client() {
     assert_eq!(live_freight(&world, 9919, 10649), 4);
     assert_eq!(item_count(&world, 9918, 10649), 6);
     assert!(
-        freight_rows(&mut db, 9919).is_empty(),
+        freight_rows(drain_db(&mut db), 9919).is_empty(),
         "stored with the recipient, not beside them"
     );
 }

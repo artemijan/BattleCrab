@@ -216,3 +216,28 @@ pub struct CharData {
     /// active one (Java `restoreRecipeBook(false)` on a class switch).
     pub dwarven_recipes_by_index: rustc_hash::FxHashMap<i32, Vec<i32>>,
 }
+
+impl CharData {
+    /// A fresh level-1 character at `(x, y, z)`, for tests and benchmarks.
+    #[doc(hidden)]
+    #[cfg(any(test, feature = "test-support", feature = "bench-api"))]
+    pub fn for_test(object_id: i32, name: &str, account: &str, (x, y, z): (i32, i32, i32)) -> Self {
+        CharData {
+            object_id,
+            name: name.into(),
+            account_name: account.into(),
+            level: 1,
+            max_hp: 80,
+            cur_hp: 80.0,
+            max_mp: 30,
+            cur_mp: 30.0,
+            x,
+            y,
+            z,
+            rec_left: 20,
+            create_date: "2026-01-15".into(),
+            title_color: crate::model::APPEARANCE_DEFAULT_TITLE_COLOR,
+            ..Default::default()
+        }
+    }
+}

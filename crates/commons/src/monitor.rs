@@ -340,15 +340,16 @@ pub async fn serve(
 mod tests {
     use super::*;
 
-    fn reading(name: &str, kind: Kind, value: u64) -> Reading {
-        Reading {
+    fn readings<const N: usize>(rows: [(&str, Kind, u64); N]) -> Vec<Reading> {
+        rows.map(|(name, kind, value)| Reading {
             name: name.to_string(),
             kind,
             value,
-        }
+        })
+        .into()
     }
 
-    fn sample(ts_ms: u64) -> Sample {
+    pub(super) fn sample(ts_ms: u64) -> Sample {
         Sample {
             ts_ms,
             started_ms: 1,
@@ -365,20 +366,20 @@ mod tests {
         let mut prev = BTreeMap::new();
         let first = interval_values(
             &mut prev,
-            vec![
-                reading("packets_in", Kind::Counter, 100),
-                reading("connections_open", Kind::Gauge, 3),
-            ],
+            readings([
+                ("packets_in", Kind::Counter, 100),
+                ("connections_open", Kind::Gauge, 3),
+            ]),
         );
         assert_eq!(first["packets_in"], 100, "no baseline: counts from zero");
         assert_eq!(first["connections_open"], 3);
 
         let second = interval_values(
             &mut prev,
-            vec![
-                reading("packets_in", Kind::Counter, 130),
-                reading("connections_open", Kind::Gauge, 2),
-            ],
+            readings([
+                ("packets_in", Kind::Counter, 130),
+                ("connections_open", Kind::Gauge, 2),
+            ]),
         );
         assert_eq!(second["packets_in"], 30);
         assert_eq!(second["connections_open"], 2, "a gauge is never diffed");
@@ -387,7 +388,7 @@ mod tests {
     #[test]
     fn a_counter_below_its_baseline_saturates_instead_of_wrapping() {
         let mut prev = BTreeMap::from([("ticks".to_string(), 50)]);
-        let v = interval_values(&mut prev, vec![reading("ticks", Kind::Counter, 10)]);
+        let v = interval_values(&mut prev, readings([("ticks", Kind::Counter, 10)]));
         assert_eq!(v["ticks"], 0);
     }
 

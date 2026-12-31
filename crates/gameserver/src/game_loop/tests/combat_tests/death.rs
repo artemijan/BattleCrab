@@ -271,7 +271,7 @@ fn player_death_penalty_and_revive_to_village() {
 
     // To village: teleport to the region respawn point.
     world.force_roll(0); // random respawn-point pick
-    handle_request_restart_point(&mut world, 1, &restart_to(0)); // TO_VILLAGE
+    handle_request_restart_point(&mut world, 1, &int_body(0)); // TO_VILLAGE
     let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
@@ -334,7 +334,7 @@ fn a_feather_of_blessing_resurrects_in_place() {
         p.exp = 4000;
         p.lost_exp_on_death = 250;
     }
-    let restart_fixed = restart_to(5);
+    let restart_fixed = int_body(5);
 
     // No feather, no button, and the request is refused.
     assert!(!game_loop::combat::death::die_options(&world, 3001).use_feather);
@@ -598,7 +598,7 @@ fn a_lucky_line_drops_only_when_lady_luck_smiles() {
         chance: 100.0,
         lucky: true,
     }];
-    let rolled = |world: &mut World| crate::game_loop::death::roll_drops_for_test(world, &t, 3001);
+    let rolled = |world: &mut World| crate::game_loop::death::roll_drops(world, &t, 3001, false);
 
     world.cfg.rates.lucky_chance_multiplier = 0.0;
     assert!(rolled(&mut world).is_empty(), "no luck, no pocket");

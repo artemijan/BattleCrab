@@ -11,7 +11,7 @@ use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, appear, give_quest, new_day, npc_here, raid, strike, talk_page,
+    PLAYER, RAID, SPOT, appear, give_quest, new_day, npc_here, page_after, raid, strike, talk_page,
 };
 use crate::scripts::ai::bosses::trasken::{admin_abort, admin_respawn};
 
@@ -99,23 +99,19 @@ fn faint(world: &mut World, trasken: i32, by: &[i32], at: (i32, i32, i32)) {
 #[test]
 fn daichir_refuses_until_the_raid_is_right() {
     let (mut world, mut rx, daichir) = cave();
-    let refusal = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
-        drain(rx);
-        event(world, daichir, "Daichir", "enterEarthWyrnCave");
-        any_html(rx)
-    };
+    let ask = |w: &mut World| event(w, daichir, "Daichir", "enterEarthWyrnCave");
     world.cfg.grand_boss.trasken_min_players = 15;
-    let few = refusal(&mut world, &mut rx);
+    let few = page_after(&mut world, &mut rx, ask);
     assert!(few.contains(">15<") && few.contains(">112<"), "{few}");
     world.cfg.grand_boss.trasken_min_players = 14;
     set_level(&mut world, RAID[9], 84);
-    assert!(refusal(&mut world, &mut rx).contains("85 Lvl"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("85 Lvl"));
     set_level(&mut world, RAID[9], 99);
     world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
-    assert!(refusal(&mut world, &mut rx).contains("Association Leader"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("Association Leader"));
     world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
     grand_boss::set_status(&mut world, TRASKEN, 3);
-    assert!(refusal(&mut world, &mut rx).contains("too late"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("too late"));
     grand_boss::set_status(&mut world, TRASKEN, 0);
 
     event(&mut world, daichir, "Daichir", "enterEarthWyrnCave");
@@ -127,7 +123,7 @@ fn daichir_refuses_until_the_raid_is_right() {
     appear(&mut world);
     assert_eq!(within(&world, LAIR), RAID.len() - 1);
     set_position(&mut world, PLAYER, SPOT);
-    assert!(refusal(&mut world, &mut rx).contains("active siege"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("active siege"));
 
     // Tentacles drag or root whoever comes near.
     let tie = living(&world, TIE)[0];

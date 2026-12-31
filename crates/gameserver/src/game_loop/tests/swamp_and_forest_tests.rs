@@ -41,24 +41,24 @@ fn chain(
     monster: i32,
     embryo: i32,
 ) {
+    let [letter_q, vagabond_q, embryo_q] = quests;
     let (mut world, _rx) = ti_world(65);
     set_level_race_class(&mut world, PLAYER, 65, 0, class);
     letter(&mut world, other_letter.0);
     assert_eq!(
         quest_cond(&world, PLAYER, other_letter.1),
         None,
-        "the other class's letter"
+        "{letter_q}: the other class's letter"
     );
-    let [letter_q, vagabond_q, embryo_q] = quests;
     let id: i32 = letter_q[1..6].parse().unwrap();
     letter(&mut world, id);
-    assert_eq!(quest_cond(&world, PLAYER, letter_q), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, letter_q), Some(2), "{letter_q}");
     let mathias = npc_here(&mut world, MATHIAS);
     stand_at(&mut world, mathias);
     let giver_oid = npc_here(&mut world, giver);
     event(&mut world, mathias, letter_q, "31340-03.html");
     event(&mut world, giver_oid, letter_q, &format!("{giver}-02.html"));
-    assert!(quest_completed(&world, PLAYER, letter_q));
+    assert!(quest_completed(&world, PLAYER, letter_q), "{letter_q}");
 
     set_level(&mut world, PLAYER, 65);
     talk(&mut world, giver_oid, vagabond_q);
@@ -70,57 +70,71 @@ fn chain(
     );
     let vagabond_oid = npc_here(&mut world, vagabond);
     talk(&mut world, vagabond_oid, vagabond_q);
-    assert_eq!(quest_cond(&world, PLAYER, vagabond_q), Some(2));
+    assert_eq!(
+        quest_cond(&world, PLAYER, vagabond_q),
+        Some(2),
+        "{vagabond_q}"
+    );
     event(
         &mut world,
         giver_oid,
         vagabond_q,
         &format!("{giver}-07.html"),
     );
-    assert!(quest_completed(&world, PLAYER, vagabond_q));
+    assert!(quest_completed(&world, PLAYER, vagabond_q), "{vagabond_q}");
 
     set_level(&mut world, PLAYER, 65);
     talk(&mut world, giver_oid, embryo_q);
     event(&mut world, giver_oid, embryo_q, &format!("{giver}-04.htm"));
     kill(&mut world, monster);
     let risen = world.npcs_by_id.get(&embryo).cloned().unwrap_or_default();
-    assert_eq!(risen.len(), 1, "a kill calls up an embryo");
+    assert_eq!(risen.len(), 1, "{embryo_q}: a kill calls up an embryo");
     assert!(
         hate_on(&world, risen[0], PLAYER) >= 999.0,
-        "the embryo goes for the killer"
+        "{embryo_q}: the embryo goes for the killer"
     );
     for _ in 0..300 {
         kill(&mut world, embryo);
     }
-    assert_eq!(quest_cond(&world, PLAYER, embryo_q), Some(2));
+    assert_eq!(quest_cond(&world, PLAYER, embryo_q), Some(2), "{embryo_q}");
     event(&mut world, giver_oid, embryo_q, &format!("{giver}-07.html"));
-    assert!(quest_completed(&world, PLAYER, embryo_q));
+    assert!(quest_completed(&world, PLAYER, embryo_q), "{embryo_q}");
 }
 
+/// Q10408 to Q10410 in the Swamp of Screams for a fighter, Q10411 to Q10413
+/// in the Forest of the Dead for a mage.
 #[test]
-fn q10408_to_q10410_the_swamp_of_screams() {
-    chain(
-        FIGHTER,
-        (10411, Q10411),
-        [Q10408, Q10409, Q10410],
-        33847,
-        33848,
-        21508,
-        27508,
-    );
-}
-
-#[test]
-fn q10411_to_q10413_the_forest_of_the_dead() {
-    chain(
-        MAGE,
-        (10408, Q10408),
-        [Q10411, Q10412, Q10413],
-        33849,
-        33850,
-        21547,
-        27509,
-    );
+fn the_swamp_and_forest_chains_run_to_their_end() {
+    for (class, other_letter, quests, giver, vagabond, monster, embryo) in [
+        (
+            FIGHTER,
+            (10411, Q10411),
+            [Q10408, Q10409, Q10410],
+            33847,
+            33848,
+            21508,
+            27508,
+        ),
+        (
+            MAGE,
+            (10408, Q10408),
+            [Q10411, Q10412, Q10413],
+            33849,
+            33850,
+            21547,
+            27509,
+        ),
+    ] {
+        chain(
+            class,
+            other_letter,
+            quests,
+            giver,
+            vagabond,
+            monster,
+            embryo,
+        );
+    }
 }
 
 /// Navari's letter for one Ertheia class, not the other's, from Innocentin

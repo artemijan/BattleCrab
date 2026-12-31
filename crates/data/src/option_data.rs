@@ -236,12 +236,11 @@ mod tests {
 
     /// The option an `<effect name>` with these child tags makes.
     fn with_effect(name: &str, params: &str) -> OptionEntry {
-        options(&format!(
-            r#"<option id="1"><effects><effect name="{name}">{params}</effect></effects></option>"#
-        ))
-        .get(1)
-        .expect("option 1")
-        .clone()
+        let effect = format!(r#"<effect name="{name}">{params}</effect>"#);
+        let data = options(&format!(
+            r#"<option id="1"><effects>{effect}</effects></option>"#
+        ));
+        data.by_id[&1].clone()
     }
 
     fn stats(o: &OptionEntry) -> Vec<(Stat, StatModifierType, f64)> {

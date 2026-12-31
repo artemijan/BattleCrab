@@ -13,7 +13,6 @@
 //! info pages, craft and skill-enchant help: 73 files).
 
 use super::*;
-use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
 
 const DIST: &str = data::DIST_GAME;
 
@@ -56,30 +55,8 @@ fn opened_list(pkts: &[Vec<u8>]) -> Option<i32> {
 fn a_registered_handler_verb_routes_whatever_its_casing() {
     let (mut world, _db_rx, mut rx) = npc_world(TRADER_ID);
     // Leather Cap for Cloth Cap, both from `quest_test_world`.
-    world.data.multisells.insert_for_test(MultisellList {
-        list_id: TRADER_LIST,
-        is_chance_multisell: false,
-        apply_taxes: false,
-        maintain_enchantment: false,
-        ingredient_multiplier: 1.0,
-        product_multiplier: 1.0,
-        entries: vec![MultisellEntry {
-            ingredients: vec![Ingredient {
-                id: 41,
-                count: 1,
-                enchant_level: 0,
-                maintain: false,
-            }],
-            products: vec![Product {
-                id: 42,
-                count: 1,
-                chance: None,
-                enchant_level: 0,
-            }],
-            stackable: false,
-        }],
-        npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([TRADER_ID])),
-    });
+    let list = test_multisell(TRADER_LIST, TRADER_ID, &[(&[(41, 1)], (42, 1))]);
+    world.data.multisells.insert_for_test(list);
     for spelling in ["multisell", "Multisell", "MULTISELL", "MuLtIsElL"] {
         bypass(
             &mut world,
@@ -126,19 +103,20 @@ fn an_npc_instance_verb_stays_case_sensitive() {
 // `Link` in its NPC-scoped form
 // ---------------------------------------------------------------------------
 
+/// What the fisherman's window shows for `npc_<id>_Link <page>`.
+fn linked_page(page: &str) -> String {
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
+    bypass(&mut world, 1, &format!("npc_{NPC_OID}_Link {page}"));
+    served_html(&mut rx).expect("a window is sent")
+}
+
 /// The fisherman manual's own page buttons. Java routes `npc_<id>_Link` and
 /// bare `Link` to the same `bypasshandlers/Link`, and the window belongs to
 /// the NPC that was clicked (`%objectId%` must be substituted or the page's
 /// own buttons come back inert).
 #[test]
 fn an_npc_scoped_link_serves_the_whitelisted_page() {
-    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Link fisherman/fishing_manual002.htm"),
-    );
-    let html = served_html(&mut rx).expect("the link page is sent");
+    let html = linked_page("fisherman/fishing_manual002.htm");
     assert!(
         html.contains("Fishing Manual"),
         "served the requested page, got: {html}"
@@ -153,13 +131,7 @@ fn an_npc_scoped_link_serves_the_whitelisted_page() {
 /// window opens blank rather than serving an arbitrary file.
 #[test]
 fn an_npc_scoped_link_refuses_a_page_outside_the_whitelist() {
-    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_Link merchant/30097.htm"),
-    );
-    let html = served_html(&mut rx).expect("a window is still sent");
+    let html = linked_page("merchant/30097.htm");
     assert!(html.is_empty(), "off-whitelist page is not served: {html}");
 }
 

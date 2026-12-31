@@ -474,12 +474,8 @@ pub(crate) fn door_upgrade_ratio(world: &World, door_id: i32) -> i32 {
 /// template's doorlist is untested, and quietly changing it here would be a
 /// behaviour change hidden inside a deduplication.
 fn find_upgradable_door(world: &World, door_id: i32) -> Option<i32> {
-    world.door_regions.values().flatten().copied().find(|oid| {
-        world
-            .objects
-            .get_component::<data::model::door::Door>(oid)
-            .is_some_and(|d| d.door_id == door_id)
-    })
+    let mut doors = world.door_regions.values().flatten().copied();
+    doors.find(|&oid| crate::game_loop::npc::doors::has_door_id(world, oid, door_id))
 }
 
 /// Java `Castle.setDoorUpgrade(doorId, ratio, save)`: record the ratio and

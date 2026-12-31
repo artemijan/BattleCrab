@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
-use data::model::components::skills::Buffs;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::TargetType;
 use network::server_packets::sm_ids;
@@ -57,16 +56,8 @@ fn world_with_three() -> Three {
 
 /// The effectors of the victim's entries of `skill_id`, in list order.
 fn effectors(world: &World, skill_id: i32) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<Buffs>(&VICTIM)
-        .map(|b| {
-            b.0.iter()
-                .filter(|x| x.skill_id == skill_id)
-                .map(|x| x.effector_oid)
-                .collect()
-        })
-        .unwrap_or_default()
+    let held = buffs_on(world, VICTIM).filter(|b| b.skill_id == skill_id);
+    held.map(|b| b.effector_oid).collect()
 }
 
 /// `EffectList.addActive`: a subordinate abnormal from another caster is

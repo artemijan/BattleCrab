@@ -16,27 +16,28 @@ fn lobby(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
 
 // --- A new character ---------------------------------------------------------------
 
+/// What a client in the [`lobby`] is sent when `handler` gets `body` from it.
+fn lobby_answer(
+    world: &mut World,
+    handler: fn(&mut World, u32, &[u8]),
+    body: &[u8],
+) -> Vec<Vec<u8>> {
+    let mut rx = lobby(world);
+    handler(world, 9, body);
+    drain(&mut rx)
+}
+
 /// The lobby's answer to creating a character called `name`; nothing once the
 /// name has gone on to the DB.
 fn create(world: &mut World, name: &str) -> Vec<Vec<u8>> {
-    let mut rx = lobby(world);
-    crate::game_loop::client::lobby::create::handle_character_create(
-        world,
-        9,
-        &character_create_body(name, 0),
-    );
-    drain(&mut rx)
+    let body = character_create_body(name, 0);
+    lobby_answer(world, handle_character_create, &body)
 }
 
 /// The same for `RequestCharacterNameCreatable`.
 fn probe(world: &mut World, name: &str) -> Vec<Vec<u8>> {
-    let mut rx = lobby(world);
-    crate::game_loop::client::lobby::create::handle_request_character_name_creatable(
-        world,
-        9,
-        &name_body(name),
-    );
-    drain(&mut rx)
+    let handler = handle_request_character_name_creatable;
+    lobby_answer(world, handler, &name_body(name))
 }
 
 /// `CharacterCreate`: `StringUtil.isAlphaNumeric` (letters and decimal

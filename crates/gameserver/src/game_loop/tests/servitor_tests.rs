@@ -155,13 +155,6 @@ fn plain_wolf(world: &mut World) -> i32 {
     summon_pet(world, OWNER).unwrap()
 }
 
-/// The body that moves (or destroys) `count` of an item: object id, count.
-fn transfer_body(oid: i32, count: i64) -> Vec<u8> {
-    let mut body = oid.to_le_bytes().to_vec();
-    body.extend_from_slice(&count.to_le_bytes());
-    body
-}
-
 /// Put `count` of an item into the pet's bag; its object id there.
 fn give_pet_item(world: &mut World, object_id: i32, item_id: i32, count: i64) -> i32 {
     let World { data, objects, .. } = world;
@@ -189,17 +182,9 @@ fn offer_pet_revival(world: &mut World, pet_oid: i32) {
 /// What [`OWNER`]'s servitor summoned by `skill` was last put away with
 /// (`SummonEffectTable`, class index 0), as `(skill id, seconds left)`.
 fn stored_servitor_buffs(world: &World, skill: i32) -> Option<Vec<(i32, i32)>> {
-    world
-        .objects
-        .get_component::<model::components::summons::StoredSummonEffects>(&OWNER)?
-        .0
-        .servitors
-        .get(&(0, skill))
-        .map(|rows| {
-            rows.iter()
-                .map(|r| (r.skill_id, r.remaining_time_secs))
-                .collect()
-        })
+    let stored = world.comp_opt::<model::components::summons::StoredSummonEffects>(OWNER)?;
+    let rows = stored.0.servitors.get(&(0, skill))?.iter();
+    Some(rows.map(|r| (r.skill_id, r.remaining_time_secs)).collect())
 }
 
 pub(super) fn park_collar(world: &mut World, collar_oid: i32) {

@@ -6,6 +6,7 @@ mod common;
 use std::time::Duration;
 
 use common::{handshake, login, start_server, start_server_with, test_config};
+use fake_client::login_cipher;
 use loginserver::context::Timeouts;
 
 #[tokio::test]
@@ -19,16 +20,14 @@ async fn wrong_session_id_gets_login_fail() {
         .await
         .unwrap()
         .expect("no Init frame");
-    commons::crypt::NewCrypt::new(&common::STATIC_BLOWFISH_KEY).decrypt(&mut init);
-    common::dec_xor_pass(&mut init);
+    login_cipher::open_first_packet(&mut init);
     let session_id = i32::from_le_bytes(init[1..5].try_into().unwrap());
-    let blowfish_key: [u8; 16] = init[9 + 128 + 16..9 + 128 + 16 + 16].try_into().unwrap();
-    let crypt = commons::crypt::NewCrypt::new(&blowfish_key);
+    let (crypt, _modulus) = login_cipher::read_init(&init);
 
     let mut body = vec![0x07u8];
     body.extend_from_slice(&session_id.wrapping_add(1).to_le_bytes()); // wrong id
     body.extend_from_slice(&[0u8; 16]);
-    commons::network::write_frame(&mut write, &common::client_encrypt(&crypt, &body))
+    commons::network::write_frame(&mut write, &login_cipher::encrypt(&crypt, &body))
         .await
         .unwrap();
 

@@ -6,11 +6,12 @@ pub mod logs;
 pub mod monitor;
 pub mod status;
 
+use std::ops::RangeInclusive;
+
 use axum::Router;
 use axum::http::HeaderMap;
 
 use crate::auth::cookie;
-use crate::config::DashboardConfig;
 use crate::db::accounts::{self, Account};
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
@@ -118,7 +119,7 @@ pub fn client_ip(headers: &HeaderMap, peer: &std::net::SocketAddr) -> String {
 
 /// Account names must survive the round trip into the game client's login box.
 /// Restricting to ASCII alphanumerics keeps us inside what the client accepts.
-pub fn validate_login(login: &str, config: &DashboardConfig) -> ApiResult<String> {
+pub fn validate_login(login: &str, max_length: usize) -> ApiResult<String> {
     let normalized = accounts::normalize_login(login);
 
     if normalized.len() < 4 {
@@ -126,10 +127,9 @@ pub fn validate_login(login: &str, config: &DashboardConfig) -> ApiResult<String
             "username must be at least 4 characters".into(),
         ));
     }
-    if normalized.len() > config.max_login_length {
+    if normalized.len() > max_length {
         return Err(ApiError::BadRequest(format!(
-            "username must be at most {} characters",
-            config.max_login_length
+            "username must be at most {max_length} characters"
         )));
     }
     if !normalized.chars().all(|c| c.is_ascii_alphanumeric()) {
@@ -145,18 +145,18 @@ pub fn validate_login(login: &str, config: &DashboardConfig) -> ApiResult<String
 ///
 /// Returns the password without the blanks around it, which is what gets
 /// hashed: the login server trims what the client sends.
-pub fn validate_password<'a>(password: &'a str, config: &DashboardConfig) -> ApiResult<&'a str> {
+pub fn validate_password(password: &str, length: RangeInclusive<usize>) -> ApiResult<&str> {
     let password = commons::crypt::trim_credential(password);
-    if password.len() < config.min_password_length {
+    if password.len() < *length.start() {
         return Err(ApiError::BadRequest(format!(
             "password must be at least {} characters",
-            config.min_password_length
+            length.start()
         )));
     }
-    if password.len() > config.max_password_length {
+    if password.len() > *length.end() {
         return Err(ApiError::BadRequest(format!(
             "password must be at most {} characters",
-            config.max_password_length
+            length.end()
         )));
     }
     if !password.is_ascii() {
@@ -212,105 +212,53 @@ mod tests {
         assert_eq!(log_safe(&"a".repeat(5000)), "a".repeat(80) + "…");
     }
 
-    fn config() -> DashboardConfig {
-        DashboardConfig {
-            // No status channel in tests: the probe fails fast and
-            // `/server/status` reports offline, which is the correct answer
-            // when nothing is running.
-            status_channel_address: String::new(),
-            // No poller in tests; monitor tests attach one explicitly.
-            monitor_targets: String::new(),
-            metrics_database: String::new(),
-            metrics_poll_seconds: 5,
-            metrics_retention_days: 7,
-            // No log search in tests; its tests attach their own roots.
-            log_search_enabled: false,
-            log_search_max_bytes: 256 * 1024 * 1024,
-            log_search_timeout_ms: 3000,
-            log_search_concurrency: 2,
-            bind_address: "127.0.0.1".into(),
-            port: 0,
-            public_base_url: "http://localhost".into(),
-            site_base_url: "http://localhost:3000".into(),
-            allowed_origins: "battlecrab.com".into(),
-            game_data_dir: String::new(),
-            database_url: String::new(),
-            database_max_connections: 1,
-            session_secret: "s".into(),
-            session_ttl_days: 7,
-            registration_enabled: true,
-            min_password_length: 8,
-            max_password_length: 45,
-            max_login_length: 45,
-            max_game_accounts: 5,
-            login_rate_limit: 10,
-            login_rate_window_secs: 300,
-            admin_access_level: 100,
-            smtp_host: String::new(),
-            email_off: false,
-            smtp_port: 587,
-            smtp_from: "BattleCrab <no-reply@battlecrab.com>".into(),
-            smtp_username: String::new(),
-            smtp_password: String::new(),
-            // Empty: captcha disabled, like SMTP — tests never touch the network.
-            turnstile_secret: String::new(),
-            captcha_off: false,
-            alert_webhook: String::new(),
-        }
-    }
-
+    /// A login must be typeable in the client. A password is trimmed before it
+    /// is measured, and ASCII for the same reason. The whole flow hangs on a
+    /// verification mail arriving, so an address that cannot receive one is
+    /// rejected up front; its shape is checked loosely.
     #[test]
-    fn a_login_is_normalized_bounded_and_typeable_in_the_client() {
+    fn credentials_are_normalized_bounded_and_checked() {
+        type Check = fn(&str) -> Option<String>;
+        let login: Check = |typed| validate_login(typed, 45).ok();
+        let password: Check = |typed| validate_password(typed, 8..=45).ok().map(str::to_string);
+        let email: Check = |typed| validate_email(typed).ok();
         let long = "a".repeat(46);
-        for (login, taken_as) in [
-            (" Alice ", Some("alice")),
-            ("alice123", Some("alice123")),
-            ("abc", None),
-            (long.as_str(), None),
-            ("alice bob", None),
-            ("alice!", None),
-            ("алиса", None),
+        for (field, check, typed, taken_as) in [
+            ("login", login, " Alice ", Some("alice")),
+            ("login", login, "alice123", Some("alice123")),
+            ("login", login, "abc", None),
+            ("login", login, long.as_str(), None),
+            ("login", login, "alice bob", None),
+            ("login", login, "alice!", None),
+            ("login", login, "алиса", None),
+            ("password", password, "longenough", Some("longenough")),
+            (
+                "password",
+                password,
+                "\u{a0}longenough ",
+                Some("longenough"),
+            ),
+            ("password", password, "short", None),
+            ("password", password, "short        ", None),
+            ("password", password, long.as_str(), None),
+            ("password", password, "pässwörd1", None),
+            ("email", email, "a@b.c", Some("a@b.c")),
+            ("email", email, " A@B.c ", Some("a@b.c")),
+            (
+                "email",
+                email,
+                "user@sub.example.com",
+                Some("user@sub.example.com"),
+            ),
+            ("email", email, "nope", None),
+            ("email", email, "a@@b", None),
+            ("email", email, "@b.c", None),
+            ("email", email, "a b@c.d", None),
+            ("email", email, "user@localhost", None),
+            ("email", email, "user@example.", None),
+            ("email", email, "user@.com", None),
         ] {
-            let result = validate_login(login, &config());
-            assert_eq!(result.ok().as_deref(), taken_as, "{login:?}");
-        }
-    }
-
-    /// Trimmed before it is measured; ASCII, so it can be typed in the client.
-    #[test]
-    fn a_password_is_trimmed_bounded_and_ascii() {
-        let long = "a".repeat(46);
-        for (password, taken_as) in [
-            ("longenough", Some("longenough")),
-            ("\u{a0}longenough ", Some("longenough")),
-            ("short", None),
-            ("short        ", None),
-            (long.as_str(), None),
-            ("pässwörd1", None),
-        ] {
-            let result = validate_password(password, &config());
-            assert_eq!(result.ok(), taken_as, "{password:?}");
-        }
-    }
-
-    /// The whole flow hangs on a verification mail arriving, so an address that
-    /// cannot receive one is rejected up front. Its shape is checked loosely.
-    #[test]
-    fn an_email_needs_one_at_sign_and_a_deliverable_domain() {
-        for (email, taken_as) in [
-            ("a@b.c", Some("a@b.c")),
-            (" A@B.c ", Some("a@b.c")),
-            ("user@sub.example.com", Some("user@sub.example.com")),
-            ("nope", None),
-            ("a@@b", None),
-            ("@b.c", None),
-            ("a b@c.d", None),
-            ("user@localhost", None),
-            ("user@example.", None),
-            ("user@.com", None),
-        ] {
-            let result = validate_email(email);
-            assert_eq!(result.ok().as_deref(), taken_as, "{email:?}");
+            assert_eq!(check(typed).as_deref(), taken_as, "{field} {typed:?}");
         }
     }
 

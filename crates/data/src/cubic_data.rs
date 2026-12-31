@@ -285,9 +285,7 @@ mod tests {
     use super::*;
 
     fn parse(content: &str) -> CubicData {
-        let mut data = CubicData::default();
-        data.parse_str(content);
-        data
+        crate::xml::parsed(CubicData::parse_str, content)
     }
 
     #[test]

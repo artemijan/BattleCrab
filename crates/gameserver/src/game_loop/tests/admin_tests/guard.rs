@@ -197,19 +197,22 @@ fn user_info_isgm_byte_reflects_access_level() {
     assert_eq!(isgm_byte(&world, 6462, "P6462"), 0, "non-GM stays isGM=0");
 }
 
-/// `//kill` on a targeted player kills them (Java `doDie` path).
+/// `//kill` (Java `doDie` path) and `//setinvul` land on the targeted player.
 #[test]
-fn admin_kill_slays_targeted_player() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7003, 100);
-    let mut victim_rx = ingame_player_access(&mut world, 2, 7004, 0);
-    drain(&mut gm_rx);
-    drain(&mut victim_rx);
-
-    world.objects.add_components(&7003, TargetRef(Some(7004)));
-    gm(&mut world, 1, "kill");
-
-    assert!(pvit(&world, 7004).dead, "victim is dead after //kill");
+fn kill_and_setinvul_land_on_the_targeted_player() {
+    let commands: [(&str, fn(&World) -> bool); 2] = [
+        ("kill", |w| pvit(w, 7004).dead),
+        ("setinvul", |w| w.admin_flags(7004).invul),
+    ];
+    for (command, landed) in commands {
+        let (mut world, ..) = admin_world();
+        let _gm_rx = ingame_player_access(&mut world, 1, 7003, 100);
+        let _victim_rx = ingame_player_access(&mut world, 2, 7004, 0);
+        world.objects.add_components(&7003, TargetRef(Some(7004)));
+        assert!(!landed(&world), "{command}: not before");
+        gm(&mut world, 1, command);
+        assert!(landed(&world), "{command}");
+    }
 }
 
 /// **`//kill` on a monster has to pay out.** Java's `AdminKill.kill` deals
@@ -302,13 +305,8 @@ fn admin_kill_on_a_monster_awards_its_drops() {
 /// `//kill` with no target tells the GM to select one and kills nothing.
 #[test]
 fn admin_kill_without_target_warns() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7005, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "kill");
     assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
+        count_system_messages(&gm_told("kill")),
         1,
         "one 'select a target' line"
     );
@@ -531,6 +529,12 @@ fn setcharquest_and_menu_roundtrip() {
     );
 }
 
+/// The `CharInfo` of `oid` among `pkts`.
+fn char_info_of(pkts: Vec<Vec<u8>>, oid: i32) -> Option<Vec<u8>> {
+    pkts.into_iter()
+        .find(|p| p[0] == server_packets::opcodes::CHAR_INFO && char_info_object_id(p) == oid)
+}
+
 /// **A hidden GM is described to a GM observer and to no one else** —
 /// `WorldObject.isVisibleFor`'s `!isInvisible() || player.isGM()`.
 #[test]
@@ -545,21 +549,14 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
     drain(&mut watcher_rx);
     drain(&mut player_rx);
 
-    // CharInfo: opcode, a byte, x/y/z, vehicle id, then the object id.
-    let describes_hidden = |pkts: Vec<Vec<u8>>| {
-        pkts.iter().any(|p| {
-            p[0] == server_packets::opcodes::CHAR_INFO
-                && i32::from_le_bytes(p[18..22].try_into().unwrap()) == 7911
-        })
-    };
     visibility::on_enter_world(&world, 3, 7913);
     assert!(
-        !describes_hidden(drain(&mut player_rx)),
+        char_info_of(drain(&mut player_rx), 7911).is_none(),
         "hidden GM not described to a player"
     );
     visibility::on_enter_world(&world, 2, 7912);
     assert!(
-        describes_hidden(drain(&mut watcher_rx)),
+        char_info_of(drain(&mut watcher_rx), 7911).is_some(),
         "a GM observer is described the hidden GM"
     );
 }
@@ -584,25 +581,14 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     drain(&mut watcher_rx);
     drain(&mut mate_rx);
 
-    let utf16 = |s: &str| -> Vec<u8> {
-        let mut b: Vec<u8> = s.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        b.extend([0, 0]);
-        b
-    };
-    let char_info_of = |pkts: Vec<Vec<u8>>| {
-        pkts.into_iter().find(|p| {
-            p[0] == server_packets::opcodes::CHAR_INFO
-                && i32::from_le_bytes(p[18..22].try_into().unwrap()) == 7921
-        })
-    };
-    let invisible_title = utf16("Invisible");
+    // The whole title, up to its closing NUL.
+    const INVISIBLE_TITLE: &str = "Invisible\0";
 
     visibility::on_enter_world(&world, 2, 7922);
-    let seen_by_gm = char_info_of(drain(&mut watcher_rx)).expect("a GM is described the hidden GM");
+    let seen_by_gm =
+        char_info_of(drain(&mut watcher_rx), 7921).expect("a GM is described the hidden GM");
     assert!(
-        seen_by_gm
-            .windows(invisible_title.len())
-            .any(|w| w == invisible_title.as_slice()),
+        contains_utf16(&seen_by_gm, INVISIBLE_TITLE),
         "the GM variant's title"
     );
     // Against the plain packet (an empty own title): "Invisible" in the
@@ -619,11 +605,9 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
 
     visibility::on_enter_world(&world, 3, 7923);
     let seen_by_mate =
-        char_info_of(drain(&mut mate_rx)).expect("the party still sees its hidden member");
+        char_info_of(drain(&mut mate_rx), 7921).expect("the party still sees its hidden member");
     assert!(
-        !seen_by_mate
-            .windows(invisible_title.len())
-            .any(|w| w == invisible_title.as_slice()),
+        !contains_utf16(&seen_by_mate, INVISIBLE_TITLE),
         "the party gets the plain packet"
     );
 }

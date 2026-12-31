@@ -502,11 +502,8 @@ pub fn find_path(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::region::{REGION_CELLS_X, REGION_CELLS_Y};
+    use crate::tests::{BASE_GEO_Y, world};
     use crate::{synthetic_region, wall_column, wall_column_with_gap};
-
-    const BASE_GEO_X: i32 = 11 * REGION_CELLS_X;
-    const BASE_GEO_Y: i32 = 10 * REGION_CELLS_Y;
 
     /// Flat ground with a north-south wall at local cell x == 10, open only
     /// at local y ∈ [1000, 1004) — the classic walk-around case. The scene
@@ -518,19 +515,12 @@ mod tests {
         engine
     }
 
-    fn world_at(g: &GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
-        (
-            g.get_world_x(BASE_GEO_X + cx),
-            g.get_world_y(BASE_GEO_Y + cy),
-        )
-    }
-
     #[test]
     fn path_walks_around_wall_through_gap() {
         let g = walled_engine();
         let cfg = PathConfig::default();
-        let (x0, y0) = world_at(&g, 5, 995);
-        let (x1, y1) = world_at(&g, 15, 995);
+        let (x0, y0) = world(&g, 5, 995);
+        let (x1, y1) = world(&g, 15, 995);
         // Sanity: the straight line is blocked.
         assert!(!g.can_move_to_target(x0, y0, 0, x1, y1, 0));
 
@@ -589,8 +579,8 @@ mod tests {
         let mut engine = GeoEngine::empty();
         engine.set_region(11, 10, synthetic_region(wall_column));
         let cfg = PathConfig::default();
-        let (x0, y0) = world_at(&engine, 5, 1000);
-        let (x1, y1) = world_at(&engine, 15, 1000);
+        let (x0, y0) = world(&engine, 5, 1000);
+        let (x1, y1) = world(&engine, 15, 1000);
         assert_eq!(
             find_path(engine.within(0), &cfg, (x0, y0, 0), (x1, y1, 0), true),
             None
@@ -611,10 +601,10 @@ mod tests {
     fn too_far_for_any_buffer_yields_no_path() {
         let g = walled_engine();
         let cfg = PathConfig::default();
-        let (x0, y0) = world_at(&g, 5, 995);
+        let (x0, y0) = world(&g, 5, 995);
         // Largest default buffer is 500 cells: (500 - 64) / 2 = 218 cells
         // ≈ 3488 world units; ask for well past that inside the region.
-        let (x1, y1) = world_at(&g, 5 + 300, 995);
+        let (x1, y1) = world(&g, 5 + 300, 995);
         assert_eq!(
             find_path(g.within(0), &cfg, (x0, y0, 0), (x1, y1, 0), true),
             None

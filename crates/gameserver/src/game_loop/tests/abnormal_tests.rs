@@ -63,6 +63,17 @@ fn cc_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
     }
 }
 
+/// What `skill_id` takes off the mob, cast at this fraction of the caster's
+/// HP; every roll is the same.
+fn damage_at_hp(world: &mut World, skill_id: i32, hp_fraction: f64) -> f64 {
+    set_hp_pool(world, CASTER, 1000.0 * hp_fraction, 1000);
+    set_hp_pool(world, NPC_OID, 1_000_000.0, 1_000_000);
+    world.clear_forced_rolls();
+    world.force_rolls([50; 12]);
+    land(world, CASTER, NPC_OID, skill_id);
+    1_000_000.0 - hp_of(world, NPC_OID)
+}
+
 /// The two players most of these tests need, 50 apart, and what each is sent.
 fn caster_and_victim(
     world: &mut World,
@@ -74,16 +85,6 @@ fn caster_and_victim(
         ingame_caster(world, CID, CASTER, 0, 0),
         ingame_caster(world, VICTIM_CID, VICTIM, 50, 0),
     )
-}
-
-/// `oid`'s copy of a buff, if it holds one.
-fn buff_of(
-    world: &World,
-    oid: i32,
-    skill_id: i32,
-) -> Option<&model::skill::active_buff::ActiveBuff> {
-    let buffs = world.objects.get_component::<Buffs>(&oid)?;
-    buffs.0.iter().find(|b| b.skill_id == skill_id)
 }
 
 fn cc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {

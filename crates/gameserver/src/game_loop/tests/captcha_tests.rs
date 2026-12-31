@@ -20,9 +20,9 @@ fn world_with_captcha() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn kill(world: &mut World, times: usize) {
-    for _ in 0..times {
-        captcha::on_monster_killed(world, PLAYER, NPC_OID);
-    }
+    beats(world, times, |w| {
+        captcha::on_monster_killed(w, PLAYER, NPC_OID)
+    });
 }
 
 /// `KillCounter + Rnd.get(randomization) < count`: with 2 and a roll of 0 the

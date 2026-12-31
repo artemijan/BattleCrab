@@ -108,10 +108,7 @@ fn pet_info_divides_speeds_by_the_live_move_multiplier() {
 }
 
 fn pccafe_packets(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<Vec<u8>> {
-    drain(rx)
-        .into_iter()
-        .filter(|p| is_ex(p, server_packets::opcodes::EX_PCCAFE_POINT_INFO))
-        .collect()
+    drain_ex(rx, server_packets::opcodes::EX_PCCAFE_POINT_INFO)
 }
 
 /// With `PcCafeEnabled`, `EnterWorld` shows the counter: the points held

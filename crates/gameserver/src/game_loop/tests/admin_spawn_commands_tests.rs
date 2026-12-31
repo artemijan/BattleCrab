@@ -19,14 +19,6 @@ fn named_npc(world: &mut World, npc_id: i32, name: &str) {
     world.data.npc_data.insert_for_test(t);
 }
 
-/// A fresh scratch datapack root with `data/spawns/` in it.
-fn scratch_root(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("l2r_admin_spawn_{name}_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("data/spawns")).unwrap();
-    dir
-}
-
 /// A spawn template of one `<npc>` line, with or without territories.
 fn template(
     file: &str,
@@ -293,26 +285,27 @@ fn a_permanent_admin_spawn_respawns() {
 #[test]
 fn a_permanent_admin_spawn_is_written_and_deleted() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
-    let root = scratch_root("spawn_file");
-    world.spawn_xml_root = Some(format!("{}/", root.display()));
-    register_npc_vitals(&mut world, MOB_ID, "Monster", 1, 100.0, 50.0);
-    gm_cmd(&mut world, &format!("spawn {MOB_ID} 2 30"));
-    let file = root.join("data/spawns/Others/20_18.xml");
-    let content = std::fs::read_to_string(&file).unwrap();
-    assert!(
-        content.contains(&format!(
-            "\t\t\t<npc id=\"{MOB_ID}\" count=\"2\" x=\"1000\" y=\"1000\" z=\"0\" respawnTime=\"30sec\" />"
-        )),
-        "{content}"
-    );
-    assert!(content.contains("<spawn name=\"20_18\">"));
+    let other_file = ("data/spawns/other.xml", "<list></list>");
+    with_datapack_files(&[other_file], |root| {
+        world.spawn_xml_root = Some(root.to_string());
+        register_npc_vitals(&mut world, MOB_ID, "Monster", 1, 100.0, 50.0);
+        gm_cmd(&mut world, &format!("spawn {MOB_ID} 2 30"));
+        let file = std::path::Path::new(root).join("data/spawns/Others/20_18.xml");
+        let content = std::fs::read_to_string(&file).unwrap();
+        assert!(
+            content.contains(&format!(
+                "\t\t\t<npc id=\"{MOB_ID}\" count=\"2\" x=\"1000\" y=\"1000\" z=\"0\" respawnTime=\"30sec\" />"
+            )),
+            "{content}"
+        );
+        assert!(content.contains("<spawn name=\"20_18\">"));
 
-    let npc = world.npcs_with_id(MOB_ID)[0];
-    aim(&mut world, npc);
-    drain(&mut gm);
-    gm_cmd(&mut world, "delete");
-    assert!(!file.exists(), "the emptied file is gone");
-    let _ = std::fs::remove_dir_all(&root);
+        let npc = world.npcs_with_id(MOB_ID)[0];
+        aim(&mut world, npc);
+        drain(&mut gm);
+        gm_cmd(&mut world, "delete");
+        assert!(!file.exists(), "the emptied file is gone");
+    });
 }
 
 /// `//spawn_misc`: each template in a 200-unit grid of the misc room, rooted
@@ -532,9 +525,6 @@ fn delete_of_a_db_boss_drops_its_record() {
 #[test]
 fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
-    let root = scratch_root("territory");
-    world.spawn_xml_root = Some(format!("{}/", root.display()));
-    let file = root.join("data/spawns/t.xml");
     let spawn = |name: &str| {
         format!(
             "\t<spawn name=\"{name}\">\n\t\t<territories>\n\t\t\t<territory name=\"{name}_t\" minZ=\"-100\" maxZ=\"100\">\n\
@@ -542,15 +532,11 @@ fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
              \t\t</territories>\n\t\t<npc id=\"{MOB_ID}\" count=\"1\" respawnTime=\"60sec\" />\n\t</spawn>\n"
         )
     };
-    std::fs::write(
-        &file,
-        format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<list>\n{}{}</list>\n",
-            spawn("first"),
-            spawn("second")
-        ),
-    )
-    .unwrap();
+    let xml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<list>\n{}{}</list>\n",
+        spawn("first"),
+        spawn("second")
+    );
     register_npc_vitals(&mut world, MOB_ID, "Monster", 1, 100.0, 50.0);
     for name in ["first", "second"] {
         world.data.spawn_data.spawns.push(template(
@@ -564,10 +550,12 @@ fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
     let second = world.data.spawn_data.spawns.len() - 1;
     let npc = crate::game_loop::npc::spawn::spawn_one(&mut world, second, 0, 0).unwrap();
     aim(&mut world, npc);
-    gm_cmd(&mut world, "delete");
-    let content = std::fs::read_to_string(&file).unwrap();
-    assert!(content.contains("<spawn name=\"first\">"), "{content}");
-    assert!(!content.contains("second"), "{content}");
-    assert_eq!(content.matches("</spawn>").count(), 1, "{content}");
-    let _ = std::fs::remove_dir_all(&root);
+    with_datapack_files(&[("data/spawns/t.xml", &xml)], |root| {
+        world.spawn_xml_root = Some(root.to_string());
+        gm_cmd(&mut world, "delete");
+        let content = std::fs::read_to_string(format!("{root}data/spawns/t.xml")).unwrap();
+        assert!(content.contains("<spawn name=\"first\">"), "{content}");
+        assert!(!content.contains("second"), "{content}");
+        assert_eq!(content.matches("</spawn>").count(), 1, "{content}");
+    });
 }

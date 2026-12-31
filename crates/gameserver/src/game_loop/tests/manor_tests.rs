@@ -336,10 +336,7 @@ fn chamberlain_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// [`chamberlain_world`] keeping the database command queue, for the tests
 /// that check what gets written.
 fn chamberlain_world_db() -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
-    let (mut world, db, _link) = quest_test_world();
-    add_test_npc(&mut world, 701, 35100, "Merchant", 75, 0, 0, 0);
-    let rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-    (world, rx, db)
+    castle_staff_world(35100)
 }
 
 /// **The chamberlain's manor button gates on castle ownership specifically, and
@@ -572,9 +569,7 @@ fn mode_cycle_rolls_owned_castle_production() {
         .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
     own_castle(&mut world, 1); // clan 500 owns Gludio
     // Owner set up next-period seed production; current is empty.
-    world
-        .manor
-        .set_next_seed_production(1, vec![seed_line(90001, 500, 3)]);
+    world.manor.set_next_seed_production(1, vec![SEEDS]);
     // Mode starts Approved (the settled daytime period).
     world.manor.set_mode(ManorMode::Approved);
     assert!(
@@ -607,9 +602,7 @@ fn mode_cycle_skips_unowned_castle() {
         .manor
         .insert_for_test(seed_full(1, 90001, 91001, 10, 8100, 8100));
     // No clan owns castle 1.
-    world
-        .manor
-        .set_next_seed_production(1, vec![seed_line(90001, 500, 3)]);
+    world.manor.set_next_seed_production(1, vec![SEEDS]);
     world.manor.set_mode(ManorMode::Approved);
 
     advance_manor_mode(&mut world);
@@ -633,26 +626,22 @@ fn seed(castle_id: i32, seed_id: i32, crop_id: i32, level: i32) -> Seed {
     seed_full(castle_id, seed_id, crop_id, level, 0, 0)
 }
 
-/// A period's seed line, all of `amount` still for sale.
-fn seed_line(seed_id: i32, amount: i64, price: i64) -> SeedProduction {
-    SeedProduction {
-        seed_id,
-        amount,
-        price,
-        start_amount: amount,
-    }
-}
+/// A period's seed line, all of it still for sale.
+const SEEDS: SeedProduction = SeedProduction {
+    seed_id: 90001,
+    amount: 500,
+    price: 3,
+    start_amount: 500,
+};
 
-/// A period's crop line, all of `amount` still wanted, for the first reward.
-fn crop_line(crop_id: i32, amount: i64, price: i64) -> CropProcure {
-    CropProcure {
-        crop_id,
-        amount,
-        price,
-        start_amount: amount,
-        reward_type: 1,
-    }
-}
+/// A period's crop line, all of it still wanted, for the first reward.
+const CROPS: CropProcure = CropProcure {
+    crop_id: 91001,
+    amount: 100,
+    price: 7,
+    start_amount: 100,
+    reward_type: 1,
+};
 
 fn seed_full(
     castle_id: i32,
@@ -908,9 +897,7 @@ fn rollover_pays_crops_to_the_warehouse_and_refunds_the_treasury() {
 fn the_next_period_is_gated_on_the_treasury() {
     // A next-period crop setup worth 100 × 7 = 700 adena.
     let setup = |world: &mut World| {
-        world
-            .manor
-            .set_crop_procure(1, true, vec![crop_line(91001, 100, 7)]);
+        world.manor.set_crop_procure(1, true, vec![CROPS]);
     };
 
     // Empty vault (the closing period refunds nothing): next is cleared.
@@ -949,9 +936,7 @@ fn the_rollover_persists_the_manor() {
         .data
         .manor
         .insert_for_test(seed_with_mature(1, 90001, 91001));
-    world
-        .manor
-        .set_next_seed_production(1, vec![seed_line(90001, 500, 3)]);
+    world.manor.set_next_seed_production(1, vec![SEEDS]);
     add_to_treasury_no_tax(&mut world, 1, 10_000_000);
     world.manor.set_mode(ManorMode::Approved);
     let mut db = _db;
@@ -959,15 +944,12 @@ fn the_rollover_persists_the_manor() {
 
     advance_manor_mode(&mut world);
 
-    let stored = drain_db(&mut db).into_iter().find_map(|c| match c {
-        db::DbCommand::StoreManor {
-            castle_id: 1,
-            production,
-            ..
-        } => Some(production),
-        _ => None,
-    });
-    let production = stored.expect("the rolled castle was stored");
+    let stored = drain_db(&mut db)
+        .into_iter()
+        .find(|c| matches!(c, db::DbCommand::StoreManor { castle_id: 1, .. }));
+    let Some(db::DbCommand::StoreManor { production, .. }) = stored else {
+        panic!("the rolled castle was stored");
+    };
     assert_eq!(production.len(), 2, "both periods are written");
     assert!(
         production.iter().any(|r| !r.next_period) && production.iter().any(|r| r.next_period),
@@ -1018,9 +1000,7 @@ fn approving_needs_the_money_and_the_warehouse_room() {
     ];
     for (label, vault, stored_item, approved) in rows {
         let (mut world, mut rx) = settlement_world(0, 0, 7);
-        world
-            .manor
-            .set_crop_procure(1, true, vec![crop_line(91001, 100, 7)]);
+        world.manor.set_crop_procure(1, true, vec![CROPS]);
         add_to_treasury_no_tax(&mut world, 1, vault);
         world.cfg.character.warehouse_slots_clan = 1;
         if let Some(item_id) = stored_item {
@@ -1072,12 +1052,26 @@ fn the_manor_admin_page_reports_the_period_and_the_costs() {
     // the cost is just the start amount — 30 now, 70 next period. The two must
     // not be read off the same list.
     world.data.manor.insert_for_test(seed(1, 90001, 91001, 10));
-    world
-        .manor
-        .set_seed_production(1, false, vec![seed_line(90001, 30, 1)]);
-    world
-        .manor
-        .set_seed_production(1, true, vec![seed_line(90001, 70, 1)]);
+    world.manor.set_seed_production(
+        1,
+        false,
+        vec![SeedProduction {
+            amount: 30,
+            price: 1,
+            start_amount: 30,
+            ..SEEDS
+        }],
+    );
+    world.manor.set_seed_production(
+        1,
+        true,
+        vec![SeedProduction {
+            amount: 70,
+            price: 1,
+            start_amount: 70,
+            ..SEEDS
+        }],
+    );
     world.manor.set_mode(ManorMode::Approved);
     drain(&mut gm_rx);
 
@@ -1183,9 +1177,7 @@ fn the_manor_autosave_writes_every_castle_and_re_arms() {
     world.cfg.general.alt_manor_save_all_actions = false;
     world.cfg.general.alt_manor_save_period_rate = 2;
     world.castles = vec![castle_row(1, "Gludio"), castle_row(2, "Dion")];
-    world
-        .manor
-        .set_next_seed_production(2, vec![seed_line(90001, 500, 3)]);
+    world.manor.set_next_seed_production(2, vec![SEEDS]);
     world
         .scheduler
         .schedule(world.tick + 1, ScheduledTask::ManorAutosave);
@@ -1265,7 +1257,11 @@ fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         1,
         false,
         vec![
-            seed_line(5016, 500, 10),
+            SeedProduction {
+                seed_id: 5016,
+                price: 10,
+                ..SEEDS
+            },
             // Sold out: not on the shelf.
             SeedProduction {
                 seed_id: 5017,
@@ -1312,9 +1308,15 @@ fn the_manor_manager_sells_only_its_own_seeds() {
 #[test]
 fn the_manor_manager_lists_the_players_crops() {
     let (mut world, mut rx) = manager_world();
-    world
-        .manor
-        .set_crop_procure(1, false, vec![crop_line(5073, 100, 30)]);
+    world.manor.set_crop_procure(
+        1,
+        false,
+        vec![CropProcure {
+            crop_id: 5073,
+            price: 30,
+            ..CROPS
+        }],
+    );
     inventory::add_inventory_item(&mut world, 100, 5073, 7);
     bypass(&mut world, 1, "manor_menu_select?ask=2&state=-1&time=0");
     let pkt = find_ex_opcode(&mut rx, 0x2C).expect("ExShowSellCropList");
@@ -1380,21 +1382,10 @@ fn the_manor_manager_greets_its_lord() {
 
 // --- Parity audit 4 --
 
-/// A `RequestBuySeed` body: `manorId, count, [seedId, count]*`.
-fn buy_seed_body(manor_id: i32, lines: &[(i32, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(manor_id);
-    w.write_i32(lines.len() as i32);
-    for &(seed_id, count) in lines {
-        w.write_i32(seed_id);
-        w.write_i64(count);
-    }
-    w.into_bytes()
-}
-
-/// Buy `[(seed, count)]` at manor 1.
+/// Buy `[(seed, count)]` at manor 1; `RequestBuySeed` is laid out as a shop's
+/// `RequestBuyItem`.
 fn buy_seeds(world: &mut World, lines: &[(i32, i64)]) {
-    crate::game_loop::manor::handle_request_buy_seed(world, 1, &buy_seed_body(1, lines));
+    crate::game_loop::manor::handle_request_buy_seed(world, 1, &buy_body(1, lines));
 }
 
 /// A `RequestProcureCropList` body: `count, [objectId, cropId, manorId, count]*`.
@@ -1432,7 +1423,11 @@ fn seed_shop_world() -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
         1,
         false,
         [5016, 5017]
-            .map(|seed_id| seed_line(seed_id, 500, 10))
+            .map(|seed_id| SeedProduction {
+                seed_id,
+                price: 10,
+                ..SEEDS
+            })
             .to_vec(),
     );
     inventory::add_inventory_item(&mut world, 100, ADENA_ID, 1_000);
@@ -1456,9 +1451,15 @@ fn crop_sale_world(
     world.data.manor.insert_for_test(seed(1, 5016, 5073, 10));
     add_stackable_item(&mut world, 5073, 50);
     add_stackable_item(&mut world, 1864, 20);
-    world
-        .manor
-        .set_crop_procure(procure_manor, false, vec![crop_line(5073, 100, 1_000_000)]);
+    world.manor.set_crop_procure(
+        procure_manor,
+        false,
+        vec![CropProcure {
+            crop_id: 5073,
+            price: 1_000_000,
+            ..CROPS
+        }],
+    );
     let crop_oid = inventory::add_inventory_item(&mut world, 100, 5073, 20).unwrap()[0];
     if adena > 0 {
         inventory::add_inventory_item(&mut world, 100, ADENA_ID, adena);
@@ -1527,12 +1528,8 @@ fn taking_the_castle_resets_its_manor() {
     world.castles = vec![castle_row(1, "Gludio")];
     own_castle(&mut world, 1);
     for next in [false, true] {
-        world
-            .manor
-            .set_seed_production(1, next, vec![seed_line(5016, 10, 3)]);
-        world
-            .manor
-            .set_crop_procure(1, next, vec![crop_line(5073, 10, 3)]);
+        world.manor.set_seed_production(1, next, vec![SEEDS]);
+        world.manor.set_crop_procure(1, next, vec![CROPS]);
     }
 
     gm(&mut world, 1, "castlemanage 1 takeCastle");
@@ -1577,7 +1574,7 @@ fn buying_seeds_twice_at_once_is_refused() {
         &mut world,
         "FloodProtectorTransactionInterval = 10\n",
     );
-    let body = buy_seed_body(1, &[(5016, 5)]);
+    let body = buy_body(1, &[(5016, 5)]);
 
     crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &body);
     crate::game_loop::manor::handle_request_buy_seed(&mut world, 1, &body);

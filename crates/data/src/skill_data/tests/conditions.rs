@@ -12,18 +12,6 @@ use crate::model::skill::{AffectType, MountKind, PercentType, Vital};
 #[test]
 fn conditions_build_from_their_params() {
     use AffectType::{Both, Caster, Target};
-    let vital = |vital, amount, percent, affect| C::RemainVital {
-        vital,
-        amount,
-        percent,
-        affect,
-    };
-    let abnormal = |level, has_abnormal, affect| C::CheckAbnormal {
-        abnormal_type: "STUN".to_string(),
-        level,
-        has_abnormal,
-        affect,
-    };
     #[rustfmt::skip]
     let rows = [
         // SWORD 1 | BOW 8, HEAVY 4 | LIGHT 2: the masks of the worn kinds.
@@ -32,10 +20,10 @@ fn conditions_build_from_their_params() {
         ("Op2hWeapon", "weaponType=<item>SWORD</item>", C::HandedWeapon { mask: 1, two_handed: true }),
         ("EquipArmor", "armorType=<item>HEAVY</item><item>LIGHT</item>", C::EquipArmor { mask: 6 }),
         ("OpEncumbered", "weightPercent=20 slotsPercent=10", C::Encumbered { weight_percent: 20, slots_percent: 10 }),
-        ("RemainHpPer", "amount=60", vital(Vital::Hp, 60, PercentType::More, Caster)),
-        ("RemainHpPer", "amount=60 percentType=LESS affectType=TARGET", vital(Vital::Hp, 60, PercentType::Less, Target)),
-        ("RemainMpPer", "amount=60 affectType=BOTH", vital(Vital::Mp, 60, PercentType::More, Both)),
-        ("RemainCpPer", "amount=60", vital(Vital::Cp, 60, PercentType::More, Caster)),
+        ("RemainHpPer", "amount=60", C::RemainVital { vital: Vital::Hp, amount: 60, percent: PercentType::More, affect: Caster }),
+        ("RemainHpPer", "amount=60 percentType=LESS affectType=TARGET", C::RemainVital { vital: Vital::Hp, amount: 60, percent: PercentType::Less, affect: Target }),
+        ("RemainMpPer", "amount=60 affectType=BOTH", C::RemainVital { vital: Vital::Mp, amount: 60, percent: PercentType::More, affect: Both }),
+        ("RemainCpPer", "amount=60", C::RemainVital { vital: Vital::Cp, amount: 60, percent: PercentType::More, affect: Caster }),
         ("EnergySaved", "amount=3", C::EnergySaved { amount: 3 }),
         ("OpEnergyMax", "amount=8", C::EnergyMax { amount: 8 }),
         ("SoulSaved", "amount=5", C::SoulSaved { amount: 5 }),
@@ -77,8 +65,8 @@ fn conditions_build_from_their_params() {
         ("OpPkcount", "affectType=TARGET", C::PkCount { affect: Target }),
         ("OpInstantzone", "instanceId=9", C::Instantzone { instance_id: 9 }),
         // Its `affectType` defaults to the target, unlike every other one.
-        ("OpCheckAbnormal", "type=STUN", abnormal(0, false, Target)),
-        ("OpCheckAbnormal", "type=STUN level=2 hasAbnormal=true affectType=CASTER", abnormal(2, true, Caster)),
+        ("OpCheckAbnormal", "type=STUN", C::CheckAbnormal { abnormal_type: "STUN".to_string(), level: 0, has_abnormal: false, affect: Target }),
+        ("OpCheckAbnormal", "type=STUN level=2 hasAbnormal=true affectType=CASTER", C::CheckAbnormal { abnormal_type: "STUN".to_string(), level: 2, has_abnormal: true, affect: Caster }),
         ("OpCheckClass", "classId=WARRIOR", C::CheckClass { class_id: Some(1), affect: Caster, is_within: false }),
         ("OpCheckClassList", "classIds=<item>FIGHTER</item><item>MAGE</item> isWithin=true", C::CheckClassList { class_ids: vec![0, 10], affect: Caster, is_within: true }),
         ("OpCheckSkillList", "skillIds=<item>5</item><item>6</item> affectType=TARGET", C::CheckSkillList { skill_ids: vec![5, 6], affect: Target }),

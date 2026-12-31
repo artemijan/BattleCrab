@@ -55,44 +55,20 @@ fn clan_entry_queries() {
 // --- G18 slice 1: membership lifecycle ---
 
 fn draft_list_apply_body(apply_type: i32, karma: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(apply_type);
-    w.write_i32(karma);
-    w.into_bytes()
+    packet_body(&[&apply_type, &karma])
 }
 
-fn board_access_body(
-    apply_type: i32,
-    karma: i32,
-    info: &str,
-    detail: &str,
-    app_type: i32,
-    recruit_type: i32,
-) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(apply_type);
-    w.write_i32(karma);
-    w.write_string(info);
-    w.write_string(detail);
-    w.write_i32(app_type);
-    w.write_i32(recruit_type);
-    w.into_bytes()
+/// The recruit type is always 0.
+fn board_access_body(apply_type: i32, karma: i32, info: &str, detail: &str, kind: i32) -> Vec<u8> {
+    packet_body(&[&apply_type, &karma, &info, &detail, &kind, &0])
 }
 
 fn waiting_apply_body(karma: i32, clan_id: i32, message: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(karma);
-    w.write_i32(clan_id);
-    w.write_string(message);
-    w.into_bytes()
+    packet_body(&[&karma, &clan_id, &message])
 }
 
 fn accept_body(accept: i32, player_id: i32, clan_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(accept);
-    w.write_i32(player_id);
-    w.write_i32(clan_id);
-    w.into_bytes()
+    packet_body(&[&accept, &player_id, &clan_id])
 }
 
 /// The clan window's default "show all" search, at `page`.
@@ -101,16 +77,8 @@ fn board_search_body(page: i32) -> Vec<u8> {
 }
 
 fn board_query_body(search_type: i32, query: &str, page: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(-1); // clan level
-    w.write_i32(-1); // karma
-    w.write_i32(search_type);
-    w.write_string(query);
-    w.write_i32(0); // sort
-    w.write_i32(1); // descending
-    w.write_i32(page);
-    w.write_i32(0); // application type
-    w.into_bytes()
+    // Any clan level, any karma; no sort, descending; any application type.
+    packet_body(&[&-1, &-1, &search_type, &query, &0, &1, &page, &0])
 }
 
 /// A clan leader registers/updates/removes the clan on the recruitment
@@ -149,7 +117,7 @@ fn recruit_board_register_update_remove_and_search() {
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         2,
-        &board_access_body(1, 0, "Hi", "Details", 0, 0),
+        &board_access_body(1, 0, "Hi", "Details", 0),
     );
     assert!(
         has_sm(&drain(&mut b_rx), server_packets::sm_ids::ONLY_THE_CLAN_LEADER_OR_SOMEONE_WITH_RANK_MANAGEMENT_AUTHORITY_MAY_REGISTER_THE_CLAN)
@@ -159,7 +127,7 @@ fn recruit_board_register_update_remove_and_search() {
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
-        &board_access_body(1, 3, "LookingForMembers", "Come raid with us", 1, 0),
+        &board_access_body(1, 3, "LookingForMembers", "Come raid with us", 1),
     );
     assert!(world.recruit_clans.contains_key(&5000));
     assert!(
@@ -229,14 +197,14 @@ fn recruit_board_register_update_remove_and_search() {
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
-        &board_access_body(1, 4, "Second", "Registration", 1, 0),
+        &board_access_body(1, 4, "Second", "Registration", 1),
     );
     assert_eq!(row(&world), before, "the second registration is refused");
     assert!(drain_db(&mut db_rx).is_empty());
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
-        &board_access_body(2, 5, "Updated", "New details", 1, 0),
+        &board_access_body(2, 5, "Updated", "New details", 1),
     );
     assert_eq!(
         row(&world),
@@ -260,13 +228,13 @@ fn recruit_board_register_update_remove_and_search() {
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
-        &board_access_body(0, 0, "", "", 0, 0),
+        &board_access_body(0, 0, "", "", 0),
     );
     assert!(!world.recruit_clans.contains_key(&5000));
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
-        &board_access_body(1, 3, "Again", "Details", 1, 0),
+        &board_access_body(1, 3, "Again", "Details", 1),
     );
     assert!(!world.recruit_clans.contains_key(&5000), "locked out");
     assert!(
@@ -452,7 +420,7 @@ fn open_joining_sign_in() {
         clans::handle_request_pledge_recruit_board_access(
             &mut world,
             1,
-            &board_access_body(1, 0, "Open", "Join us", application_type, 0),
+            &board_access_body(1, 0, "Open", "Join us", application_type),
         );
         assert!(world.recruit_clans.contains_key(&5000));
         drain(&mut b_rx);
@@ -578,7 +546,7 @@ fn a_dissolved_clan_leaves_the_recruitment_board() {
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
-        &board_access_body(1, 0, "Open", "Join us", 1, 0),
+        &board_access_body(1, 0, "Open", "Join us", 1),
     );
     assert!(world.recruit_clans.contains_key(&5000));
     drain_db(&mut db_rx);

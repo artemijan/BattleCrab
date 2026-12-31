@@ -26,6 +26,8 @@ rustc-hash.workspace = true
 [dev-dependencies]
 commons = { path = "../commons" }
 loginserver = { path = "../loginserver" }
+# The client's half of the login encryption (`login_cipher`).
+fake_client = { path = "../fake_client" }
 migration = { path = "../migration" }
 entities = { path = "../entities" }
 # The fixtures the unit tests build on (`data::dist`, the `*_for_test`

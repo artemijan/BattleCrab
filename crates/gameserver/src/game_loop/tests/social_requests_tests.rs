@@ -31,10 +31,8 @@ fn couple(world: &mut World, action: i32) {
 }
 
 fn answer(world: &mut World, action: i32, answer: i32, requester: i32) {
-    let mut b = action.to_le_bytes().to_vec();
-    b.extend_from_slice(&answer.to_le_bytes());
-    b.extend_from_slice(&requester.to_le_bytes());
-    send_ex(world, 2, exop::ANSWER_COUPLE_ACTION, &b);
+    let body = packet_body(&[&action, &answer, &requester]);
+    send_ex(world, 2, exop::ANSWER_COUPLE_ACTION, &body);
 }
 
 #[test]
@@ -182,9 +180,8 @@ fn party_of_three() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
 }
 
 fn divide(world: &mut World, client: u32, adena_oid: i32, count: i64) {
-    let mut b = adena_oid.to_le_bytes().to_vec();
-    b.extend_from_slice(&count.to_le_bytes());
-    send_ex(world, client, exop::REQUEST_DIVIDE_ADENA, &b);
+    let body = packet_body(&[&adena_oid, &count]);
+    send_ex(world, client, exop::REQUEST_DIVIDE_ADENA, &body);
 }
 
 #[test]

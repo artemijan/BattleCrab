@@ -7,7 +7,7 @@ use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, unhurt_world,
+    PLAYER, SPOT, give_quest, hardy, npc_here, open_chat, strike,
 };
 use data::model::components::combat::TargetRef;
 use data::model::components::space::InMovie;
@@ -18,14 +18,6 @@ const Q10385: &str = "Q10385_RedThreadOfFate";
 const Q10472: &str = "Q10472_WindsOfFateEncroachingShadows";
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
-
-/// A player nothing can hurt, in a world whose NPCs look about them.
-fn hardy(level: i32) -> (World, Rx) {
-    let (mut world, rx) = unhurt_world(level);
-    world.cfg.general.instance_finish_time_min = 5;
-    quests::handle_creature_see_sweep(&mut world);
-    (world, rx)
-}
 
 fn step_to(world: &mut World, npc: i32) {
     let at = pos_of(world, npc).unwrap();
@@ -442,16 +434,7 @@ fn the_disciples_necropolis() {
 
     // The two locks, with the water and the staff.
     for (item, door) in [(13808, 17240101), (13809, 17240103)] {
-        let oid = world.instances.get(id).unwrap().doors.clone();
-        let oid = oid
-            .into_iter()
-            .find(|o| {
-                world
-                    .objects
-                    .get_component::<model::door::Door>(o)
-                    .is_some_and(|d| d.door_id == door)
-            })
-            .unwrap();
+        let oid = game_loop::space::instances::find_door(&world, id, door).unwrap();
         step_to(&mut world, oid);
         use_on(&mut world, item, oid);
         assert!(door_open(&world, id, door), "{door}");
@@ -529,14 +512,6 @@ fn the_disciples_necropolis() {
     step_to(&mut world, leon);
     talk(&mut world, leon, SCRIPT);
     assert_eq!(arrive(&mut world), 0);
-}
-
-fn npc_var(world: &World, npc: i32, key: &str) -> i32 {
-    world
-        .objects
-        .get_component::<model::npc::Npc>(&npc)
-        .and_then(|n| n.vars.get(key).copied())
-        .unwrap_or(0)
 }
 
 #[test]

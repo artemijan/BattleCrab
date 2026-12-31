@@ -52,7 +52,7 @@ async fn change_password(
     if !verify_password(&body.current_password, &account.password).await {
         return Err(ApiError::InvalidCredentials);
     }
-    let password = validate_password(&body.new_password, &app.config)?;
+    let password = validate_password(&body.new_password, app.config.password_length())?;
 
     let hash = hash_password(password).await;
     let subject = account.subject().to_string();
@@ -154,8 +154,8 @@ async fn create_game_account(
         return Err(ApiError::EmailNotVerified);
     }
 
-    let login = validate_login(&body.login, &app.config)?;
-    let password = validate_password(&body.password, &app.config)?;
+    let login = validate_login(&body.login, app.config.max_login_length)?;
+    let password = validate_password(&body.password, app.config.password_length())?;
 
     // Same hash the login server writes, so the row is indistinguishable from
     // one the game auto-created.

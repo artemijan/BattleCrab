@@ -5,7 +5,6 @@ use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, SPOT, beside, created, give_quest, inner, kill, npc_here, ti_world, warp_to_npc,
 };
-use data::model::components::social::Quests;
 
 /// An NPC none of these quests talks through.
 const BELKADHI: i32 = 30485;
@@ -86,7 +85,7 @@ impl Line {
         let (mut world, _rx) = ti_world(self.level);
         give_quest(&mut world, PLAYER, self.quest, self.cond);
         if let Some(state) = self.memo {
-            set_var(&mut world, self.quest, "memoState", state);
+            set_quest_var(&mut world, PLAYER, self.quest, "memoState", state);
         }
         let mut oid = 990_000;
         for &(item, change) in self.presses.iter().flat_map(|p| p.items) {
@@ -138,13 +137,6 @@ fn press_at_both(world: &mut World, quest: &str, press: &Press) -> i32 {
         assert_eq!(has, had + change, "{label} at {place}: item {item}");
     }
     own
-}
-
-/// Sets `var` of the player's `quest` (made by `give_quest`).
-fn set_var(world: &mut World, quest: &str, var: &str, value: &str) {
-    let quests = world.comp_mut::<Quests>(PLAYER);
-    let qs = quests.0.get_mut(quest).unwrap();
-    qs.vars.insert(var.into(), value.into());
 }
 
 const Q194: &str = "Q00194_SevenSignsMammonsContract";
@@ -438,7 +430,7 @@ fn q10295_altar_relic_comes_once_with_its_sound() {
 #[test]
 fn q10295_solinas_buttons_only_at_solina() {
     let (mut world, _rx) = in_monastery("1");
-    set_var(&mut world, Q10295, "progress", "3");
+    set_quest_var(&mut world, PLAYER, Q10295, "progress", "3");
     let eris = inner(&world, ERIS)[0];
     let solina = inner(&world, SOLINA)[0];
     for (button, from) in [("32793-04.html", 1), ("32793-08.html", 2)] {
@@ -467,9 +459,9 @@ fn q10295_solinas_buttons_only_at_solina() {
 fn q10284_jinias_buttons_only_at_jinia() {
     let (mut world, _rx) = ti_world(82);
     give_quest(&mut world, PLAYER, Q10284, "2");
-    set_var(&mut world, Q10284, "memoState", "1");
-    set_var(&mut world, Q10284, "ex2", "1");
-    set_var(&mut world, Q10284, "ex3", "1");
+    set_quest_var(&mut world, PLAYER, Q10284, "memoState", "1");
+    set_quest_var(&mut world, PLAYER, Q10284, "ex2", "1");
+    set_quest_var(&mut world, PLAYER, Q10284, "ex3", "1");
     let rafforty = npc_here(&mut world, RAFFORTY);
     let jinia = npc_here(&mut world, JINIA);
 
@@ -489,7 +481,7 @@ fn q10284_jinias_buttons_only_at_jinia() {
 fn q10285_leave_the_hall_shows_the_farewell() {
     let (mut world, mut rx) = ti_world(82);
     give_quest(&mut world, PLAYER, Q10285, "7");
-    set_var(&mut world, Q10285, "memoState", "2");
+    set_quest_var(&mut world, PLAYER, Q10285, "memoState", "2");
     let rafforty = npc_here(&mut world, RAFFORTY);
     let jinia = npc_here(&mut world, JINIA);
     drain(&mut rx);

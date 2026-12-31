@@ -69,9 +69,7 @@ impl quests::QuestScript for ApiScript {
         None
     }
     fn on_timer(&self, ctx: &mut quests::QuestCtx, name: &str) {
-        if name == "tick" {
-            ctx.play_sound("r15_fired");
-        }
+        ctx.play_sound(name);
     }
     fn on_kill(&self, ctx: &mut quests::QuestCtx) {
         if ctx.retarget_random_party_member_on_cond(1) {
@@ -215,6 +213,32 @@ fn give_item_randomly_checks_the_bag() {
     assert_eq!(item_count(&world, PLAYER, TOKEN), 3);
 }
 
+/// A 500 ms timer started by an event fires once through the scheduler (seq
+/// match); a cancelled one stays silent (seq bumped).
+#[test]
+fn quest_timer_fires_once_and_cancels() {
+    let (mut world, mut rx) = api_world();
+    api_event(&mut world, 1, "timer");
+    drain(&mut rx);
+    advance_ticks(&mut world, 5);
+    assert!(
+        sound_names(&drain(&mut rx)).contains(&"tick".to_string()),
+        "timer fired at 500 ms"
+    );
+    advance_ticks(&mut world, 10);
+    assert!(drain(&mut rx).is_empty(), "non-repeating: fires once");
+
+    // Start then cancel: the stale seq no-ops.
+    api_event(&mut world, 1, "timer");
+    api_event(&mut world, 1, "cancel");
+    drain(&mut rx);
+    advance_ticks(&mut world, 10);
+    assert!(
+        sound_names(&drain(&mut rx)).is_empty(),
+        "cancelled timer never fires"
+    );
+}
+
 /// `startQuestTimer` refuses a second timer of the same name while the
 /// first is pending: it fires on the first call's schedule, once. A fired
 /// or cancelled timer frees the name.
@@ -228,13 +252,13 @@ fn start_quest_timer_keeps_the_pending_timer() {
     advance_ticks(&mut world, 2);
     let fired = sound_names(&drain(&mut rx));
     assert_eq!(
-        fired.iter().filter(|s| *s == "r15_fired").count(),
+        fired.iter().filter(|s| *s == "tick").count(),
         1,
         "fired 500 ms after the first call"
     );
     advance_ticks(&mut world, 10);
     assert!(
-        !sound_names(&drain(&mut rx)).contains(&"r15_fired".to_string()),
+        !sound_names(&drain(&mut rx)).contains(&"tick".to_string()),
         "the refused call armed nothing"
     );
 
@@ -245,12 +269,12 @@ fn start_quest_timer_keeps_the_pending_timer() {
     api_event(&mut world, 1, "timer");
     advance_ticks(&mut world, 2);
     assert!(
-        !sound_names(&drain(&mut rx)).contains(&"r15_fired".to_string()),
+        !sound_names(&drain(&mut rx)).contains(&"tick".to_string()),
         "the cancelled one is silent"
     );
     advance_ticks(&mut world, 3);
     let fired = sound_names(&drain(&mut rx));
-    assert_eq!(fired.iter().filter(|s| *s == "r15_fired").count(), 1);
+    assert_eq!(fired.iter().filter(|s| *s == "tick").count(), 1);
 }
 
 /// `getRandomPartyMember(player, cond)` drops the members out of range
@@ -298,16 +322,11 @@ fn script_drop_is_protected_for_the_player() {
     // Scatter offsets: `roll(141) - 70` on x then y.
     world.force_rolls([100, 10]);
     api_event(&mut world, 1, &format!("drop_{TOKEN}_1"));
-    let mut ground = None;
-    world
-        .objects
-        .for_each_mut::<&model::components::commerce::GroundItem>(|g| {
-            if g.item_id == TOKEN {
-                ground = Some((g.object_id, g.owner_id, g.owner_until_tick));
-            }
-        });
-    let (oid, owner, until) = ground.expect("dropped");
-    assert_eq!((owner, until), (PLAYER, world.tick + 150));
+    let [token] = ground_items_of(&world, TOKEN)[..] else {
+        panic!("one token dropped");
+    };
+    let protection = (token.owner_id, token.owner_until_tick);
+    assert_eq!(protection, (PLAYER, world.tick + 150));
     // The talker stands at (100, 0).
-    assert_eq!(pos(&world, oid), (100 + 30, -60));
+    assert_eq!(pos(&world, token.object_id), (100 + 30, -60));
 }

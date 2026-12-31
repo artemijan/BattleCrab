@@ -90,14 +90,7 @@ fn symbol_skill() -> Skill {
 }
 
 fn ground_body(x: i32, y: i32, z: i32, skill_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(skill_id);
-    w.write_i32(0);
-    w.write_u8(0);
-    w.into_bytes()
+    packet_body(&[&(x, y, z), &skill_id, &0, &0u8])
 }
 
 // ---------------------------------------------------------------------------
@@ -420,18 +413,7 @@ fn plain_summon_spawns_folk_with_despawn() {
     };
     effects::apply_skill_effects(&mut world, CASTER, CASTER, &tree);
 
-    let tree_oid = world
-        .npc_regions
-        .values()
-        .flatten()
-        .copied()
-        .find(|oid| {
-            world
-                .objects
-                .get_component::<model::npc::Npc>(oid)
-                .is_some_and(|n| n.npc_id == TREE_NPC)
-        })
-        .expect("the tree spawned");
+    let tree_oid = find_npc_object_id(&mut world, TREE_NPC).expect("the tree spawned");
     assert_eq!(
         world
             .objects

@@ -255,19 +255,6 @@ pub(crate) fn calc_weakness_bonus(
     result
 }
 
-/// `Formulas.calcAttackTraitBonus` — the auto-attack's whole trait term: the
-/// weapon bonus times every group-2 weakness, floored at 0.05.
-/// Test hook for [`pvp_pve_bonus`], which is private to this module.
-#[cfg(test)]
-pub(crate) fn pvp_pve_bonus_for_test(
-    world: &World,
-    attacker_oid: i32,
-    target_oid: i32,
-    skill: Option<&Skill>,
-) -> f64 {
-    pvp_pve_bonus(world, attacker_oid, target_oid, skill)
-}
-
 /// `Formulas.calculatePvpPveBonus`, resolved against world state.
 ///
 /// `skill = None` is Java's auto-attack branch (its `skill == null`), which
@@ -390,6 +377,8 @@ pub(crate) fn pvp_pve_bonus(
     1.0
 }
 
+/// `Formulas.calcAttackTraitBonus` — the auto-attack's whole trait term: the
+/// weapon bonus times every group-2 weakness, floored at 0.05.
 pub(crate) fn calc_attack_trait_bonus(world: &World, attacker_oid: i32, target_oid: i32) -> f64 {
     let weapon = calc_weapon_trait_bonus(world, attacker_oid, target_oid);
     if weapon == 0.0 {

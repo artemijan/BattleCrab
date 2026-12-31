@@ -23,10 +23,8 @@ fn set_up_speaker(world: &mut World, oid: i32, level: i32) {
 }
 
 fn used(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<PlayerVariables>(&oid)
-        .map_or(0, |v| v.get_int(WORLD_CHAT_USED, 0))
+    let vars = world.comp_opt::<PlayerVariables>(oid);
+    vars.map_or(0, |v| v.get_int(WORLD_CHAT_USED, 0))
 }
 
 /// Pull the `i32` payload out of the one `ExWorldChatCnt` in a packet batch.

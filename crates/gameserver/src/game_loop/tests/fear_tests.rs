@@ -37,10 +37,8 @@ fn fear_skill(id: i32) -> Skill {
 }
 
 fn dest(world: &World, oid: i32) -> Option<(i32, i32)> {
-    world
-        .objects
-        .get_component::<Movement>(&oid)
-        .map(|Movement(m)| (m.dest_x, m.dest_y))
+    let moving = world.comp_opt::<Movement>(oid);
+    moving.map(|Movement(m)| (m.dest_x, m.dest_y))
 }
 
 /// One fear beat is `5 * 666 ms` ≈ 3330 ms ≈ 34 game ticks. A 500-unit leg

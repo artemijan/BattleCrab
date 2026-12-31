@@ -20,21 +20,6 @@ fn enable_board(world: &mut World) {
     world.data.root = DIST.to_string();
 }
 
-/// Decode a `ShowBoard` packet's content (skip opcode + show/hide byte + the 8
-/// fixed nav strings).
-fn cb_content(pkt: &[u8]) -> String {
-    assert_eq!(
-        pkt[0],
-        server_packets::opcodes::SHOW_BOARD,
-        "a ShowBoard packet"
-    );
-    let mut r = commons::network::PacketReader::new(&pkt[2..]);
-    for _ in 0..8 {
-        r.read_string().unwrap();
-    }
-    r.read_string().unwrap()
-}
-
 #[test]
 fn board_button_opens_custom_home_with_navigation() {
     let (mut world, ..) = test_world();
@@ -477,7 +462,6 @@ use crate::game_loop::community_board;
 use data::item_data::ADENA_ID;
 use data::model::components::commerce::ActiveMultisell;
 use data::model::inventory::Inventory;
-use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
 
 /// The board's exchange list: entry 1 is an [`ORE`] for one adena, entry 2 two
 /// [`TRINKET`]s for [`TRINKET_COST`].
@@ -493,37 +477,11 @@ fn insert_multisell(
     npc: i32,
     entries: &[(&[(i32, i64)], (i32, i64))],
 ) {
-    let entries = entries
-        .iter()
-        .map(|&(takes, (id, count))| MultisellEntry {
-            ingredients: takes
-                .iter()
-                .map(|&(id, count)| Ingredient {
-                    id,
-                    count,
-                    enchant_level: 0,
-                    maintain: false,
-                })
-                .collect(),
-            products: vec![Product {
-                id,
-                count,
-                chance: None,
-                enchant_level: 0,
-            }],
-            stackable: true,
-        })
-        .collect();
-    world.data.multisells.insert_for_test(MultisellList {
-        list_id,
-        is_chance_multisell: false,
-        apply_taxes: false,
-        maintain_enchantment: false,
-        ingredient_multiplier: 1.0,
-        product_multiplier: 1.0,
-        entries,
-        npcs_allowed: Some([npc].into_iter().collect()),
-    });
+    let mut list = test_multisell(list_id, npc, entries);
+    for entry in &mut list.entries {
+        entry.stackable = true;
+    }
+    world.data.multisells.insert_for_test(list);
 }
 
 /// Player `player` with `adena` before a board that has [`BOARD_LIST`].
@@ -663,13 +621,6 @@ const ORE: i32 = 9001;
 /// the first of which spoils it too; it also drops 9002 to 9015. 9100 matches
 /// the same names and drops from nobody.
 fn made_up_drops(world: &mut World) {
-    let line = |item_id, min, max, chance| data::npc_data::DropHolder {
-        item_id,
-        min,
-        max,
-        chance,
-        lucky: false,
-    };
     for item_id in (ORE..=9015).chain([9100]) {
         let name = format!("Test Ore {item_id}");
         add_quest_items(world, &[(item_id, name.as_str(), false)]);
@@ -677,11 +628,11 @@ fn made_up_drops(world: &mut World) {
     for level in 1..=15 {
         let mut t = data::npc_data::default_template(50_000 + level);
         t.level = level;
-        t.drop_list_death.push(line(ORE, 2, 5, 12.5));
+        t.drop_list_death = drop_lines([(ORE, 2, 5, 12.5)]);
         if level == 1 {
-            t.drop_list_spoil.push(line(ORE, 1, 3, 30.0));
+            t.drop_list_spoil = drop_lines([(ORE, 1, 3, 30.0)]);
             t.drop_list_death
-                .extend((9002..=9015).map(|id| line(id, 1, 1, 100.0)));
+                .extend((9002..=9015).flat_map(|id| drop_lines([(id, 1, 1, 100.0)])));
         }
         world.data.npc_data.insert_for_test(t);
     }

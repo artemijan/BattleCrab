@@ -93,8 +93,6 @@ pub(crate) use ticks::{
     handle_buff_finish, handle_buff_finish_of, handle_dam_over_time_tick, handle_get_momentum_tick,
     notify_buff_list_change, schedule_get_momentum, stop_effects_on_death,
 };
-#[cfg(test)]
-pub(crate) use traits::pvp_pve_bonus_for_test;
 pub(crate) use traits::{
     calc_attack_trait_bonus, calc_general_trait_bonus, calc_weakness_bonus,
     calc_weapon_trait_bonus, caster_display_name, level_mod_of, maybe_buff_level,

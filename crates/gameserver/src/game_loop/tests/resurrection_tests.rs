@@ -364,43 +364,34 @@ fn a_resurrection_outside_a_running_siege_is_untouched() {
 // G34 S4 sub-slice 16 — ResurrectionSpecial (the auto-resurrect)
 // ---------------------------------------------------------------------------
 
-/// Salvation (1410) — the `ResurrectionSpecial` carrier all three tests below
-/// hold, at the dist's 20-minute duration.
-fn salvation_skill() -> Skill {
+/// A self-buff of 100 % `ResurrectionSpecial`.
+fn auto_resurrect(id: i32, abnormal_time: i32, slot: &str, instance_ids: Vec<i32>) -> Skill {
     Skill {
-        id: 1410,
+        id,
         level: 1,
         target_type: TargetType::Self_,
-        abnormal_time: 1200,
-        abnormal_type: "SALVATION".into(),
+        abnormal_time,
+        abnormal_type: slot.into(),
         effects: vec![SkillEffect::ResurrectionSpecial {
             power: 100,
             hp_percent: 0,
             mp_percent: 0,
             cp_percent: 0,
-            instance_ids: Vec::new(),
+            instance_ids,
         }],
         ..Default::default()
     }
 }
 
+/// Salvation (1410) — the `ResurrectionSpecial` carrier all three tests below
+/// hold, at the dist's 20-minute duration.
+fn salvation_skill() -> Skill {
+    auto_resurrect(1410, 1200, "SALVATION", Vec::new())
+}
+
 /// Burning Blood (15401) — the one carrier with an `<instanceId>` list.
 fn burning_blood_skill() -> Skill {
-    Skill {
-        id: 15401,
-        level: 1,
-        target_type: TargetType::Self_,
-        abnormal_time: 2400,
-        abnormal_type: "RESURRECTION_SPECIAL".into(),
-        effects: vec![SkillEffect::ResurrectionSpecial {
-            power: 100,
-            hp_percent: 0,
-            mp_percent: 0,
-            cp_percent: 0,
-            instance_ids: vec![205, 206, 207],
-        }],
-        ..Default::default()
-    }
+    auto_resurrect(15401, 2400, "RESURRECTION_SPECIAL", vec![205, 206, 207])
 }
 
 /// Buff [`CORPSE`] with Burning Blood while it stands in a fresh instance

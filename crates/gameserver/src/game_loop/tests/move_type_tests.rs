@@ -70,26 +70,16 @@ fn set_moving(world: &mut World, oid: i32, moving: bool, running: bool) {
     world.comp_mut::<Speeds>(oid).running = running;
 }
 
-/// One regen tick's HP gain, from a fixed wounded start.
-fn hp_gain_per_tick(world: &mut World) -> f64 {
+/// What one regen tick adds to `pool`, from a fixed wounded start.
+fn gain_per_tick(world: &mut World, pool: fn(&World, i32) -> f64) -> f64 {
     wound(world, PLAYER);
-    let before = hp(world, PLAYER);
+    let before = pool(world, PLAYER);
     run_regen_tick(world);
-    hp(world, PLAYER) - before
+    pool(world, PLAYER) - before
 }
 
-fn mp_gain_per_tick(world: &mut World) -> f64 {
-    wound(world, PLAYER);
-    let before = mp_of(world, PLAYER);
-    run_regen_tick(world);
-    mp_of(world, PLAYER) - before
-}
-
-fn cp_gain_per_tick(world: &mut World) -> f64 {
-    wound(world, PLAYER);
-    let before = pcp(world, PLAYER).cur_cp;
-    run_regen_tick(world);
-    pcp(world, PLAYER).cur_cp - before
+fn cp_of(world: &World, oid: i32) -> f64 {
+    pcp(world, oid).cur_cp
 }
 
 // ---------------------------------------------------------------------------
@@ -127,7 +117,7 @@ fn regen_rate_tracks_the_move_type() {
     let (mut world, _db, _l) = regen_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     set_moving(&mut world, PLAYER, true, false);
-    let walking = hp_gain_per_tick(&mut world);
+    let walking = gain_per_tick(&mut world, hp);
     assert!(walking > 0.0);
 
     for (label, moving, running, sitting, ratio) in [
@@ -137,7 +127,7 @@ fn regen_rate_tracks_the_move_type() {
     ] {
         set_moving(&mut world, PLAYER, moving, running);
         world.player_mut(PLAYER).sitting = sitting;
-        let got = hp_gain_per_tick(&mut world) / walking;
+        let got = gain_per_tick(&mut world, hp) / walking;
         assert!((got - ratio).abs() < 1e-6, "{label}: {got} of walking");
     }
 }
@@ -152,22 +142,22 @@ fn regen_rate_tracks_the_move_type() {
 /// multiplies the base, not the flat `Diff` (Regeneration 1044) beside it.
 #[test]
 fn regen_stat_modifiers_reach_the_regen_tick() {
-    let pools: [(Stat, fn(&mut World) -> f64); 3] = [
-        (Stat::RegenerateHpRate, hp_gain_per_tick),
-        (Stat::RegenerateMpRate, mp_gain_per_tick),
-        (Stat::RegenerateCpRate, cp_gain_per_tick),
+    let pools: [(Stat, fn(&World, i32) -> f64); 3] = [
+        (Stat::RegenerateHpRate, hp),
+        (Stat::RegenerateMpRate, mp_of),
+        (Stat::RegenerateCpRate, cp_of),
     ];
-    for (stat, gain) in pools {
+    for (stat, pool) in pools {
         let (mut world, _db, _l) = regen_world();
         let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
         set_moving(&mut world, PLAYER, false, false);
 
-        let bare = gain(&mut world);
+        let bare = gain_per_tick(&mut world, pool);
         assert!(bare > 0.0, "{stat:?} regenerates");
         for (add, mul) in [(5.0, 1.0), (0.0, 2.0), (5.0, 2.0)] {
             set_add_modifier(&mut world, PLAYER, stat, add);
             set_mul_modifier(&mut world, PLAYER, stat, mul);
-            let buffed = gain(&mut world);
+            let buffed = gain_per_tick(&mut world, pool);
             assert!(
                 (buffed - (bare * mul + add)).abs() < 1e-6,
                 "{stat:?} x{mul} +{add}: {bare} -> {buffed}"
@@ -220,9 +210,9 @@ fn stat_by_move_type_applies_only_in_its_own_state() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
 
     set_moving(&mut world, PLAYER, true, true);
-    let running_bare = hp_gain_per_tick(&mut world);
+    let running_bare = gain_per_tick(&mut world, hp);
     set_moving(&mut world, PLAYER, false, false);
-    let standing_bare = hp_gain_per_tick(&mut world);
+    let standing_bare = gain_per_tick(&mut world, hp);
 
     world
         .comp_mut::<StatModifiers>(PLAYER)
@@ -230,9 +220,9 @@ fn stat_by_move_type_applies_only_in_its_own_state() {
         .insert((Stat::RegenerateHpRate, MoveType::Running), 50.0);
 
     set_moving(&mut world, PLAYER, true, true);
-    let running_buffed = hp_gain_per_tick(&mut world);
+    let running_buffed = gain_per_tick(&mut world, hp);
     set_moving(&mut world, PLAYER, false, false);
-    let standing_buffed = hp_gain_per_tick(&mut world);
+    let standing_buffed = gain_per_tick(&mut world, hp);
 
     assert!(
         (running_buffed - running_bare - 50.0).abs() < 1e-6,
@@ -302,15 +292,15 @@ fn the_config_regen_multipliers_scale_player_regen() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     set_moving(&mut world, PLAYER, false, false);
 
-    let base_hp = hp_gain_per_tick(&mut world);
-    let base_mp = mp_gain_per_tick(&mut world);
+    let base_hp = gain_per_tick(&mut world, hp);
+    let base_mp = gain_per_tick(&mut world, mp_of);
     assert!(base_hp > 0.0 && base_mp > 0.0, "sanity: regen happens");
 
     world.cfg.npc.hp_regen_multiplier = 3.0;
     world.cfg.npc.mp_regen_multiplier = 0.5;
 
-    let scaled_hp = hp_gain_per_tick(&mut world);
-    let scaled_mp = mp_gain_per_tick(&mut world);
+    let scaled_hp = gain_per_tick(&mut world, hp);
+    let scaled_mp = gain_per_tick(&mut world, mp_of);
     assert!(
         (scaled_hp - base_hp * 3.0).abs() < 1e-6,
         "HP regen scales by HpRegenMultiplier ({base_hp} → {scaled_hp})"

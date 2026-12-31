@@ -125,30 +125,24 @@ fn buffs_without_a_visual_send_no_visual_packet() {
     );
 }
 
+/// The mob's `NpcInfo` with `visuals` on it.
+fn mob_info(world: &World, visuals: &[i16]) -> Vec<u8> {
+    let v = model::npc::NpcView::of(&world.objects, NPC_OID).expect("a live mob");
+    let t = v.npc.template(&world.data).expect("its template");
+    server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, visuals, None)
+}
+
 /// **A stunned mob shows its icon.** `NpcInfo`'s `ABNORMALS` component was
 /// never emitted — the same shape as `CharInfo`'s abnormal-visual count before
 /// G19 fixed it, but for NPCs — so a mob under a visible abnormal looked
 /// completely untouched to every client.
 #[test]
 fn npc_info_carries_the_mobs_abnormal_visuals() {
-    use data::model::npc::NpcView;
-
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
 
-    let build = |world: &World| {
-        let v = NpcView::of(&world.objects, NPC_OID).expect("a live mob");
-        let t = v.npc.template(&world.data).expect("its template");
-        server_packets::npc_info(
-            &v,
-            t,
-            &world.cfg.npc,
-            &world.cfg.champion,
-            &abnormal::visual_effects(world, NPC_OID),
-            None,
-        )
-    };
+    let build = |world: &World| mob_info(world, &abnormal::visual_effects(world, NPC_OID));
 
     let clean = build(&world);
 
@@ -205,17 +199,13 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
 /// change — Java stores both on the NPC precisely so a late observer sees them.
 #[test]
 fn npc_info_carries_the_team_and_display_effect() {
-    use data::model::npc::{Npc, NpcView};
+    use data::model::npc::Npc;
 
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
 
-    let build = |world: &World| {
-        let v = NpcView::of(&world.objects, NPC_OID).expect("a live mob");
-        let t = v.npc.template(&world.data).expect("its template");
-        server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &[], None)
-    };
+    let build = |world: &World| mob_info(world, &[]);
     let clean = build(&world);
 
     // Blue team → one extra byte (`NpcInfoType::TEAM`, block length 1).

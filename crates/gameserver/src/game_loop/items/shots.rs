@@ -448,7 +448,12 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
 
 /// `summon.isChargedShot(SOULSHOTS)` / `(SPIRITSHOTS)` /
 /// `(BLESSED_SPIRITSHOTS)`.
-fn summon_shot_charged(world: &World, summon_oid: i32, physical: bool, blessed: bool) -> bool {
+pub(crate) fn summon_shot_charged(
+    world: &World,
+    summon_oid: i32,
+    physical: bool,
+    blessed: bool,
+) -> bool {
     if blessed {
         return crate::game_loop::servitor::blessed_spiritshot_charged(world, summon_oid);
     }

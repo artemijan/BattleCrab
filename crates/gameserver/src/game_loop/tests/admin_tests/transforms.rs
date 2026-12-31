@@ -321,21 +321,13 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
     assert_eq!(book.0.get(&STANCE_ONLY), Some(&2), "granted");
 
     let save = build_save_data(&world, 8947).expect("save data");
-    let saved = |id: i32| {
-        save.skills
-            .iter()
-            .find(|&&(sid, _, _)| sid == id)
-            .map(|&(_, l, _)| l)
-    };
+    let mut saved = save.skills;
+    saved.retain(|&(id, ..)| id == SHARED || id == STANCE_ONLY);
+    let saved: Vec<_> = saved.iter().map(|&(id, level, _)| (id, level)).collect();
     assert_eq!(
-        saved(SHARED),
-        Some(30),
-        "the learned level is what gets stored"
-    );
-    assert_eq!(
-        saved(STANCE_ONLY),
-        None,
-        "a skill only the stance gave is not stored"
+        saved,
+        [(SHARED, 30)],
+        "the learned level is stored, a skill only the stance gave is not"
     );
 
     crate::game_loop::admin::transforms::remove_transform_state(&mut world, 8947);

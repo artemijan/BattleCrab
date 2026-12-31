@@ -3,6 +3,7 @@
 
 use super::*;
 
+use crate::game_loop::space::effect_zones;
 use data::model::components::stats::{Speeds, Vitals};
 use data::zone_data::{DamageZoneParams, SwampZoneParams, Zone, ZoneKind};
 
@@ -32,33 +33,23 @@ fn swamp_params(castle_id: i32) -> SwampZoneParams {
 }
 
 fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
-    world.data.zone_data.insert(Zone {
-        id: 0,
-        name: "test_damage".into(),
-        castle_id: p.castle_id,
-        damage: Some(p),
-        sayune_map_id: -1,
-        ..test_zone(ZoneKind::Damage, test_territory())
-    });
+    let mut zone = cuboid_zone(ZoneKind::Damage, (-500, 500), (-500, 500));
+    (zone.castle_id, zone.damage) = (p.castle_id, Some(p));
+    world.data.zone_data.insert(zone);
     refresh_zone_masks(world);
 }
 
+/// Left out of the players' masks until they next move.
 fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
     world.data.zone_data.insert(Zone {
-        id: 0,
-        name: "test_swamp".into(),
         castle_id: p.castle_id,
         swamp: Some(p),
-        sayune_map_id: -1,
-        ..test_zone(ZoneKind::Swamp, test_territory())
+        ..cuboid_zone(ZoneKind::Swamp, (-500, 500), (-500, 500))
     });
 }
 
-fn sweep(world: &mut World, n: u64) {
-    for _ in 0..n {
-        world.tick += crate::game_loop::space::effect_zones::SWEEP_PERIOD;
-        crate::game_loop::space::effect_zones::damage_zone_tick(world);
-    }
+fn sweep(world: &mut World, n: usize) {
+    zone_sweeps(world, n, effect_zones::damage_zone_tick);
 }
 
 fn run_speed(world: &World) -> f64 {

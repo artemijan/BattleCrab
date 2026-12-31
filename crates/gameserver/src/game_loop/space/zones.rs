@@ -568,17 +568,12 @@ pub(crate) fn leave_script_zones(world: &mut World, object_id: i32) {
 /// while standing still keeps the flag they entered with; recomputing on every
 /// revalidate is *more* responsive, and the difference is only reachable by
 /// registering for a siege without moving.
-#[cfg(test)]
-pub(crate) fn apply_zone_config_for_test(
+pub(crate) fn apply_zone_config(
     world: &World,
     object_id: i32,
     pos: (i32, i32, i32),
     mask: u8,
 ) -> u8 {
-    apply_zone_config(world, object_id, pos, mask)
-}
-
-fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: u8) -> u8 {
     use data::zone_data::ZoneKind;
     let mut mask = mask;
     let peace_bit = ZoneKind::Peace.bit();
@@ -820,9 +815,14 @@ pub(crate) fn dismount_for_siege(world: &mut World, object_id: i32, residence: i
 /// standing in the castle's zone gain/lose the in-siege crown + attackable icon
 /// the moment the siege flips (they never crossed a zone boundary themselves).
 pub(crate) fn refresh_siege_zone_for_all(world: &mut World) {
+    for_each_player(world, refresh_siege_zone_flag);
+}
+
+/// `act` for every in-game player.
+pub(crate) fn for_each_player(world: &mut World, act: impl Fn(&mut World, i32)) {
     let players: Vec<i32> = world.in_game_player_oids().collect();
     for oid in players {
-        refresh_siege_zone_flag(world, oid);
+        act(world, oid);
     }
 }
 
@@ -831,10 +831,9 @@ pub(crate) fn refresh_siege_zone_for_all(world: &mut World) {
 /// `updateZoneStatusForCharactersInside` answers with `YOU_HAVE_LEFT_A_COMBAT_
 /// ZONE` and no PvP flag.
 pub(crate) fn deactivate_siege_zone_for_all(world: &mut World) {
-    let players: Vec<i32> = world.in_game_player_oids().collect();
-    for oid in players {
+    for_each_player(world, |world, oid| {
         update_siege_zone_flag(world, oid, false);
-    }
+    });
 }
 
 /// Java `Creature.isInsidePeaceZone(attacker, target)`: both sides must be

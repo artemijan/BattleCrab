@@ -295,11 +295,7 @@ fn cursed_world() -> (World, db::CmdRx) {
 }
 
 fn zariche(world: &World) -> usize {
-    world
-        .cursed_weapons
-        .iter()
-        .position(|c| c.item_id == ZARICHE)
-        .unwrap()
+    crate::game_loop::admin::cursed_weapons::idx_by_item(world, ZARICHE).unwrap()
 }
 
 /// `CursedWeapon.saveData` deletes the row and writes it back only while

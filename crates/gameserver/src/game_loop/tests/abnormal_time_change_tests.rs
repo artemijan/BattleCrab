@@ -13,10 +13,7 @@ const OTHER: i32 = 3002;
 
 /// Two casters 50 apart, and what each is sent.
 pub(crate) fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
-    let (mut world, ..) = cast_test_world();
-    let a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    let b = ingame_caster(&mut world, 2, OTHER, 50, 0);
-    (world, [a, b])
+    with_two_casters(cast_test_world().0, PLAYER, OTHER, 50)
 }
 
 /// A dispellable 30 s stat buff (or debuff) under its own id and slot.
@@ -57,67 +54,54 @@ fn time_change(slots: &[&str], time: i32, debuff: bool) -> Skill {
     }
 }
 
-/// `DEBUFF` with no slots (Reset): each debuff restarts from its full
-/// duration; a buff is left alone.
+/// `AbnormalTimeChange` moves the expiry of the effects it is about, and of no
+/// other: `(case, caster, its effect, the other effect, slots, time, debuff,
+/// seconds left)`, ten seconds after both landed for thirty.
 #[test]
-fn reset_restarts_the_debuffs() {
-    let (mut world, _rx) = world();
-    let debuff = timed(&mut world, 9731, "STUN", true);
-    let buff = timed(&mut world, 9732, "PA_UP", false);
-    effects::apply_skill_effects(&mut world, OTHER, PLAYER, &debuff);
-    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &buff);
-    let buff_expiry = expiry(&world, 9732).unwrap();
-    advance_ticks(&mut world, 100);
+fn a_time_change_moves_only_the_effects_it_names() {
+    for (case, by, (id, slot, debuff), (other_id, other_slot), change, left) in [
+        (
+            "`DEBUFF` with no slots (Reset): each debuff restarts, a buff does not",
+            OTHER,
+            (9731, "STUN", true),
+            (9732, "PA_UP"),
+            time_change(&[], -1, true),
+            30,
+        ),
+        (
+            "`DIFF` adds its seconds to what is left of the listed slots: 20 + 20",
+            PLAYER,
+            (9733, "PA_UP", false),
+            (9734, "MA_UP"),
+            time_change(&["PA_UP"], 20, false),
+            40,
+        ),
+        (
+            // Java's `getDebuffs()` found nothing.
+            "F28: Beat Extension leaves `mode` at `DEBUFF` and names buff slots",
+            PLAYER,
+            (9735, "ENCHANTER_MOD", false),
+            (9737, "PA_UP"),
+            time_change(&["ENCHANTER_MOD"], -1, true),
+            30,
+        ),
+    ] {
+        let (mut world, _rx) = world();
+        let named = timed(&mut world, id, slot, debuff);
+        let other = timed(&mut world, other_id, other_slot, false);
+        effects::apply_skill_effects(&mut world, by, PLAYER, &named);
+        effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &other);
+        let other_expiry = expiry(&world, other_id);
+        assert!(other_expiry.is_some(), "{case}");
+        advance_ticks(&mut world, 100);
 
-    effects::apply_skill_effects(&mut world, OTHER, PLAYER, &time_change(&[], -1, true));
-    assert_eq!(expiry(&world, 9731), Some(world.tick + 300));
-    assert_eq!(expiry(&world, 9732), Some(buff_expiry));
-}
-
-/// `DIFF` adds its seconds to what is left of the listed slots' effects.
-#[test]
-fn diff_extends_the_listed_slots() {
-    let (mut world, _rx) = world();
-    let up = timed(&mut world, 9733, "PA_UP", false);
-    let other = timed(&mut world, 9734, "MA_UP", false);
-    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &up);
-    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &other);
-    let other_expiry = expiry(&world, 9734).unwrap();
-    advance_ticks(&mut world, 100);
-
-    effects::apply_skill_effects(
-        &mut world,
-        PLAYER,
-        PLAYER,
-        &time_change(&["PA_UP"], 20, false),
-    );
-    // 20 s left plus 20.
-    assert_eq!(expiry(&world, 9733), Some(world.tick + 400));
-    assert_eq!(expiry(&world, 9734), Some(other_expiry));
-    advance_ticks(&mut world, 250);
-    assert!(expiry(&world, 9733).is_some(), "outlived its first expiry");
-}
-
-/// F28: Beat Extension leaves `mode` at `DEBUFF` and names buff slots; the
-/// port resets the buffs of those slots, and only those, where Java's
-/// `getDebuffs()` found nothing.
-#[test]
-fn beat_extension_resets_the_drum_buffs() {
-    let (mut world, _rx) = world();
-    let drum = timed(&mut world, 9735, "ENCHANTER_MOD", false);
-    let other = timed(&mut world, 9737, "PA_UP", false);
-    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &drum);
-    effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &other);
-    let other_expiry = expiry(&world, 9737).unwrap();
-    advance_ticks(&mut world, 100);
-    effects::apply_skill_effects(
-        &mut world,
-        PLAYER,
-        PLAYER,
-        &time_change(&["ENCHANTER_MOD"], -1, true),
-    );
-    assert_eq!(expiry(&world, 9735), Some(world.tick + 300));
-    assert_eq!(expiry(&world, 9737), Some(other_expiry));
+        effects::apply_skill_effects(&mut world, by, PLAYER, &change);
+        assert_eq!(expiry(&world, id), Some(world.tick + left * 10), "{case}");
+        assert_eq!(expiry(&world, other_id), other_expiry, "{case}");
+        advance_ticks(&mut world, 250);
+        let up = expiry(&world, id).is_some();
+        assert!(up, "outlived its first expiry: {case}");
+    }
 }
 
 /// Faceoff: another player's `Heal` does nothing to the bearer; their own

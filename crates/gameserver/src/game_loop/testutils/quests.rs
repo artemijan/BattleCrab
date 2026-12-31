@@ -38,10 +38,21 @@ pub(crate) fn quest_state(world: &World, player: i32, quest: &str) -> Option<u8>
 }
 
 pub(crate) fn quest_cond(world: &World, player: i32, quest: &str) -> Option<i32> {
-    world
-        .objects
-        .get_component::<model::components::social::Quests>(&player)
-        .and_then(|q| q.0.get(quest).map(|qs| qs.cond()))
+    quest_of(world, player, quest).map(|qs| qs.cond())
+}
+
+/// Sets `var` of a `quest` the player has.
+pub(crate) fn set_quest_var(world: &mut World, player: i32, quest: &str, var: &str, value: &str) {
+    let quests = world.comp_mut::<model::components::social::Quests>(player);
+    let qs = quests.0.get_mut(quest).unwrap();
+    qs.vars.insert(var.into(), value.into());
+}
+
+/// What the quest window of client 1's `player` counts.
+pub(crate) fn quest_log(world: &mut World, player: i32, quest: &str) -> Vec<(i32, bool, i32)> {
+    let script = world.quests.by_name(quest).expect("registered").clone();
+    let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, player, script.clone());
+    script.npc_log_list(&mut ctx)
 }
 
 pub(crate) fn event(world: &mut World, npc: i32, script: &str, event: &str) {

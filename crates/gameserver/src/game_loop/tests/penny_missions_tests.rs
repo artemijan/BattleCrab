@@ -287,10 +287,8 @@ fn q581_window_and_pages() {
     for _ in 0..3 {
         kill(&mut world, 23174);
     }
-    let script = world.quests.by_name(Q581).unwrap().clone();
-    let mut ctx = game_loop::quests::QuestCtx::outside_event(&mut world, 1, PLAYER, script.clone());
     assert_eq!(
-        script.npc_log_list(&mut ctx),
+        quest_log(&mut world, PLAYER, Q581),
         [(58102, true, 3), (58104, true, 3)]
     );
     event(&mut world, lapathia, Q581, "34414-05.html");

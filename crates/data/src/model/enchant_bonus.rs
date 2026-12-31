@@ -275,11 +275,8 @@ pub fn body_part_enchant_bonus(
 ///
 /// `asPlayer()` is null for a servitor, which keeps its shots at a flat 1.
 pub fn shots_bonus(weapon_enchant_level: i32) -> f64 {
-    let mut base = 1.0;
-    if weapon_enchant_level > 0 {
-        base += (weapon_enchant_level as f64 * 0.7) / 100.0;
-    }
-    base
+    // Up to +0 the weapon is not enchanted and adds nothing.
+    1.0 + f64::from(weapon_enchant_level.max(0)) * 0.7 / 100.0
 }
 
 #[cfg(test)]

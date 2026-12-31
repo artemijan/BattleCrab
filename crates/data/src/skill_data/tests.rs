@@ -54,18 +54,6 @@ fn one_skill(body: &str) -> Skill {
     sd.get(1, 1).expect("the skill").clone()
 }
 
-/// The powers of a list of `Heal`s, which these tests use to tell effects
-/// apart.
-fn heals(effects: &[SkillEffect]) -> Vec<f64> {
-    effects
-        .iter()
-        .map(|e| match e {
-            SkillEffect::Heal { power } => *power,
-            other => panic!("not a Heal: {other:?}"),
-        })
-        .collect()
-}
-
 /// `Skill.getName()`: one name for every level. A blank one is "no name", so a
 /// caller can choose its own fallback.
 #[test]
@@ -686,14 +674,21 @@ fn effects_are_filed_by_their_block() {
         heal(9),
     ));
     let s = sd.get(1, 1).expect("the skill");
-    assert_eq!(heals(&s.effects), [1.0, 2.0], "in file order");
-    assert_eq!(heals(&s.self_effects), [3.0]);
-    assert_eq!(heals(&s.pve_effects), [4.0]);
-    assert_eq!(heals(&s.pvp_effects), [5.0]);
-    assert_eq!(heals(&s.channeling_effects), [6.0]);
-    assert_eq!(heals(&s.start_effects), [7.0]);
     assert_eq!(
-        heals(&s.end_effects),
+        SkillEffect::heal_powers_for_test(&s.effects),
+        [1.0, 2.0],
+        "in file order"
+    );
+    assert_eq!(SkillEffect::heal_powers_for_test(&s.self_effects), [3.0]);
+    assert_eq!(SkillEffect::heal_powers_for_test(&s.pve_effects), [4.0]);
+    assert_eq!(SkillEffect::heal_powers_for_test(&s.pvp_effects), [5.0]);
+    assert_eq!(
+        SkillEffect::heal_powers_for_test(&s.channeling_effects),
+        [6.0]
+    );
+    assert_eq!(SkillEffect::heal_powers_for_test(&s.start_effects), [7.0]);
+    assert_eq!(
+        SkillEffect::heal_powers_for_test(&s.end_effects),
         [8.0],
         "a continuous effect never starts in the END scope"
     );
@@ -731,7 +726,7 @@ fn effects_are_gated_by_level_and_sub_level() {
         ("the enchant-only effect", 2, 1001, vec![1.0, 2.0, 4.0]),
     ] {
         let s = sd.get_enchanted(1, level, sub).expect(why);
-        assert_eq!(heals(&s.effects), want, "{why}");
+        assert_eq!(SkillEffect::heal_powers_for_test(&s.effects), want, "{why}");
     }
 }
 

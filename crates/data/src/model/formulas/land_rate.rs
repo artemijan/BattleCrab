@@ -142,10 +142,11 @@ pub fn calc_effect_land_rate(
 /// discontinuity at ±1 (1.0 jumps past 1.025) — Java's, kept.
 pub fn calc_attribute_bonus(attack: f64, defence: f64) -> f64 {
     let diff = attack - defence;
+    let curve = (diff.abs().powi(3) / 2.0).sqrt() * 0.0001;
     if diff > 0.0 {
-        (1.025 + ((diff.powi(3) / 2.0).sqrt() * 0.0001)).min(1.25)
+        (1.025 + curve).min(1.25)
     } else if diff < 0.0 {
-        (0.975 - (((-diff).powi(3) / 2.0).sqrt() * 0.0001)).max(0.75)
+        (0.975 - curve).max(0.75)
     } else {
         1.0
     }

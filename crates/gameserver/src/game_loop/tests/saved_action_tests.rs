@@ -64,12 +64,7 @@ fn swing(world: &mut World) -> u64 {
 }
 
 fn cannot_move_body(x: i32, y: i32, z: i32, heading: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(heading);
-    w.into_bytes()
+    packet_body(&[&(x, y, z), &heading])
 }
 
 fn walking(world: &mut World, oid: i32) {

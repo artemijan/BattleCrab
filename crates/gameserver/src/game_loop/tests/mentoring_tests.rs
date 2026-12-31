@@ -49,29 +49,17 @@ fn fixture() -> Fixture {
     }
 }
 
-fn name_and_int(confirmed: i32, name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(confirmed);
-    w.write_string(name);
-    w.into_bytes()
+/// A request of `client`'s, with these values in it.
+fn request(f: &mut Fixture, client: u32, sub: u16, fields: &[&dyn BodyField]) {
+    send_ex(&mut f.world, client, sub, &packet_body(fields));
 }
 
 fn offer(f: &mut Fixture, target: &str) {
-    send_ex(
-        &mut f.world,
-        MENTOR_CID,
-        exop::REQUEST_MENTEE_ADD,
-        &name_body(target),
-    );
+    request(f, MENTOR_CID, exop::REQUEST_MENTEE_ADD, &[&target]);
 }
 
 fn accept(f: &mut Fixture, mentor_name: &str) {
-    send_ex(
-        &mut f.world,
-        MENTEE_CID,
-        exop::CONFIRM_MENTEE_ADD,
-        &name_and_int(1, mentor_name),
-    );
+    request(f, MENTEE_CID, exop::CONFIRM_MENTEE_ADD, &[&1, &mentor_name]);
 }
 
 /// Offer, accept, and throw away the packets and DB commands that made it.
@@ -98,11 +86,6 @@ fn mail_item(world: &World, message_id: i32) -> Option<(i32, i64)> {
         .attachments
         .get(&message_id)
         .and_then(|inv| inv.items().first().map(|it| (it.item_id, it.count)))
-}
-
-fn find_sm(out: &[Vec<u8>], id: i16) -> Option<&Vec<u8>> {
-    out.iter()
-        .find(|p| p[0] == opcodes::SYSTEM_MESSAGE && sm_id(p) == id)
 }
 
 /// `ExMentorList`: the kind and the rows' `(object id, level, online)`.
@@ -200,11 +183,11 @@ fn a_declined_offer_tells_both_sides() {
     offer(&mut f, "P8202");
     drain(&mut f.mentor_rx);
     drain(&mut f.mentee_rx);
-    send_ex(
-        &mut f.world,
+    request(
+        &mut f,
         MENTEE_CID,
         exop::CONFIRM_MENTEE_ADD,
-        &name_and_int(0, "P8201"),
+        &[&0, &"P8201"],
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
     let mentee_out = drain(&mut f.mentee_rx);
@@ -400,11 +383,11 @@ fn awakening_graduates_the_mentee() {
 fn a_mentee_who_cancels_ends_the_bond_and_takes_the_mentor_skills() {
     let mut f = fixture();
     bond(&mut f);
-    send_ex(
-        &mut f.world,
+    request(
+        &mut f,
         MENTEE_CID,
         exop::REQUEST_MENTOR_CANCEL,
-        &name_and_int(1, "P8201"),
+        &[&1, &"P8201"],
     );
     assert!(!f.world.mentoring.is_mentor(MENTOR));
     // F103: the last mentee gone, the mentor's skills go too.
@@ -441,11 +424,11 @@ fn a_mentee_cancelling_with_the_mentor_offline_saves_the_penalty() {
     bond(&mut f);
     store_and_remove_player(&mut f.world, MENTOR);
     drain_db(&mut f.db_rx);
-    send_ex(
-        &mut f.world,
+    request(
+        &mut f,
         MENTEE_CID,
         exop::REQUEST_MENTOR_CANCEL,
-        &name_and_int(1, "P8201"),
+        &[&1, &"P8201"],
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
     // F108: written for the offline mentor.
@@ -459,11 +442,11 @@ fn a_mentee_cancelling_with_the_mentor_offline_saves_the_penalty() {
 fn a_mentor_who_cancels_messages_with_the_mentee_name() {
     let mut f = fixture();
     bond(&mut f);
-    send_ex(
-        &mut f.world,
+    request(
+        &mut f,
         MENTOR_CID,
         exop::REQUEST_MENTOR_CANCEL,
-        &name_and_int(1, "P8202"),
+        &[&1, &"P8202"],
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
     assert!(!knows(&f.world, 9376, MENTOR));
@@ -478,11 +461,11 @@ fn a_mentor_who_cancels_messages_with_the_mentee_name() {
     crate::game_loop::helpers::unset_player_var(&mut f.world, MENTOR, "Mentor-Penalty-8201");
     bond(&mut f);
     assert!(f.world.mentoring.is_pair(MENTOR, MENTEE));
-    send_ex(
-        &mut f.world,
+    request(
+        &mut f,
         MENTOR_CID,
         exop::REQUEST_MENTOR_CANCEL,
-        &name_and_int(0, "P8202"),
+        &[&0, &"P8202"],
     );
     assert!(f.world.mentoring.is_pair(MENTOR, MENTEE));
 }
@@ -577,15 +560,11 @@ fn the_waiting_list_holds_free_unawakened_players_in_range() {
     let mut f = fixture();
     let _rx = ingame_player(&mut f.world, OTHER_CID, OTHER, 200, 0, 0);
     set_level_class(&mut f.world, OTHER, 50, 0);
-    let mut body = PacketWriter::new();
-    body.write_i32(1);
-    body.write_i32(10);
-    body.write_i32(60);
-    send_ex(
-        &mut f.world,
+    request(
+        &mut f,
         MENTOR_CID,
         exop::REQUEST_MENTEE_WAITING_LIST,
-        &body.into_bytes(),
+        &[&1, &10, &60],
     );
     let out = drain(&mut f.mentor_rx);
     let pkt = out
@@ -599,15 +578,11 @@ fn the_waiting_list_holds_free_unawakened_players_in_range() {
 
     // Page 2 is empty (F107), and a bonded mentee drops off.
     bond(&mut f);
-    let mut body = PacketWriter::new();
-    body.write_i32(2);
-    body.write_i32(10);
-    body.write_i32(60);
-    send_ex(
-        &mut f.world,
+    request(
+        &mut f,
         MENTOR_CID,
         exop::REQUEST_MENTEE_WAITING_LIST,
-        &body.into_bytes(),
+        &[&2, &10, &60],
     );
     let out = drain(&mut f.mentor_rx);
     let pkt = out

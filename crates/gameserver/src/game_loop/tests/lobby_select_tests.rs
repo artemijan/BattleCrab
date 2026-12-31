@@ -78,18 +78,8 @@ fn is_pending(world: &World, client_id: u32) -> bool {
         Some(ClientSession::InLobby(s)) if s.state.pending_select.is_some())
 }
 
-fn is_entering(world: &World, client_id: u32) -> bool {
-    matches!(
-        world.clients.get(&client_id),
-        Some(ClientSession::Entering(_))
-    )
-}
-
 fn one_int(op: u8, v: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(op);
-    w.write_i32(v);
-    w.into_bytes()
+    packet_body(&[&op, &v])
 }
 
 /// **Item copy by reconnecting.** Trade everything away, drop the connection
@@ -101,12 +91,8 @@ fn items_traded_away_do_not_come_back_through_a_reconnect() {
     let crystal = item_oid(&world, OWNER, CRYSTAL);
     on_packet(&mut world, 1, one_int(cop::TRADE_REQUEST, OTHER));
     on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::ADD_TRADE_ITEM);
-    w.write_i32(0);
-    w.write_i32(crystal);
-    w.write_i64(10);
-    on_packet(&mut world, 1, w.into_bytes());
+    let add = packet_body(&[&cop::ADD_TRADE_ITEM, &0, &crystal, &10i64]);
+    on_packet(&mut world, 1, add);
     on_packet(&mut world, 1, one_int(cop::TRADE_DONE, 1));
     on_packet(&mut world, 2, one_int(cop::TRADE_DONE, 1));
     assert_eq!(item_count(&world, OTHER, CRYSTAL), 10, "traded");

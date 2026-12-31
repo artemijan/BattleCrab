@@ -205,8 +205,7 @@ fn the_cinematic_tail_starts_the_waves() {
     assert!(
         world
             .objects
-            .get_component::<AntharasMinions>(&ANTHARAS_OID)
-            .is_some(),
+            .has_component::<AntharasMinions>(&ANTHARAS_OID),
         "the wave state exists, so the waves are running"
     );
 }
@@ -220,10 +219,9 @@ fn spawning_starts_the_cinematic_not_the_waves() {
     antharas::begin_cinematic(&mut world, ANTHARAS_OID);
 
     assert!(
-        world
+        !world
             .objects
-            .get_component::<AntharasMinions>(&ANTHARAS_OID)
-            .is_none(),
+            .has_component::<AntharasMinions>(&ANTHARAS_OID),
         "no adds before the fight begins"
     );
 }
@@ -574,7 +572,7 @@ fn a_hit_makes_antharas_cast() {
     insert_antharas(&mut world, 2); // the damage hook only runs mid-fight
     let mut rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
     place_antharas(&mut world, (0, 0, 0));
-    give_mp(&mut world, ANTHARAS_OID);
+    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
     stub_skill(&mut world, ANTH_TAIL, 1);
     // In combat: the hit's own `addDamageHate` and stance already ran.
     add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
@@ -600,7 +598,7 @@ fn a_second_hit_mid_cast_starts_nothing() {
     insert_antharas(&mut world, 2); // the damage hook only runs mid-fight
     let mut rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
     place_antharas(&mut world, (0, 0, 0));
-    give_mp(&mut world, ANTHARAS_OID);
+    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
     world.data.skill_data.insert_for_test(Skill {
         id: ANTH_TAIL,
         level: 1,
@@ -950,12 +948,6 @@ use crate::game_loop::scheduler::ScheduledTask;
 
 const AP_PLAYER: i32 = 9700;
 
-fn give_mp(world: &mut World, oid: i32) {
-    let v = world.vitals_mut(oid);
-    v.max_mp = 100_000;
-    v.cur_mp = 100_000.0;
-}
-
 /// **Antharas heals harder the lower his health**: he self-casts the
 /// regeneration of the quarter he is in. On a boundary he still has the weaker
 /// one (Java's `<`).
@@ -973,7 +965,7 @@ fn antharas_heals_for_his_current_hp_band() {
         let (mut world, _db, _l) = antharas_world();
         insert_antharas(&mut world, 2);
         place_antharas(&mut world, (0, 0, 0));
-        give_mp(&mut world, ANTHARAS_OID);
+        set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
         wound_to(&mut world, fraction);
         for id in [4125, 4239, 4240, 4241] {
             stub_skill(&mut world, id, 1);
@@ -1022,7 +1014,7 @@ fn the_regen_beat_runs_from_his_spawn_at_rest() {
             .contains(&ScheduledTask::AntharasSetRegen { antharas_oid: oid }),
         "armed by the spawn"
     );
-    give_mp(&mut world, oid);
+    set_mp_pool(&mut world, oid, 100_000.0, 100_000);
     stub_skill(&mut world, 4125, 1);
     antharas::handle_set_regen(&mut world, oid);
     assert_eq!(
@@ -1228,7 +1220,7 @@ fn a_strider_rider_is_hindered_by_antharas() {
     let (mut world, _db, _l) = antharas_world();
     insert_antharas(&mut world, 2);
     place_antharas(&mut world, (0, 0, 0));
-    give_mp(&mut world, ANTHARAS_OID);
+    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
     world.objects.add_components(
         &ANTHARAS_OID,
         BossCombat {
@@ -1517,7 +1509,7 @@ fn the_cinematic_holds_his_ai_until_he_moves() {
 #[test]
 fn manage_skills_waits_for_his_ai_and_for_combat() {
     let (mut world, _db, _l) = skill_world((5000, 5000));
-    give_mp(&mut world, ANTHARAS_OID);
+    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
     stub_skill(&mut world, ANTH_NORM_ATTACK, 1);
     world.force_roll(0);
     boss_threat::refresh_threat(&mut world, ANTHARAS_OID, ATTACKER, 9_000, 9_000);

@@ -8,7 +8,7 @@ use crate::game_loop::skills::trap;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, appear, give_quest, npc_here, open_chat, raid, strike,
+    PLAYER, RAID, appear, give_quest, npc_here, open_chat, raid, slay_all, strike,
 };
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::ai::others::energy_seeds;
@@ -40,35 +40,14 @@ fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 
 fn must_kill(world: &World, id: i32) -> Vec<i32> {
     let npcs = &world.instances.get(id).unwrap().npcs;
-    let value = |oid: &i32| {
-        world
-            .objects
-            .get_component::<model::npc::Npc>(oid)
-            .is_some_and(|n| n.script_value == 1)
-    };
     npcs.iter()
         .copied()
-        .filter(|o| value(o) && !is_dead(world, *o))
+        .filter(|&o| !is_dead(world, o) && script_value(world, o) == 1)
         .collect()
 }
 
-fn slay_all(world: &mut World, npcs: &[i32]) {
-    for &npc in npcs {
-        npc_do_die(world, npc, PLAYER);
-    }
-}
-
 fn door(world: &World, id: i32, door_id: i32) -> i32 {
-    let doors = &world.instances.get(id).unwrap().doors;
-    *doors
-        .iter()
-        .find(|d| {
-            world
-                .objects
-                .get_component::<model::door::Door>(d)
-                .is_some_and(|d| d.door_id == door_id)
-        })
-        .unwrap()
+    instances::find_door(world, id, door_id).unwrap()
 }
 
 /// The throne room's door is open and Tiat is yet to come.

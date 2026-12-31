@@ -801,12 +801,7 @@ fn a_respawned_valakas_hides_invulnerable_until_his_fight() {
     crate::game_loop::npc::bosses::grand_boss::handle_grand_boss_respawn(&mut world, VALAKAS);
     let oid = *world.npcs_with_id(VALAKAS).first().expect("he is back");
     assert_eq!(at(&world, oid), (220_963, -104_895, -1_620), "hidden");
-    let invul = |world: &World| {
-        world
-            .objects
-            .get_component::<model::components::player::AdminFlags>(&oid)
-            .is_some_and(|f| f.invul)
-    };
+    let invul = |world: &World| world.admin_flags(oid).invul;
     assert!(invul(&world), "untouchable while he waits");
 
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);

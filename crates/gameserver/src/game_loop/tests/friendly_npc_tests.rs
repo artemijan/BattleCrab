@@ -13,10 +13,7 @@ const PLAYER: i32 = 7201;
 const AT: (i32, i32, i32) = (-111782, 231892, -3178);
 
 fn belis_npcs_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, AT.0, AT.1, AT.2);
-    (world, rx)
+    dist_player(PLAYER, AT)
 }
 
 fn spawn(world: &mut World, npc_id: i32, dx: i32) -> i32 {

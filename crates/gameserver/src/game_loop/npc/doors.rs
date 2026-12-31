@@ -174,11 +174,14 @@ pub(crate) fn find_shared_door(world: &World, door_id: i32) -> Option<i32> {
             .objects
             .get_component::<data::model::components::space::InstanceDoorOpen>(&oid)
             .is_none()
-            && world
-                .objects
-                .get_component::<Door>(&oid)
-                .is_some_and(|d| d.door_id == door_id)
+            && has_door_id(world, oid, door_id)
     })
+}
+
+/// Whether the object is a door carrying `door_id`, shared or an instance's.
+pub(crate) fn has_door_id(world: &World, oid: i32, door_id: i32) -> bool {
+    let door = world.objects.get_component::<Door>(&oid);
+    door.is_some_and(|d| d.door_id == door_id)
 }
 
 /// Open the door with a given **door id** (Java `DoorData.getDoor(id).openMe()`).

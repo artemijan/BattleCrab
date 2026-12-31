@@ -69,12 +69,15 @@ fn use_stone(world: &mut World, stone_id: i32) {
     on_packet(world, CID, use_item_packet(STONE_OID));
 }
 
+/// An ex-packet about the item being modified.
+fn send_target(world: &mut World, sub: u16) {
+    send_ex(world, CID, sub, &TARGET_OID.to_le_bytes());
+}
+
 fn put_target(world: &mut World) {
-    send_ex(
+    send_target(
         world,
-        CID,
         exop::REQUEST_EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM,
-        &TARGET_OID.to_le_bytes(),
     );
 }
 
@@ -89,21 +92,11 @@ fn put_extract(world: &mut World) {
 }
 
 fn apply(world: &mut World) {
-    send_ex(
-        world,
-        CID,
-        exop::REQUEST_SHAPE_SHIFTING_ITEM,
-        &TARGET_OID.to_le_bytes(),
-    );
+    send_target(world, exop::REQUEST_SHAPE_SHIFTING_ITEM);
 }
 
 fn ex_i32s(pkt: &[u8]) -> Vec<i32> {
-    pkt[3..]
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| i32::from_le_bytes(*c))
-        .collect()
+    i32s(&pkt[3..])
 }
 
 /// A NORMAL stone opens the window, takes a target and an extract of the same
@@ -256,15 +249,28 @@ fn a_fixed_stone_sets_its_own_look() {
     );
 }
 
-/// A FIXED stone for legs refuses a weapon with Java's "armor only".
+/// A stone refuses an item it cannot work on, and says why.
 #[test]
-fn a_fixed_armor_stone_refuses_a_weapon() {
-    let (mut world, mut rx) = world();
-    give_item(&mut world, PLAYER, TARGET_OID, TALLUM_BLADE, 1);
-    use_stone(&mut world, METAL_PANTS_STONE);
-    drain(&mut rx);
-    put_target(&mut world);
-    assert!(has_sm(&drain(&mut rx), sm_ids::ARMOR_ONLY));
+fn a_stone_refuses_the_wrong_target() {
+    for (label, stone, why) in [
+        (
+            "a FIXED stone for legs, on a weapon",
+            METAL_PANTS_STONE,
+            sm_ids::ARMOR_ONLY,
+        ),
+        (
+            "a RESTORE stone, on an unmodified item",
+            RESTORE_WEAPON_A,
+            sm_ids::YOU_CANNOT_RESTORE_ITEMS_THAT_HAVE_NOT_BEEN_MODIFIED,
+        ),
+    ] {
+        let (mut world, mut rx) = world();
+        give_item(&mut world, PLAYER, TARGET_OID, TALLUM_BLADE, 1);
+        use_stone(&mut world, stone);
+        drain(&mut rx);
+        put_target(&mut world);
+        assert!(has_sm(&drain(&mut rx), why), "{label}");
+    }
 }
 
 /// A RESTORE stone puts the item's own look back, with Java's "temporary
@@ -293,20 +299,6 @@ fn a_restore_stone_ends_the_modification() {
         appearance_of(&world, TARGET_OID).unwrap(),
         ItemAppearance::default()
     );
-}
-
-/// Restoring an unmodified item is refused.
-#[test]
-fn restore_refuses_an_unmodified_item() {
-    let (mut world, mut rx) = world();
-    give_item(&mut world, PLAYER, TARGET_OID, TALLUM_BLADE, 1);
-    use_stone(&mut world, RESTORE_WEAPON_A);
-    drain(&mut rx);
-    put_target(&mut world);
-    assert!(has_sm(
-        &drain(&mut rx),
-        sm_ids::YOU_CANNOT_RESTORE_ITEMS_THAT_HAVE_NOT_BEEN_MODIFIED
-    ));
 }
 
 /// The sweep ends a timed modification that ran out, with the enchanted
@@ -416,10 +408,7 @@ fn with_sets(world: &mut World) {
 }
 
 fn skill_level(world: &World, id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
-        .and_then(|b| b.0.get(&id).copied())
+    world.comp::<SkillBook>(PLAYER).0.get(&id).copied()
 }
 
 /// What counts towards a visual set: a worn item with a FIXED look that is a

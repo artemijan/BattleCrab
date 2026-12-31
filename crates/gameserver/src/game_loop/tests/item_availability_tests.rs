@@ -20,14 +20,7 @@ const AVAILABLE_AT: usize = 40;
 
 /// A Human holding a sword and the Kamaelic Circlet, on the real item data.
 fn circlet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0200;
-    let mut rx = ingame_player_access(&mut world, 1, PLAYER, 0);
-    inventory::add_inventory_item(&mut world, PLAYER, SWORD, 1).unwrap();
-    inventory::add_inventory_item(&mut world, PLAYER, KAMAELIC_CIRCLET, 1).unwrap();
-    drain(&mut rx);
-    (world, rx)
+    carrying(PLAYER, &[(SWORD, 1), (KAMAELIC_CIRCLET, 1)])
 }
 
 /// `(object id, available)` of `n` mask-0 rows, each behind `prefix` bytes.

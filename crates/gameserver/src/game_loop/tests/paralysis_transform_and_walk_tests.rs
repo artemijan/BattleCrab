@@ -9,15 +9,6 @@ const OTHER: i32 = 24_102;
 const MOB: i32 = 24_201;
 const PET: i32 = 24_301;
 
-fn ints(pkt: &[u8]) -> Vec<i32> {
-    pkt[1..]
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| i32::from_le_bytes(*c))
-        .collect()
-}
-
 // --- §1: onActionBlocked ----------------------------------------------------
 
 /// `startParalyze` → `onActionBlocked`: `AutoAttackStop` and the stance task
@@ -38,7 +29,7 @@ fn a_paralysis_drops_the_attack_stance() {
     let stops: Vec<i32> = drain(&mut rx)
         .iter()
         .filter(|p| p.first() == Some(&opcodes::AUTO_ATTACK_STOP))
-        .map(|p| ints(p)[0])
+        .map(|p| i32s(&p[1..])[0])
         .collect();
     assert_eq!(stops, vec![ME, MOB]);
     assert!(!crate::game_loop::combat::has_attack_stance(&world, ME));
@@ -134,7 +125,7 @@ fn a_walk_keeps_the_clicked_z_and_announces_its_arrival() {
     let moves: Vec<Vec<i32>> = drain(&mut other)
         .iter()
         .filter(|p| p.first() == Some(&opcodes::MOVE_TO_LOCATION))
-        .map(|p| ints(p))
+        .map(|p| i32s(&p[1..]))
         .filter(|i| i[0] == ME)
         .collect();
     assert_eq!(moves.len(), 2, "the start and the arrival");

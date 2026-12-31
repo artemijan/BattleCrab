@@ -72,12 +72,7 @@ fn rush_slides_the_caster_onto_its_target_at_launch() {
             .expect("MagicSkillLaunched");
         assert!(fly < launched, "the fly is sent before the launch flourish");
         // object id, destination, origin, then `FlyType.CHARGE`.
-        let ints: Vec<i32> = pkts[fly][1..]
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|c| i32::from_le_bytes(*c))
-            .collect();
+        let ints = i32s(&pkts[fly][1..]);
         assert_eq!(ints[0], 3001);
         assert_eq!((ints[1], ints[2]), (300, 0));
         assert_eq!((ints[4], ints[5]), (0, 0));

@@ -1232,14 +1232,12 @@ fn a_player_attacker_hears_the_servitors_share() {
     drain(&mut rival_rx);
 
     combat::player_receive_damage(&mut world, OWNER, rival, 20.0);
-    let pkt = drain(&mut rival_rx)
-        .into_iter()
-        .find(|p| {
-            p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p)
-                    == server_packets::sm_ids::YOU_HAVE_DEALT_S1_DAMAGE_TO_YOUR_TARGET_AND_S2_DAMAGE_TO_THE_SERVITOR
-        })
-        .expect("the split is reported");
+    let out = drain(&mut rival_rx);
+    let pkt = find_sm(
+        &out,
+        server_packets::sm_ids::YOU_HAVE_DEALT_S1_DAMAGE_TO_YOUR_TARGET_AND_S2_DAMAGE_TO_THE_SERVITOR,
+    )
+    .expect("the split is reported");
     // Opcode, id (i16), count (u8), then two (type u8, int) pairs: 10 to
     // the owner, 10 to the servitor.
     assert_eq!(i32::from_le_bytes(pkt[5..9].try_into().unwrap()), 10);

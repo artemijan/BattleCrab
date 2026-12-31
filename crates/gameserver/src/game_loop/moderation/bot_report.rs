@@ -328,12 +328,9 @@ fn reported_by_same_clan(world: &World, rcd: &ReportedCharData, reporter_oid: i3
     let Some(clan_id) = clans::clan_of(world, reporter_oid) else {
         return false;
     };
-    rcd.reporters.keys().any(|&other| {
-        world
-            .objects
-            .get_component::<Player>(&other)
-            .is_some_and(|p| p.clan_id == clan_id)
-    })
+    rcd.reporters
+        .keys()
+        .any(|&other| clans::clan_of(world, other) == Some(clan_id))
 }
 
 fn at_war_with(world: &World, a_oid: i32, b_oid: i32) -> bool {

@@ -4,20 +4,29 @@
 
 use super::*;
 
-/// A GM's `//serverinfo` runs and answers with server-info text lines.
+/// A command that opens a window answers with its page and no chat line:
+/// `//serverinfo` with Java's `serverinfo.htm`, tokens filled; `//tele` with
+/// `html/admin/move.htm`. That one is the "Additional Movement Options" button
+/// of `teleports.htm`: the nudge pad, the click-to-move mode row, the GM speed
+/// row and the tele/walk box. The port used to alias `admin_tele` onto the
+/// *coordinate* teleport, so the button answered "Usage: //teleport <x> <y>
+/// <z>" and the window never opened.
 #[test]
-fn admin_serverinfo_runs_for_gm() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "serverinfo");
-    let pkts = drain(&mut gm_rx);
-    // Java's `serverinfo.htm`, tokens filled — no plain-text lines.
-    let html = last_admin_html(&pkts).expect("serverinfo.htm");
-    assert!(!html.contains("%onlineall%"), "tokens replaced: {html}");
-    assert_eq!(count_system_messages(&pkts), 0);
+fn window_commands_answer_with_their_page_alone() {
+    let commands: [(&str, &[&str]); 2] = [
+        ("serverinfo", &[]),
+        // move.htm, not teleports.htm.
+        ("tele", &["Teleport Menu", "admin_instant_move"]),
+    ];
+    for (command, holds) in commands {
+        let out = gm_told(command);
+        let html = last_admin_html(&out).unwrap_or_else(|| panic!("{command}: a page came back"));
+        for text in holds {
+            assert!(html.contains(text), "{command}: {text} in {html}");
+        }
+        assert!(!html.contains("%onlineall%"), "{command}: tokens: {html}");
+        assert_eq!(count_system_messages(&out), 0, "{command}: a page alone");
+    }
 }
 
 /// `//instancelist id=<t>` (G27) serves the real detail html with the live
@@ -224,12 +233,8 @@ fn stored_announcements_greet_and_repeat() {
 /// crash on the empty geo engine).
 #[test]
 fn admin_geo_pos_no_geodata() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8910, 100);
-    drain(&mut gm_rx);
-    gm(&mut world, 1, "geo_pos");
     assert_eq!(
-        texts(&drain(&mut gm_rx)),
+        texts(&gm_told("geo_pos")),
         ["There is no geodata at this position."]
     );
 }

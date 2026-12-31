@@ -308,7 +308,7 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
     world.id_pool = 0x5000_0000..0x5000_0100;
     insert_adena_template(&mut world);
     let mut rx_a = ingame_player(&mut world, 1, 2001, 0, 0, 0);
-    give_to_player(&mut world, 57, 1_000, 0x5000_0200, 2001);
+    give_item(&mut world, 2001, 0x5000_0200, 57, 1_000);
     // 2002 never logs in: it exists only in the name table and the block map.
     world.char_ids_by_name.insert("p2002".into(), 2002);
     world.block_lists.entry(2002).or_default().insert(2001);

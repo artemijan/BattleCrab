@@ -457,9 +457,9 @@ fn a_champion_pays_multiplied_adena_plus_the_reward_item() {
         // fixed (min == max), and mob and looter are both level 5, so the
         // reward item rolls nothing.
         world.force_rolls([0, 0]);
-        let plain = crate::game_loop::death::roll_drops_for_test(&mut world, &t, LOOTER);
+        let plain = crate::game_loop::death::roll_drops(&mut world, &t, LOOTER, false);
         world.force_rolls([0, 0]);
-        let champ = crate::game_loop::death::roll_champion_drops_for_test(&mut world, &t, LOOTER);
+        let champ = crate::game_loop::death::roll_drops(&mut world, &t, LOOTER, true);
 
         let [(ADENA, plain_adena)] = plain[..] else {
             panic!("a plain mob drops its adena alone: {plain:?}");

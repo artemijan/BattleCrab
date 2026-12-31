@@ -110,13 +110,8 @@ fn siege_towers(p: &PropertiesParser) -> FxHashMap<i32, Vec<SiegeSpawn>> {
                     .filter_map(|s| s.trim().parse().ok())
                     .collect();
                 if let [x, y, z, npc_id, ..] = nums[..] {
-                    out.entry(castle_id).or_default().push(SiegeSpawn {
-                        npc_id,
-                        x,
-                        y,
-                        z,
-                        heading: 0,
-                    });
+                    let tower = SiegeSpawn::tower(npc_id, (x, y, z));
+                    out.entry(castle_id).or_default().push(tower);
                 }
             }
         }
@@ -240,24 +235,18 @@ mod tests {
              GludioFlameTower2=41,51,61,13004\n\
              DionFlameTower1=42,52,62,13005,70020\n",
         );
-        let tower = |npc_id, x, y, z| SiegeSpawn {
-            npc_id,
-            x,
-            y,
-            z,
-            heading: 0,
-        };
+        let tower = SiegeSpawn::tower;
         let towers = siege_towers(&p);
         assert_eq!(
             towers[&1],
             [
-                tower(13002, 10, 20, -30),
-                tower(13003, 11, 21, -31),
-                tower(13004, 40, 50, 60),
-                tower(13004, 41, 51, 61),
+                tower(13002, (10, 20, -30)),
+                tower(13003, (11, 21, -31)),
+                tower(13004, (40, 50, 60)),
+                tower(13004, (41, 51, 61)),
             ]
         );
-        assert_eq!(towers[&2], [tower(13005, 42, 52, 62)]);
+        assert_eq!(towers[&2], [tower(13005, (42, 52, 62))]);
         assert!(!towers.contains_key(&3), "Giran has no keys");
 
         let zones = flame_tower_zones(&p);

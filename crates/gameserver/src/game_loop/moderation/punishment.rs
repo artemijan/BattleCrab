@@ -16,7 +16,7 @@ use data::model::punishment::{
 };
 use db::DbCommand;
 
-use crate::game_loop::helpers::client_for_player;
+use crate::game_loop::helpers::{client_for_player, player};
 
 /// Java `JailZone.JAIL_IN_LOC` — where a jailed player is teleported.
 const JAIL_IN_LOC: (i32, i32, i32) = (-114356, -249645, -2984);
@@ -340,6 +340,14 @@ pub(crate) fn expiration_from_minutes(minutes: i64) -> i64 {
     }
 }
 
+/// The online players of `account`.
+pub(crate) fn players_on_account(world: &World, account: &str) -> Vec<i32> {
+    world
+        .in_game_player_oids()
+        .filter(|&oid| player(world, oid).is_some_and(|p| p.account == account))
+        .collect()
+}
+
 /// The online players a punishment currently affects (Java handler's per-affect
 /// player lookup). For CHARACTER it is the one object id; for ACCOUNT/IP it is
 /// every online player on that account/IP.
@@ -352,15 +360,7 @@ fn players_matching(world: &World, task: &Punishment) -> Vec<i32> {
             .filter(|oid| world.objects.has_component::<Player>(oid))
             .into_iter()
             .collect(),
-        PunishmentAffect::Account => world
-            .in_game_player_oids()
-            .filter(|oid| {
-                world
-                    .objects
-                    .get_component::<Player>(oid)
-                    .is_some_and(|p| p.account == task.key)
-            })
-            .collect(),
+        PunishmentAffect::Account => players_on_account(world, &task.key),
         PunishmentAffect::Ip => world
             .clients
             .values()

@@ -42,15 +42,9 @@ fn sailren_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 /// The object ids of tagged wave mobs of `npc_id`.
 fn tagged(world: &mut World, npc_id: i32) -> Vec<i32> {
-    let mut v = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&model::npc::Npc, &SailrenWaveMob)>(|(n, _)| {
-            if n.npc_id == npc_id {
-                v.push(n.object_id);
-            }
-        });
-    v
+    let mut mobs = npcs_of(world, npc_id);
+    mobs.retain(|oid| world.objects.has_component::<SailrenWaveMob>(oid));
+    mobs
 }
 
 #[test]

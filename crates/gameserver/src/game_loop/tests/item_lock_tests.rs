@@ -95,23 +95,26 @@ fn the_mount_item_and_bad_counts_are_refused() {
     assert!(!item_lock::validate_item_manipulation(&world, P, sword));
 }
 
+/// The request goes once the owner's next packet, whatever it is, is handled,
+/// or at the tick's sweep.
 #[test]
-fn losing_the_item_drops_the_request() {
-    let (mut world, _rx, _adena, sword, scroll) = world();
-    enchanting(&mut world, scroll, sword);
-    world.bag_mut(P).remove_by_object_id(scroll, 1);
-    // Any packet of the owner: the requests go once it is handled.
-    send_ex(&mut world, 1, 0x7FFF, &[]);
-    assert!(!world.objects.has_component::<EnchantRequest>(&P));
-}
-
-#[test]
-fn the_tick_sweep_drops_it_too() {
-    let (mut world, _rx, _adena, sword, scroll) = world();
-    enchanting(&mut world, scroll, sword);
-    world.bag_mut(P).remove_item(SWORD, 1);
-    item_lock::drop_requests_of_removed_sweep(&mut world);
-    assert!(!world.objects.has_component::<EnchantRequest>(&P));
+fn losing_an_item_drops_the_request() {
+    let packet: fn(&mut World) = |world| send_ex(world, 1, 0x7FFF, &[]);
+    for (label, lost, then) in [
+        ("the scroll, then a packet", SCROLL, packet),
+        (
+            "the sword, then the sweep",
+            SWORD,
+            item_lock::drop_requests_of_removed_sweep,
+        ),
+    ] {
+        let (mut world, _rx, _adena, sword, scroll) = world();
+        enchanting(&mut world, scroll, sword);
+        world.bag_mut(P).remove_item(lost, 1);
+        then(&mut world);
+        let held = world.objects.has_component::<EnchantRequest>(&P);
+        assert!(!held, "{label}");
+    }
 }
 
 #[test]

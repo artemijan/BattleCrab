@@ -16,7 +16,7 @@ use data::model::castle::{
     Castle, CastleSide, FUNC_RESTORE_HP, FUNC_RESTORE_MP, FUNC_SUPPORT, TaxType,
 };
 use data::model::components::commerce::ActiveMultisell;
-use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
+use data::multisell_data::MultisellList;
 use data::zone_data::{Zone, ZoneKind};
 
 const GLUDIO: i32 = 1;
@@ -198,28 +198,8 @@ fn a_purchase_in_a_tax_zone_feeds_the_treasury() {
 /// A one-entry list: `adena_cost` adena → one item 41.
 fn insert_taxed_multisell(world: &mut World, list_id: i32, adena_cost: i64, apply_taxes: bool) {
     world.data.multisells.insert_for_test(MultisellList {
-        list_id,
-        is_chance_multisell: false,
         apply_taxes,
-        maintain_enchantment: false,
-        ingredient_multiplier: 1.0,
-        product_multiplier: 1.0,
-        entries: vec![MultisellEntry {
-            ingredients: vec![Ingredient {
-                id: ADENA_ID,
-                count: adena_cost,
-                enchant_level: 0,
-                maintain: false,
-            }],
-            products: vec![Product {
-                id: 41,
-                count: 1,
-                chance: None,
-                enchant_level: 0,
-            }],
-            stackable: false,
-        }],
-        npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([-1])),
+        ..test_multisell(list_id, -1, &[(&[(ADENA_ID, adena_cost)], (41, 1))])
     });
 }
 
@@ -282,12 +262,8 @@ fn lord_at_chamberlain(adena: i64) -> (World, db::CmdRx, UnboundedReceiver<bytes
 }
 
 /// A click on one of the chamberlain's links.
-fn chamberlain(world: &mut World, event: &str) {
-    bypass(
-        world,
-        1,
-        &format!("npc_701_Script CastleChamberlain {event}"),
-    );
+fn chamberlain(world: &mut World, link: &str) {
+    event(world, 701, "CastleChamberlain", link);
 }
 
 /// **Deposit then withdraw through the chamberlain.** The adena moves both

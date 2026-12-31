@@ -30,14 +30,6 @@ fn world_of_two() -> (
     (world, db_rx, a, b)
 }
 
-fn names(parts: &[&str]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    for p in parts {
-        w.write_string(p);
-    }
-    w.into_bytes()
-}
-
 /// A memo loses its tags, and all of itself with a bypass in it; what is left
 /// is stored, written and shown. One of over 50 characters changes nothing.
 #[test]
@@ -55,7 +47,7 @@ fn a_memo_is_filtered_stored_and_shown() {
             &mut world,
             1,
             exop::REQUEST_UPDATE_FRIEND_MEMO,
-            &names(&["P7952", sent]),
+            &packet_body(&[&"P7952", &sent]),
         );
         let memo = world.comp::<FriendMemos>(A).0.get(&B).cloned();
         assert_eq!(memo.as_deref(), stored, "{sent}");
@@ -86,7 +78,7 @@ fn an_offline_detail_goes_through_the_db() {
         &mut world,
         1,
         exop::REQUEST_FRIEND_DETAIL_INFO,
-        &names(&["offline"]),
+        &name_body("offline"),
     );
     assert!(drain(&mut a_rx).is_empty());
     assert!(drain_db(&mut db).iter().any(|c| matches!(
@@ -124,7 +116,7 @@ fn contacts_add_refuse_and_delete() {
             world,
             1,
             exop::REQUEST_EX_ADD_CONTACT_TO_CONTACT_LIST,
-            &names(&[name]),
+            &name_body(name),
         )
     };
     add(&mut world, "P7952");
@@ -156,7 +148,7 @@ fn contacts_add_refuse_and_delete() {
         &mut world,
         1,
         exop::REQUEST_EX_DELETE_CONTACT_FROM_CONTACT_LIST,
-        &names(&["P7952"]),
+        &name_body("P7952"),
     );
     assert!(world.comp::<Contacts>(A).0.is_empty());
 }
@@ -202,7 +194,7 @@ fn the_color_title_item_buys_a_title() {
 #[test]
 fn only_a_hero_writes_hero_words() {
     let (mut world, mut db, _a, _b) = world_of_two();
-    let words = names(&["For glory"]);
+    let words = name_body("For glory");
     send_ex(&mut world, 1, exop::REQUEST_WRITE_HERO_WORDS, &words);
     assert!(
         !drain_db(&mut db)

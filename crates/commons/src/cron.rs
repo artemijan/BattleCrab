@@ -390,13 +390,6 @@ mod tests {
     }
 
     #[test]
-    fn an_impossible_pattern_terminates() {
-        // 30 February never happens — Java's search gives up after 4 years.
-        let p = SchedulingPattern::parse("0 0 30 2 *").unwrap();
-        assert_eq!(next(&p, 0), None);
-    }
-
-    #[test]
     fn a_range_past_the_end_wraps() {
         // 22-2: 22, 23, 0, 1, 2.
         let p = SchedulingPattern::parse("0 22-2 * * *").unwrap();
@@ -411,31 +404,37 @@ mod tests {
     }
 
     #[test]
-    fn l_is_the_last_day_of_the_month() {
-        let p = SchedulingPattern::parse("0 0 L * *").unwrap();
-        // 1970-01-31 is day 30; 1970-02-28 is day 58.
-        assert_eq!(next(&p, 0), Some(30 * DAY));
-        assert_eq!(next(&p, 30 * DAY), Some(58 * DAY));
-    }
-
-    #[test]
-    fn alternatives_fire_on_the_earliest() {
-        let p = SchedulingPattern::parse("0 20 * * * | 0 8 * * *").unwrap();
-        assert_eq!(next(&p, 0), Some(8 * HOUR));
-        assert_eq!(next(&p, 9 * HOUR), Some(20 * HOUR));
-    }
-
-    /// The first Monday of the month plus one week is the second Monday —
-    /// not the third, which is what Java's twice-applied shift gave.
-    #[test]
-    fn a_week_shift_is_applied_once() {
-        let p = SchedulingPattern::parse("0 0 1-7 * mon +1").unwrap();
-        // January 1970: the first Monday is the 5th (day 4), the second the
-        // 12th (day 11).
-        assert_eq!(next(&p, 0), Some(11 * DAY));
-        // An hour shift: "20:00 plus two hours" is 22:00.
-        let h = SchedulingPattern::parse("0 +2:20 * * *").unwrap();
-        assert_eq!(next(&h, 0), Some(22 * HOUR));
+    fn the_next_time_follows_the_pattern() {
+        for (pattern, after, expected, why) in [
+            ("0 0 L * *", 0, Some(30 * DAY), "the last of January"),
+            ("0 0 L * *", 30 * DAY, Some(58 * DAY), "of February"),
+            (
+                "0 20 * * * | 0 8 * * *",
+                0,
+                Some(8 * HOUR),
+                "the earliest alternative",
+            ),
+            (
+                "0 20 * * * | 0 8 * * *",
+                9 * HOUR,
+                Some(20 * HOUR),
+                "the one left today",
+            ),
+            // The first Monday of January 1970 is the 5th (day 4). Java's
+            // twice-applied shift gave the third Monday.
+            (
+                "0 0 1-7 * mon +1",
+                0,
+                Some(11 * DAY),
+                "a week shift, applied once",
+            ),
+            ("0 +2:20 * * *", 0, Some(22 * HOUR), "an hour shift"),
+            // Java's search gives up after 4 years.
+            ("0 0 30 2 *", 0, None, "30 February never happens"),
+        ] {
+            let p = SchedulingPattern::parse(pattern).unwrap();
+            assert_eq!(next(&p, after), expected, "{pattern}: {why}");
+        }
     }
 
     #[test]

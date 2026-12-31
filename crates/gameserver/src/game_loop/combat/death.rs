@@ -60,7 +60,5 @@ pub(crate) use rewards::{
 };
 #[cfg(test)]
 pub(crate) use rewards::{
-    drops::auto_loots_for_test, drops::chest_drop_template_for_test,
-    drops::roll_champion_drops_for_test, drops::roll_drops_for_test,
-    drops::roll_spoil_drops_for_test,
+    drops::auto_loots_for_test, drops::chest_drop_template, drops::roll_drops,
 };

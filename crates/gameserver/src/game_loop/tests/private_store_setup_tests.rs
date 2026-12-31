@@ -2,7 +2,6 @@
 //! two manage packets, `SetPrivateStoreListSell` / `Buy` and the quits.
 
 use super::*;
-use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::private_store;
 use data::model::components::commerce::{PrivateBuyStore, PrivateStore};
 use network::client_packets::opcodes as cop;
@@ -11,13 +10,15 @@ use network::server_packets::sm_ids;
 const OWNER: i32 = 9900;
 
 fn shopkeeper() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0000..0x4000_0200;
-    let mut rx = ingame_player_access(&mut world, 1, OWNER, 0);
-    inventory::add_inventory_item(&mut world, OWNER, 1458, 10).unwrap(); // Crystal D
-    inventory::add_inventory_item(&mut world, OWNER, 57, 1000).unwrap();
-    drain(&mut rx);
+    // Crystals D and adena.
+    carrying(OWNER, &[(1458, 10), (57, 1000)])
+}
+
+/// The shopkeeper right after offering `count` of its 10 crystals.
+fn selling(count: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = shopkeeper();
+    let crystal = item_oid(&world, OWNER, 1458);
+    on_packet(&mut world, 1, sell_list(&[(crystal, count, 100)]));
     (world, rx)
 }
 
@@ -69,9 +70,7 @@ fn only_the_action_and_the_buy_packet_start_managing() {
 
 #[test]
 fn a_sell_store_sits_its_owner() {
-    let (mut world, _rx) = shopkeeper();
-    let crystal = item_oid(&world, OWNER, 1458);
-    on_packet(&mut world, 1, sell_list(&[(crystal, 4, 100)]));
+    let (world, _rx) = selling(4);
     assert_eq!(store_type(&world), 1);
     assert_eq!(sell_items(&world), 1);
     assert!(crate::game_loop::character::sit_stand::is_sitting(
@@ -93,9 +92,7 @@ fn a_malformed_sell_list_resets_the_store_type() {
 
 #[test]
 fn an_over_count_line_is_skipped_and_the_store_still_opens() {
-    let (mut world, _rx) = shopkeeper();
-    let crystal = item_oid(&world, OWNER, 1458);
-    on_packet(&mut world, 1, sell_list(&[(crystal, 11, 100)]));
+    let (world, _rx) = selling(11);
     assert_eq!(store_type(&world), 1, "Java opens the store with no lines");
     assert_eq!(sell_items(&world), 0);
 }
@@ -119,9 +116,7 @@ fn an_over_priced_sell_line_is_an_out_of_pocket_message() {
 
 #[test]
 fn quitting_keeps_the_list_until_the_action_clears_it() {
-    let (mut world, _rx) = shopkeeper();
-    let crystal = item_oid(&world, OWNER, 1458);
-    on_packet(&mut world, 1, sell_list(&[(crystal, 4, 100)]));
+    let (mut world, _rx) = selling(4);
 
     on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_QUIT_SELL]);
     assert_eq!(store_type(&world), 0);

@@ -312,42 +312,22 @@ fn set_buy_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `(object id, count, price)` lines behind their count, as the sell-store
-/// packets write them.
-fn write_store_lines(w: &mut PacketWriter, lines: &[(i32, i64, i64)]) {
-    w.write_i32(lines.len() as i32);
-    for &(object_id, count, price) in lines {
-        w.write_i32(object_id);
-        w.write_i64(count);
-        w.write_i64(price);
-    }
-}
-
 /// `SetPrivateStoreListSell`: open a sell store, or a package one.
 fn set_sell_list(package: bool, lines: &[(i32, i64, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::SET_PRIVATE_STORE_LIST_SELL);
-    w.write_i32(i32::from(package));
-    write_store_lines(&mut w, lines);
-    w.into_bytes()
+    let package = i32::from(package);
+    packet_body(&[&cop::SET_PRIVATE_STORE_LIST_SELL, &package, &lines])
 }
 
 /// `RequestPrivateStoreBuy` from `seller`'s store.
 fn store_buy_body(seller: i32, lines: &[(i32, i64, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PRIVATE_STORE_BUY);
-    w.write_i32(seller);
-    write_store_lines(&mut w, lines);
-    w.into_bytes()
+    packet_body(&[&cop::REQUEST_PRIVATE_STORE_BUY, &seller, &lines])
 }
 
 /// `AddTradeItem`: offer `count` of a bag item.
 fn offer(world: &mut World, client_id: u32, object_id: i32, count: i64) {
-    let mut w = PacketWriter::new();
-    w.write_i32(0); // trade id
-    w.write_i32(object_id);
-    w.write_i64(count);
-    send(world, client_id, cop::ADD_TRADE_ITEM, w.into_bytes());
+    let trade_id = 0;
+    let body = packet_body(&[&trade_id, &object_id, &count]);
+    send(world, client_id, cop::ADD_TRADE_ITEM, body);
 }
 
 /// Build a `RequestPrivateStoreSell` body: the store owner and the offered

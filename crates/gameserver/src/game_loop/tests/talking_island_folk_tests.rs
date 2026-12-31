@@ -10,17 +10,6 @@ use data::model::npc::Npc;
 
 const ROOM: (i32, i32, i32) = (-117_604, 145_048, -7690);
 
-/// Everything heard in `seconds`.
-fn listen(
-    world: &mut World,
-    rx: &mut UnboundedReceiver<bytes::Bytes>,
-    seconds: u64,
-) -> Vec<Vec<u8>> {
-    drain(rx);
-    pass(world, seconds);
-    drain(rx)
-}
-
 fn all(world: &mut World, ids: std::ops::RangeInclusive<i32>) -> Vec<i32> {
     let mut found = Vec::new();
     world.objects.for_each_mut::<&Npc>(|npc| {
@@ -56,7 +45,7 @@ fn each_of_the_folk_has_its_own_lines() {
         let mut heard = Vec::new();
         // The die may fall on no line at all, a few times running.
         for _ in 0..40 {
-            heard = listen(&mut world, &mut rx, 15);
+            heard = seen_after(&mut world, &mut rx, |w| pass(w, 15));
             if lines.iter().any(|&line| says(&heard, line)) {
                 break;
             }
@@ -77,7 +66,7 @@ fn each_of_the_folk_has_its_own_lines() {
         game_loop::npc::death::despawn_npc_by_oid(&mut world, oid);
     }
     assert!(
-        !says(&listen(&mut world, &mut rx, 30), 1_811_308),
+        !says(&seen_after(&mut world, &mut rx, |w| pass(w, 30)), 1_811_308),
         "nobody speaks who is gone"
     );
 }
@@ -203,12 +192,15 @@ fn the_demonic_ones_take_a_room_of_harnak() {
     for _ in 0..300 {
         kill(&mut world);
     }
-    let heard = listen(&mut world, &mut rx, 2);
+    let heard = seen_after(&mut world, &mut rx, |w| pass(w, 2));
     assert!(says(&heard, 1_600_064), "30 seconds");
     for _ in 0..10 {
         kill(&mut world);
     }
-    assert!(says(&listen(&mut world, &mut rx, 31), 1_600_071));
+    assert!(says(
+        &seen_after(&mut world, &mut rx, |w| pass(w, 31)),
+        1_600_071
+    ));
     let demonic = all(&mut world, 22939..=22946);
     assert_eq!(demonic.len(), 12);
     assert_eq!(all(&mut world, 22931..=22937).len(), 12, "the other room");
@@ -242,7 +234,10 @@ fn the_alarm_dies_down() {
         .filter(|&oid| !game_loop::helpers::is_dead(&world, oid))
         .count();
     assert!((1..60).contains(&avengers), "one in twenty: {avengers}");
-    assert!(!says(&listen(&mut world, &mut rx, 40), 1_600_071));
+    assert!(!says(
+        &seen_after(&mut world, &mut rx, |w| pass(w, 40)),
+        1_600_071
+    ));
     assert!(all(&mut world, 22939..=22946).is_empty());
 }
 

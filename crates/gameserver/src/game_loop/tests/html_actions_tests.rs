@@ -11,16 +11,6 @@ const CID: u32 = 1;
 const ME: i32 = 9501;
 const SPOT: (i32, i32, i32) = (1000, 1000, 0);
 
-/// `RequestBypassToServer` as the client sends it. (The shared `bypass` offers
-/// the command on a page first.)
-fn unoffered_bypass(world: &mut World, command: &str) {
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
-        world,
-        CID,
-        &bypass_body(command),
-    );
-}
-
 fn page(world: &World, origin: i32, html: &str) {
     game_loop::helpers::send_to_client(world, CID, server_packets::npc_html_message(origin, html));
 }

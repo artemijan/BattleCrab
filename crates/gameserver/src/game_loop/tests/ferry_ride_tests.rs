@@ -168,25 +168,14 @@ fn stepping_off_checks_the_range_and_stops_on_deck_first() {
     assert_eq!(opcodes_of(&drain(&mut rx)), vec![opcodes::ACTION_FAIL]);
 
     boats::disembark(&mut world, RIDER, boat, (1200, 1000, -3600));
-    let packets: Vec<_> = drain(&mut rx)
-        .into_iter()
-        .filter(|p| {
-            [
-                opcodes::STOP_MOVE_IN_VEHICLE,
-                opcodes::ACTION_FAIL,
-                opcodes::GET_OFF_VEHICLE,
-            ]
-            .contains(&p[0])
-        })
-        .collect();
-    assert_eq!(
-        opcodes_of(&packets),
-        vec![
-            opcodes::STOP_MOVE_IN_VEHICLE,
-            opcodes::ACTION_FAIL,
-            opcodes::GET_OFF_VEHICLE
-        ]
-    );
+    let step_off = [
+        opcodes::STOP_MOVE_IN_VEHICLE,
+        opcodes::ACTION_FAIL,
+        opcodes::GET_OFF_VEHICLE,
+    ];
+    let mut packets = drain(&mut rx);
+    packets.retain(|p| step_off.contains(&p[0]));
+    assert_eq!(opcodes_of(&packets), step_off);
     assert_eq!(ints(&packets[0], 1, 5), vec![RIDER, boat, 12, 34, 5]);
     let p = *world.position(RIDER);
     assert_eq!((p.x, p.y), (1200, 1000));

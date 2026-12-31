@@ -14,8 +14,7 @@ const HERO_SWORD: i32 = 6611;
 
 /// `RequestDestroyItem` from client `client_id`.
 fn destroy(world: &mut World, client_id: u32, oid: i32, count: i64) {
-    let mut body = oid.to_le_bytes().to_vec();
-    body.extend_from_slice(&count.to_le_bytes());
+    let body = packet_body(&[&oid, &count]);
     send(world, client_id, cop::REQUEST_DESTROY_ITEM, body);
 }
 

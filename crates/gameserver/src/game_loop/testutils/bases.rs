@@ -6,8 +6,9 @@ use data::instance_data::{EnterType, ExitType, InstanceTemplate};
 use data::model::CastState;
 use data::model::components::summons::ServitorOf;
 use data::model::grand_boss::GrandBoss;
-use data::model::skill::effects::StatModifierEffect;
-use data::model::stats::StatModifierType;
+pub(crate) use data::model::skill::effects::stat_modifier_for_test as stat_modifier;
+use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
+use data::npc_data::DropHolder;
 use data::zone_data::{Zone, ZoneKind};
 
 pub(crate) fn test_grand_boss(boss_id: i32) -> GrandBoss {
@@ -22,6 +23,18 @@ pub(crate) fn test_grand_boss(boss_id: i32) -> GrandBoss {
         current_mp: 0.0,
         status: 0,
     }
+}
+
+/// Drop lines as `(item, min, max, chance in percent)`, none of them lucky.
+pub(crate) fn drop_lines<const N: usize>(rows: [(i32, i64, i64, f64); N]) -> Vec<DropHolder> {
+    let line = |(item_id, min, max, chance)| DropHolder {
+        item_id,
+        min,
+        max,
+        chance,
+        lucky: false,
+    };
+    rows.map(line).into()
 }
 
 /// A servitor that costs nothing and never expires.
@@ -55,20 +68,6 @@ pub(crate) fn cast_of(skill_id: i32, target_object_id: i32) -> CastState {
         item_potion: false,
         targets: None,
         shift: false,
-    }
-}
-
-/// A modifier without a condition.
-pub(crate) fn stat_modifier(stat: Stat, mode: StatModifierType, amount: f64) -> StatModifierEffect {
-    StatModifierEffect {
-        stat,
-        mode,
-        amount,
-        armor_condition: 0,
-        weapon_condition: 0,
-        qualifier: None,
-        two_handed: false,
-        hp_percent: 0,
     }
 }
 
@@ -112,4 +111,45 @@ pub(crate) fn test_zone(kind: ZoneKind, territory: Territory) -> Zone {
         teleport: None,
         rules: Default::default(),
     }
+}
+
+/// An untaxed exchange list `npc` may open (-1: the community board). An entry
+/// is what it takes and what it gives, as `(item id, count)`.
+pub(crate) fn test_multisell(
+    list_id: i32,
+    npc: i32,
+    entries: &[(&[(i32, i64)], (i32, i64))],
+) -> MultisellList {
+    let mut list = MultisellList {
+        list_id,
+        is_chance_multisell: false,
+        apply_taxes: false,
+        maintain_enchantment: false,
+        ingredient_multiplier: 1.0,
+        product_multiplier: 1.0,
+        entries: Vec::new(),
+        npcs_allowed: Some([npc].into_iter().collect()),
+    };
+    for &(takes, (id, count)) in entries {
+        let mut entry = MultisellEntry {
+            ingredients: Vec::new(),
+            products: vec![Product {
+                id,
+                count,
+                chance: None,
+                enchant_level: 0,
+            }],
+            stackable: false,
+        };
+        for &(id, count) in takes {
+            entry.ingredients.push(Ingredient {
+                id,
+                count,
+                enchant_level: 0,
+                maintain: false,
+            });
+        }
+        list.entries.push(entry);
+    }
+    list
 }

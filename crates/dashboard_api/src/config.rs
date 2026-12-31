@@ -8,6 +8,8 @@
 //! `DIST_GAME_CONFIG_DASHBOARD_SESSIONSECRET`. Moving this file changes the
 //! variable names.
 
+use std::ops::RangeInclusive;
+
 use commons::config::PropertiesParser;
 
 pub const DASHBOARD_CONFIG_FILE: &str = "dist/game/config/Dashboard.ini";
@@ -385,6 +387,11 @@ impl DashboardConfig {
             captcha_off,
             alert_webhook: std::env::var(ALERT_WEBHOOK_ENV).unwrap_or_default(),
         }
+    }
+
+    /// How long a password may be.
+    pub fn password_length(&self) -> RangeInclusive<usize> {
+        self.min_password_length..=self.max_password_length
     }
 
     /// The variables without which no email can be sent, of those that are empty.

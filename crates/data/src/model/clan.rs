@@ -794,34 +794,3 @@ mod pledge_class_tests {
         }
     }
 }
-
-#[cfg(test)]
-mod clan_war_state_tests {
-    use super::*;
-
-    /// The ordinal is both the `RelationChanged`/`PledgeReceiveWarList` wire
-    /// value and the stored `clan_wars.state`, so it is pinned against Java's
-    /// `ClanWarState` rather than left to declaration order.
-    #[test]
-    fn ids_match_java_and_round_trip() {
-        let expected = [
-            (ClanWarState::Declaration, 0),
-            (ClanWarState::BloodDeclaration, 1),
-            (ClanWarState::Mutual, 2),
-            (ClanWarState::Win, 3),
-            (ClanWarState::Loss, 4),
-            (ClanWarState::Tie, 5),
-        ];
-        for (state, id) in expected {
-            assert_eq!(state.id(), id, "{state:?}");
-            assert_eq!(ClanWarState::from_i32(id), state);
-        }
-        for id in [i32::MIN, -1, 6, i32::MAX] {
-            assert_eq!(
-                ClanWarState::from_i32(id),
-                ClanWarState::Declaration,
-                "unknown states degrade to DECLARATION ({id})"
-            );
-        }
-    }
-}

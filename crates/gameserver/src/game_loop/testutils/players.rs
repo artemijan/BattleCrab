@@ -29,11 +29,7 @@ pub(crate) fn pvit(world: &World, oid: i32) -> Vitals {
 /// `oid`'s current HP, or `0.0` once it has no `Vitals` — a corpse that has
 /// been cleaned up reads as dead rather than panicking.
 pub(crate) fn hp_of(world: &World, oid: i32) -> f64 {
-    world
-        .objects
-        .get_component::<Vitals>(&oid)
-        .map(|v| v.cur_hp)
-        .unwrap_or(0.0)
+    world.comp_opt::<Vitals>(oid).map_or(0.0, |v| v.cur_hp)
 }
 
 pub(crate) fn pcp(world: &World, oid: i32) -> PlayerVitals {
@@ -68,89 +64,7 @@ pub(crate) fn pcs(world: &World, oid: i32) -> CombatStats {
 }
 
 pub(crate) fn dummy_char(object_id: i32, name: &str) -> CharData {
-    CharData {
-        object_id,
-        name: name.into(),
-        account_name: "bob".into(),
-        level: 1,
-        max_hp: 80,
-        cur_hp: 80.0,
-        max_mp: 30,
-        cur_mp: 30.0,
-        cur_cp: 0.0,
-        face: 0,
-        hair_style: 0,
-        hair_color: 0,
-        sex: 0,
-        x: 1,
-        y: 2,
-        z: 3,
-        heading: 0,
-        lost_exp_on_death: 0,
-        online_time: 0,
-        exp: 0,
-        sp: 0,
-        reputation: 0,
-        pk_kills: 0,
-        raidboss_points: 0,
-        pvp_kills: 0,
-        rec_have: 0,
-        rec_left: 20,
-        clan_id: 0,
-        clan_privs: 0,
-        clan_create_expiry_time: 0,
-        clan_join_expiry_time: 0,
-        create_date: "2026-01-15".to_string(),
-        power_grade: 0,
-        pledge_type: 0,
-        race: 0,
-        class_id: 0,
-        base_class_id: 0,
-        delete_time: 0,
-        last_access: 0,
-        vitality_points: 0,
-        pccafe_points: 0,
-        fame: 0,
-        bookmark_slot: 0,
-        bookmarks: Vec::new(),
-        prime_points: 0,
-        account_vars: Vec::new(),
-        title: String::new(),
-        title_color: data::model::APPEARANCE_DEFAULT_TITLE_COLOR,
-        friend_memos: Vec::new(),
-        premium_items: Vec::new(),
-        contacts: Vec::new(),
-        access_level: 0,
-        noble: false,
-        exalted: false,
-        faction: 0,
-        subclasses: Vec::new(),
-        lvl_joined_academy: 0,
-        apprentice: 0,
-        sponsor: 0,
-        char_slot: 0,
-        items: vec![],
-        skills: vec![],
-        skills_by_index: Default::default(),
-        hennas_by_index: Default::default(),
-        shortcuts_by_index: Default::default(),
-        hennas: vec![],
-        recipe_book: vec![],
-        variables: vec![],
-        daily_missions: vec![],
-        pets: vec![],
-        summons: vec![],
-        summon_effects: Default::default(),
-        shortcuts: vec![],
-        macros: vec![],
-        friends: vec![],
-        quests: Default::default(),
-        skill_reuses: vec![],
-        skill_buffs: vec![],
-        item_reuses: vec![],
-        effects_by_index: Default::default(),
-        dwarven_recipes_by_index: Default::default(),
-    }
+    CharData::for_test(object_id, name, "bob", (1, 2, 3))
 }
 
 pub(crate) fn character_create_body(name: &str, class_id: i32) -> Vec<u8> {
@@ -191,6 +105,12 @@ pub(crate) fn answer_select(world: &mut World, client_id: u32, chr: Option<CharD
     crate::game_loop::client::lobby::select::on_selected_character_loaded(
         world, client_id, request, chr,
     );
+}
+
+/// Whether the client chose a character and is loading into the world.
+pub(crate) fn is_entering(world: &World, client_id: u32) -> bool {
+    let client = world.clients.get(&client_id);
+    matches!(client, Some(ClientSession::Entering(_)))
 }
 
 /// `CharacterSelect` whose row in the database is still what the list shows.
@@ -285,6 +205,48 @@ pub(crate) fn ingame_player(
     ingame_bundle(world, client_id, vec![], bundle)
 }
 
+/// `world` with an [`ingame_player`] on client 1 at the origin.
+pub(crate) fn with_player(mut world: World, oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let rx = ingame_player(&mut world, 1, oid, 0, 0, 0);
+    (world, rx)
+}
+
+/// A quest world with `oid` on client 1, away from the origin.
+pub(crate) fn one_player(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = quest_test_world();
+    let mut rx = ingame_player(&mut world, 1, oid, 1000, 1000, -3000);
+    drain(&mut rx);
+    (world, rx)
+}
+
+/// [`with_player`] on the dist's items.
+pub(crate) fn with_dist_items(
+    mut world: World,
+    oid: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    world.data.item_data = dist::items_owned();
+    with_player(world, oid)
+}
+
+/// `world` with an [`ingame_caster`] on client 1 at the origin.
+pub(crate) fn with_caster(mut world: World, oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let rx = ingame_caster(&mut world, 1, oid, 0, 0);
+    (world, rx)
+}
+
+/// [`with_caster`], and `other` on client 2 `apart` from the first; what each
+/// is sent.
+pub(crate) fn with_two_casters(
+    world: World,
+    oid: i32,
+    other: i32,
+    apart: i32,
+) -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    let (mut world, rx) = with_caster(world, oid);
+    let other_rx = ingame_caster(&mut world, 2, other, apart, 0);
+    (world, [rx, other_rx])
+}
+
 /// The next queued DB command, which must be a `StorePlayer`; returns its
 /// full save payload.
 pub(crate) fn expect_store_player(db_rx: &mut db::CmdRx) -> db::PlayerSaveData {
@@ -370,63 +332,56 @@ pub(crate) fn seed_friendship(world: &mut World, a: i32, b: i32) {
     world.comp_mut::<Friends>(b).0.push(ia);
 }
 
-/// Write a flat stat modifier onto `object_id` — the `add` map
-/// `StatModifiers` keeps, as a landed buff would. A no-op when the object has
-/// no modifiers component, which in these fixtures means it was never spawned.
-pub(crate) fn set_add_modifier(world: &mut World, object_id: i32, stat: Stat, value: f64) {
-    if let Some(m) = world
-        .objects
-        .get_component_mut::<model::components::stats::StatModifiers>(&object_id)
-    {
-        m.add.insert(stat, value);
+/// Changes `object_id`'s stat modifiers. A no-op when the object has none,
+/// which in these fixtures means it was never spawned.
+fn edit_modifiers<R>(
+    world: &mut World,
+    object_id: i32,
+    edit: impl FnOnce(&mut model::components::stats::StatModifiers) -> R,
+) {
+    if let Some(m) = world.objects.get_component_mut(&object_id) {
+        edit(m);
     }
+}
+
+/// Write a flat stat modifier onto `object_id` — the `add` map
+/// `StatModifiers` keeps, as a landed buff would.
+pub(crate) fn set_add_modifier(world: &mut World, object_id: i32, stat: Stat, value: f64) {
+    edit_modifiers(world, object_id, |m| m.add.insert(stat, value));
 }
 
 /// [`set_add_modifier`] for the multiplicative `mul` map.
 pub(crate) fn set_mul_modifier(world: &mut World, object_id: i32, stat: Stat, value: f64) {
-    if let Some(m) = world
-        .objects
-        .get_component_mut::<model::components::stats::StatModifiers>(&object_id)
-    {
-        m.mul.insert(stat, value);
-    }
+    edit_modifiers(world, object_id, |m| m.mul.insert(stat, value));
 }
 
 /// Stack a multiplier onto whatever `stat` already carries in the `mul` map
 /// (identity 1.0) — what a second buff of the same kind does, rather than
 /// replacing the first like [`set_mul_modifier`].
 pub(crate) fn stack_mul_modifier(world: &mut World, object_id: i32, stat: Stat, factor: f64) {
-    if let Some(m) = world
-        .objects
-        .get_component_mut::<model::components::stats::StatModifiers>(&object_id)
-    {
+    edit_modifiers(world, object_id, |m| {
         *m.mul.entry(stat).or_insert(1.0) *= factor;
-    }
+    });
 }
 
-/// Set a spawned player's level in place, leaving everything else alone. The
-/// tolerant `if let` is the shape every call site already used: the player is
-/// always spawned first, so a miss would mean a broken fixture, not a case to
-/// handle.
+/// Set a spawned player's level in place, leaving everything else alone.
+#[track_caller]
 pub(crate) fn set_level(world: &mut World, object_id: i32, level: i32) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
-        p.level = level;
-    }
+    world.player_mut(object_id).level = level;
 }
 
 /// Retune a spawned player's level and race in place, leaving the class as
 /// spawned — the setup every race-gated dialogue test needs.
 pub(crate) fn set_level_race(world: &mut World, object_id: i32, level: i32, race: i32) {
-    let p = world.player_mut(object_id);
-    p.level = level;
-    p.race = race;
+    set_level(world, object_id, level);
+    world.player_mut(object_id).race = race;
 }
 
 /// Level and class, with `base_class_id` following `class_id` — every caller
 /// that sets one sets the other. Race is left as spawned.
 pub(crate) fn set_level_class(world: &mut World, object_id: i32, level: i32, class_id: i32) {
+    set_level(world, object_id, level);
     let p = world.player_mut(object_id);
-    p.level = level;
     p.class_id = class_id;
     p.base_class_id = class_id;
 }
@@ -490,6 +445,11 @@ pub(crate) fn pos(world: &World, oid: i32) -> (i32, i32) {
     (p.x, p.y)
 }
 
+pub(crate) fn exp_and_sp(world: &World, oid: i32) -> (i64, i64) {
+    let p = world.player(oid);
+    (p.exp, p.sp)
+}
+
 pub(crate) fn vitality_of(world: &World, oid: i32) -> i32 {
     world.player(oid).vitality_points
 }
@@ -527,18 +487,33 @@ pub(crate) fn put_in_party(world: &mut World, leader: i32, member: i32) {
     world.objects.add_components(&member, PartyRef(party_id));
 }
 
-pub(crate) fn make_invul(world: &mut World, oid: i32) {
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
+/// `oid` under the admin flags `set` turns on, and no others.
+fn set_admin_flags(world: &mut World, oid: i32, set: impl FnOnce(&mut AdminFlags)) {
+    let mut flags = AdminFlags::default();
+    set(&mut flags);
     world.objects.add_components(&oid, flags);
+}
+
+pub(crate) fn make_invul(world: &mut World, oid: i32) {
+    set_admin_flags(world, oid, |f| f.invul = true);
+}
+
+/// One who only cannot die: an invulnerable one is struck off a mob's
+/// hate list when it weighs its targets (`Attackable.getHating`).
+pub(crate) fn make_undying(world: &mut World, oid: i32) {
+    set_admin_flags(world, oid, |f| f.undying = true);
 }
 
 /// `oid` at `cur` of `max` HP.
 pub(crate) fn set_hp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
     let v = world.vitals_mut(oid);
     (v.max_hp, v.cur_hp) = (max, cur);
+}
+
+/// `oid` at `cur` of `max` MP.
+pub(crate) fn set_mp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
+    let v = world.vitals_mut(oid);
+    (v.max_mp, v.cur_mp) = (max, cur);
 }
 
 pub(crate) fn set_vitality(world: &mut World, oid: i32, points: i32) {

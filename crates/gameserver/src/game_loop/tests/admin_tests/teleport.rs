@@ -103,34 +103,6 @@ fn admin_gonorth_moves_gm() {
     assert_eq!(world.position(8909).y, y0 - 200);
 }
 
-/// The "Additional Movement Options" button on `teleports.htm` fires
-/// `bypass -h admin_tele`, which Java answers with `showTeleportWindow` →
-/// `html/admin/move.htm`: the nudge pad, the click-to-move mode row, the GM
-/// speed row and the tele/walk box. The port used to alias `admin_tele` onto
-/// the *coordinate* teleport, so the button answered "Usage: //teleport <x> <y>
-/// <z>" and the window never opened.
-#[test]
-fn admin_tele_opens_the_additional_movement_options_window() {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
-    drain(&mut gm_rx);
-
-    gm(&mut world, 1, "tele");
-    let out = drain(&mut gm_rx);
-    let html = last_admin_html(&out).expect("a page came back");
-    assert!(
-        html.contains("Teleport Menu") && html.contains("admin_instant_move"),
-        "move.htm, not teleports.htm: {html}"
-    );
-    // The old aliasing answered with the usage line instead of a page.
-    assert_eq!(
-        count_system_messages(&out),
-        0,
-        "the button opens a window, it does not complain about coordinates"
-    );
-}
-
 /// The "Move:" row of `move.htm` arms `Player.setTeleMode(...)`; the click that
 /// follows is consumed by `MoveToLocation`. Each of the three armed
 /// modes announces itself with Java's exact line; "Normal mode" (`//teleto

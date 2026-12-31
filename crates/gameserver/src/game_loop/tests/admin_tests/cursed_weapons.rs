@@ -163,11 +163,7 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
     gm_cmd_confirmed(&mut world, "cw_add 8190");
     let html = last_admin_html(&drain(&mut rx)).expect("the panel is redrawn");
     assert!(html.contains("Remove"), "the live weapon offers Remove");
-    let idx = world
-        .cursed_weapons
-        .iter()
-        .position(|c| c.item_id == 8190)
-        .unwrap();
+    let idx = admin::cursed_weapons::idx_by_item(&world, 8190).unwrap();
     assert!(
         world.cursed_weapons[idx].is_activated,
         "the weapon was given"

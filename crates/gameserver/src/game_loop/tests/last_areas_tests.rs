@@ -9,7 +9,7 @@ use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::{effects::apply_skill_effects, skill_by_id};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, npc_here, open_chat, strike, ti_world, unhurt_world,
+    PLAYER, SPOT, npc_here, open_chat, page_after, strike, ti_world, unhurt_world,
 };
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::{
@@ -652,11 +652,7 @@ fn theorns_light_wins_high_and_darkness_low() {
 fn rignos_runs_his_race_and_pays() {
     let (mut world, mut rx) = unhurt_world(80);
     let rignos = npc_here(&mut world, 32349);
-    let mut page = |world: &mut World, npc: i32| {
-        drain(&mut rx);
-        open_chat(world, npc);
-        any_html(&mut rx)
-    };
+    let mut page = |world: &mut World, npc: i32| page_after(world, &mut rx, |w| open_chat(w, npc));
     let free = page(&mut world, rignos);
     event(&mut world, rignos, "Rignos", "startRace");
     assert!(has_buff(&world, PLAYER, 5239));
@@ -675,11 +671,10 @@ fn rignos_runs_his_race_and_pays() {
 fn lailly_asks_for_patience() {
     let (mut world, mut rx) = unhurt_world(80);
     let lailly = npc_here(&mut world, 34181);
-    drain(&mut rx);
-    open_chat(&mut world, lailly);
-    assert!(any_html(&mut rx).contains("Lailly okay"));
-    event(&mut world, lailly, "Lailly", "okay");
-    assert!(any_html(&mut rx).contains("patience"));
+    let asks = page_after(&mut world, &mut rx, |w| open_chat(w, lailly));
+    assert!(asks.contains("Lailly okay"));
+    let answers = page_after(&mut world, &mut rx, |w| event(w, lailly, "Lailly", "okay"));
+    assert!(answers.contains("patience"));
 }
 
 #[test]

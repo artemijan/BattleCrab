@@ -46,11 +46,9 @@ fn cfg() -> NetworkConfig {
     }
 }
 
+/// Opcode 0x0E, then the version.
 fn protocol_version_body(version: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0E); // PROTOCOL_VERSION opcode
-    w.write_i32(version);
-    w.into_bytes()
+    [&[0x0E][..], &version.to_le_bytes()].concat()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

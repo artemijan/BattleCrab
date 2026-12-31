@@ -4,7 +4,7 @@
 use super::*;
 use crate::game_loop::npc::doppelganger;
 use data::model::components::space::NpcFollow;
-use data::model::components::summons::{Doppelganger, SummonedNpcs};
+use data::model::components::summons::Doppelganger;
 use data::model::skill::effects::SkillEffect;
 use network::server_packets::{opcodes, sm_ids};
 
@@ -40,15 +40,7 @@ pub(super) fn clone_attack(world: &mut World) -> Vec<i32> {
         ..Default::default()
     };
     effects::apply_skill_effects(world, OWNER, MOB, &skill);
-    clones(world)
-}
-
-fn clones(world: &World) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<SummonedNpcs>(&OWNER)
-        .map(|l| l.0.clone())
-        .unwrap_or_default()
+    summoned_npcs(world, OWNER)
 }
 
 /// Three clones beside the target, drawn as the summoner (CLONE carries the
@@ -126,7 +118,7 @@ fn clones_expire() {
         assert!(!world.objects.has_component::<Doppelganger>(&c));
         assert!(world.objects.get_component::<Position>(&c).is_none());
     }
-    assert!(clones(&world).is_empty());
+    assert!(summoned_npcs(&world, OWNER).is_empty());
 }
 
 /// F46: they go when the summoner dies; F47: when the summoner teleports.
@@ -135,14 +127,14 @@ fn death_and_teleport_end_them() {
     let (mut world, ..) = world();
     let first = clone_attack(&mut world);
     crate::game_loop::death::player_do_die(&mut world, OWNER, MOB);
-    assert!(clones(&world).is_empty());
+    assert!(summoned_npcs(&world, OWNER).is_empty());
     assert!(!doppelganger::is_doppelganger(&world, first[0]));
 
     crate::game_loop::death::do_revive(&mut world, OWNER);
     let second = clone_attack(&mut world);
     assert_eq!(second.len(), 3);
     crate::game_loop::death::teleport_player(&mut world, OWNER, 5000, 5000, 0);
-    assert!(clones(&world).is_empty());
+    assert!(summoned_npcs(&world, OWNER).is_empty());
 }
 
 fn hunting(world: &World, clone: i32) -> Option<i32> {

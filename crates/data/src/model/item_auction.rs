@@ -202,26 +202,3 @@ fn calc_dest_time(time: i64, date: i64, add: i64) -> i64 {
     }
     time
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The ordinal persists in `item_auction.auctionStateId`, so it is pinned
-    /// against Java's `ItemAuctionState` rather than left to declaration order.
-    #[test]
-    fn auction_state_ids_round_trip() {
-        let expected = [
-            (AuctionState::Created, 0),
-            (AuctionState::Started, 1),
-            (AuctionState::Finished, 2),
-        ];
-        for (state, id) in expected {
-            assert_eq!(state.state_id(), id, "{state:?}");
-            assert_eq!(AuctionState::from_state_id(id), Some(state));
-        }
-        for id in [i8::MIN, -1, 3, i8::MAX] {
-            assert_eq!(AuctionState::from_state_id(id), None, "{id}");
-        }
-    }
-}

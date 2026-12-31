@@ -634,19 +634,8 @@ pub(crate) fn scattered_spot(
     )
 }
 
-/// [`scattered_spot_by`] for the tests: the int-offset overload's spot.
-#[cfg(test)]
-pub(crate) fn teleport_offset_spot_for_test(
-    world: &World,
-    oid: i32,
-    point: (i32, i32, i32),
-    offset: i32,
-) -> (i32, i32, i32) {
-    scattered_spot_by(world, oid, point, false, offset)
-}
-
 /// [`scattered_spot`] with the offset given.
-fn scattered_spot_by(
+pub(crate) fn scattered_spot_by(
     world: &World,
     oid: i32,
     (x0, y0, z): (i32, i32, i32),

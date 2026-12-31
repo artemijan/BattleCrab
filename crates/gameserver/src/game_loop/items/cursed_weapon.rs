@@ -611,17 +611,13 @@ pub(crate) fn give_skill(world: &mut World, idx: usize, target: i32) {
 /// in sight to explain it. Scrub them here, where the manager has just said this
 /// character is not cursed.
 fn destroy_stray_cursed_items(world: &mut World, client_id: u32, object_id: i32) {
+    let book = world.objects.get_component::<SkillBook>(&object_id);
     let stale_skills: Vec<i32> = (0..world.cursed_weapons.len())
         .flat_map(|idx| {
             let item_id = world.cursed_weapons[idx].item_id;
             crate::game_loop::admin::cursed_weapons::curse_granted_skill_ids(world, idx, item_id)
         })
-        .filter(|id| {
-            world
-                .objects
-                .get_component::<SkillBook>(&object_id)
-                .is_some_and(|b| b.0.contains_key(id))
-        })
+        .filter(|id| book.is_some_and(|b| b.0.contains_key(id)))
         .collect();
     if !stale_skills.is_empty() {
         for skill_id in stale_skills {

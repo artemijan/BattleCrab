@@ -28,7 +28,7 @@ pub struct InitialShortcut {
     pub character_type: i32,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct InitialShortcutData {
     global: Vec<InitialShortcut>,
     by_class: FxHashMap<i32, Vec<InitialShortcut>>,
@@ -195,11 +195,7 @@ impl InitialShortcutData {
 
     #[doc(hidden)]
     pub fn empty() -> Self {
-        Self {
-            global: Vec::new(),
-            by_class: FxHashMap::default(),
-            macro_presets: FxHashMap::default(),
-        }
+        Self::default()
     }
 }
 
@@ -232,9 +228,7 @@ mod tests {
     use super::*;
 
     fn parse(content: &str) -> InitialShortcutData {
-        let mut data = InitialShortcutData::empty();
-        data.parse(content);
-        data
+        crate::xml::parsed(InitialShortcutData::parse, content)
     }
 
     #[test]

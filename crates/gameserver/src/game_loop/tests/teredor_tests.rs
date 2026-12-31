@@ -187,12 +187,7 @@ fn the_eggs_of_teredor_and_q460() {
     // met the raid at the first nest are spent.
     let beetle = alive(&world, id, BEETLE)
         .into_iter()
-        .filter(|b| {
-            world
-                .objects
-                .get_component::<model::npc::Npc>(b)
-                .is_some_and(|n| n.script_value == 0)
-        })
+        .filter(|&b| script_value(&world, b) == 0)
         .min_by_key(|&b| {
             let p = pos_of(&world, b).unwrap();
             (p.0 - nest.0).pow(2) + (p.1 - nest.1).pow(2)
@@ -215,12 +210,7 @@ fn the_eggs_of_teredor_and_q460() {
     // are brought here, so that the nest never holds too few.
     let mut far: Vec<i32> = alive(&world, id, EGG)
         .into_iter()
-        .filter(|egg| {
-            world
-                .objects
-                .get_component::<model::npc::Npc>(egg)
-                .is_some_and(|n| n.script_value == 0)
-        })
+        .filter(|&egg| script_value(&world, egg) == 0)
         .collect();
     far.sort_by_key(|&egg| {
         let p = pos_of(&world, egg).unwrap();

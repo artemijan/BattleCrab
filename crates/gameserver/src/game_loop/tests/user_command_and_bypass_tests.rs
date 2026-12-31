@@ -14,12 +14,6 @@ fn htmls(pkts: &[Vec<u8>]) -> Vec<String> {
     pkts.iter().filter_map(|p| decode_npc_html(p)).collect()
 }
 
-fn board_pages(pkts: &[Vec<u8>]) -> usize {
-    pkts.iter()
-        .filter(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .count()
-}
-
 // --- User commands -----------------------------------------------------------
 
 /// **`/loc` inside a `RespawnZone` names the restart region**, not the map
@@ -349,7 +343,7 @@ fn the_drop_list_scope_is_the_drop_type_name() {
     let (mut world, mut rx) = drop_mob_world();
     let mut view = |world: &mut World, tail: &str| {
         bypass(world, 1, &format!("NpcViewMod dropList {tail}"));
-        board_pages(&drain(&mut rx)) > 0
+        drain_count(&mut rx, server_packets::opcodes::SHOW_BOARD) > 0
     };
     assert!(view(&mut world, &format!("DROP {NPC_OID}")));
     assert!(view(&mut world, &format!("LUCKY {NPC_OID}")));

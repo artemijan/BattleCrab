@@ -7,18 +7,11 @@ use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 7971;
 
-fn one_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 1000, 1000, -3000);
-    drain(&mut rx);
-    (world, rx)
-}
-
 /// The menu targets a monster, not a friendly NPC; an object that is not
 /// there is answered with `ActionFailed`.
 #[test]
 fn the_target_menu_targets_only_an_attackable_npc() {
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     let (friend, mob) = (NPC_OID, NPC_OID + 1);
     add_test_npc(&mut world, friend, 30001, "Folk", 10, 1050, 1000, -3000);
     add_test_npc(&mut world, mob, 20001, "Monster", 10, 1050, 1000, -3000);
@@ -37,7 +30,7 @@ fn the_target_menu_targets_only_an_attackable_npc() {
 
 #[test]
 fn raid_info_lists_a_living_grand_boss() {
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     for (id, status) in [(29001, 0), (29006, 1)] {
         world.grand_bosses.insert(
             id,
@@ -62,7 +55,7 @@ fn raid_info_lists_a_living_grand_boss() {
 
 #[test]
 fn in_zone_waiting_hides_on_zero() {
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     for (flag, shown) in [(0u8, 0u8), (1, 1)] {
         send_ex(&mut world, 1, exop::REQUEST_IN_ZONE_WAITING_TIME, &[flag]);
         let out = drain(&mut rx);
@@ -79,7 +72,7 @@ fn in_zone_waiting_hides_on_zero() {
 #[test]
 fn clan_hall_and_auction_status_answer() {
     const AUCTION_MANAGER: i32 = 34328;
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     let mut clan = test_clan(77, 501);
     clan.members = vec![clan_member(501, "Lordy")];
     world.clans.insert(77, clan);
@@ -128,7 +121,7 @@ fn clan_hall_and_auction_status_answer() {
 
 #[test]
 fn the_empty_requests_answer_nothing() {
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     for op in [
         exop::REQUEST_PVP_MATCH_RECORD,
         exop::REQUEST_RAID_SERVER_INFO,
@@ -155,7 +148,7 @@ fn the_empty_requests_answer_nothing() {
 /// follow `voice .` directly runs nothing.
 #[test]
 fn a_voice_bypass_runs_the_voiced_command() {
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     let expoff = |world: &World| {
         crate::game_loop::helpers::player_var(world, PLAYER, "EXPOFF").map(str::to_owned)
     };

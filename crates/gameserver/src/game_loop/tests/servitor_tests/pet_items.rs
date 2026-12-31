@@ -156,13 +156,7 @@ fn a_loaded_pet_takes_the_weight_penalty() {
             .copied()
             .unwrap_or_default()
     };
-    let passive = |world: &World| {
-        world.objects.get_component::<Buffs>(&pet).and_then(|b| {
-            b.0.iter()
-                .find(|a| a.skill_id == 4270)
-                .map(|a| a.skill_level)
-        })
-    };
+    let passive = |world: &World| effects::maybe_buff_level(world, pet, 4270);
     let carry = |world: &mut World, count: i64| {
         let World { data, objects, .. } = world;
         objects

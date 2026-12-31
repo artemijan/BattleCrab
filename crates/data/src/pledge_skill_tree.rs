@@ -326,14 +326,10 @@ mod tests {
         assert_eq!(t.social_class_of(370, 1), None, "no class: every member");
         assert!(t.is_residence_skill(848));
         assert!(!t.is_residence_skill(370));
-        let granted = |residence: i32| -> Vec<i32> {
-            t.available_residential_skills(residence)
-                .iter()
-                .map(|l| l.skill_id)
-                .collect()
-        };
-        assert_eq!(granted(82), [848]);
-        assert!(granted(83).is_empty());
+        let granted = t.available_residential_skills(82);
+        assert_eq!(granted.len(), 1);
+        assert_eq!(granted[0].skill_id, 848);
+        assert!(t.available_residential_skills(83).is_empty());
     }
 
     /// `getMaxPledgeSkills` gives the highest level the clan's level allows,

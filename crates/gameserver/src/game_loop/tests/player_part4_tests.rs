@@ -26,10 +26,7 @@ fn listed_ids(packet: &[u8]) -> Vec<i32> {
 }
 
 fn dist_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    (world, rx)
+    dist_player(PLAYER, (0, 0, 0))
 }
 
 fn learn(world: &mut World, skills: &[(i32, i32)]) {

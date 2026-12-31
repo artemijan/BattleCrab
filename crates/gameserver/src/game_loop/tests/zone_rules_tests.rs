@@ -14,24 +14,7 @@ const CID: u32 = 1;
 
 /// A cuboid zone of `kind` over x/y −1000..1000, z −1000..1000.
 fn zone(kind: ZoneKind) -> Zone {
-    Zone {
-        id: 0,
-        name: format!("r14_{kind:?}"),
-        sayune_map_id: -1,
-        ..test_zone(
-            kind,
-            Territory {
-                form: data::spawn_data::ZoneForm::Cuboid {
-                    x1: -1000,
-                    x2: 1000,
-                    y1: -1000,
-                    y2: 1000,
-                },
-                min_z: -1000,
-                max_z: 1000,
-            },
-        )
-    }
+    cuboid_zone(kind, (-1000, 1000), (-1000, 1000))
 }
 
 fn move_to(world: &mut World, oid: i32, x: i32, y: i32) {

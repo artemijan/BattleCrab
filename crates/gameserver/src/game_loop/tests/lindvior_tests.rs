@@ -8,7 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, appear, give_quest, npc_here, open_chat, raid, strike,
+    PLAYER, RAID, SPOT, appear, give_quest, open_chat, page_after, raid_before, strike,
 };
 use data::model::components::combat::CoreAiDisabled;
 use data::model::components::player::AdminFlags;
@@ -26,16 +26,7 @@ const CENTER: (i32, i32, i32) = (46_424, -26_200, -1400);
 const Q10453: &str = "Q10453_StoppingTheWindDragon";
 
 fn altar() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
-    let (mut world, rx, _) = raid();
-    world
-        .grand_bosses
-        .insert(LINDVIOR, test_grand_boss(LINDVIOR));
-    world.cfg.grand_boss.lindvior_min_players = 14;
-    for member in RAID {
-        set_level(&mut world, member, 99);
-    }
-    let kato = npc_here(&mut world, KATO);
-    (world, rx, kato)
+    raid_before(KATO, LINDVIOR, 99, |c| c.lindvior_min_players = 14)
 }
 
 fn within(world: &World) -> usize {
@@ -67,22 +58,14 @@ fn activate(world: &mut World, generators: &[i32]) {
     }
 }
 
-/// None of his brood gets to them.
-fn keep_safe(world: &mut World, generators: &[i32]) {
-    for &generator in generators {
-        let flags = AdminFlags {
-            invul: true,
-            ..Default::default()
-        };
-        world.objects.add_components(&generator, flags);
-    }
-}
-
 /// Three by each generator, until he falls.
 fn to_lindvior(world: &mut World, kato: i32) -> i32 {
     let generators = to_generators(world, kato);
     activate(world, &generators);
-    keep_safe(world, &generators);
+    // None of his brood gets to them.
+    for &generator in &generators {
+        make_invul(world, generator);
+    }
     for (i, member) in RAID.into_iter().enumerate() {
         let at = pos_of(world, generators[i % 4]).unwrap();
         stand(world, member, (at.0 + 100, at.1 + 10 * i as i32, at.2));
@@ -99,34 +82,30 @@ fn to_lindvior(world: &mut World, kato: i32) -> i32 {
 #[test]
 fn kato_refuses_until_the_raid_is_right() {
     let (mut world, mut rx, kato) = altar();
-    let refusal = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
-        drain(rx);
-        event(world, kato, "KatoSicanus", "teleport");
-        any_html(rx)
-    };
+    let ask = |w: &mut World| event(w, kato, "KatoSicanus", "teleport");
     world.cfg.grand_boss.lindvior_min_players = 15;
-    let few = refusal(&mut world, &mut rx);
+    let few = page_after(&mut world, &mut rx, ask);
     assert!(few.contains(">15<") && few.contains(">112<"), "{few}");
     world.cfg.grand_boss.lindvior_min_players = 14;
     let home = pos_of(&world, RAID[5]).unwrap();
     set_position(&mut world, RAID[5], (home.0 + 5000, home.1, home.2));
-    let far = refusal(&mut world, &mut rx);
+    let far = page_after(&mut world, &mut rx, ask);
     assert!(far.contains(">14<"), "{far}");
     set_position(&mut world, RAID[5], home);
     set_level(&mut world, RAID[9], 98);
-    assert!(refusal(&mut world, &mut rx).contains("99 Lvl"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("99 Lvl"));
     set_level(&mut world, RAID[9], 99);
     world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
-    assert!(refusal(&mut world, &mut rx).contains("Association Leader"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("Association Leader"));
     world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
     grand_boss::set_status(&mut world, LINDVIOR, 3);
-    assert!(refusal(&mut world, &mut rx).contains("too late"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("too late"));
     grand_boss::set_status(&mut world, LINDVIOR, 0);
 
     to_generators(&mut world, kato);
     set_position(&mut world, PLAYER, SPOT);
     assert!(
-        refusal(&mut world, &mut rx).contains("impossible to enter"),
+        page_after(&mut world, &mut rx, ask).contains("impossible to enter"),
         "F239: nobody else while they are at the generators"
     );
 }

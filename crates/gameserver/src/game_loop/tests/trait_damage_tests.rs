@@ -21,10 +21,7 @@ const ATTACKER: i32 = 5001;
 const TARGET: i32 = 5002;
 
 fn two_players() -> World {
-    let (mut world, _db, _l) = combat_test_world();
-    let _a = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
-    let _b = ingame_caster(&mut world, 2, TARGET, 0, 0);
-    world
+    with_two_casters(combat_test_world().0, ATTACKER, TARGET, 0).0
 }
 
 const SHORT_SWORD: i32 = 1;

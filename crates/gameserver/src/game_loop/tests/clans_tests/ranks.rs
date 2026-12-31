@@ -346,13 +346,7 @@ fn ex_pledge_level_up_packet() {
 }
 
 fn pledge_power_body(rank: i32, action: i32, privs: Option<i32>) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(rank);
-    w.write_i32(action);
-    if let Some(p) = privs {
-        w.write_i32(p);
-    }
-    w.into_bytes()
+    packet_body(&[&rank, &action, &privs])
 }
 
 /// The rank-privilege editor: non-leader edits are ignored (answer only), the
@@ -423,17 +417,11 @@ fn rank_privs_edit_and_refresh() {
 }
 
 fn member_grade_body(name: &str, grade: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.write_i32(grade);
-    w.into_bytes()
+    packet_body(&[&name, &grade])
 }
 
 fn member_query_body(name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(0);
-    w.write_string(name);
-    w.into_bytes()
+    packet_body(&[&0, &name])
 }
 
 /// Setting a member's power grade: CL_MANAGE_RANKS gate, leader untouchable,

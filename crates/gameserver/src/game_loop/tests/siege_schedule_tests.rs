@@ -68,12 +68,7 @@ fn schedule_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 }
 
 fn pending_siege_starts(world: &World) -> usize {
-    world
-        .scheduler
-        .pending_tasks_for_test()
-        .iter()
-        .filter(|t| matches!(t, ScheduledTask::SiegeStart { .. }))
-        .count()
+    armed_tasks(world, |t| matches!(t, ScheduledTask::SiegeStart { .. }))
 }
 
 /// Boot arms exactly one auto-task per *enabled* castle (the disabled one is
@@ -237,7 +232,11 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
     ];
     // Gludio is held; Dion is not. A castle with no owning clan must still
     // occupy its slot with an empty name, or every field after it shifts.
-    world.clans.insert(10, owning_clan(10, 1));
+    let owner = Clan {
+        castle_id: 1,
+        ..test_clan(10, 100)
+    };
+    world.clans.insert(10, owner);
     world.cfg.feature.castle_buy_tax_dark = 8;
     world.cfg.feature.castle_buy_tax_neutral = 15;
     let mut siege = Siege::new(1);
@@ -265,14 +264,6 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
     assert_eq!(r.read_i32().unwrap(), 0, "no siege scheduled");
     assert_eq!(r.read_u8().unwrap(), 0, "no siege running");
     assert_eq!(r.read_u8().unwrap(), 0, "CastleSide::Neutral ordinal");
-}
-
-/// A minimal clan holding `castle_id` — enough for the overlay's owner lookup.
-fn owning_clan(id: i32, castle_id: i32) -> Clan {
-    Clan {
-        castle_id,
-        ..test_clan(id, id * 10)
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -409,7 +400,11 @@ fn the_next_castle_siege_is_two_weeks_on() {
 #[test]
 fn the_auto_task_corrects_a_missed_date_and_seats_the_owner() {
     let (mut world, _db, _l) = schedule_world();
-    world.clans.insert(10, owning_clan(10, 1));
+    let owner = Clan {
+        castle_id: 1,
+        ..test_clan(10, 100)
+    };
+    world.clans.insert(10, owner);
     let sunday = 3 * DAY_MS;
     world.castle_mut(1).unwrap().siege_date = sunday + 16 * HOUR_MS;
     let mut rx = ingame_player(&mut world, 9, 9009, 0, 0, 0);

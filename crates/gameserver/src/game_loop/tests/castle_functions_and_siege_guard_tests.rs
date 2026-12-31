@@ -12,10 +12,8 @@ const OTHER: i32 = 2002;
 const CASTLE: i32 = 3;
 
 fn put_in_clan(world: &mut World, oid: i32, clan_id: i32, leader: bool) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-        p.clan_id = clan_id;
-        p.clan_leader = leader;
-    }
+    let p = world.player_mut(oid);
+    (p.clan_id, p.clan_leader) = (clan_id, leader);
 }
 
 /// `Castle.giveResidentialSkills`: the leader gets the knight title and the

@@ -4,6 +4,11 @@
 
 use super::*;
 
+/// A button on the village master's page.
+fn ask_master(world: &mut World, client: u32, command: &str) {
+    bypass(world, client, &format!("npc_{NPC_OID}_{command}"));
+}
+
 /// The `create_clan` bypass: Java's guard matrix (SM ids in `ClanTable.
 /// createClan` order), then the success path — clan registered + persisted,
 /// leader flags/privileges set, the pledge-window packet trio + SM 189, and
@@ -16,11 +21,7 @@ fn clan_create_guards_and_success() {
     drain_db(&mut db_rx);
 
     let create = |world: &mut World, client: u32, name: &str| {
-        handle_request_bypass_to_server(
-            world,
-            client,
-            &bypass_body(&format!("npc_{NPC_OID}_create_clan {name}")),
-        );
+        ask_master(world, client, &format!("create_clan {name}"));
     };
 
     // Level < 10.
@@ -661,23 +662,15 @@ fn clan_dissolve_and_recover() {
     install_clan(&mut world, 5000, &[3001, 3002]);
     drain_db(&mut db_rx);
 
-    let bypass = |world: &mut World, client: u32, verb: &str| {
-        handle_request_bypass_to_server(
-            world,
-            client,
-            &bypass_body(&format!("npc_{NPC_OID}_{verb}")),
-        );
-    };
-
     // A non-leader asking for dissolution.
-    bypass(&mut world, 2, "dissolve_clan");
+    ask_master(&mut world, 2, "dissolve_clan");
     assert!(has_sm(
         &drain(&mut b_rx),
         server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
     ));
 
     // The leader: stamp + persistence + the scheduled removal armed.
-    bypass(&mut world, 1, "dissolve_clan");
+    ask_master(&mut world, 1, "dissolve_clan");
     assert!(world.clans[&5000].dissolving_expiry_time > 0);
     assert!(drain_db(&mut db_rx)
         .iter()
@@ -685,14 +678,14 @@ fn clan_dissolve_and_recover() {
             if *dissolving_expiry_time > 0)));
 
     // Asking again while pending.
-    bypass(&mut world, 1, "dissolve_clan");
+    ask_master(&mut world, 1, "dissolve_clan");
     assert!(has_sm(
         &drain(&mut a_rx),
         server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN
     ));
 
     // Recover: the stamp is zeroed and a firing task no-ops.
-    bypass(&mut world, 1, "recover_clan");
+    ask_master(&mut world, 1, "recover_clan");
     assert_eq!(world.clans[&5000].dissolving_expiry_time, 0);
     clans::handle_clan_dissolve_task(&mut world, 5000);
     assert!(
@@ -741,14 +734,6 @@ fn delegated_leader_transfer() {
             .any(|p| decode_npc_html(p).as_deref() == Some(page.as_str()))
     };
 
-    let bypass = |world: &mut World, client: u32, cmd: &str| {
-        handle_request_bypass_to_server(
-            world,
-            client,
-            &bypass_body(&format!("npc_{NPC_OID}_{cmd}")),
-        );
-    };
-
     // No name: asked for one, before even the leader check.
     drain(&mut b_rx);
     clans::handle_change_clan_leader(&mut world, 2, 3002, 0, "");
@@ -758,21 +743,21 @@ fn delegated_leader_transfer() {
     );
 
     // Non-leader.
-    bypass(&mut world, 2, "change_clan_leader P3001");
+    ask_master(&mut world, 2, "change_clan_leader P3001");
     assert!(has_sm(
         &drain(&mut b_rx),
         server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
     ));
 
     // Unknown member.
-    bypass(&mut world, 1, "change_clan_leader Nobody");
+    ask_master(&mut world, 1, "change_clan_leader Nobody");
     assert!(has_sm(
         &drain(&mut a_rx),
         server_packets::sm_ids::S1_DOES_NOT_EXIST
     ));
 
     // Success: stamp + persist + html.
-    bypass(&mut world, 1, "change_clan_leader P3002");
+    ask_master(&mut world, 1, "change_clan_leader P3002");
     assert_eq!(world.clans[&5000].new_leader_id, 3002);
     assert!(shows(&drain(&mut a_rx), "9000-07-success.htm"));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
@@ -785,7 +770,7 @@ fn delegated_leader_transfer() {
 
     // Another successor while one is pending → in-progress page, stamp
     // unchanged.
-    bypass(&mut world, 1, "change_clan_leader P3003");
+    ask_master(&mut world, 1, "change_clan_leader P3003");
     assert_eq!(world.clans[&5000].new_leader_id, 3002);
     assert!(shows(&drain(&mut a_rx), "9000-07-in-progress.htm"));
     assert!(
@@ -795,7 +780,7 @@ fn delegated_leader_transfer() {
     );
 
     // Cancel zeroes the stamp.
-    bypass(&mut world, 1, "cancel_clan_leader_change");
+    ask_master(&mut world, 1, "cancel_clan_leader_change");
     assert_eq!(world.clans[&5000].new_leader_id, 0);
     assert!(shows(&drain(&mut a_rx), "9000-07-canceled.htm"));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
@@ -937,10 +922,7 @@ fn pledge_info_reports_residences_and_war() {
 }
 
 fn ask_by_name_body(name: &str, pledge_type: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.write_i32(pledge_type);
-    w.into_bytes()
+    packet_body(&[&name, &pledge_type])
 }
 
 /// `RequestClanAskJoinByName` (R12): an unknown name answers through the join

@@ -162,14 +162,11 @@ fn registering_a_license() {
     drain(&mut f.rx);
     ask_controller(&mut f, "register");
     let out = drain(&mut f.rx);
-    let need = out
-        .iter()
-        .find(|p| {
-            p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && sm_id(p)
-                    == sm_ids::AN_AIRSHIP_CANNOT_BE_SUMMONED_BECAUSE_YOU_DON_T_HAVE_ENOUGH_S1
-        })
-        .expect("refused without the licence item");
+    let need = find_sm(
+        &out,
+        sm_ids::AN_AIRSHIP_CANNOT_BE_SUMMONED_BECAUSE_YOU_DON_T_HAVE_ENOUGH_S1,
+    )
+    .expect("refused without the licence item");
     assert!(
         need.windows(4).any(|w| w == LICENSE.to_le_bytes()),
         "F56: it names the licence, not the Energy Star Stone"
@@ -462,6 +459,12 @@ fn energy_star_stones_refuel_from_on_board() {
     assert_eq!(item_count(&f.world, LEADER, STARSTONE), 2);
 }
 
+/// What the player is sent for a click on `link`.
+fn click(f: &mut Fixture, link: &str) -> Vec<Vec<u8>> {
+    bypass(&mut f.world, 1, link);
+    drain(&mut f.rx)
+}
+
 /// Whether an html page sent to the player says `text` (UTF-16 on the wire).
 fn page_says(out: &[Vec<u8>], text: &str) -> bool {
     out.iter().any(|p| contains_utf16(p, text))
@@ -476,14 +479,7 @@ fn lekon_sells_the_license() {
     f.world
         .objects
         .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
-    let licence = |f: &mut Fixture| {
-        super::handle_request_bypass_to_server(
-            &mut f.world,
-            1,
-            &bypass_body("Script Lekon licence"),
-        );
-        drain(&mut f.rx)
-    };
+    let licence = |f: &mut Fixture| click(f, "Script Lekon licence");
     f.world.data.root = data::DIST_GAME.to_string();
     drain(&mut f.rx);
     assert!(
@@ -517,16 +513,9 @@ fn nottingale_sends_those_without_a_ship_to_lekon() {
     f.world
         .objects
         .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
-    let ask = |f: &mut Fixture, page: &str| {
-        super::handle_request_bypass_to_server(
-            &mut f.world,
-            1,
-            &bypass_body(&format!("Script Nottingale {page}")),
-        );
-        drain(&mut f.rx)
-    };
+    let ask = |f: &mut Fixture| click(f, "Script Nottingale 32627-02.html");
     drain(&mut f.rx);
-    let out = ask(&mut f, "32627-02.html");
+    let out = ask(&mut f);
     assert!(page_says(&out, "go meet Engineer Lekon"));
     assert!(
         out.iter()
@@ -534,11 +523,8 @@ fn nottingale_sends_those_without_a_ship_to_lekon() {
     );
 
     licensed(&mut f);
-    assert!(page_says(&ask(&mut f, "32627-02.html"), "chief enemies"));
+    assert!(page_says(&ask(&mut f), "chief enemies"));
     // While the clan's ship is out, it is Lekon again.
     clan_airships::spawn(&mut f.world, CLAN, DOCKS[NORTH].spawn);
-    assert!(page_says(
-        &ask(&mut f, "32627-02.html"),
-        "go meet Engineer Lekon"
-    ));
+    assert!(page_says(&ask(&mut f), "go meet Engineer Lekon"));
 }

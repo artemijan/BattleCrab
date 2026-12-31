@@ -8,7 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, appear, complete, give_quest, npc_here, raid, strike, talk_page,
+    PLAYER, RAID, SPOT, appear, complete, give_quest, npc_here, page_after, raid, strike, talk_page,
 };
 use crate::scripts::ai::bosses::beleth::reset;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
@@ -103,29 +103,25 @@ fn await_npc(world: &mut World, npc: i32, seconds: u64) -> Vec<i32> {
 #[test]
 fn the_wormhole_takes_a_raid() {
     let (mut world, mut rx, wormhole) = at_the_wormhole();
-    let answer = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
-        drain(rx);
-        event(world, wormhole, "Wormhole", "teleport");
-        any_html(rx)
-    };
+    let ask = |w: &mut World| event(w, wormhole, "Wormhole", "teleport");
     world.cfg.grand_boss.beleth_min_players = 15;
-    assert!(answer(&mut world, &mut rx).contains("at least 15"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("at least 15"));
     world.cfg.grand_boss.beleth_min_players = 5;
     world.cfg.grand_boss.beleth_max_players = 13;
     assert!(
-        answer(&mut world, &mut rx).contains("Between 5 and 13"),
+        page_after(&mut world, &mut rx, ask).contains("Between 5 and 13"),
         "F232"
     );
     world.cfg.grand_boss.beleth_max_players = 350;
     world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
-    assert!(answer(&mut world, &mut rx).contains("Association Leader"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("Association Leader"));
     world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
     grand_boss::set_status(&mut world, BELETH, 3);
-    assert!(answer(&mut world, &mut rx).contains("not here"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("not here"));
     grand_boss::set_status(&mut world, BELETH, 0);
     enter(&mut world, wormhole);
     game_loop::space::position::set_position(&mut world, PLAYER, SPOT);
-    assert!(answer(&mut world, &mut rx).contains("already engaged"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("already engaged"));
 }
 
 #[test]

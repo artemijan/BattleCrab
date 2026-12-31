@@ -276,9 +276,7 @@ mod tests {
     use super::*;
 
     fn parse(content: &str) -> HennaData {
-        let mut data = HennaData::default();
-        data.parse(content);
-        data
+        crate::xml::parsed(HennaData::parse, content)
     }
 
     #[test]

@@ -23,29 +23,6 @@ const TARGET: i32 = 6002;
 const CID: u32 = 1;
 const TCID: u32 = 2;
 
-/// Register a one-effect skill and cast it from `CASTER` at `target`.
-fn cast(
-    world: &mut World,
-    skill_id: i32,
-    effects: Vec<SkillEffect>,
-    magic_level: i32,
-    target: i32,
-) {
-    use data::model::skill::Skill;
-    use data::model::skill::target::TargetType;
-    let skill = Skill {
-        id: skill_id,
-        name: format!("R{skill_id}"),
-        target_type: TargetType::Target,
-        magic_type: 1,
-        magic_level,
-        effects,
-        ..Default::default()
-    };
-    world.data.skill_data.insert_for_test(skill.clone());
-    effects::apply_skill_effects(world, CASTER, target, &skill);
-}
-
 /// Drain the target so there is headroom to restore into.
 fn empty_mp(world: &mut World, oid: i32) {
     world.vitals_mut(oid).cur_mp = 0.0;
@@ -55,9 +32,7 @@ fn empty_mp(world: &mut World, oid: i32) {
 /// test is actually measuring — the level-5 fixture's ~50 MP silently capped
 /// both halves of the penalty comparison at max and made them look equal.
 fn roomy_mp(world: &mut World, oid: i32) {
-    let v = world.vitals_mut(oid);
-    v.max_mp = 1000;
-    v.cur_mp = 0.0;
+    set_mp_pool(world, oid, 0.0, 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -116,11 +91,12 @@ fn a_high_level_target_is_recharged_less() {
 
     // Target level 5 (the `ingame_caster` default); skill magicLevel 5 → no gap.
     roomy_mp(&mut world, TARGET);
-    cast(
+    land_effects(
         &mut world,
-        9700,
+        CASTER,
+        (9700, 5),
         vec![SkillEffect::ManaHealByLevel { power: 100.0 }],
-        5,
+        TargetType::Target,
         TARGET,
     );
     let unpenalised = mp_of(&world, TARGET);
@@ -128,11 +104,12 @@ fn a_high_level_target_is_recharged_less() {
 
     // Same skill, magicLevel 5 lower than the target by 10 → ×0.5.
     roomy_mp(&mut world, TARGET);
-    cast(
+    land_effects(
         &mut world,
-        9701,
+        CASTER,
+        (9701, 5 - 10),
         vec![SkillEffect::ManaHealByLevel { power: 100.0 }],
-        5 - 10,
+        TargetType::Target,
         TARGET,
     );
     let penalised = mp_of(&world, TARGET);
@@ -143,11 +120,12 @@ fn a_high_level_target_is_recharged_less() {
 
     // And past the cliff, nothing.
     roomy_mp(&mut world, TARGET);
-    cast(
+    land_effects(
         &mut world,
-        9702,
+        CASTER,
+        (9702, 5 - 20),
         vec![SkillEffect::ManaHealByLevel { power: 100.0 }],
-        5 - 20,
+        TargetType::Target,
         TARGET,
     );
     assert_eq!(
@@ -174,11 +152,12 @@ fn restore_never_overheals() {
         .get_component_mut::<Vitals>(&CASTER)
         .unwrap()
         .cur_mp = max_mp - 5.0;
-    cast(
+    land_effects(
         &mut world,
-        9710,
+        CASTER,
+        (9710, 1),
         vec![SkillEffect::ManaHeal { power: 10_000.0 }],
-        1,
+        TargetType::Target,
         CASTER,
     );
     assert_eq!(mp_of(&world, CASTER), max_mp, "clamped exactly to full");
@@ -195,11 +174,12 @@ fn mp_block_refuses_a_restore() {
 
     give_flag_buff(&mut world, CASTER, 1418, effect_flag::MP_BLOCK);
 
-    cast(
+    land_effects(
         &mut world,
-        9711,
+        CASTER,
+        (9711, 1),
         vec![SkillEffect::ManaHeal { power: 500.0 }],
-        1,
+        TargetType::Target,
         CASTER,
     );
     assert_eq!(
@@ -218,11 +198,12 @@ fn a_dead_target_is_not_recharged() {
     empty_mp(&mut world, TARGET);
     world.vitals_mut(TARGET).dead = true;
 
-    cast(
+    land_effects(
         &mut world,
-        9712,
+        CASTER,
+        (9712, 1),
         vec![SkillEffect::ManaHeal { power: 500.0 }],
-        1,
+        TargetType::Target,
         TARGET,
     );
     assert_eq!(mp_of(&world, TARGET), 0.0, "the dead are not recharged");
@@ -237,11 +218,12 @@ fn mana_charge_adds_to_the_recharged_amount() {
     let _t = ingame_caster(&mut world, TCID, TARGET, 0, 0);
 
     empty_mp(&mut world, TARGET);
-    cast(
+    land_effects(
         &mut world,
-        9713,
+        CASTER,
+        (9713, 1),
         vec![SkillEffect::ManaHeal { power: 20.0 }],
-        1,
+        TargetType::Target,
         TARGET,
     );
     let bare = mp_of(&world, TARGET);
@@ -249,11 +231,12 @@ fn mana_charge_adds_to_the_recharged_amount() {
     // The bonus belongs to the *recipient*: put it on the target, not the caster.
     set_add_modifier(&mut world, TARGET, Stat::ManaCharge, 22.0);
     empty_mp(&mut world, TARGET);
-    cast(
+    land_effects(
         &mut world,
-        9714,
+        CASTER,
+        (9714, 1),
         vec![SkillEffect::ManaHeal { power: 20.0 }],
-        1,
+        TargetType::Target,
         TARGET,
     );
     assert!(
@@ -271,11 +254,12 @@ fn mana_charge_adds_to_the_recharged_amount() {
         .clear();
     set_add_modifier(&mut world, CASTER, Stat::ManaCharge, 22.0);
     empty_mp(&mut world, TARGET);
-    cast(
+    land_effects(
         &mut world,
-        9715,
+        CASTER,
+        (9715, 1),
         vec![SkillEffect::ManaHeal { power: 20.0 }],
-        1,
+        TargetType::Target,
         TARGET,
     );
     assert!(
@@ -292,11 +276,12 @@ fn percent_restores_scale_off_max_mp() {
     let max_mp = world.vitals(CASTER).max_mp as f64;
 
     empty_mp(&mut world, CASTER);
-    cast(
+    land_effects(
         &mut world,
-        9720,
+        CASTER,
+        (9720, 1),
         vec![SkillEffect::ManaHealPercent { power: 25.0 }],
-        1,
+        TargetType::Target,
         CASTER,
     );
     assert!(
@@ -305,14 +290,15 @@ fn percent_restores_scale_off_max_mp() {
     );
 
     empty_mp(&mut world, CASTER);
-    cast(
+    land_effects(
         &mut world,
-        9721,
+        CASTER,
+        (9721, 1),
         vec![SkillEffect::MpRestore {
             amount: 50.0,
             percent: true,
         }],
-        1,
+        TargetType::Target,
         CASTER,
     );
     // Java's `(getMaxMp() * basicAmount) / 100` is int arithmetic.
@@ -323,14 +309,15 @@ fn percent_restores_scale_off_max_mp() {
 
     // DIFF mode is the flat reading of the same field.
     empty_mp(&mut world, CASTER);
-    cast(
+    land_effects(
         &mut world,
-        9722,
+        CASTER,
+        (9722, 1),
         vec![SkillEffect::MpRestore {
             amount: 7.0,
             percent: false,
         }],
-        1,
+        TargetType::Target,
         CASTER,
     );
     assert!(

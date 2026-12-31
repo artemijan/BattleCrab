@@ -3,6 +3,7 @@
 
 use super::*;
 
+use crate::game_loop::space::effect_zones;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::zone_data::{EffectZoneParams, Zone, ZoneKind};
@@ -53,11 +54,8 @@ fn params(skills: Vec<(i32, i32)>) -> EffectZoneParams {
 
 fn insert_effect_zone(world: &mut World, p: EffectZoneParams) {
     world.data.zone_data.insert(Zone {
-        id: 0,
-        name: "test_effect_zone".into(),
         effect: Some(p),
-        sayune_map_id: -1,
-        ..test_zone(ZoneKind::Effect, test_territory())
+        ..cuboid_zone(ZoneKind::Effect, (-500, 500), (-500, 500))
     });
     refresh_zone_masks(world);
 }
@@ -84,11 +82,8 @@ fn zone_world(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 /// Run the effect-zone sweep `n` times at its real period.
-fn sweep(world: &mut World, n: u64) {
-    for _ in 0..n {
-        world.tick += crate::game_loop::space::effect_zones::SWEEP_PERIOD;
-        crate::game_loop::space::effect_zones::effect_zone_tick(world);
-    }
+fn sweep(world: &mut World, n: usize) {
+    zone_sweeps(world, n, effect_zones::effect_zone_tick);
 }
 
 // ---------------------------------------------------------------------------

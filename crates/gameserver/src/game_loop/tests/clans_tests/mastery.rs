@@ -68,12 +68,7 @@ fn mastery_info(pkts: &[Vec<u8>]) -> Option<(i32, i32, Vec<(i32, u8)>)> {
 }
 
 fn set(world: &mut World, client: u32, id: i32) {
-    send_ex(
-        world,
-        client,
-        exop::EX_PLEDGE_MASTERY_SET,
-        &id.to_le_bytes(),
-    );
+    send_ex_int(world, client, exop::EX_PLEDGE_MASTERY_SET, id);
 }
 
 /// The info packet: points (level 6 → 2 total) and each node's state.

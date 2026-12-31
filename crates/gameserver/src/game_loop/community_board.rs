@@ -327,17 +327,7 @@ fn build_cb_packets(html: &str) -> Vec<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Decode a `ShowBoard` packet's content string (skip the opcode, the
-    /// show/hide byte and the 8 fixed nav strings).
-    fn cb_content(pkt: &[u8]) -> String {
-        assert_eq!(pkt[0], sp::opcodes::SHOW_BOARD);
-        let mut r = commons::network::PacketReader::new(&pkt[2..]);
-        for _ in 0..8 {
-            r.read_string().unwrap();
-        }
-        r.read_string().unwrap()
-    }
+    use crate::game_loop::testutils::cb_content;
 
     /// Three packets whatever the length, tagged 101 to 103; an empty chunk
     /// reproduces Java's literal `null`.

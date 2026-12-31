@@ -182,10 +182,8 @@ fn deposit(world: &mut World, lines: &[(i32, i64)]) {
 }
 
 fn warehoused(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<data::model::inventory::Warehouse>(&P)
-        .map_or(0, |w| w.0.count_of(item_id))
+    let stored = world.comp_opt::<data::model::inventory::Warehouse>(P);
+    stored.map_or(0, |w| w.0.count_of(item_id))
 }
 
 fn open_private(world: &mut World) {

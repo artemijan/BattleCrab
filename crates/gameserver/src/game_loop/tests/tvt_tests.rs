@@ -437,14 +437,8 @@ fn each_phase_arms_a_countdown_that_the_end_cancels() {
     tvt::on_manager_event(&mut world, 9, 300, "Participate");
     tvt::teleport_to_arena(&mut world);
 
-    let countdowns = |world: &World| {
-        world
-            .scheduler
-            .pending_tasks_for_test()
-            .iter()
-            .filter(|t| matches!(t, ScheduledTask::TvtCountdown { .. }))
-            .count()
-    };
+    let countdowns =
+        |world: &World| armed_tasks(world, |t| matches!(t, ScheduledTask::TvtCountdown { .. }));
     assert_eq!(countdowns(&world), 5, "the warm-up arms 5..1");
 
     tvt::start_fight(&mut world);
@@ -625,12 +619,10 @@ fn idling_in_your_headquarters_eventually_kicks_you() {
     let blue = world.events.tvt.blue_team[0];
 
     let pending = |world: &World| {
-        world
-            .scheduler
-            .pending_tasks_for_test()
-            .iter()
-            .filter(|t| matches!(t, ScheduledTask::TvtInactivity { player, .. } if *player == blue))
-            .count()
+        armed_tasks(
+            world,
+            |t| matches!(t, ScheduledTask::TvtInactivity { player, .. } if *player == blue),
+        )
     };
 
     // Stand in the blue headquarters → warning + kick armed.
@@ -691,14 +683,8 @@ fn a_cron_schedule_starts_the_event_and_re_arms() {
 
     // Arm a slot by hand and fire it: the event opens and the slot re-arms.
     crate::game_loop::events::arm_schedule(&mut world, 0, "0 20 * * *");
-    let armed = |world: &World| {
-        world
-            .scheduler
-            .pending_tasks_for_test()
-            .iter()
-            .filter(|t| matches!(t, ScheduledTask::EventSchedule { .. }))
-            .count()
-    };
+    let armed =
+        |world: &World| armed_tasks(world, |t| matches!(t, ScheduledTask::EventSchedule { .. }));
     assert_eq!(armed(&world), 1, "the slot is armed");
 
     crate::game_loop::events::on_schedule_fired(&mut world, 0, "0 20 * * *".to_string());

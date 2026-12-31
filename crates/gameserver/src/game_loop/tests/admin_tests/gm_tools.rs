@@ -142,12 +142,7 @@ fn cam_needs_a_creature_target_and_swaps_range_into_duration() {
     gm(&mut world, 1, "cam 1 2 3 4 5 6 7 8 9 10");
     let pkts = drain(&mut rx);
     let cam = pkts.iter().find(|p| p[0] == 0xD6).expect("SpecialCamera");
-    let ints: Vec<i32> = cam[1..]
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| i32::from_le_bytes(*c))
-        .collect();
+    let ints = i32s(&cam[1..]);
     assert_eq!(
         &ints[..6],
         &[9605, 1, 2, 3, 4, 5],

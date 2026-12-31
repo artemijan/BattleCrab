@@ -5,11 +5,10 @@
 use super::*;
 use crate::game_loop::character::{certification, subclass};
 use crate::game_loop::skills::acquire::handle_request_acquire_skill_info;
+use crate::game_loop::testutils::story::{PLAYER, at_folk};
 use data::model::components::player::{LastFolkNpc, Shortcuts};
 use data::model::shortcut::{Shortcut, ShortcutType};
 
-const PLAYER: i32 = 7601;
-const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
 const TRANDON: i32 = 33490;
 const MONK_OF_CHAOS: i32 = 33880;
 
@@ -27,15 +26,7 @@ const PREVISION: i32 = 1907;
 const DISPARITION: i32 = 1912;
 
 fn npc_world(level: i32, class: i32, npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    set_level_race_class(&mut world, PLAYER, level, HUMAN, class);
-    let npc =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
-            .unwrap();
-    world.objects.add_components(&PLAYER, LastFolkNpc(npc));
-    (world, rx, npc)
+    at_folk(npc_id, level, HUMAN, class)
 }
 
 fn learn(world: &mut World, id: i32, level: i32, kind: i32) {
@@ -47,16 +38,16 @@ fn book_level(world: &World, id: i32) -> Option<i32> {
     world.comp::<SkillBook>(PLAYER).0.get(&id).copied()
 }
 
+fn skill_list(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<Vec<u8>> {
+    find_ex_opcode(
+        rx,
+        server_packets::opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS,
+    )
+}
+
 /// The `ExAcquirableSkillListByClass` type on `rx`, if one went out.
 fn skill_list_type(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<i16> {
-    drain(rx)
-        .into_iter()
-        .find(|p| {
-            p[0] == server_packets::opcodes::EX
-                && i16::from_le_bytes([p[1], p[2]])
-                    == server_packets::opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS
-        })
-        .map(|p| i16::from_le_bytes([p[3], p[4]]))
+    skill_list(rx).map(|p| i16::from_le_bytes([p[3], p[4]]))
 }
 
 /// A subclass certified at 65 earns the certificate; on the base class it
@@ -211,18 +202,13 @@ fn revelations_need_an_awakened_85() {
 fn acquire_skill_info_answers_per_type() {
     let (mut world, mut rx, _trandon) = npc_world(85, PHOENIX_KNIGHT, TRANDON);
     // Any skill of the class tree, and what its packet opens with.
+    let known = &world.data.skill_data;
     let (class_skill, class_level, class_info) = world
         .data
         .skill_trees
         .complete_entries(PHOENIX_KNIGHT)
         .into_iter()
-        .find(|s| {
-            world
-                .data
-                .skill_data
-                .get(s.skill_id, s.skill_level)
-                .is_some()
-        })
+        .find(|s| known.get(s.skill_id, s.skill_level).is_some())
         .map(|s| {
             let mut head = vec![server_packets::opcodes::EX];
             head.extend(server_packets::opcodes::EX_ACQUIRE_SKILL_INFO.to_le_bytes());
@@ -387,14 +373,7 @@ fn the_trainer_list_skips_a_replaced_skill() {
     let (mut world, mut rx, npc) = sigel_world(85);
     let offered = |world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<i32> {
         game_loop::skills::acquire::show_skill_list(world, PLAYER, npc);
-        let list = drain(rx)
-            .into_iter()
-            .find(|p| {
-                p[0] == server_packets::opcodes::EX
-                    && i16::from_le_bytes([p[1], p[2]])
-                        == server_packets::opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS
-            })
-            .expect("the CLASS list");
+        let list = skill_list(rx).expect("the CLASS list");
         // Header: opcode, ex opcode, type, count; then 18 bytes a row.
         list[7..]
             .chunks(18)

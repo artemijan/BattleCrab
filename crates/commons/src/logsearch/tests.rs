@@ -44,8 +44,16 @@ fn ms(s: &str) -> i64 {
 }
 
 fn diag(ts: &str, level: &str, msg: &str) -> String {
+    let line = serde_json::json!({
+        "timestamp": ts,
+        "level": level,
+        "message": msg,
+        "target": "t",
+        "span": { "account": "bob" },
+    });
     format!(
-        "{{\"timestamp\":\"{ts}\",\"level\":\"{level}\",\"message\":\"{msg}\",\"target\":\"t\",\"span\":{{\"account\":\"bob\"}}}}\n"
+        "{line}
+"
     )
 }
 

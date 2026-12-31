@@ -550,18 +550,13 @@ mod tests {
 
     #[test]
     fn passwords_never_reach_a_message() {
-        assert_eq!(
-            redact("jdbc:postgresql://db/l2?user=l2&password=hunter2&sslmode=require"),
-            "jdbc:postgresql://db/l2?user=l2&password=***&sslmode=require"
-        );
-        assert_eq!(
-            redact("postgres://l2:hunter2@db:5432/l2"),
-            "postgres://l2:***@db:5432/l2"
-        );
-        assert_eq!(
-            redact("jdbc:sqlite:x.db?journal_mode=WAL"),
-            "jdbc:sqlite:x.db?journal_mode=WAL"
-        );
+        for url in [
+            "jdbc:postgresql://db/l2?user=l2&password=hunter2&sslmode=require",
+            "postgres://l2:hunter2@db:5432/l2",
+            "jdbc:sqlite:x.db?journal_mode=WAL",
+        ] {
+            assert_eq!(redact(url), url.replace("hunter2", "***"));
+        }
     }
 
     /// A relative database path must follow the executable, not the working

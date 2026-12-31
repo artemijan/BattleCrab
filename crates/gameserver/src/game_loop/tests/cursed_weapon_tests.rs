@@ -27,11 +27,7 @@ fn load_cursed_weapons(world: &mut World) {
 }
 
 fn cw_idx(world: &World, item_id: i32) -> usize {
-    world
-        .cursed_weapons
-        .iter()
-        .position(|c| c.item_id == item_id)
-        .unwrap()
+    admin::cursed_weapons::idx_by_item(world, item_id).unwrap()
 }
 
 /// The killer's monster drops Zariche; returns the ground item, free for all.

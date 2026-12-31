@@ -78,9 +78,9 @@ fn the_voiced_commands_toggle_membership() {
 #[test]
 fn the_tick_drinks_the_preferred_potion_when_low() {
     let (mut world, mut rx) = potion_world();
-    give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0010, PLAYER);
-    give_to_player(&mut world, HP_CHEAP, 5, 0x4B00_0011, PLAYER);
-    give_to_player(&mut world, MP_POTION, 5, 0x4B00_0012, PLAYER);
+    give_item(&mut world, PLAYER, 0x4B00_0010, HP_GOOD, 5);
+    give_item(&mut world, PLAYER, 0x4B00_0011, HP_CHEAP, 5);
+    give_item(&mut world, PLAYER, 0x4B00_0012, MP_POTION, 5);
     world.auto_potion_players.insert(PLAYER);
     drain(&mut rx);
 
@@ -162,7 +162,7 @@ fn an_empty_bag_is_reported_every_tick() {
 #[test]
 fn death_removes_the_player_from_the_loop() {
     let (mut world, _rx) = potion_world();
-    give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0013, PLAYER);
+    give_item(&mut world, PLAYER, 0x4B00_0013, HP_GOOD, 5);
     world.auto_potion_players.insert(PLAYER);
 
     world.vitals_mut(PLAYER).dead = true;
@@ -182,7 +182,7 @@ fn death_removes_the_player_from_the_loop() {
 #[test]
 fn an_olympiad_competitor_is_dropped() {
     let (mut world, _rx) = potion_world();
-    give_to_player(&mut world, HP_GOOD, 5, 0x4B00_0014, PLAYER);
+    give_item(&mut world, PLAYER, 0x4B00_0014, HP_GOOD, 5);
     world.cfg.auto_potions.in_olympiad = false;
     world.auto_potion_players.insert(PLAYER);
     world.olympiad.in_mode.insert(PLAYER);
@@ -213,7 +213,7 @@ fn cp_has_its_own_pool() {
     world.cfg.auto_potions.cp.enabled = true;
     world.cfg.auto_potions.cp.percentage = 70;
     world.cfg.auto_potions.cp.item_ids = vec![CP_POTION];
-    give_to_player(&mut world, CP_POTION, 5, 0x4B00_0015, PLAYER);
+    give_item(&mut world, PLAYER, 0x4B00_0015, CP_POTION, 5);
     world.auto_potion_players.insert(PLAYER);
     {
         let pv = world.comp_mut::<PlayerVitals>(PLAYER);

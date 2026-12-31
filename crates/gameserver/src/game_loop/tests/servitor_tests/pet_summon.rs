@@ -145,7 +145,7 @@ fn the_collar_cannot_be_given_to_its_own_pet() {
     let give = |world: &mut World, object_id: i32| {
         // Past the transaction flood window.
         world.tick += 100;
-        let body = transfer_body(object_id, 1);
+        let body = item_count_body(object_id, 1);
         crate::game_loop::servitor::handle_give_item_to_pet(world, CID, &body);
         let in_bag = world.comp::<PetInventory>(OWNER).0.count_of(WOLF_COLLAR);
         let still_held = world.bag(OWNER).by_object_id(object_id).is_some();

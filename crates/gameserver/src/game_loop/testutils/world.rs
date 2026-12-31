@@ -116,10 +116,7 @@ pub(crate) fn register_cube(world: &mut World, cube: i32) {
 /// revalidate-fed `_characterList`). Production order is zones-at-boot,
 /// players-revalidate-on-enter; re-run that revalidate here.
 pub(crate) fn refresh_zone_masks(world: &mut World) {
-    let ids: Vec<i32> = world.in_game_player_oids().collect();
-    for id in ids {
-        zones::revalidate_zone(world, id, true);
-    }
+    zones::for_each_player(world, |world, id| zones::revalidate_zone(world, id, true));
 }
 
 /// Load the real item catalog + multisell lists (the empty test data has no
@@ -318,6 +315,16 @@ pub(crate) fn with_town(world: &mut World) {
     with_town_at(world, 924, (5000, 6000, -30));
 }
 
+/// Player 100 next to one of a castle's staff: `npc_id`, as object 701.
+pub(crate) fn castle_staff_world(
+    npc_id: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
+    let (mut world, db, _link) = quest_test_world();
+    add_test_npc(&mut world, 701, npc_id, "Merchant", 75, 0, 0, 0);
+    let rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    (world, rx, db)
+}
+
 /// `combat_test_world` + the real dist html root, for the quest tests.
 pub(crate) fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db_rx, link_rx) = combat_test_world();
@@ -378,6 +385,25 @@ pub(crate) fn quest_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLi
     (world, db_rx, link_rx)
 }
 
+/// A zone of `kind` over `x` and `y`, from -1000 to 1000 high.
+pub(crate) fn cuboid_zone(
+    kind: data::zone_data::ZoneKind,
+    (x1, x2): (i32, i32),
+    (y1, y2): (i32, i32),
+) -> data::zone_data::Zone {
+    let territory = Territory {
+        form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
+        min_z: -1000,
+        max_z: 1000,
+    };
+    data::zone_data::Zone {
+        id: 0,
+        name: format!("test_{kind:?}"),
+        sayune_map_id: -1,
+        ..test_zone(kind, territory)
+    }
+}
+
 /// A synthetic zone cuboid registered into `world.data.zone_data`.
 pub(crate) fn insert_zone(
     world: &mut World,
@@ -387,19 +413,8 @@ pub(crate) fn insert_zone(
     y1: i32,
     y2: i32,
 ) {
-    world.data.zone_data.insert(data::zone_data::Zone {
-        id: 0,
-        name: format!("test_{kind:?}"),
-        sayune_map_id: -1,
-        ..test_zone(
-            kind,
-            Territory {
-                form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
-                min_z: -1000,
-                max_z: 1000,
-            },
-        )
-    });
+    let zone = cuboid_zone(kind, (x1, x2), (y1, y2));
+    world.data.zone_data.insert(zone);
 }
 
 pub(crate) fn insert_siege_zone(
@@ -411,44 +426,8 @@ pub(crate) fn insert_siege_zone(
     y2: i32,
 ) {
     world.data.zone_data.insert(data::zone_data::Zone {
-        id: 0,
-        name: format!("test_siege_{castle_id}"),
         castle_id,
-        sayune_map_id: -1,
-        ..test_zone(
-            data::zone_data::ZoneKind::Siege,
-            Territory {
-                form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
-                min_z: -1000,
-                max_z: 1000,
-            },
-        )
-    });
-}
-
-/// The `HqZone` patch an attacker must stand in to plant a base camp
-/// (`castle_hq.xml`). Siege fixtures that build a headquarters need one.
-pub(crate) fn insert_hq_zone(
-    world: &mut World,
-    castle_id: i32,
-    x1: i32,
-    x2: i32,
-    y1: i32,
-    y2: i32,
-) {
-    world.data.zone_data.insert(data::zone_data::Zone {
-        id: 0,
-        name: format!("test_hq_{castle_id}"),
-        castle_id,
-        sayune_map_id: -1,
-        ..test_zone(
-            data::zone_data::ZoneKind::Hq,
-            Territory {
-                form: data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
-                min_z: -1000,
-                max_z: 1000,
-            },
-        )
+        ..cuboid_zone(data::zone_data::ZoneKind::Siege, (x1, x2), (y1, y2))
     });
 }
 
@@ -536,6 +515,38 @@ pub(crate) fn admin_world() -> (
     (world, db_tx, db_rx, link_rx)
 }
 
+/// [`admin_world`] on the datapack's pages, and `oid` with that access level
+/// (100 for a GM) on client 1.
+pub(crate) fn player_with_pages(
+    oid: i32,
+    access_level: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = admin_world();
+    world.data.root = data::DIST_GAME.to_string();
+    let rx = ingame_player_access(&mut world, 1, oid, access_level);
+    (world, rx)
+}
+
+/// `player` at `spot` in a [`quest_test_world`] on the whole datapack.
+pub(crate) fn dist_player(
+    player: i32,
+    (x, y, z): (i32, i32, i32),
+) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = quest_test_world();
+    world.data = dist::game_data_owned();
+    let rx = ingame_player(&mut world, 1, player, x, y, z);
+    (world, rx)
+}
+
+/// `player` where auto play is on for everybody: the dist gates it on premium.
+pub(crate) fn auto_play_player(player: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = test_world();
+    world.id_pool = 0x4D00_0000..0x4D00_0100;
+    world.cfg.auto_play.enabled = true;
+    world.cfg.auto_play.premium_only = false;
+    with_player(world, player)
+}
+
 /// A Teleporter NPC (template 30001) with one NORMAL destination charging
 /// 9400 adena, `MaxFreeTeleportLevel = 40` (this dist), and a player holding
 /// `adena` at (0,0) who already clicked the gatekeeper.
@@ -581,12 +592,9 @@ pub(crate) fn teleporter_world(adena: i64) -> (World, UnboundedReceiver<bytes::B
 /// Whether a door of the instance stands open. It must have the door.
 pub(crate) fn door_open(world: &World, instance: i32, door: i32) -> bool {
     use data::model::components::space::InstanceDoorOpen;
-    let doors = &world.instances.get(instance).expect("instance").doors;
-    let oid = doors
-        .iter()
-        .find(|&&oid| world.comp::<model::door::Door>(oid).door_id == door)
-        .expect("a copy of the door");
-    world.comp::<InstanceDoorOpen>(*oid).0
+    let oid = game_loop::space::instances::find_door(world, instance, door);
+    let oid = oid.expect("a copy of the door");
+    world.comp::<InstanceDoorOpen>(oid).0
 }
 
 /// Overwrite the world's flood config from an ini body, so a test sets exactly

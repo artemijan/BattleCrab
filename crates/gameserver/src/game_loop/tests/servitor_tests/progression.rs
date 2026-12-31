@@ -244,14 +244,24 @@ fn the_reward_path_actually_splits_with_the_pet() {
 
 /// A pet's stats come from its **per-level pet row**, not its NPC template.
 /// The Wolf's NPC fixture is level 1 with 300 HP; its pet row says 100.
+///
+/// A row missing a stat falls back to the NPC template rather than zeroing it.
+/// Without this a single datapack gap gives the pet 0 max HP — which is how
+/// this guard was found, when the shared fixture (no `org_hp`) produced a pet
+/// that restored at 0 HP.
 #[test]
-fn a_pets_stats_come_from_the_pet_table_not_the_npc_template() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    let pet_oid = summoned_pet(&mut world);
-
-    let max_hp = world.vitals(pet_oid).max_hp;
-    assert_eq!(max_hp, 100, "the pet row's HP, not the template's 300");
+fn a_pets_stats_come_from_its_pet_row_and_the_gaps_from_the_npc_template() {
+    let wolves: [(&str, fn(&mut World) -> i32, i32); 2] = [
+        ("a full row", summoned_pet, 100),
+        // `give_collar`'s fixture carries no combat stats at all.
+        ("a row with no stats", plain_wolf, 300),
+    ];
+    for (row, summon, max_hp) in wolves {
+        let (mut world, _db, _l) = servitor_world();
+        let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+        let pet_oid = summon(&mut world);
+        assert_eq!(world.vitals(pet_oid).max_hp, max_hp, "{row}");
+    }
 }
 
 /// `Pet.addExpAndSp` passes the exp on alone — a pet never gains SP — and the
@@ -274,21 +284,6 @@ fn a_pet_gains_exp_but_never_sp() {
         drain(&mut rx).contains(&expected),
         "the gain is written as a long"
     );
-}
-
-/// A row missing a stat falls back to the NPC template rather than zeroing it.
-/// Without this a single datapack gap gives the pet 0 max HP — which is how
-/// this guard was found, when the shared fixture (no `org_hp`) produced a pet
-/// that restored at 0 HP.
-#[test]
-fn a_missing_stat_row_falls_back_to_the_npc_template() {
-    let (mut world, _db, _l) = servitor_world();
-    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    // `give_collar`'s fixture carries no combat stats at all.
-    let pet_oid = plain_wolf(&mut world);
-
-    let max_hp = world.vitals(pet_oid).max_hp;
-    assert_eq!(max_hp, 300, "the NPC template's HP");
 }
 
 // ---------------------------------------------------------------------------
@@ -374,10 +369,8 @@ const EVOLVE_MIN_LEVEL: i32 = 55;
 
 /// Put a summoned wolf at `level`/`exp` so the evolve gates can be exercised.
 fn set_pet_level(world: &mut World, pet: i32, level: i32, exp: i64) {
-    if let Some(p) = world.objects.get_component_mut::<PetOf>(&pet) {
-        p.level = level;
-        p.exp = exp;
-    }
+    let p = world.comp_mut::<PetOf>(pet);
+    (p.level, p.exp) = (level, exp);
 }
 
 /// **The evolve button works, and carries the pet across.** A qualifying wolf

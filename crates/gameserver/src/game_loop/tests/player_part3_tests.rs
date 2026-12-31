@@ -11,9 +11,7 @@ const A: i32 = 3201;
 const B: i32 = 3202;
 
 fn two_players() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = cast_test_world();
-    let rx = ingame_caster(&mut world, 1, A, 0, 0);
-    let _ = ingame_caster(&mut world, 2, B, 100, 0);
+    let (world, [rx, _]) = with_two_casters(cast_test_world().0, A, B, 100);
     (world, rx)
 }
 

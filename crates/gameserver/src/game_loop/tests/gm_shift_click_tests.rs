@@ -8,13 +8,6 @@ use data::door_data::DoorOpenMethod;
 const GM: i32 = 8401;
 const PL: i32 = 8402;
 
-fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let rx = ingame_player_access(&mut world, 1, GM, 100);
-    (world, rx)
-}
-
 fn validate_location_of(out: &[Vec<u8>], oid: i32) -> bool {
     out.iter().any(|p| {
         p[0] == server_packets::opcodes::VALIDATE_LOCATION
@@ -30,7 +23,7 @@ fn validate_location_of(out: &[Vec<u8>], oid: i32) -> bool {
 #[test]
 fn a_second_gm_shift_click_on_the_target_revalidates_its_location() {
     const STATIC_OID: i32 = 50102;
-    let (mut world, mut rx) = gm_world();
+    let (mut world, mut rx) = player_with_pages(GM, 100);
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(9001, DoorOpenMethod::None),
@@ -91,7 +84,7 @@ fn a_second_gm_shift_click_on_the_target_revalidates_its_location() {
 /// NPC info window and no selection.
 #[test]
 fn a_gm_shift_click_on_a_decoy_does_nothing() {
-    let (mut world, mut rx) = gm_world();
+    let (mut world, mut rx) = player_with_pages(GM, 100);
     let _pl = ingame_player(&mut world, 2, PL, 0, 0, 0);
     let t = dist::npcs().get(13328).unwrap().clone();
     world.data.npc_data.insert_for_test(t);
@@ -126,7 +119,7 @@ fn a_gm_shift_click_on_a_decoy_does_nothing() {
 /// found." (`FakePlayerData` is empty on this dist).
 #[test]
 fn fakechat_answers_with_the_fake_players_off() {
-    let (mut world, mut rx) = gm_world();
+    let (mut world, mut rx) = player_with_pages(GM, 100);
     let _pl = ingame_player(&mut world, 2, PL, 50, 2, 3);
     let mut run = |world: &mut World, line: &str| {
         drain(&mut rx);
@@ -158,7 +151,7 @@ fn fakechat_answers_with_the_fake_players_off() {
 /// its start NPC, then the first-talk one, then the talk one.
 #[test]
 fn quest_info_lists_the_types_in_registration_order() {
-    let (mut world, mut rx) = gm_world();
+    let (mut world, mut rx) = player_with_pages(GM, 100);
     drain(&mut rx);
     gm(&mut world, 1, "quest_info Ruine");
     let page = served_html(&mut rx).expect("the page");

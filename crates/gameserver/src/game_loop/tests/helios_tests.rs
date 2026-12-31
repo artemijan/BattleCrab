@@ -8,7 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, appear, casts, give_quest, npc_here, open_chat, raid, strike,
+    PLAYER, RAID, SPOT, appear, casts, give_quest, open_chat, page_after, raid_before, strike,
 };
 use data::model::components::player::AdminFlags;
 
@@ -30,14 +30,7 @@ const PLACE: (i32, i32, i32) = (92_771, 161_909, 3494);
 const Q10859: &str = "Q10859_OwnTheEarthAndTheHeavens";
 
 pub(super) fn superion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
-    let (mut world, rx, _) = raid();
-    world.grand_bosses.insert(HELIOS, test_grand_boss(HELIOS));
-    world.cfg.grand_boss.helios_min_players = 14;
-    for member in RAID {
-        set_level(&mut world, member, 102);
-    }
-    let kekropus = npc_here(&mut world, KEKROPUS);
-    (world, rx, kekropus)
+    raid_before(KEKROPUS, HELIOS, 102, |c| c.helios_min_players = 14)
 }
 
 fn helios_status(world: &World) -> i32 {
@@ -93,25 +86,23 @@ pub(super) fn hold_court(world: &mut World) {
 #[test]
 fn kekropus_lets_a_raid_up() {
     let (mut world, mut rx, kekropus) = superion();
-    let refusal = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
-        drain(rx);
-        event(world, kekropus, "Kekropus", "helios");
-        any_html(rx)
-    };
+    let ask = |w: &mut World| event(w, kekropus, "Kekropus", "helios");
     open_chat(&mut world, kekropus);
     assert!(any_html(&mut rx).contains("Script Kekropus helios"));
     world.cfg.grand_boss.helios_min_players = 15;
-    assert!(refusal(&mut world, &mut rx).contains("at least 15 of your comrades with Lv. 99"));
+    assert!(
+        page_after(&mut world, &mut rx, ask).contains("at least 15 of your comrades with Lv. 99")
+    );
     world.cfg.grand_boss.helios_min_players = 14;
     set_level(&mut world, RAID[9], 98);
-    assert!(refusal(&mut world, &mut rx).contains("at least 14"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("at least 14"));
     set_level(&mut world, RAID[9], 99);
     world.command_channels.get_mut(&1).unwrap().leader = RAID[7];
-    assert!(refusal(&mut world, &mut rx).contains("Association Leader"));
+    assert!(page_after(&mut world, &mut rx, ask).contains("Association Leader"));
     world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
     for (status, words) in [(2, "impossible to enter"), (3, "too late")] {
         grand_boss::set_status(&mut world, HELIOS, status);
-        assert!(refusal(&mut world, &mut rx).contains(words));
+        assert!(page_after(&mut world, &mut rx, ask).contains(words));
     }
     grand_boss::set_status(&mut world, HELIOS, 0);
 

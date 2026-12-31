@@ -42,10 +42,16 @@ fn distrust_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 }
 
 fn forced(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<DistrustTarget>(&oid)
-        .map(|&DistrustTarget(t)| t)
+    world.comp_opt::<DistrustTarget>(oid).map(|t| t.0)
+}
+
+/// The caster, a monster by it and a second one further on.
+fn caster_and_two_mobs() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = distrust_world();
+    let rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
+    add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
+    (world, rx)
 }
 
 /// Aggro `npc` onto the caster, the way the debuff's landing would.
@@ -57,10 +63,7 @@ fn hate_caster(world: &mut World, npc: i32) {
 /// The distrusted mob swings at its neighbour, not at the caster it hates.
 #[test]
 fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
-    let (mut world, _db, _l) = distrust_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
-    add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
+    let (mut world, _c) = caster_and_two_mobs();
 
     land(&mut world, CASTER, A, SKILL);
     assert_eq!(
@@ -129,10 +132,7 @@ fn a_raid_target_is_invalid() {
 /// ACTIVE, and while the debuff lasts it attacks nobody else.
 #[test]
 fn a_dead_forced_target_sends_the_mob_active() {
-    let (mut world, _db, _l) = distrust_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
-    add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
+    let (mut world, _c) = caster_and_two_mobs();
     land(&mut world, CASTER, A, SKILL);
     world.vitals_mut(B).dead = true;
 
@@ -145,10 +145,7 @@ fn a_dead_forced_target_sends_the_mob_active() {
 /// `Distrust.onExit`: the forced target goes and the mob returns to ACTIVE.
 #[test]
 fn expiry_clears_the_forced_target() {
-    let (mut world, _db, _l) = distrust_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, A, MOB, "Monster", 40, 100, 0, 0);
-    add_test_npc(&mut world, B, MOB, "Monster", 40, 300, 0, 0);
+    let (mut world, _c) = caster_and_two_mobs();
     land(&mut world, CASTER, A, SKILL);
     hate_caster(&mut world, A);
 

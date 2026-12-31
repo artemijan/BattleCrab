@@ -74,12 +74,18 @@ fn the_keys_java_reshapes_are_reshaped_on_the_read() {
 /// character's SP at zero.
 #[test]
 fn a_negative_max_sp_means_unlimited_not_zero() {
-    let mut c = CharacterConfig::default();
-    assert_eq!(c.sp_ceiling(), 50_000_000_000);
-    c.max_sp = -1;
-    assert_eq!(c.sp_ceiling(), i64::MAX, "negative MaxSp lifts the ceiling");
-    c.max_sp = 0;
-    assert_eq!(c.sp_ceiling(), 0, "…but zero really is zero");
+    let default = CharacterConfig::default();
+    assert_eq!(default.sp_ceiling(), 50_000_000_000);
+    for (max_sp, ceiling, why) in [
+        (-1, i64::MAX, "negative MaxSp lifts the ceiling"),
+        (0, 0, "…but zero really is zero"),
+    ] {
+        let c = CharacterConfig {
+            max_sp,
+            ..Default::default()
+        };
+        assert_eq!(c.sp_ceiling(), ceiling, "{why}");
+    }
 }
 
 /// `Formulas.calcEffectLandRate`'s `constrain(rate, minChance, maxChance)`.

@@ -605,10 +605,8 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     }
     // Nobody is hurt before it starts.
     let hidden = |world: &World, who: i32| {
-        world
-            .objects
-            .get_component::<model::components::player::AdminFlags>(&who)
-            .is_some_and(|f| f.hidden || f.invul)
+        let f = world.admin_flags(who);
+        f.hidden || f.invul
     };
     assert!(hidden(&world, who[0]));
     for client in 1..=3 {

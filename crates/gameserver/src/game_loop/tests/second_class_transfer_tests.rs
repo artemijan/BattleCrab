@@ -39,10 +39,7 @@ fn certification_world(start_of_fate_done: bool) -> (World, UnboundedReceiver<by
 }
 
 fn page(file: &str, npc: i32) -> String {
-    dist_page(
-        &format!("data/scripts/quests/Q10360_CertificationOfFate/{file}"),
-        npc,
-    )
+    script_page("quests/Q10360_CertificationOfFate", file, npc)
 }
 
 fn has_usm(pkts: &[Vec<u8>], video_id: i32) -> bool {

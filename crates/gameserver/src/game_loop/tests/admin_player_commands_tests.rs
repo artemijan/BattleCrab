@@ -7,7 +7,6 @@ use super::*;
 use crate::game_loop::skills::effects::recompute_npc_buffed_stats;
 use data::enums::ChatType;
 use data::model::components::combat::TargetRef;
-use data::model::components::player::AdminFlags;
 use data::model::components::skills::SkillBook;
 use data::model::components::stats::{Speeds, StatModifiers};
 use data::model::punishment::{PunishmentAffect, PunishmentType};
@@ -182,11 +181,7 @@ fn partyinfo_reports_a_partyless_player() {
 fn diet_off_turns_it_off() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     gm_cmd(&mut world, "diet off");
-    let diet = |w: &World| {
-        w.objects
-            .get_component::<AdminFlags>(&GM)
-            .is_some_and(|f| f.diet)
-    };
+    let diet = |w: &World| w.admin_flags(GM).diet;
     assert!(!diet(&world));
     assert!(texts(&drain(&mut gm)).contains(&"Diet mode off.".to_string()));
     gm_cmd(&mut world, "diet");

@@ -67,14 +67,7 @@ fn aboard(world: &World, oid: i32) -> bool {
 fn ex_packets(out: &[Vec<u8>], op: i16) -> Vec<Vec<i32>> {
     out.iter()
         .filter(|p| is_ex(p, op))
-        .map(|p| {
-            p[3..]
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|b| i32::from_le_bytes(*b))
-                .collect()
-        })
+        .map(|p| i32s(&p[3..]))
         .collect()
 }
 

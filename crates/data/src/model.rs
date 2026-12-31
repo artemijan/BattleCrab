@@ -1161,3 +1161,93 @@ impl Player {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::clan::ClanWarState;
+    use super::item_auction::AuctionState;
+    use super::party::LootRule;
+    use super::siege::SiegeClanType;
+    use std::fmt::Debug;
+
+    /// Each value has its id and comes back from it; `strangers` name nothing.
+    fn assert_ids<T: Copy + PartialEq + Debug, I: Copy + PartialEq + Debug>(
+        id_of: impl Fn(T) -> I,
+        from_id: impl Fn(I) -> Option<T>,
+        ids: &[(T, I)],
+        strangers: &[I],
+    ) {
+        for &(value, id) in ids {
+            assert_eq!(id_of(value), id, "{value:?}");
+            assert_eq!(from_id(id), Some(value));
+        }
+        for &id in strangers {
+            assert_eq!(
+                from_id(id),
+                None,
+                "{id:?} is no {}",
+                std::any::type_name::<T>()
+            );
+        }
+    }
+
+    /// The ids the client and the database hold, pinned against Java rather
+    /// than left to declaration order.
+    #[test]
+    fn stored_ids_match_java_and_round_trip() {
+        // `siege_clans.type`: `OWNER` is -1, not an ordinal.
+        assert_ids(
+            |kind: SiegeClanType| kind.as_db(),
+            SiegeClanType::from_db,
+            &[
+                (SiegeClanType::Owner, -1),
+                (SiegeClanType::Defender, 0),
+                (SiegeClanType::Attacker, 1),
+                (SiegeClanType::DefenderPending, 2),
+            ],
+            &[i32::MIN, -2, 3, i32::MAX],
+        );
+        // What `RequestPartyChangeDistribution` sends.
+        assert_ids(
+            |rule: LootRule| rule.id(),
+            LootRule::from_id,
+            &[
+                (LootRule::FindersKeepers, 0),
+                (LootRule::Random, 1),
+                (LootRule::RandomIncludingSpoil, 2),
+                (LootRule::ByTurn, 3),
+                (LootRule::ByTurnIncludingSpoil, 4),
+            ],
+            &[i32::MIN, -1, 5, i32::MAX],
+        );
+        // `item_auction.auctionStateId`.
+        assert_ids(
+            |state: AuctionState| state.state_id(),
+            AuctionState::from_state_id,
+            &[
+                (AuctionState::Created, 0),
+                (AuctionState::Started, 1),
+                (AuctionState::Finished, 2),
+            ],
+            &[i8::MIN, -1, 3, i8::MAX],
+        );
+        // `clan_wars.state` and the wire value of `PledgeReceiveWarList`.
+        assert_ids(
+            |state: ClanWarState| state.id(),
+            |id| Some(ClanWarState::from_i32(id)),
+            &[
+                (ClanWarState::Declaration, 0),
+                (ClanWarState::BloodDeclaration, 1),
+                (ClanWarState::Mutual, 2),
+                (ClanWarState::Win, 3),
+                (ClanWarState::Loss, 4),
+                (ClanWarState::Tie, 5),
+            ],
+            &[],
+        );
+        for id in [i32::MIN, -1, 6, i32::MAX] {
+            let state = ClanWarState::from_i32(id);
+            assert_eq!(state, ClanWarState::Declaration, "an unknown state, {id}");
+        }
+    }
+}

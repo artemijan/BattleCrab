@@ -336,11 +336,7 @@ fn a_dropped_cursed_weapon_is_the_looters_for_15_seconds() {
     add_test_npc(&mut world, MONSTER, 900001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     crate::game_loop::items::cursed_weapon::on_monster_killed(&mut world, MONSTER, 6201);
-    let idx = world
-        .cursed_weapons
-        .iter()
-        .position(|c| c.item_id == ZARICHE)
-        .unwrap();
+    let idx = crate::game_loop::admin::cursed_weapons::idx_by_item(&world, ZARICHE).unwrap();
     let ground = world.cursed_weapons[idx].dropped_item_oid;
     let wielded = |world: &World| world.player(6202).cursed_weapon_equipped_id;
 
@@ -437,10 +433,7 @@ fn a_petition_id_comes_from_the_object_id_pool() {
 }
 
 fn has_no_chat_visual(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::player::AdminVisuals>(&oid)
-        .is_some_and(|v| v.0.contains(&68))
+    world.comp_is::<data::model::components::player::AdminVisuals>(oid, |v| v.0.contains(&68))
 }
 
 /// `EnterWorld` lights `NO_CHAT` 5.5 s after a chat-banned login, and

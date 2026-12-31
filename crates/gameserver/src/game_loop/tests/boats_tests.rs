@@ -154,30 +154,27 @@ fn every_ferry_starts_docked_and_every_harbor_announces_its_own_departure() {
     }
 }
 
-/// A dock schedule short enough (test-scale) that the staged dwell can be
-/// driven in a handful of ticks instead of ten minutes.
-fn test_dock_sched() -> DockSchedule {
+/// A dock schedule short enough (test-scale) to be driven in a handful of
+/// ticks instead of ten minutes: free passage, and at each stage the messages
+/// and how long the next one is off.
+fn dock_sched(stages: &[(&[u32], u64)]) -> DockSchedule {
+    let stage = |&(messages, then_ms): &(&[u32], u64)| DwellStage {
+        messages: messages.to_vec(),
+        then_ms,
+    };
     DockSchedule {
         char_id: 801,
-        fare: free_fare(), // free passage — no fare interaction in this test
+        fare: free_fare(),
         voyage: vec![],
         busy: None,
         sound: None,
-        stages: vec![
-            DwellStage {
-                messages: vec![7001, 7002], // arrival shout
-                then_ms: 500,
-            },
-            DwellStage {
-                messages: vec![7003], // "leaving soon"
-                then_ms: 300,
-            },
-            DwellStage {
-                messages: vec![7004], // "leaving now" → depart
-                then_ms: 0,
-            },
-        ],
+        stages: stages.iter().map(stage).collect(),
     }
+}
+
+/// The arrival shout, "leaving soon", and "leaving now", which departs.
+fn test_dock_sched() -> DockSchedule {
+    dock_sched(&[(&[7001, 7002], 500), (&[7003], 300), (&[7004], 0)])
 }
 
 /// A two-waypoint route whose harbor (1000, 1000) carries `sched`.
@@ -230,26 +227,13 @@ const BOAT_TICKET: i32 = 1074;
 /// ticketless riders ashore at (900, 900).
 fn fare_dock_sched() -> DockSchedule {
     DockSchedule {
-        char_id: 801,
         fare: Fare {
             ticket_item_id: BOAT_TICKET,
             oust_x: 900,
             oust_y: 900,
             oust_z: -3600,
         },
-        voyage: vec![],
-        busy: None,
-        sound: None,
-        stages: vec![
-            DwellStage {
-                messages: vec![7001],
-                then_ms: 300,
-            },
-            DwellStage {
-                messages: vec![7002],
-                then_ms: 0,
-            },
-        ],
+        ..dock_sched(&[(&[7001], 300), (&[7002], 0)])
     }
 }
 
@@ -349,21 +333,8 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
 /// 200 ms into the voyage.
 fn voyage_dock_sched() -> DockSchedule {
     DockSchedule {
-        char_id: 801,
-        fare: free_fare(),
         voyage: vec![(200, vec![8001])],
-        busy: None,
-        sound: None,
-        stages: vec![
-            DwellStage {
-                messages: vec![7001],
-                then_ms: 100,
-            },
-            DwellStage {
-                messages: vec![7002],
-                then_ms: 0,
-            },
-        ],
+        ..dock_sched(&[(&[7001], 100), (&[7002], 0)])
     }
 }
 

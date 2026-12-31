@@ -94,12 +94,7 @@ fn enchanter_of(world: &mut World, class_group: &str) -> UnboundedReceiver<bytes
 }
 
 fn enchant_body(ty: i32, skill_id: i32, level: i16, sub: i16) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(ty);
-    w.write_i32(skill_id);
-    w.write_i16(level);
-    w.write_i16(sub);
-    w.into_bytes()
+    packet_body(&[&ty, &skill_id, &level, &sub])
 }
 
 fn sub_of(world: &World, oid: i32, skill: i32) -> i32 {

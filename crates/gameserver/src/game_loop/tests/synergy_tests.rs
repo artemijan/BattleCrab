@@ -1,7 +1,6 @@
 //! `Synergy` (Sigel Force 1928), from the Essence branch.
 
 use super::*;
-use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::OperateType;
@@ -25,11 +24,7 @@ fn mark(world: &mut World, id: i32, abnormal: &str) {
 }
 
 fn solidarity_level(world: &World) -> Option<i32> {
-    world.objects.get_component::<Buffs>(&PLAYER).and_then(|b| {
-        b.0.iter()
-            .find(|x| x.skill_id == 1955)
-            .map(|x| x.skill_level)
-    })
+    effects::maybe_buff_level(world, PLAYER, 1955)
 }
 
 /// One Synergy pulse, 5 s after the last: Party Solidarity's own 5 s reuse

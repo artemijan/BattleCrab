@@ -1,6 +1,5 @@
 //! Packet fields: skill use, skill names, item rows, NPC says and statuses.
 
-use super::npc_dialogs_and_movies_tests::npc_say_ids;
 use super::*;
 
 use data::item_data::template::ItemTemplate;
@@ -9,8 +8,6 @@ use data::model::inventory::ItemInstance;
 use network::enter_world::OwnerRows;
 use network::server_packets::SmParam;
 
-const CID: u32 = 1;
-const PLAYER: i32 = 9401;
 const SPOT: (i32, i32, i32) = (1000, 1000, 0);
 
 /// `MagicSkillUse` writes the caller's reuse delay and reuse group (Java's
@@ -82,28 +79,6 @@ fn skill_name_param_carries_the_sub_level_or_the_name() {
         shown_as_self.name_param(),
         SmParam::SkillName { id: 1011, .. }
     ));
-}
-
-/// `broadcastPacket(new NpcSay(…))` reaches every known player, past the
-/// 1250 of `broadcastSay`.
-#[test]
-fn npc_say_known_reaches_past_1250() {
-    let (mut world, ..) = quest_test_world();
-    register_npc_kind(&mut world, 30001, "Folk");
-    let mut near = ingame_player(&mut world, CID, PLAYER, SPOT.0 + 1000, SPOT.1, SPOT.2);
-    let mut far = ingame_player(&mut world, 2, PLAYER + 1, SPOT.0 + 1800, SPOT.1, SPOT.2);
-    let npc = game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0, SPOT.1, SPOT.2, 0)
-        .expect("spawned");
-    drain(&mut near);
-    drain(&mut far);
-
-    game_loop::npc::say::npc_say(&world, npc, 1_800_001);
-    assert_eq!(npc_say_ids(&drain(&mut near)).len(), 1);
-    assert!(npc_say_ids(&drain(&mut far)).is_empty());
-
-    game_loop::npc::say::npc_say_known(&world, npc, 1_800_001);
-    assert_eq!(npc_say_ids(&drain(&mut near)).len(), 1);
-    assert_eq!(npc_say_ids(&drain(&mut far)).len(), 1, "past 1250");
 }
 
 /// `Creature.broadcastStatusUpdate` for an NPC: HP always, MP only when it

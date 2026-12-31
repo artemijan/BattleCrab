@@ -61,6 +61,7 @@ pub mod item_cond;
 pub mod item_crystallization;
 pub mod item_data;
 pub mod karma_loss_data;
+mod level_table;
 pub mod manor_data;
 pub mod map_region;
 pub mod mentor_coins;

@@ -164,14 +164,18 @@ mod tests {
     /// form `Player.sendInfo` sends for a player and its summons.
     #[test]
     fn relation_changed_multi_lists_every_entry() {
-        let entry = |object_id| Relation {
-            object_id,
+        let first = Relation {
+            object_id: 1,
             relation: 0x80,
             auto_attackable: true,
             reputation: -5,
             pvp_flag: 1,
         };
-        let pkt = relation_changed_multi(&[entry(1), entry(2)]);
+        let second = Relation {
+            object_id: 2,
+            ..first
+        };
+        let pkt = relation_changed_multi(&[first, second]);
         assert_eq!((pkt[0], pkt[1]), (opcodes::RELATION_CHANGED, 0x04));
         assert_eq!(i16::from_le_bytes(pkt[2..4].try_into().unwrap()), 2);
         assert_eq!(pkt.len(), 4 + 2 * 14);

@@ -53,12 +53,6 @@ fn baium_status(world: &World) -> i32 {
     world.grand_bosses.get(&BAIUM).unwrap().status
 }
 
-fn give_mp(world: &mut World, oid: i32) {
-    let v = world.vitals_mut(oid);
-    v.max_mp = 10_000;
-    v.cur_mp = 10_000.0;
-}
-
 /// Baium brings out five archangels. They are **not** in a minion table, so
 /// nothing but the script would place them.
 #[test]
@@ -75,7 +69,7 @@ fn only_a_strider_rider_is_hindered_and_only_once() {
     let (mut world, _db, _l) = baium_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     place_baium(&mut world, (20, 0, 0));
-    give_mp(&mut world, BAIUM_OID);
+    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
 
     anti_strider(&mut world, BAIUM_OID, PLAYER);
     advance_ticks(&mut world, 60);
@@ -100,11 +94,8 @@ fn only_a_strider_rider_is_hindered_and_only_once() {
 use crate::game_loop::npc::bosses::boss_threat::BossThreat;
 
 fn threat(world: &World, oid: i32) -> [(i32, i32); 3] {
-    world
-        .objects
-        .get_component::<BossThreat>(&oid)
-        .map(|t| t.slots)
-        .unwrap_or_default()
+    let threat = world.comp_opt::<BossThreat>(oid);
+    threat.map(|t| t.slots).unwrap_or_default()
 }
 
 fn wound_baium_to(world: &mut World, fraction: f64) {
@@ -376,7 +367,7 @@ fn a_hit_makes_baium_cast() {
     let (mut world, _db, _l) = baium_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 20, 0);
     place_baium(&mut world, (0, 0, 0));
-    give_mp(&mut world, BAIUM_OID);
+    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
     // BAIUM_ATTACK, the fallback every band ends on.
     stub_skill(&mut world, 4127, 1);
     // In combat: the hit's own `addDamageHate` and stance already ran.
@@ -663,8 +654,7 @@ use crate::game_loop::npc::bosses::combat::{BossCombat, anti_strider};
 /// CHECK_ATTACK reset). `18_000` ticks = 30 min at 10 ticks/s.
 #[test]
 fn a_thirty_minute_idle_reverts_baium_to_stone() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world); // IN_FIGHT
+    let (mut world, _db, _l) = lair_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
     let outsider = PLAYER + 1;
     let _rx2 = ingame_player(&mut world, 2, outsider, 0, 0, 0);
@@ -719,7 +709,7 @@ fn a_wounded_idle_baium_heals_itself() {
     stub_skill(&mut world, 4135, 1);
     insert_baium(&mut world, 2); // IN_FIGHT
     place_baium(&mut world, STONE_SPOT);
-    give_mp(&mut world, BAIUM_OID);
+    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
     wound_baium_to(&mut world, 0.5); // below 75%
     world.tick = 5_000;
     world.objects.add_components(
@@ -889,11 +879,13 @@ fn the_cube_exit_bypass_reaches_the_script() {
 use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::combat::CoreAiDisabled;
 
-/// Baium on his spot inside the (simplified) lair zone, with the zone loaded.
-fn lair_baium(world: &mut World) {
-    insert_lair_zone(world);
-    insert_baium(world, 2); // IN_FIGHT
-    place_baium(world, STONE_SPOT);
+/// Baium fighting on his spot inside the (simplified) lair zone.
+fn lair_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let (mut world, db, l) = baium_world();
+    insert_lair_zone(&mut world);
+    insert_baium(&mut world, 2); // IN_FIGHT
+    place_baium(&mut world, STONE_SPOT);
+    (world, db, l)
 }
 
 /// `onCreatureSee`: a player Baium sees in the lair takes a slot before any
@@ -901,8 +893,7 @@ fn lair_baium(world: &mut World) {
 /// he weakens (10000 below a quarter), anyone else against 2000.
 #[test]
 fn baium_seats_whoever_he_sees_and_holds_clerics_harder() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world);
+    let (mut world, _db, _l) = lair_world();
     wound_baium_to(&mut world, 0.2);
     let cleric = PLAYER;
     let fighter = PLAYER + 1;
@@ -939,8 +930,7 @@ fn baium_seats_whoever_he_sees_and_holds_clerics_harder() {
 /// outside the zone, not an NPC — not even his own archangels.
 #[test]
 fn baium_seats_no_one_outside_the_lair_and_no_npc() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world);
+    let (mut world, _db, _l) = lair_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 9_208);
     add_test_npc(
         &mut world, 601, ARCHANGEL, "Monster", 75, 115_792, 16_608, 10_136,
@@ -986,10 +976,9 @@ fn after_a_spell_baium_chooses_again_and_is_put_back() {
 /// and out of combat (`!isInCombat`).
 #[test]
 fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world);
+    let (mut world, _db, _l) = lair_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
-    give_mp(&mut world, BAIUM_OID);
+    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
     stub_skill(&mut world, 4127, 1);
     world.force_roll(0);
     boss_threat::refresh_threat(&mut world, BAIUM_OID, PLAYER, 9_000, 9_000);
@@ -1010,12 +999,11 @@ fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
 }
 
 fn archangel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = baium_world();
-    lair_baium(&mut world);
+    let (mut world, db, l) = lair_world();
     add_test_npc(
         &mut world, 601, ARCHANGEL, "Monster", 75, 115_792, 16_608, 10_136,
     );
-    give_mp(&mut world, 601);
+    set_mp_pool(&mut world, 601, 10_000.0, 10_000);
     for id in [4132, 4133] {
         stub_skill(&mut world, id, 1);
     }
@@ -1074,8 +1062,7 @@ fn a_hurt_archangel_heals_itself() {
 /// he greets.
 #[test]
 fn a_strayed_waker_is_replaced_by_a_player_in_the_lair() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world);
+    let (mut world, _db, _l) = lair_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     let other = PLAYER + 1;
     let _rx2 = ingame_player(&mut world, 2, other, 115_000, 16_000, 10_100);
@@ -1108,9 +1095,8 @@ fn a_strayed_waker_is_not_struck() {
     /// `BAIUM_PRESENT`.
     const GIFT: i32 = 4136;
     for (spot, struck) in [((116_000, 17_400, 10_107), true), ((0, 0, 0), false)] {
-        let (mut world, _db, _l) = baium_world();
+        let (mut world, _db, _l) = lair_world();
         stub_skill(&mut world, GIFT, 1);
-        lair_baium(&mut world);
         let mut rx = ingame_player(&mut world, 1, PLAYER, spot.0, spot.1, spot.2);
         let mut rx2 = ingame_player(&mut world, 2, PLAYER + 1, 115_900, 17_400, 10_107);
         world
@@ -1132,8 +1118,7 @@ fn a_strayed_waker_is_not_struck() {
 /// turns on a living player near him instead.
 #[test]
 fn the_archangels_come_only_to_a_live_fight_and_baium_takes_a_living_target() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world);
+    let (mut world, _db, _l) = lair_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
     let other = PLAYER + 1;
     let _rx2 = ingame_player(&mut world, 2, other, 116_050, 17_400, 10_107);
@@ -1168,8 +1153,7 @@ fn the_archangels_come_only_to_a_live_fight_and_baium_takes_a_living_target() {
 /// first (`clearAggroList`), so it does not drift back to a stale target.
 #[test]
 fn an_archangel_switching_targets_forgets_the_old_one() {
-    let (mut world, _db, _l) = baium_world();
-    lair_baium(&mut world);
+    let (mut world, _db, _l) = lair_world();
     add_test_npc(
         &mut world, 601, ARCHANGEL, "Monster", 75, 114_880, 16_236, 10_136,
     );

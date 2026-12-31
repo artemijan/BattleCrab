@@ -3,16 +3,13 @@
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position;
-use crate::game_loop::testutils::story::{PLAYER, beside, open_chat};
+use crate::game_loop::testutils::story::{PLAYER, beside, open_chat, page_after};
 
 const SPOT: (i32, i32, i32) = (43000, -47700, -792);
 
 /// The real data, and the player in Rune.
 fn rune_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    (world, rx)
+    dist_player(PLAYER, SPOT)
 }
 
 fn near(world: &World, (x, y, _): (i32, i32, i32), radius: i32) -> bool {
@@ -133,7 +130,7 @@ fn the_nornil_device_teleports_by_number() {
         let mut t = world.data.npc_data.get(33790).unwrap().clone();
         t.ai_params.insert("device_place".into(), place.into());
         world.data.npc_data.insert_for_test(t);
-        let page = first_talk_html(&mut world, &mut rx, device);
+        let page = page_after(&mut world, &mut rx, |w| open_chat(w, device));
         assert!(!page.contains(own) && page.contains(other), "{page}");
     }
 
@@ -209,16 +206,6 @@ fn the_proclaimer_greets_and_blesses() {
     assert!(!says(&out, 1300172), "no whisper for the Dark side");
 }
 
-fn first_talk_html(
-    world: &mut World,
-    rx: &mut UnboundedReceiver<bytes::Bytes>,
-    npc: i32,
-) -> String {
-    drain(rx);
-    open_chat(world, npc);
-    any_html(rx)
-}
-
 /// Clanless, plain member and leader see their pages; the leader trades ten
 /// Blood Oaths for the configured reputation.
 #[test]
@@ -226,10 +213,10 @@ fn the_clan_trader_buys_blood_oaths() {
     let (mut world, mut rx) = rune_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
     let trader = beside(&mut world, 32024);
-    let clanless = first_talk_html(&mut world, &mut rx, trader);
+    let clanless = page_after(&mut world, &mut rx, |w| open_chat(w, trader));
 
     join_clan(&mut world, 0);
-    let member = first_talk_html(&mut world, &mut rx, trader);
+    let member = page_after(&mut world, &mut rx, |w| open_chat(w, trader));
     assert_ne!(clanless, member);
 
     world.clans.get_mut(&77).unwrap().leader_id = PLAYER;
@@ -741,7 +728,7 @@ fn opened_multisell(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<i32> {
 fn the_court_magician_serves_only_the_castle_clan() {
     let (mut world, mut rx) = rune_world();
     let magician = beside(&mut world, 35648);
-    let page = first_talk_html(&mut world, &mut rx, magician);
+    let page = page_after(&mut world, &mut rx, |w| open_chat(w, magician));
     assert!(!page.is_empty());
     event(&mut world, magician, "CastleCourtMagician", "giveCloak");
     assert_eq!(item_count(&world, PLAYER, 34925), 0);
@@ -862,15 +849,7 @@ fn the_protection_stone_raises_its_summoners_buff() {
     summoned_here(&mut world, 13423);
     // First cast at 3 s, landing after its 1.5 s hit time; then every 4 s.
     advance_ticks(&mut world, 50);
-    let level = |w: &World| {
-        w.objects
-            .get_component::<data::model::components::skills::Buffs>(&PLAYER)
-            .and_then(|b| {
-                b.0.iter()
-                    .find(|e| e.skill_id == 11360)
-                    .map(|e| e.skill_level)
-            })
-    };
+    let level = |w: &World| effects::maybe_buff_level(w, PLAYER, 11360);
     assert_eq!(level(&world), Some(1));
     advance_ticks(&mut world, 40);
     assert_eq!(level(&world), Some(2));
@@ -946,7 +925,7 @@ fn lighting_the_furnaces_in_order_wins_the_chest() {
     );
     advance_ticks(&mut world, 50);
     assert!(
-        !first_talk_html(&mut world, &mut rx, sumiel).is_empty(),
+        !page_after(&mut world, &mut rx, |w| open_chat(w, sumiel)).is_empty(),
         "32758.html again"
     );
 }
@@ -1194,17 +1173,16 @@ fn franco_explains_the_first_transfer() {
 fn devon_serves_the_assassin_pages() {
     let (mut world, mut rx) = rune_world();
     let npc = beside(&mut world, 32160);
-    drain(&mut rx);
-    event(&mut world, npc, "ClassTransferTalk", "32160-10.html");
-    assert!(
-        any_html(&mut rx).contains("ClassTransferTalk 32160-11.html"),
-        "the Assassin page"
-    );
-    event(&mut world, npc, "ClassTransferTalk", "32160-11.html");
-    assert!(
-        any_html(&mut rx).contains("ClassTransferTalk 32160-07.html"),
-        "its sub-page"
-    );
+    for (label, page, link) in [
+        ("the Assassin page", "32160-10.html", "32160-11.html"),
+        ("its sub-page", "32160-11.html", "32160-07.html"),
+    ] {
+        let html = page_after(&mut world, &mut rx, |w| {
+            event(w, npc, "ClassTransferTalk", page);
+        });
+        let link = format!("ClassTransferTalk {link}");
+        assert!(html.contains(&link), "{label}");
+    }
 }
 
 /// Zenya's and Belas's teleports: Belas wants a Mark of Trust first.

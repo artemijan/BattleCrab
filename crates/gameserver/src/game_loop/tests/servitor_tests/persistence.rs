@@ -114,7 +114,7 @@ fn destroying_the_collar_drops_the_saved_pet() {
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
     drain(&mut rx);
 
-    let body = transfer_body(collar, 1);
+    let body = item_count_body(collar, 1);
     items::handle_request_destroy_item(&mut world, CID, &body);
     assert!(pet_of(&world, OWNER).is_some(), "the pet stays out");
     assert!(has_sm(

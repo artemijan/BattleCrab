@@ -180,11 +180,7 @@ const LEADER: i32 = 8100;
 
 /// Build a `RequestJoinSiege` body: castleId, isAttacker, isJoining.
 fn join_body(castle_id: i32, attacker: i32, joining: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(castle_id);
-    w.write_i32(attacker);
-    w.write_i32(joining);
-    w.into_bytes()
+    packet_body(&[&castle_id, &attacker, &joining])
 }
 
 /// Disable the schedules so `is_registration_over` (which reads the real
@@ -273,19 +269,7 @@ fn a_join_request_without_the_privilege_is_not_authorized() {
 
 /// Build a `RequestConfirmSiegeWaitingList` body: castleId, clanId, approved.
 fn confirm_body(castle_id: i32, clan_id: i32, approved: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(castle_id);
-    w.write_i32(clan_id);
-    w.write_i32(approved);
-    w.into_bytes()
-}
-
-fn kind_of(world: &World, castle_id: i32, clan_id: i32) -> Option<SiegeClanType> {
-    world.sieges[&castle_id]
-        .clans
-        .iter()
-        .find(|c| c.clan_id == clan_id)
-        .map(|c| c.kind)
+    packet_body(&[&castle_id, &clan_id, &approved])
 }
 
 /// **The owner's leader decides over a pending defender through the packet.** A
@@ -316,7 +300,7 @@ fn only_the_owner_decides_over_a_pending_defender() {
             "{label}"
         );
         assert_eq!(
-            kind_of(&world, CASTLE, 10),
+            siege_role(&world, CASTLE, 10),
             Some(SiegeClanType::DefenderPending),
             "{label}: a fresh defender waits for the owner"
         );
@@ -332,7 +316,7 @@ fn only_the_owner_decides_over_a_pending_defender() {
             &confirm_body(CASTLE, 10, approved),
         );
 
-        assert_eq!(kind_of(&world, CASTLE, 10), after, "{label}");
+        assert_eq!(siege_role(&world, CASTLE, 10), after, "{label}");
         assert_eq!(
             sent_opcode(&mut rx, 0xCB),
             owner,
@@ -648,7 +632,10 @@ fn a_headquarters_needs_an_hq_zone() {
     world.id_pool = 0x6000_0000..0x6000_1000;
     // The battlefield spans x −500..500; only its right half is HQ ground.
     insert_siege_zone(&mut world, CASTLE, -500, 500, -500, 500);
-    insert_hq_zone(&mut world, CASTLE, 100, 500, -500, 500);
+    world.data.zone_data.insert(data::zone_data::Zone {
+        castle_id: CASTLE,
+        ..cuboid_zone(data::zone_data::ZoneKind::Hq, (100, 500), (-500, 500))
+    });
     // A live siege the clan is registered to attack.
     let mut siege = Siege::new(CASTLE);
     siege.in_progress = true;
@@ -764,15 +751,7 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     let mut siege = Siege::new(CASTLE);
     siege.in_progress = true;
     world.sieges.insert(CASTLE, siege);
-    let level = |w: &World, oid: i32| {
-        w.objects
-            .get_component::<data::model::components::skills::Buffs>(&oid)
-            .and_then(|b| {
-                b.0.iter()
-                    .find(|e| e.skill_id == 5660)
-                    .map(|e| e.skill_level)
-            })
-    };
+    let level = |w: &World, oid: i32| effects::maybe_buff_level(w, oid, 5660);
 
     player_do_die(&mut world, FIGHTER, ONLOOKER);
     assert_eq!(level(&world, FIGHTER), Some(1));
@@ -837,7 +816,10 @@ fn the_headquarters_cast_is_refused_up_front() {
 
     let (mut world, _tx, _db, _l) = test_world();
     insert_siege_zone(&mut world, CASTLE, -500, 500, -500, 500);
-    insert_hq_zone(&mut world, CASTLE, 100, 500, -500, 500);
+    world.data.zone_data.insert(data::zone_data::Zone {
+        castle_id: CASTLE,
+        ..cuboid_zone(data::zone_data::ZoneKind::Hq, (100, 500), (-500, 500))
+    });
     let mut siege = Siege::new(CASTLE);
     siege.in_progress = true;
     siege.add_clan(CLAN, SiegeClanType::Attacker);

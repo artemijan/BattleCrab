@@ -130,7 +130,7 @@ async fn register(
     }
 
     let email = validate_email(&body.email)?;
-    let password = validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, app.config.password_length())?;
 
     // The game's scheme — see DASHBOARD.md §3.1. The master account never
     // logs into the game, but the game accounts created under it reuse this
@@ -395,7 +395,7 @@ async fn reset_password(
     State(app): State<AppState>,
     Json(body): Json<ResetPasswordRequest>,
 ) -> ApiResult<StatusCode> {
-    let password = validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, app.config.password_length())?;
 
     // The token carries the address in cleartext, but is only trusted after the
     // HMAC verifies against that account's *current* hash — which is what makes

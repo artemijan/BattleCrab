@@ -6,7 +6,7 @@ use crate::game_loop::npc::area;
 use crate::game_loop::quests::{self, dispatch::notify_kill};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, complete, npc_here, open_chat, ti_world, unhurt_world,
+    PLAYER, SPOT, complete, npc_here, open_chat, ti_world, undying_world, unhurt_world,
 };
 use data::model::components::combat::Immobilized;
 use data::model::components::player::AdminFlags;
@@ -16,18 +16,6 @@ type Rx = UnboundedReceiver<bytes::Bytes>;
 
 fn x(world: &World) -> i32 {
     pos_of(world, PLAYER).unwrap().0
-}
-
-/// A player who only cannot die, so that monsters go on hating him.
-fn undying_world(level: i32) -> (World, Rx) {
-    let (mut world, rx) = ti_world(level);
-    let flags = AdminFlags {
-        undying: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
-    quests::handle_creature_see_sweep(&mut world);
-    (world, rx)
 }
 
 /// Each has its first page, and the devices lead where they say.
@@ -246,20 +234,11 @@ fn the_hatchling_flees_to_the_vortex_and_comes_back_grown() {
 #[test]
 fn the_isle_of_prayer_gives_its_shards() {
     let (mut world, _rx) = undying_world(80);
-    let dropped = |world: &mut World, item: i32| {
-        let mut n = 0;
-        world
-            .objects
-            .for_each_mut::<&data::model::components::commerce::GroundItem>(|i| {
-                n += i32::from(i.item_id == item);
-            });
-        n
-    };
     kill_many(&mut world, 22257, 60);
-    let shards = dropped(&mut world, 9593);
+    let shards = ground_items_of(&world, 9593).len();
     assert!((2..=30).contains(&shards), "{shards}");
     kill_many(&mut world, 32342, 20);
-    assert_eq!(dropped(&mut world, 9693), 0, "without Eva's kiss");
+    assert_eq!(ground_items_of(&world, 9693).len(), 0, "without Eva's kiss");
 }
 
 #[test]

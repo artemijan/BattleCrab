@@ -84,7 +84,7 @@ fn storm(
     assert!(any_html(rx).contains("need a key"));
     let zahak = alive(world, id, 19266)[0];
     npc_do_die(world, zahak, PLAYER);
-    assert_eq!(ground_items_of(world, KEY), 1);
+    assert_eq!(ground_items_of(world, KEY).len(), 1);
     give_item(world, PLAYER, 990_002, KEY, 1);
     open_chat(world, device);
     assert!(any_html(rx).contains("useKey"));
@@ -155,16 +155,6 @@ fn storm(
         game_loop::space::position::set_position(world, member, p);
     }
     axe[0]
-}
-
-fn ground_items_of(world: &mut World, item: i32) -> usize {
-    let mut found = 0;
-    world
-        .objects
-        .for_each_mut::<&model::components::commerce::GroundItem>(|g| {
-            found += usize::from(g.item_id == item);
-        });
-    found
 }
 
 #[test]

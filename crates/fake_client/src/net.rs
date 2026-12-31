@@ -6,18 +6,14 @@ use std::time::Duration;
 
 use commons::crypt::NewCrypt;
 use commons::network::{PacketWriter, read_frame, write_frame};
+use fake_client::login_cipher;
 use network::cipher::Encryption;
-use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::mpsc;
 
 /// Salvation.
 const PROTOCOL: i32 = 140;
-
-const STATIC_BLOWFISH_KEY: [u8; 16] = [
-    0x6b, 0x60, 0xcb, 0x5b, 0x82, 0xce, 0x90, 0xb1, 0xcc, 0x2b, 0x6c, 0x55, 0x6c, 0x6c, 0x6c, 0x6c,
-];
 
 #[derive(Clone)]
 pub struct Account {
@@ -210,58 +206,6 @@ impl Lobby {
     }
 }
 
-fn dec_xor_pass(data: &mut [u8]) {
-    let stop = data.len() - 8;
-    let read = |d: &[u8], i: usize| i32::from_le_bytes(d[i..i + 4].try_into().unwrap());
-    let mut ecx = read(data, stop);
-    let mut pos = stop as isize - 4;
-    while pos >= 4 {
-        let enc = read(data, pos as usize);
-        let edx = enc ^ ecx;
-        data[pos as usize..pos as usize + 4].copy_from_slice(&edx.to_le_bytes());
-        ecx = ecx.wrapping_sub(edx);
-        pos -= 4;
-    }
-}
-
-fn login_encrypt(crypt: &NewCrypt, body: &[u8]) -> Vec<u8> {
-    let mut size = body.len() + 4;
-    size += 8 - (size % 8);
-    let mut data = body.to_vec();
-    data.resize(size, 0);
-    NewCrypt::append_checksum(&mut data);
-    crypt.crypt(&mut data);
-    data
-}
-
-fn unscramble_modulus(scrambled: &[u8]) -> BigUint {
-    let mut m: Vec<u8> = scrambled.to_vec();
-    for i in 0..0x40 {
-        m[0x40 + i] ^= m[i];
-    }
-    for i in 0..4 {
-        m[0x0d + i] ^= m[0x34 + i];
-    }
-    for i in 0..0x40 {
-        m[i] ^= m[0x40 + i];
-    }
-    for i in 0..4 {
-        m.swap(i, 0x4d + i);
-    }
-    BigUint::from_bytes_be(&m)
-}
-
-fn encrypt_credentials(modulus: &BigUint, user: &str, password: &str) -> [u8; 0x80] {
-    let mut plain = [0u8; 0x80];
-    plain[0x5E..0x5E + user.len()].copy_from_slice(user.as_bytes());
-    plain[0x6C..0x6C + password.len()].copy_from_slice(password.as_bytes());
-    let c = BigUint::from_bytes_be(&plain).modpow(&BigUint::from(65537u32), modulus);
-    let bytes = c.to_bytes_be();
-    let mut out = [0u8; 0x80];
-    out[0x80 - bytes.len()..].copy_from_slice(&bytes);
-    out
-}
-
 /// Returns the game server's address and (loginOk1, loginOk2, playOk1, playOk2).
 async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String> {
     let e = |e: std::io::Error| e.to_string();
@@ -273,18 +217,15 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
         .await
         .map_err(e)?
         .ok_or("no Init")?;
-    NewCrypt::new(&STATIC_BLOWFISH_KEY).decrypt(&mut init);
-    dec_xor_pass(&mut init);
-    let modulus = unscramble_modulus(&init[9..9 + 128]);
-    let key: [u8; 16] = init[9 + 128 + 16..9 + 128 + 32].try_into().unwrap();
-    let crypt = NewCrypt::new(&key);
+    login_cipher::open_first_packet(&mut init);
+    let (crypt, modulus) = login_cipher::read_init(&init);
 
     async fn send(
         w: &mut tokio::net::tcp::OwnedWriteHalf,
         c: &NewCrypt,
         body: &[u8],
     ) -> Result<(), String> {
-        write_frame(w, &login_encrypt(c, body))
+        write_frame(w, &login_cipher::encrypt(c, body))
             .await
             .map_err(|e| e.to_string())
     }
@@ -307,7 +248,11 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
     }
 
     let mut body = vec![0x00u8];
-    body.extend_from_slice(&encrypt_credentials(&modulus, &t.account, &t.password));
+    body.extend_from_slice(&login_cipher::encrypt_credentials(
+        &modulus,
+        &t.account,
+        &t.password,
+    ));
     send(&mut write, &crypt, &body).await?;
     let reply = recv(&mut read, &crypt).await?;
     if reply[0] != 0x03 {

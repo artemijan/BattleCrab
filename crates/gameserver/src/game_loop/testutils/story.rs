@@ -18,11 +18,24 @@ pub(crate) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
 }
 
 pub(crate) fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
+    let (mut world, rx) = dist_player(PLAYER, SPOT);
     set_level(&mut world, PLAYER, level);
     (world, rx)
+}
+
+/// The player at `level`, of `race` and `class`, having spoken to `npc_id`
+/// next to them.
+pub(crate) fn at_folk(
+    npc_id: i32,
+    level: i32,
+    race: i32,
+    class: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx) = ti_world(level);
+    set_level_race_class(&mut world, PLAYER, level, race, class);
+    let npc = npc_here(&mut world, npc_id);
+    world.objects.add_components(&PLAYER, LastFolkNpc(npc));
+    (world, rx, npc)
 }
 
 /// Kill `npc_id` next to the player.
@@ -67,11 +80,7 @@ pub(crate) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
         set_level(&mut world, mate, 97);
     }
     for member in RAID {
-        let flags = AdminFlags {
-            undying: true,
-            ..Default::default()
-        };
-        world.objects.add_components(&member, flags);
+        make_undying(&mut world, member);
     }
     make_party(&mut world, &RAID[..7], LootRule::FindersKeepers);
     make_party(&mut world, &RAID[7..], LootRule::FindersKeepers);
@@ -84,6 +93,24 @@ pub(crate) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, sizrak)
 }
 
+/// A [`raid`] at `level` before `npc_id`, who takes it to the grand boss
+/// `boss`; `limits` says how many it must be.
+pub(crate) fn raid_before(
+    npc_id: i32,
+    boss: i32,
+    level: i32,
+    limits: impl FnOnce(&mut data::config::grand_boss::GrandBossConfig),
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx, _) = raid();
+    world.grand_bosses.insert(boss, test_grand_boss(boss));
+    limits(&mut world.cfg.grand_boss);
+    for member in RAID {
+        set_level(&mut world, member, level);
+    }
+    let npc = npc_here(&mut world, npc_id);
+    (world, rx, npc)
+}
+
 pub(crate) fn appear(world: &mut World) {
     for client in 1..=RAID.len() as u32 {
         game_loop::death::handle_appearing(world, client);
@@ -94,14 +121,8 @@ pub(crate) fn appear(world: &mut World) {
 /// standing where it is.
 pub(crate) fn casts(world: &mut World, boss: i32, off: Option<i32>, seconds: u64) -> Vec<i32> {
     let mut seen = Vec::new();
-    let casting_now = |world: &World| {
-        world
-            .objects
-            .get_component::<model::components::combat::Casting>(&boss)
-            .map(|c| c.0.skill_id)
-    };
     // One begun before does not count.
-    let mut casting = casting_now(world);
+    let mut casting = casting_skill(world, boss);
     for _ in 0..seconds * 10 {
         if let Some(off) = off {
             let (x, y, z) = game_loop::space::position::pos_of(world, boss).unwrap();
@@ -110,7 +131,7 @@ pub(crate) fn casts(world: &mut World, boss: i32, off: Option<i32>, seconds: u64
             }
         }
         advance_world(world, 1);
-        let now = casting_now(world);
+        let now = casting_skill(world, boss);
         if now != casting {
             seen.extend(now);
             casting = now;
@@ -130,9 +151,19 @@ pub(crate) fn talk_page(
     npc: i32,
     quest: &str,
 ) -> String {
-    drain(rx);
-    talk(world, npc, quest);
-    any_html(rx)
+    page_after(world, rx, |w| talk(w, npc, quest))
+}
+
+/// The page `act` is answered with, whatever was sent before it.
+pub(crate) fn page_after(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    act: impl FnOnce(&mut World),
+) -> String {
+    let seen = seen_after(world, rx, act);
+    seen.iter()
+        .find_map(|p| decode_any_html(p))
+        .unwrap_or_default()
 }
 
 pub(crate) fn guild_points(world: &World) -> i32 {
@@ -239,15 +270,42 @@ pub(crate) fn letter(world: &mut World, id: i32) {
     );
 }
 
-pub(crate) fn unhurt_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+/// [`ti_world`] with the player shielded by `shield`, [`make_invul`] or
+/// [`make_undying`].
+fn shielded_world(
+    level: i32,
+    shield: fn(&mut World, i32),
+) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(level);
-    let flags = AdminFlags {
-        invul: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&PLAYER, flags);
+    shield(&mut world, PLAYER);
     game_loop::quests::handle_creature_see_sweep(&mut world);
     (world, rx)
+}
+
+pub(crate) fn unhurt_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    shielded_world(level, make_invul)
+}
+
+/// [`unhurt_world`] whose NPCs look about them and whose instances last 5
+/// minutes once finished.
+pub(crate) fn hardy(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = unhurt_world(level);
+    world.cfg.general.instance_finish_time_min = 5;
+    // The sweep that boot starts; it goes on by itself.
+    game_loop::quests::handle_creature_see_sweep(&mut world);
+    (world, rx)
+}
+
+/// A player who only cannot die, so that monsters go on hating him.
+pub(crate) fn undying_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    shielded_world(level, make_undying)
+}
+
+/// The player kills each of `npcs`.
+pub(crate) fn slay_all(world: &mut World, npcs: &[i32]) {
+    for &npc in npcs {
+        slay(world, PLAYER, npc);
+    }
 }
 
 pub(crate) fn stand_at(world: &mut World, npc: i32) {

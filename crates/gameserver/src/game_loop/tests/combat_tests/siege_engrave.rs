@@ -88,15 +88,8 @@ fn engraving_the_holy_artifact_takes_the_castle() {
     );
     assert_eq!(world.clans[&500].castle_id, 0, "the former owner does not");
     assert_eq!(world.castle(3).unwrap().side, CastleSide::Light);
-    let kind_of = |clan: i32| {
-        world.sieges[&3]
-            .clans
-            .iter()
-            .find(|c| c.clan_id == clan)
-            .map(|c| c.kind)
-    };
-    assert_eq!(kind_of(700), Some(SiegeClanType::Owner));
-    assert_eq!(kind_of(500), Some(SiegeClanType::Attacker));
+    assert_eq!(siege_role(&world, 3, 700), Some(SiegeClanType::Owner));
+    assert_eq!(siege_role(&world, 3, 500), Some(SiegeClanType::Attacker));
     assert!(
         has_system_message(&drain(&mut rx), sm_ids::CLAN_S1_HAS_SUCCEEDED_IN_S2),
         "the siege hears who took it"

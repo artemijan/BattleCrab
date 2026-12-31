@@ -816,8 +816,8 @@ mod tests {
 
     /// Region (11, 10) — the world's lowest tile — so local cell (0,0) is at
     /// geo (11*2048, 10*2048).
-    const BASE_GEO_X: i32 = 11 * REGION_CELLS_X;
-    const BASE_GEO_Y: i32 = 10 * REGION_CELLS_Y;
+    pub(crate) const BASE_GEO_X: i32 = 11 * REGION_CELLS_X;
+    pub(crate) const BASE_GEO_Y: i32 = 10 * REGION_CELLS_Y;
 
     fn engine_with(f: impl Fn(i32, i32) -> (i16, u8)) -> GeoEngine {
         let mut engine = GeoEngine::empty();
@@ -826,7 +826,7 @@ mod tests {
     }
 
     /// World coords of the centre of local cell (cx, cy) of the test region.
-    fn world(g: &GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
+    pub(crate) fn world(g: &GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
         (
             g.get_world_x(BASE_GEO_X + cx),
             g.get_world_y(BASE_GEO_Y + cy),

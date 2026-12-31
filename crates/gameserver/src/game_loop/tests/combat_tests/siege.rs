@@ -161,7 +161,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     world.vitals_mut(3001).dead = true;
 
     // "To castle" → respawn inside the castle.
-    handle_request_restart_point(&mut world, 1, &restart_to(2));
+    handle_request_restart_point(&mut world, 1, &int_body(2));
     let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
@@ -172,7 +172,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     // "To village" → the ordinary town respawn (siege role doesn't hijack it).
     world.vitals_mut(3001).dead = true;
     world.force_roll(0);
-    handle_request_restart_point(&mut world, 1, &restart_to(0));
+    handle_request_restart_point(&mut world, 1, &int_body(0));
     let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),

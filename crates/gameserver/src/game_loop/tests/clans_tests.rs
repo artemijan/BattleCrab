@@ -61,10 +61,7 @@ pub(super) fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32])
 }
 
 fn invite_body(target_oid: i32, pledge_type: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(target_oid);
-    w.write_i32(pledge_type);
-    w.into_bytes()
+    packet_body(&[&target_oid, &pledge_type])
 }
 
 pub(super) fn pad_clan(world: &mut World, clan_id: i32, to: usize) {

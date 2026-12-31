@@ -13,13 +13,9 @@ const A: i32 = 9800;
 const B: i32 = 9801;
 const C: i32 = 9802;
 
+/// `AddTradeItem` to trade 0.
 fn add(oid: i32, n: i64) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(cop::ADD_TRADE_ITEM);
-    w.write_i32(0);
-    w.write_i32(oid);
-    w.write_i64(n);
-    w.into_bytes()
+    packet_body(&[&cop::ADD_TRADE_ITEM, &0, &oid, &n])
 }
 
 /// Three players side by side; A holds 10 Crystal D, B 10 Crystal C.

@@ -34,14 +34,10 @@ fn aggressive_template(id: i32, type_name: &str) -> data::npc_data::NpcTemplate 
 
 fn stealth_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    world
-        .data
-        .npc_data
-        .insert_for_test(aggressive_template(MOB_ID, "Monster"));
-    world
-        .data
-        .npc_data
-        .insert_for_test(aggressive_template(RAID_ID, "RaidBoss"));
+    for (id, type_name) in [(MOB_ID, "Monster"), (RAID_ID, "RaidBoss")] {
+        let template = aggressive_template(id, type_name);
+        world.data.npc_data.insert_for_test(template);
+    }
     (world, db, l)
 }
 

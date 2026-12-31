@@ -272,22 +272,9 @@ fn error_line(msg: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Sample;
+    use super::super::tests::sample;
     use super::*;
-    use std::collections::BTreeMap;
     use tokio::net::TcpStream;
-
-    fn sample(ts_ms: u64) -> Sample {
-        Sample {
-            ts_ms,
-            started_ms: 1,
-            interval_ms: 5000,
-            cpu_micros: 1,
-            rss_bytes: None,
-            heap_bytes: None,
-            metrics: BTreeMap::new(),
-        }
-    }
 
     #[test]
     fn request_grammar() {

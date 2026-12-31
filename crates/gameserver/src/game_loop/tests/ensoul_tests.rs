@@ -8,7 +8,7 @@
 use super::*;
 
 use crate::game_loop::items::ensoul;
-use data::model::components::skills::{Buffs, OptionSkills, SkillBook};
+use data::model::components::skills::{Buffs, SkillBook};
 use data::model::inventory::Inventory;
 
 const PLAYER: i32 = 8101;
@@ -47,21 +47,6 @@ fn give_ensouled_mace(world: &mut World) {
     inv.set_ensoul_options(MACE_OID, [MIGHT, 0], TYRR);
 }
 
-fn option_skill(world: &World, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<OptionSkills>(&PLAYER)
-        .and_then(|o| o.0.get(&skill_id).copied())
-}
-
-/// The skill's passive pump buff is up — where its stats come from.
-fn pumped(world: &World, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&PLAYER)
-        .is_some_and(|b| b.0.iter().any(|x| x.passive && x.skill_id == skill_id))
-}
-
 /// Equipping grants both options' skills `store = false` (never in the
 /// book) and pumps their stats; unequipping takes both away again.
 #[test]
@@ -72,18 +57,24 @@ fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
     drain(&mut rx);
 
     use_item(&mut world, MACE_OID);
-    assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
-    assert_eq!(option_skill(&world, TYRR_SKILL), Some(1));
-    assert!(pumped(&world, MIGHT_SKILL), "Might's P. Atk. is pumped");
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
+    assert_eq!(option_skill(&world, PLAYER, TYRR_SKILL), Some(1));
+    assert!(
+        pumped(&world, PLAYER, MIGHT_SKILL),
+        "Might's P. Atk. is pumped"
+    );
     assert!(
         !world.comp::<SkillBook>(PLAYER).0.contains_key(&MIGHT_SKILL),
         "never filed in the persisted book"
     );
 
     use_item(&mut world, MACE_OID);
-    assert_eq!(option_skill(&world, MIGHT_SKILL), None);
-    assert_eq!(option_skill(&world, TYRR_SKILL), None);
-    assert!(!pumped(&world, MIGHT_SKILL), "the pump buff goes with it");
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), None);
+    assert_eq!(option_skill(&world, PLAYER, TYRR_SKILL), None);
+    assert!(
+        !pumped(&world, PLAYER, MIGHT_SKILL),
+        "the pump buff goes with it"
+    );
 }
 
 /// Java's equip listener returns before any grant when the weapon's grade is
@@ -101,12 +92,16 @@ fn an_over_grade_weapon_grants_nothing_on_equip_but_does_at_login() {
         world.bag(PLAYER).paperdoll_slot_of(MACE_OID).is_some(),
         "worn all the same"
     );
-    assert_eq!(option_skill(&world, MIGHT_SKILL), None, "A grade wears S");
+    assert_eq!(
+        option_skill(&world, PLAYER, MIGHT_SKILL),
+        None,
+        "A grade wears S"
+    );
 
     ensoul::apply_equipped(&mut world, PLAYER);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
-    assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
-    assert!(pumped(&world, MIGHT_SKILL));
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
+    assert!(pumped(&world, PLAYER, MIGHT_SKILL));
 }
 
 /// A worn ensouled weapon destroyed out from under its wearer takes its
@@ -118,12 +113,12 @@ fn destroying_the_worn_weapon_clears_its_skills() {
     give_ensouled_mace(&mut world);
     drain(&mut rx);
     use_item(&mut world, MACE_OID);
-    assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
 
     items::destroy_item_by_object_id(&mut world, PLAYER, MACE_OID, 1);
-    assert_eq!(option_skill(&world, MIGHT_SKILL), None);
-    assert_eq!(option_skill(&world, TYRR_SKILL), None);
-    assert!(!pumped(&world, MIGHT_SKILL));
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), None);
+    assert_eq!(option_skill(&world, PLAYER, TYRR_SKILL), None);
+    assert!(!pumped(&world, PLAYER, MIGHT_SKILL));
 }
 
 /// `restoreSpecialAbilities` files a row only for an equipable item, a known
@@ -220,11 +215,7 @@ pub(super) fn ensoul_body(item_oid: i32, entries: &[(u8, u8, i32, i32)]) -> Vec<
 }
 
 fn extraction_body(item_oid: i32, slot_type: u8, position: u8) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(item_oid);
-    w.write_u8(slot_type);
-    w.write_u8(position);
-    w.into_bytes()
+    packet_body(&[&item_oid, &slot_type, &position])
 }
 
 fn slots(world: &World, oid: i32) -> ([i32; 2], i32) {
@@ -273,7 +264,7 @@ fn ensouling_fills_both_slots_and_takes_the_fees() {
     expect.extend_from_slice(&TYRR.to_le_bytes());
     assert_eq!(ensoul_result(&drain(&mut rx)), Some(expect));
     // Not worn, so nothing is granted.
-    assert_eq!(option_skill(&world, MIGHT_SKILL), None);
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), None);
 }
 
 /// On a worn weapon the new option's skill is granted at once, with no
@@ -292,8 +283,8 @@ fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
 
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, MIGHT)]);
     ensoul::handle_request_item_ensoul(&mut world, CID, &body);
-    assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
-    assert!(pumped(&world, MIGHT_SKILL));
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
+    assert!(pumped(&world, PLAYER, MIGHT_SKILL));
     assert_eq!(count_of_item(&world, PLAYER, S_GEMSTONE), 10);
 
     // Option 16, another option on the same stone, over the filled slot.
@@ -309,12 +300,12 @@ fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     let (skill_id, level) = (replacement.skill_id, replacement.skill_level);
     assert_ne!(skill_id, MIGHT_SKILL);
     assert_eq!(
-        option_skill(&world, MIGHT_SKILL),
+        option_skill(&world, PLAYER, MIGHT_SKILL),
         None,
         "the old skill is gone"
     );
-    assert!(!pumped(&world, MIGHT_SKILL));
-    assert_eq!(option_skill(&world, skill_id), Some(level));
+    assert!(!pumped(&world, PLAYER, MIGHT_SKILL));
+    assert_eq!(option_skill(&world, PLAYER, skill_id), Some(level));
 }
 
 /// The refusals send their message and take nothing; a frozen player gets the
@@ -416,8 +407,8 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
         .set_ensoul_options(MACE_OID, [MIGHT, FOCUS], 0);
     use_item(&mut world, MACE_OID);
     let moved_skill = world.data.ensoul.option(FOCUS).unwrap().skill_id;
-    assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
-    assert!(option_skill(&world, moved_skill).is_some());
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), Some(1));
+    assert!(option_skill(&world, PLAYER, moved_skill).is_some());
     drain(&mut rx);
 
     ensoul::handle_request_try_ensoul_extraction(&mut world, CID, &extraction_body(MACE_OID, 1, 1));
@@ -428,8 +419,12 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
         1,
         "the lowest stone listing Might"
     );
-    assert_eq!(option_skill(&world, MIGHT_SKILL), None);
-    assert_eq!(option_skill(&world, moved_skill), None, "not re-granted");
+    assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), None);
+    assert_eq!(
+        option_skill(&world, PLAYER, moved_skill),
+        None,
+        "not re-granted"
+    );
 }
 
 /// Focus (skill 13858) — a second regular option, on a different skill.
@@ -471,31 +466,9 @@ const ENSOULED_SPECIAL: i32 = TYRR;
 
 /// A `maintainEnchantment` list trading the Arcana Mace for `product`.
 fn upgrade_list(world: &mut World, product: i32) {
-    use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
-    world.data.multisells.insert_for_test(MultisellList {
-        list_id: MS_LIST,
-        is_chance_multisell: false,
-        apply_taxes: false,
-        maintain_enchantment: true,
-        ingredient_multiplier: 1.0,
-        product_multiplier: 1.0,
-        entries: vec![MultisellEntry {
-            ingredients: vec![Ingredient {
-                id: ARCANA_MACE,
-                count: 1,
-                enchant_level: 0,
-                maintain: false,
-            }],
-            products: vec![Product {
-                id: product,
-                count: 1,
-                chance: None,
-                enchant_level: 0,
-            }],
-            stackable: false,
-        }],
-        npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([-1])),
-    });
+    let mut list = test_multisell(MS_LIST, -1, &[(&[(ARCANA_MACE, 1)], (product, 1))]);
+    list.maintain_enchantment = true;
+    world.data.multisells.insert_for_test(list);
 }
 
 /// `MultiSellChoose` echoing an unenchanted, unaugmented item with the given

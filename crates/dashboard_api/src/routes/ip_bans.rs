@@ -216,53 +216,43 @@ async fn remove(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
-    fn req(ip: &str, expires_at: Option<i64>, reason: &str) -> BanRequest {
-        BanRequest {
-            ip: ip.into(),
-            expires_at,
-            reason: reason.into(),
-        }
+    /// `body` as a browser sends it, checked at time `now`.
+    fn check(body: serde_json::Value, now: i64) -> ApiResult<BanFields> {
+        fields(&serde_json::from_value(body).unwrap(), now)
     }
 
     #[test]
     fn addresses_are_parsed_and_normalized() {
-        assert_eq!(
-            fields(&req(" 10.0.0.1 ", None, ""), 0).unwrap().ip,
-            "10.0.0.1"
-        );
-        assert_eq!(
-            fields(&req("10.1.0.0", None, ""), 0).unwrap().ip,
-            "10.1.0.0"
-        );
-        assert_eq!(
-            fields(&req("0:0:0:0:0:0:0:1", None, ""), 0).unwrap().ip,
-            "::1"
-        );
-        assert!(fields(&req("10.1.*", None, ""), 0).is_err());
-        assert!(fields(&req("", None, ""), 0).is_err());
+        for (typed, ip) in [
+            (" 10.0.0.1 ", "10.0.0.1"),
+            ("10.1.0.0", "10.1.0.0"),
+            ("0:0:0:0:0:0:0:1", "::1"),
+        ] {
+            assert_eq!(
+                check(json!({ "ip": typed }), 0).unwrap().ip,
+                ip,
+                "{typed:?}"
+            );
+        }
+        for typed in ["10.1.*", ""] {
+            assert!(check(json!({ "ip": typed }), 0).is_err(), "{typed:?}");
+        }
     }
 
     #[test]
     fn a_timed_ban_must_end_in_the_future() {
-        assert_eq!(
-            fields(&req("1.2.3.4", Some(0), ""), 100)
-                .unwrap()
-                .expires_at,
-            None
-        );
-        assert_eq!(
-            fields(&req("1.2.3.4", Some(101), ""), 100)
-                .unwrap()
-                .expires_at,
-            Some(101)
-        );
-        assert!(fields(&req("1.2.3.4", Some(100), ""), 100).is_err());
+        let ending = |at: i64| check(json!({ "ip": "1.2.3.4", "expiresAt": at }), 100);
+        assert_eq!(ending(0).unwrap().expires_at, None);
+        assert_eq!(ending(101).unwrap().expires_at, Some(101));
+        assert!(ending(100).is_err());
     }
 
     #[test]
     fn the_reason_fits_its_column() {
-        assert!(fields(&req("1.2.3.4", None, &"é".repeat(255)), 0).is_ok());
-        assert!(fields(&req("1.2.3.4", None, &"a".repeat(256)), 0).is_err());
+        let because = |reason: String| check(json!({ "ip": "1.2.3.4", "reason": reason }), 0);
+        assert!(because("é".repeat(255)).is_ok());
+        assert!(because("a".repeat(256)).is_err());
     }
 }

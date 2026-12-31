@@ -26,10 +26,7 @@ const INFINITY_BLADE: i32 = 6611; // hero weapon
 
 /// A player on the dist's items.
 fn items_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = combat_test_world();
-    world.data.item_data = dist::items_owned();
-    let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    (world, rx)
+    with_dist_items(combat_test_world().0, PLAYER)
 }
 
 fn add(world: &mut World, oid: i32, item_id: i32) {

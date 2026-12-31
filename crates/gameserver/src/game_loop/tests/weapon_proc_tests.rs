@@ -165,22 +165,18 @@ fn unequipping_stops_a_toggle_whose_conditions_fail() {
 const STORMBRINGER_CRITICAL_ANGER: i32 = 4681;
 const CRITICAL_ANGER_PASSIVE: i32 = 3026;
 
-fn option_skill(world: &World, id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<data::model::components::skills::OptionSkills>(&PLAYER)
-        .and_then(|o| o.0.get(&id).copied())
-}
-
 #[test]
 fn over_grade_gear_still_gives_its_passives_and_takes_them_back() {
     let (mut world, _rx) = proc_world();
     // A level-1 sorcerer has no expertise: the listener grants nothing.
     set_level_race_class(&mut world, PLAYER, 1, HUMAN, SORCERER);
     let weapon = grant_and_equip(&mut world, PLAYER, 1, STORMBRINGER_CRITICAL_ANGER);
-    assert_eq!(option_skill(&world, CRITICAL_ANGER_PASSIVE), Some(1));
+    assert_eq!(
+        option_skill(&world, PLAYER, CRITICAL_ANGER_PASSIVE),
+        Some(1)
+    );
     items::use_equipable_item(&mut world, 1, PLAYER, weapon);
-    assert_eq!(option_skill(&world, CRITICAL_ANGER_PASSIVE), None);
+    assert_eq!(option_skill(&world, PLAYER, CRITICAL_ANGER_PASSIVE), None);
 }
 
 /// XP Rune III 30 % and 50 %: passive 26046 at levels 3 and 5, from the bag.
@@ -196,23 +192,23 @@ fn sweep(world: &mut World) {
 fn runes_in_the_bag_hold_their_passives() {
     let (mut world, _rx) = proc_world();
     sweep(&mut world);
-    assert_eq!(option_skill(&world, XP_RUNE_SKILL), None);
+    assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), None);
 
     give_item(&mut world, PLAYER, 990_200, XP_RUNE_30, 1);
     sweep(&mut world);
-    assert_eq!(option_skill(&world, XP_RUNE_SKILL), Some(3));
+    assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), Some(3));
 
     // The better rune wins; dropping it falls back to the other.
     give_item(&mut world, PLAYER, 990_201, XP_RUNE_50, 1);
     sweep(&mut world);
-    assert_eq!(option_skill(&world, XP_RUNE_SKILL), Some(5));
+    assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), Some(5));
     world.bag_mut(PLAYER).remove_by_object_id(990_201, 1);
     sweep(&mut world);
-    assert_eq!(option_skill(&world, XP_RUNE_SKILL), Some(3));
+    assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), Some(3));
 
     world.bag_mut(PLAYER).remove_by_object_id(990_200, 1);
     sweep(&mut world);
-    assert_eq!(option_skill(&world, XP_RUNE_SKILL), None);
+    assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), None);
 }
 
 // ---------------------------------------------------------------------------

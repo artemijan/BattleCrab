@@ -257,8 +257,8 @@ async fn create_game_account(
 ) -> ApiResult<StatusCode> {
     let actor = require_admin(&app, &headers).await?;
 
-    let login = crate::routes::validate_login(&body.login, &app.config)?;
-    let password = validate_password(&body.password, &app.config)?;
+    let login = crate::routes::validate_login(&body.login, app.config.max_login_length)?;
+    let password = validate_password(&body.password, app.config.password_length())?;
 
     let hash = crate::auth::hash_password(password).await;
     admin::create_gm_game_account(&app.db, &actor, &login, &hash).await?;
@@ -334,7 +334,7 @@ async fn set_game_account_password(
         .ok_or(ApiError::NotFound)?;
     assert_outranks(&actor, target.access_level)?;
 
-    let password = validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, app.config.password_length())?;
 
     let login = target.login.as_deref().unwrap_or_default();
     let hash = crate::auth::hash_password(password).await;

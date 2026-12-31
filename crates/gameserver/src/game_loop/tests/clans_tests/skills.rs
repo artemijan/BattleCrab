@@ -3,7 +3,6 @@
 //! member's max HP/MP/CP.
 
 use super::*;
-use data::model::components::skills::Buffs;
 use data::pledge_skill_tree::PledgeSkillLearn;
 
 /// Clan `id` of level 8, led by the first of `members`, who are all online,
@@ -40,12 +39,6 @@ fn register_pledge_skill(world: &mut World, id: i32, social_class: Option<u8>) {
     world.data.pledge_skill_trees.insert_for_test(learn, false);
 }
 
-/// Whether clan skill `id` is held and landed as an icon-less passive buff.
-fn has_passive_buff(world: &World, oid: i32, id: i32) -> bool {
-    let buffs = world.objects.get_component::<Buffs>(&oid);
-    buffs.is_some_and(|b| b.0.iter().any(|x| x.skill_id == id && x.passive))
-}
-
 /// Skill 370 gated at HEIR (ordinal 3) and 371 at COUNT (8), given to a
 /// level-8 clan of leader 3001 (pledge class 8 → social 9) and member 3002
 /// (pledge class 5 → social 6), both online.
@@ -68,21 +61,16 @@ fn clan_given_two_skills() -> (World, db::CmdRx, i32, usize) {
 fn give_clan_skills_teaches_and_stores_what_the_clan_qualifies_for() {
     let (world, mut db_rx, clan_id, given) = clan_given_two_skills();
     assert_eq!(given, 2, "both level-3 pledge skills at clan level 8");
-    let stored: Vec<_> = drain_db(&mut db_rx)
-        .into_iter()
-        .filter_map(|c| match c {
-            db::DbCommand::SaveClanSkill {
-                clan_id,
-                skill_id,
-                skill_level,
-                ..
-            } => Some((clan_id, skill_id, skill_level)),
-            _ => None,
+    let written = drain_db(&mut db_rx);
+    let stored = |id: i32| {
+        written.iter().any(|c| {
+            matches!(c, db::DbCommand::SaveClanSkill { clan_id: clan, skill_id, skill_level: 1, .. }
+                if (*clan, *skill_id) == (clan_id, id))
         })
-        .collect();
+    };
     for id in [370, 371] {
         assert_eq!(world.clans[&clan_id].skills.get(&id), Some(&1), "{id}");
-        assert!(stored.contains(&(clan_id, id, 1)), "{id}: {stored:?}");
+        assert!(stored(id), "{id}: stored");
     }
 }
 
@@ -99,7 +87,7 @@ fn clan_skills_reach_the_members_of_the_social_class_until_the_clan_goes() {
         ("member", 3002, 371, false),
     ] {
         assert_eq!(has_clan_skill(&world, oid, id), gets, "{who}, {id}");
-        assert_eq!(has_passive_buff(&world, oid, id), gets, "{who}, {id}: buff");
+        assert_eq!(pumped(&world, oid, id), gets, "{who}, {id}: buff");
     }
 
     // The leader's merged SkillList (opcode 0x5F).
@@ -111,7 +99,7 @@ fn clan_skills_reach_the_members_of_the_social_class_until_the_clan_goes() {
     clans::destroy_clan(&mut world, clan_id);
     for (oid, id) in [(3001, 370), (3001, 371), (3002, 370)] {
         assert!(!has_clan_skill(&world, oid, id), "{oid}, {id}: dispersed");
-        assert!(!has_passive_buff(&world, oid, id), "{oid}, {id}: buff");
+        assert!(!pumped(&world, oid, id), "{oid}, {id}: buff");
     }
 }
 

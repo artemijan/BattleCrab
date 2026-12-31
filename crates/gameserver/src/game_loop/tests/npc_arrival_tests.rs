@@ -28,6 +28,20 @@ fn mob_chasing_player(world: &mut World) {
     ai_intention_test(world, MOB, NpcIntention::Attack);
 }
 
+/// That monster on its way in: one AI think has started the chase.
+fn mob_on_its_way() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, PLAYER, 400, 0);
+    mob_chasing_player(&mut world);
+    drain(&mut rx);
+    ai::npc_ai_tick(&mut world);
+    assert!(
+        world.objects.has_component::<Movement>(&MOB),
+        "the mob is out of range and started closing"
+    );
+    (world, rx)
+}
+
 /// A swing is in flight: `AttackState` rides along on every NPC from spawn, so
 /// presence proves nothing — `attack_end_tick` past *now* is the real signal
 /// that `do_auto_attack` just ran.
@@ -41,43 +55,37 @@ fn is_swinging(world: &World, oid: i32) -> bool {
 /// Advance movement one 100 ms tick — and *only* movement. No `npc_ai_tick`,
 /// so anything the mob does here came from the arrival hook, not the 1 s think.
 fn movement_only_tick(world: &mut World) {
-    world.tick += 1;
-    visibility::movement_tick(world);
+    each_tick(world, 1, visibility::movement_tick);
 }
 
 /// Walk the chase out on movement ticks alone. Returns the tick the mob
 /// arrived on, and asserts it never swung early.
-fn walk_until_arrival(world: &mut World, expect_no_early_swing: bool) -> Option<u64> {
+fn walk_until_arrival(world: &mut World) -> Option<u64> {
     for _ in 0..600 {
         movement_only_tick(world);
         if !world.objects.has_component::<Movement>(&MOB) {
             return Some(world.tick);
         }
-        if expect_no_early_swing {
-            assert!(
-                !is_swinging(world, MOB),
-                "no swing before the mob is actually in range"
-            );
-        }
+        assert!(
+            !is_swinging(world, MOB),
+            "no swing before the mob is actually in range"
+        );
     }
     None
+}
+
+/// The mob finishes its walk, and does not swing on arriving.
+#[track_caller]
+fn assert_arrives_without_thinking(world: &mut World, why: &str) {
+    assert!(walk_until_arrival(world).is_some(), "still walks: {why}");
+    assert!(!is_swinging(world, MOB), "no arrival think: {why}");
 }
 
 /// The regression: a mob that walks into attack range swings on the arrival
 /// tick itself, not up to a second later.
 #[test]
 fn a_mob_attacks_on_the_tick_it_arrives_in_range() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 400, 0);
-    mob_chasing_player(&mut world);
-    drain(&mut rx);
-
-    // One AI think starts the chase — the mob is out of attack range.
-    ai::npc_ai_tick(&mut world);
-    assert!(
-        world.objects.has_component::<Movement>(&MOB),
-        "the mob is out of range and started closing"
-    );
+    let (mut world, mut rx) = mob_on_its_way();
     assert!(
         !is_swinging(&world, MOB),
         "it has not swung yet — it is still walking in"
@@ -86,7 +94,7 @@ fn a_mob_attacks_on_the_tick_it_arrives_in_range() {
 
     // The chase is several seconds long at monster speed, so a mob that waited
     // for the next 1 s AI think would be caught standing idle here.
-    let arrival_tick = walk_until_arrival(&mut world, true).expect("the mob finished its chase");
+    let arrival_tick = walk_until_arrival(&mut world).expect("the mob finished its chase");
 
     assert!(
         is_swinging(&world, MOB),
@@ -109,26 +117,11 @@ fn a_mob_attacks_on_the_tick_it_arrives_in_range() {
 /// that arrives mid-cast lets the cast finish instead of thinking again.
 #[test]
 fn arrival_does_not_think_while_the_mob_is_casting() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 400, 0);
-    mob_chasing_player(&mut world);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-    assert!(world.objects.has_component::<Movement>(&MOB));
-
+    let (mut world, _rx) = mob_on_its_way();
     world
         .objects
         .add_components(&MOB, Casting(cast_of(1, PLAYER)));
-
-    assert!(
-        walk_until_arrival(&mut world, false).is_some(),
-        "the mob still finished its walk"
-    );
-    assert!(
-        !is_swinging(&world, MOB),
-        "no arrival think — the cast owns the mob until it resolves"
-    );
+    assert_arrives_without_thinking(&mut world, "the cast owns the mob until it resolves");
 }
 
 /// `AttackableAI.onEvtThink` bails unless the region and its neighbors are
@@ -136,23 +129,8 @@ fn arrival_does_not_think_while_the_mob_is_casting() {
 /// region-filtered, so it has to make that test itself.
 #[test]
 fn arrival_does_not_think_in_an_inactive_region() {
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let mut rx = ingame_caster(&mut world, 1, PLAYER, 400, 0);
-    mob_chasing_player(&mut world);
-    drain(&mut rx);
-
-    ai::npc_ai_tick(&mut world);
-    assert!(world.objects.has_component::<Movement>(&MOB));
-
+    let (mut world, _rx) = mob_on_its_way();
     // Everyone logs out mid-chase: nothing keeps the mob's region active.
     world.clients.clear();
-
-    assert!(
-        walk_until_arrival(&mut world, false).is_some(),
-        "the walk still completes — movement is not region-gated"
-    );
-    assert!(
-        !is_swinging(&world, MOB),
-        "an unwatched region does not think"
-    );
+    assert_arrives_without_thinking(&mut world, "movement is not region-gated, thinking is");
 }

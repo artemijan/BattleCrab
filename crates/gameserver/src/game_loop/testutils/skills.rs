@@ -2,28 +2,31 @@
 
 use super::*;
 
-/// Every buff id on `oid`, in the order they are held — passive stat-pump
-/// markers included. Empty when the object has no `Buffs` component.
+/// The buffs on `oid`, in the order they are held — passive stat-pump markers
+/// included. None when the object has no `Buffs` component.
+pub(crate) fn buffs_on(
+    world: &World,
+    oid: i32,
+) -> impl Iterator<Item = &model::skill::active_buff::ActiveBuff> {
+    world.comp_opt::<Buffs>(oid).into_iter().flat_map(|b| &b.0)
+}
+
+/// The ids of every buff on `oid`, the passives too.
 pub(crate) fn all_buff_ids(world: &World, oid: i32) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .map(|b| b.0.iter().map(|x| x.skill_id).collect())
-        .unwrap_or_default()
+    buffs_on(world, oid).map(|b| b.skill_id).collect()
+}
+
+/// Whether `skill_id`'s passive stat pump is up on `oid`.
+pub(crate) fn pumped(world: &World, oid: i32, skill_id: i32) -> bool {
+    buffs_on(world, oid).any(|b| b.passive && b.skill_id == skill_id)
 }
 
 /// [`all_buff_ids`] without the passives — what a player would call "my buffs".
 pub(crate) fn live_buffs(world: &World, oid: i32) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<Buffs>(&oid)
-        .map(|b| {
-            b.0.iter()
-                .filter(|x| !x.passive)
-                .map(|x| x.skill_id)
-                .collect()
-        })
-        .unwrap_or_default()
+    buffs_on(world, oid)
+        .filter(|b| !b.passive)
+        .map(|b| b.skill_id)
+        .collect()
 }
 
 /// Component peek helpers for assertions (stage-2 shape).
@@ -107,14 +110,17 @@ pub(crate) fn pbuffs(world: &World, oid: i32) -> usize {
 }
 
 pub(crate) fn knows(world: &World, skill_id: i32, who: i32) -> bool {
-    world
-        .objects
-        .get_component::<SkillBook>(&who)
-        .is_some_and(|b| b.0.contains_key(&skill_id))
+    game_loop::skills::known_level(world, who, skill_id).is_some()
 }
 
 /// The skill every [`cast_test_world`] skill is built from with `..base`:
 /// an active, single-target, 600-range magic skill with a 4 s cast.
+/// The level of a skill an item's options give `oid`.
+pub(crate) fn option_skill(world: &World, oid: i32, id: i32) -> Option<i32> {
+    let skills = world.comp_opt::<model::components::skills::OptionSkills>(oid)?;
+    skills.0.get(&id).copied()
+}
+
 pub(crate) fn cast_test_base_skill() -> data::model::skill::Skill {
     data::model::skill::Skill {
         effect_names: Vec::new(),
@@ -488,17 +494,44 @@ pub(crate) fn land(world: &mut World, caster: i32, target: i32, id: i32) {
     effects::apply_skill_effects(world, caster, target, &skill);
 }
 
+/// Registers a magic skill of just the effects of `list`, aimed as `aim` says, and lands
+/// it on `target`. `magic_level` feeds the `calcProbability` gate.
+pub(crate) fn land_effects(
+    world: &mut World,
+    caster: i32,
+    (skill_id, magic_level): (i32, i32),
+    list: Vec<model::skill::effects::SkillEffect>,
+    aim: TargetType,
+    target: i32,
+) {
+    let skill = Skill {
+        id: skill_id,
+        name: format!("S{skill_id}"),
+        is_debuff: aim == TargetType::Enemy,
+        target_type: aim,
+        magic_type: 1,
+        magic_level,
+        effects: list,
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(skill.clone());
+    effects::apply_skill_effects(world, caster, target, &skill);
+}
+
 pub(crate) fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::skills::Buffs>(&oid)
-        .is_some_and(|b| b.0.iter().any(|b| b.skill_id == skill_id))
+    game_loop::skills::abnormal::has_buff(world, oid, skill_id)
+}
+
+/// `oid`'s copy of a buff, if it holds one.
+pub(crate) fn buff_of(
+    world: &World,
+    oid: i32,
+    skill_id: i32,
+) -> Option<&model::skill::active_buff::ActiveBuff> {
+    buffs_on(world, oid).find(|b| b.skill_id == skill_id)
 }
 
 /// The skill `oid` is casting.
 pub(crate) fn casting_skill(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Casting>(&oid)
-        .map(|c| c.0.skill_id)
+    world.comp_opt::<Casting>(oid).map(|c| c.0.skill_id)
 }

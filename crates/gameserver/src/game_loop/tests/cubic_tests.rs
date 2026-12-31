@@ -79,9 +79,7 @@ fn selected_foe(world: &mut World) {
 const FOE_HP: f64 = 100_000.0;
 
 fn set_foe_hp(world: &mut World, cur: f64) {
-    let v = world.vitals_mut(FOE);
-    v.max_hp = FOE_HP as i32;
-    v.cur_hp = cur;
+    set_hp_pool(world, FOE, cur, FOE_HP as i32);
 }
 
 /// The owner summons the cubic for itself.

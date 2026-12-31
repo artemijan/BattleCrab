@@ -6,7 +6,6 @@
 use super::*;
 use crate::game_loop::combat::{DamageHit, apply_door_damage, apply_physical_damage};
 use data::door_data::DoorOpenMethod;
-use data::model::components::player::AdminFlags;
 use data::model::door::Door;
 use network::server_packets::sm_ids;
 
@@ -16,9 +15,7 @@ const NPC: i32 = NPC_OID + 5_101;
 const GATE: i32 = 24_190_051;
 
 fn world_with_me() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = combat_test_world();
-    let rx = ingame_caster(&mut world, 1, ME, 0, 0);
-    (world, rx)
+    with_caster(combat_test_world().0, ME)
 }
 
 /// A red Coliseum tower (team 2) of a registered arena, and `ME` on `team`.
@@ -31,19 +28,23 @@ fn coliseum_tower(world: &mut World, my_team: u8) {
     world.events.underground_coliseum.arenas.push(arena);
 }
 
+/// `ME` hits the NPC: no HP cut, no damage message.
+#[track_caller]
+fn assert_my_hit_does_nothing(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
+    let start = hp(world, NPC);
+    drain(rx);
+    apply_physical_damage(world, ME, NPC, 30.0, DamageHit::default());
+    assert_eq!(hp(world, NPC), start);
+    assert_eq!(count_system_messages(&drain(rx)), 0);
+}
+
 /// `UCTower.reduceCurrentHp`: an enemy's hit comes off the HP whole — under
 /// `//invul` too — with no damage message and no hate.
 #[test]
 fn a_coliseum_tower_takes_the_raw_hit_without_a_message() {
     let (mut world, mut rx) = world_with_me();
     coliseum_tower(&mut world, 1);
-    world.objects.add_components(
-        &NPC,
-        AdminFlags {
-            invul: true,
-            ..Default::default()
-        },
-    );
+    make_invul(&mut world, NPC);
     let start = hp(&world, NPC);
     drain(&mut rx);
     apply_physical_damage(&mut world, ME, NPC, 30.0, DamageHit::default());
@@ -67,11 +68,7 @@ fn a_coliseum_tower_takes_the_raw_hit_without_a_message() {
 fn a_coliseum_tower_ignores_its_own_team() {
     let (mut world, mut rx) = world_with_me();
     coliseum_tower(&mut world, 2);
-    let start = hp(&world, NPC);
-    drain(&mut rx);
-    apply_physical_damage(&mut world, ME, NPC, 30.0, DamageHit::default());
-    assert_eq!(hp(&world, NPC), start);
-    assert_eq!(count_system_messages(&drain(&mut rx)), 0);
+    assert_my_hit_does_nothing(&mut world, &mut rx);
 }
 
 /// `if (amountValue < getCurrentHp()) setCurrentHp(…) else doDie(attacker)`:
@@ -100,11 +97,7 @@ fn a_coliseum_tower_falls_only_to_a_hit_of_its_whole_hp() {
 fn an_artefact_takes_no_damage() {
     let (mut world, mut rx) = world_with_me();
     add_test_npc(&mut world, NPC, NPC_ID, "Artefact", 80, 100, 0, 0);
-    let start = hp(&world, NPC);
-    drain(&mut rx);
-    apply_physical_damage(&mut world, ME, NPC, 30.0, DamageHit::default());
-    assert_eq!(hp(&world, NPC), start);
-    assert_eq!(count_system_messages(&drain(&mut rx)), 0);
+    assert_my_hit_does_nothing(&mut world, &mut rx);
 }
 
 fn door_hp(world: &World, door: i32) -> i32 {
@@ -135,13 +128,7 @@ fn an_invul_door_keeps_its_hp() {
         &mut world,
         test_door(GATE, DoorOpenMethod::None),
     );
-    world.objects.add_components(
-        &door,
-        AdminFlags {
-            invul: true,
-            ..Default::default()
-        },
-    );
+    make_invul(&mut world, door);
     let mut rx = ingame_player(&mut world, 1, ME, 50, 0, -100);
     drain(&mut rx);
     apply_door_damage(&mut world, ME, door, 300, DamageHit::default());

@@ -8,51 +8,10 @@ use data::model::formulas;
 use data::npc_data::DropHolder;
 use data::npc_data::NpcTemplate;
 
-/// `NpcTemplate.calculateDrops(DROP)` — grouped + ungrouped lists with the
-/// level-gap gates, per-item rate multipliers, and the max-occurrence cap.
-/// The temporary "replace highest-chance random drop" reshuffling Java does
-/// when the cap is hit mid-list is simplified to a hard stop at the cap.
-#[cfg(test)]
-pub(crate) fn roll_spoil_drops_for_test(
-    world: &mut World,
-    t: &NpcTemplate,
-    killer_oid: i32,
-) -> Vec<(i32, i64)> {
-    roll_spoil_drops(world, t, killer_oid)
-}
-
-#[cfg(test)]
-pub(crate) fn roll_drops_for_test(
-    world: &mut World,
-    t: &NpcTemplate,
-    killer_oid: i32,
-) -> Vec<(i32, i64)> {
-    roll_drops(world, t, killer_oid, false)
-}
-
-#[cfg(test)]
-pub(crate) fn roll_champion_drops_for_test(
-    world: &mut World,
-    t: &NpcTemplate,
-    killer_oid: i32,
-) -> Vec<(i32, i64)> {
-    roll_drops(world, t, killer_oid, true)
-}
-
 /// `Chest.doItemDrop`'s template swap. Returns `Some(other_template)` when
 /// this corpse is a chest that was killed *without* being unlocked — every
 /// other NPC (and every unlocked chest) drops from its own list.
-/// Test hook for [`chest_drop_template`], which is private to this module.
-#[cfg(test)]
-pub(crate) fn chest_drop_template_for_test(
-    world: &World,
-    npc_oid: i32,
-    t: &NpcTemplate,
-) -> Option<NpcTemplate> {
-    chest_drop_template(world, npc_oid, t)
-}
-
-pub(super) fn chest_drop_template(
+pub(crate) fn chest_drop_template(
     world: &World,
     npc_oid: i32,
     t: &NpcTemplate,
@@ -473,7 +432,7 @@ fn champion_reward_items(world: &mut World, ctx: &DropCtx, out: &mut Vec<(i32, i
 /// `NpcTemplate.calculateDrops(DropType.DROP)` — the grouped pass, then the
 /// ungrouped one, each with its own occurrence budget, exactly as Java
 /// concatenates `groupDrops` and `ungroupedDrops`.
-pub(super) fn roll_drops(
+pub(crate) fn roll_drops(
     world: &mut World,
     t: &NpcTemplate,
     killer_oid: i32,

@@ -3,6 +3,7 @@
 use super::*;
 use data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
+use data::model::components::commerce::GroundItem;
 
 /// One `items` row as the DB hands it back, with the eight fields no fixture
 /// varies already set: no enchant, no augment, no mana timer, no custom types.
@@ -80,20 +81,6 @@ pub(crate) fn item_row(
     item_row_at(object_id, item_id, count, "PAPERDOLL", slot as i32)
 }
 
-pub(crate) fn give_to_player(
-    world: &mut World,
-    item_id: i32,
-    count: i64,
-    obj_id: i32,
-    player_id: i32,
-) {
-    let World { objects, data, .. } = world;
-    objects
-        .get_component_mut::<Inventory>(&player_id)
-        .unwrap()
-        .add_item(&data.item_data, obj_id, item_id, count);
-}
-
 pub(crate) fn give_item(world: &mut World, oid: i32, obj_id: i32, item_id: i32, count: i64) {
     let World { objects, data, .. } = world;
     objects
@@ -103,10 +90,8 @@ pub(crate) fn give_item(world: &mut World, oid: i32, obj_id: i32, item_id: i32, 
 }
 
 pub(crate) fn inv_count(world: &World, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&100)
-        .map_or(0, |i| i.count_of(item_id))
+    let bag = world.comp_opt::<Inventory>(100);
+    bag.map_or(0, |i| i.count_of(item_id))
 }
 
 /// The Adena (57) template — stackable Etc, type1/type2 as the dist item data
@@ -301,6 +286,30 @@ pub(crate) const FULL_PRICE_CLOCK: i64 = 1_767_787_200_000;
 
 pub(crate) fn ground_item_count(world: &World) -> usize {
     world.ground_item_regions.values().map(|v| v.len()).sum()
+}
+
+/// A player on client 1 with these `(item, count)`s of the dist in the bag.
+pub(crate) fn carrying(
+    player: i32,
+    items: &[(i32, i64)],
+) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, mut rx) = with_dist_items(admin_world().0, player);
+    world.id_pool = 0x4000_0000..0x4000_0200;
+    for &(item, count) in items {
+        game_loop::character::inventory::add_inventory_item(&mut world, player, item, count)
+            .unwrap();
+    }
+    drain(&mut rx);
+    (world, rx)
+}
+
+/// The stacks of `item_id` lying on the ground.
+pub(crate) fn ground_items_of(world: &World, item_id: i32) -> Vec<&GroundItem> {
+    let lying = world.ground_item_regions.values().flatten();
+    lying
+        .map(|&oid| world.comp::<GroundItem>(oid))
+        .filter(|g| g.item_id == item_id)
+        .collect()
 }
 
 /// A double click on the item.

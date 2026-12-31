@@ -12,18 +12,11 @@ const PLAYER: i32 = 7991;
 /// Far past any test run: an account premium that has not run out.
 const FAR_FUTURE_MS: i64 = 4_102_444_800_000;
 
-fn one_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 1000, 1000, -3000);
-    drain(&mut rx);
-    (world, rx)
-}
-
 /// `RequestNetPing` (base 0xB1) is answered with `NetPing` carrying the
 /// in-game time in game-minutes (`GameTimeTaskManager.getGameTime`).
 #[test]
 fn net_ping_answers_the_game_time() {
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     // 65 game-minutes (10 real seconds each) past in-game midnight: 01:05.
     world.forced_now_millis = Some(65 * 10_000);
     on_packet(&mut world, 1, vec![cop::NET_PING]);
@@ -36,7 +29,7 @@ fn net_ping_answers_the_game_time() {
 /// `ExBrLoadEventTopRankers`, with Java's TODO zeros for the rest.
 #[test]
 fn br_event_ranker_list_answers_zero_scores() {
-    let (mut world, mut rx) = one_player();
+    let (mut world, mut rx) = one_player(PLAYER);
     let mut body = Vec::new();
     for v in [7i32, 1, 3] {
         body.extend_from_slice(&v.to_le_bytes());

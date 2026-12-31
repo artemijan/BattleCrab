@@ -199,21 +199,24 @@ mod tests {
         assert_eq!(c.filter("you suck"), None);
     }
 
-    /// Comment and blank lines are not patterns; a BOM must not turn the first
-    /// comment into one.
+    /// A comment, a blank line and a bad pattern are skipped, and do not take
+    /// the rest of the list with them; a BOM must not turn the first comment
+    /// into a pattern.
     #[test]
-    fn comments_blanks_and_a_bom_are_skipped() {
-        let c = cfg("UseChatFilter = True\n", "\u{feff}# header\n\n  \nreal\n");
-        assert_eq!(c.patterns.len(), 1);
-        assert_eq!(c.filter("a real word").as_deref(), Some("a ^_^ word"));
-    }
-
-    /// One bad pattern must not take the rest of the list with it.
-    #[test]
-    fn an_invalid_pattern_is_skipped_not_fatal() {
-        let c = cfg("UseChatFilter = True\n", "good\n[unclosed\nalso_good\n");
-        assert_eq!(c.patterns.len(), 2);
-        assert_eq!(c.filter("good").as_deref(), Some("^_^"));
+    fn a_line_that_is_no_pattern_is_skipped() {
+        for (words, patterns, said, shown) in [
+            (
+                "\u{feff}# header\n\n  \nreal\n",
+                1,
+                "a real word",
+                "a ^_^ word",
+            ),
+            ("good\n[unclosed\nalso_good\n", 2, "good", "^_^"),
+        ] {
+            let c = cfg("UseChatFilter = True\n", words);
+            assert_eq!(c.patterns.len(), patterns, "{words:?}");
+            assert_eq!(c.filter(said).as_deref(), Some(shown), "{words:?}");
+        }
     }
 
     /// Every name resolves, `WORLD` included, and one with no `ChatType` is

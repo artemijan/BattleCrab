@@ -290,10 +290,16 @@ mod tests {
 
     #[test]
     fn site_name_is_derived_from_the_site_url() {
-        assert_eq!(site_name_from("https://battlecrab.com"), "Battlecrab");
-        assert_eq!(site_name_from("https://www.battlecrab.com"), "Battlecrab");
-        assert_eq!(site_name_from("http://localhost:3000"), "Localhost");
-        assert_eq!(site_name_from(""), "BattleCrab");
+        let urls = [
+            "https://battlecrab.com",
+            "https://www.battlecrab.com",
+            "http://localhost:3000",
+            "",
+        ];
+        assert_eq!(
+            urls.map(site_name_from),
+            ["Battlecrab", "Battlecrab", "Localhost", "BattleCrab"]
+        );
     }
 
     #[test]

@@ -4,39 +4,11 @@
 //! runs tests under `cargo nextest`, which is process-per-test — so this file
 //! deliberately contains exactly one test.
 
-use std::time::{Duration, Instant};
+mod common;
 
+use common::{find_file, wait_for_contents};
 use commons::audit::{self, AuditConfig, Category};
 use serde_json::Value;
-
-fn wait_for(path: &std::path::Path) -> String {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    let mut last = String::new();
-    while Instant::now() < deadline {
-        last = std::fs::read_to_string(path).unwrap_or_default();
-        if !last.trim().is_empty() {
-            return last;
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    last
-}
-
-fn find(dir: &std::path::Path, stem: &str) -> std::path::PathBuf {
-    let listing: Vec<String> = std::fs::read_dir(dir)
-        .unwrap_or_else(|e| panic!("audit dir {} unreadable: {e}", dir.display()))
-        .filter_map(|e| e.ok())
-        // Skip the "latest" symlinks so a dangling one cannot stand in for the
-        // real file; the symlink is asserted on separately below.
-        .filter(|e| !e.path().is_symlink())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    let found = listing
-        .iter()
-        .find(|n| n.starts_with(&format!("{stem}.")))
-        .unwrap_or_else(|| panic!("no {stem} file in {}: {listing:?}", dir.display()));
-    dir.join(found)
-}
 
 #[test]
 fn writes_ndjson_per_category() {
@@ -72,14 +44,14 @@ fn writes_ndjson_per_category() {
 
     // Each category gets its own file — a chat record must not land in the GM
     // file, which is the whole point of separate categories.
-    let chat = wait_for(&find(&audit_dir, "chat"));
+    let chat = wait_for_contents(&find_file(&audit_dir, "chat", "ndjson"), "\n");
     assert!(chat.contains("Tester"), "chat record missing: {chat}");
     assert!(
         !chat.contains("//help"),
         "the GM record leaked into the chat file: {chat}"
     );
 
-    let gm = wait_for(&find(&audit_dir, "gmaudit"));
+    let gm = wait_for_contents(&find_file(&audit_dir, "gmaudit", "ndjson"), "\n");
     assert!(gm.contains("//help"), "gm record missing: {gm}");
 
     // NDJSON: one complete JSON object per line, with the timestamp the sink
@@ -99,23 +71,9 @@ fn writes_ndjson_per_category() {
         "record has no RFC3339 ts: {first}"
     );
 
-    // The stable path an operator tails. `tracing-appender` builds the target
-    // by joining the directory onto the filename and puts the link in that same
-    // directory, so this only resolves because the sink canonicalises first.
     #[cfg(unix)]
     {
-        let latest = audit_dir.join("chat.ndjson");
-        assert!(
-            latest.is_symlink(),
-            "no latest-symlink at {}",
-            latest.display()
-        );
-        let via_link = std::fs::read_to_string(&latest).unwrap_or_else(|e| {
-            panic!(
-                "the latest-symlink dangles ({e}); it points at {:?}",
-                std::fs::read_link(&latest)
-            )
-        });
+        let via_link = common::read_latest(&audit_dir.join("chat.ndjson"));
         assert!(via_link.contains("Tester"));
     }
 

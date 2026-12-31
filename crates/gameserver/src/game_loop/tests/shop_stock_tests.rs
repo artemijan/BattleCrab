@@ -90,13 +90,8 @@ fn restock_beat(due: u64) -> u64 {
     crate::game_loop::scheduler::next_sweep_tick(due, 10, 600)
 }
 
-fn restock_tasks(world: &World) -> Vec<ScheduledTask> {
-    world
-        .scheduler
-        .pending_tasks_for_test()
-        .into_iter()
-        .filter(|t| matches!(t, ScheduledTask::BuyListRestock { .. }))
-        .collect()
+fn restock_tasks(world: &World) -> usize {
+    armed_tasks(world, |t| matches!(t, ScheduledTask::BuyListRestock { .. }))
 }
 
 /// **A line with no `price` sells at the item's reference price.**
@@ -210,7 +205,7 @@ fn stock_comes_back_after_the_restock_delay() {
         SCROLL_STOCK,
         "back to a full shelf"
     );
-    assert!(restock_tasks(&world).is_empty(), "and the timer is spent");
+    assert_eq!(restock_tasks(&world), 0, "and the timer is spent");
 }
 
 /// **The restock clock starts at the first sale since the last restock, not
@@ -231,7 +226,7 @@ fn the_restock_clock_starts_at_the_first_sale_not_the_last() {
     buy(&mut world, &[(SCROLL, 1)]);
     assert_eq!(stock_of(&world, LIST, SCROLL), 3);
     assert_eq!(
-        restock_tasks(&world).len(),
+        restock_tasks(&world),
         1,
         "the second sale did not arm a second timer"
     );
@@ -297,7 +292,7 @@ fn boot_drops_or_restocks_rows_that_need_no_timer() {
             },
         );
         assert!(world.buy_list_stock.is_empty(), "{label}");
-        assert!(restock_tasks(&world).is_empty(), "{label}: a timer");
+        assert_eq!(restock_tasks(&world), 0, "{label}: a timer");
         assert_eq!(stock_of(&world, LIST, SCROLL), SCROLL_STOCK, "{label}");
     }
 }

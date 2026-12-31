@@ -164,13 +164,7 @@ fn q10542_museum_run() {
     let book_desk: Vec<i32> = desks
         .iter()
         .copied()
-        .filter(|d| {
-            world
-                .objects
-                .get_component::<model::npc::Npc>(d)
-                .and_then(|n| n.vars.get("book").copied())
-                == Some(1)
-        })
+        .filter(|&d| npc_var(&world, d, "book") == 1)
         .collect();
     assert_eq!(book_desk.len(), 1, "one desk holds the book");
     let toyron = npcs(&world, TOYRON)[0];

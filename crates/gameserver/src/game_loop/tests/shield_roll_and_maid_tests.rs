@@ -13,10 +13,7 @@ const A: i32 = 23_101;
 const B: i32 = 23_102;
 
 fn two_players() -> World {
-    let (mut world, _db, _l) = cast_test_world();
-    let _a = ingame_caster(&mut world, 1, A, 0, 0);
-    let _b = ingame_caster(&mut world, 2, B, 50, 0);
-    world
+    with_two_casters(cast_test_world().0, A, B, 50).0
 }
 
 fn place(world: &mut World, oid: i32, x: i32, y: i32, heading: i32) {
@@ -157,10 +154,11 @@ fn the_offset_flag_only_adds_the_scatter_block_to_an_offset_0_call() {
     let mut world = two_players();
     world.cfg.character.offset_on_teleport_enabled = true;
     world.force_rolls([0, 0, 5]);
-    let spot = crate::game_loop::combat::death::restart::teleport_offset_spot_for_test(
+    let spot = crate::game_loop::combat::death::restart::scattered_spot_by(
         &world,
         A,
         (100, 100, 0),
+        false,
         0,
     );
     assert_eq!((spot.0, spot.1), (100, 100));
@@ -169,10 +167,11 @@ fn the_offset_flag_only_adds_the_scatter_block_to_an_offset_0_call() {
     world.cfg.character.offset_on_teleport_enabled = false;
     world.clear_forced_rolls();
     world.force_rolls([5]);
-    let exact = crate::game_loop::combat::death::restart::teleport_offset_spot_for_test(
+    let exact = crate::game_loop::combat::death::restart::scattered_spot_by(
         &world,
         A,
         (100, 100, 0),
+        false,
         0,
     );
     assert_eq!(exact, (100, 100, 0));
@@ -238,12 +237,6 @@ mod clan_hall {
         (world, rx, npc)
     }
 
-    fn own(world: &mut World, hall_id: i32, clan_id: i32, paid_until: i64) {
-        let h = world.clan_halls.get_mut(&hall_id).unwrap();
-        h.owner_id = clan_id;
-        h.paid_until = paid_until;
-    }
-
     /// Java `Npc.getClanHall()`: **the maid's hall is the hall whose zone she
     /// stands in**, a zone without a hall passed over; out of every zone she
     /// falls back on the `<npcs>` lookup, which (as Java's map order) gives the
@@ -289,7 +282,7 @@ mod clan_hall {
     fn the_maid_opens_the_provisional_pages() {
         let (mut world, mut rx, npc) = maid_world();
         let now = commons::util::now_millis();
-        own(&mut world, ORCHID_2, CLAN, now - 3 * DAY_MS);
+        own_hall(&mut world, ORCHID_2, CLAN, now - 3 * DAY_MS);
         drain(&mut rx);
 
         first_talk(&mut world, PLAYER, npc);
@@ -304,16 +297,16 @@ mod clan_hall {
         let html = served_html(&mut rx).expect("index while overdue");
         assert!(html.contains("ProvisionalHalls leave"), "-01b: {html}");
 
-        own(&mut world, ORCHID_2, 0, 0);
+        own_hall(&mut world, ORCHID_2, 0, 0);
         world.clans.insert(OTHER_CLAN, clan(OTHER_CLAN, PLAYER + 1));
-        own(&mut world, ORCHID_1, CLAN, now + DAY_MS);
+        own_hall(&mut world, ORCHID_1, CLAN, now + DAY_MS);
         first_talk(&mut world, PLAYER, npc);
         let html = served_html(&mut rx).expect("the stranger page");
         assert!(html.contains("cup of tea"), "-03: {html}");
 
         // Its own hall with the rent paid: `manageFunctions`.
-        own(&mut world, ORCHID_1, 0, 0);
-        own(&mut world, ORCHID_2, CLAN, now + DAY_MS);
+        own_hall(&mut world, ORCHID_1, 0, 0);
+        own_hall(&mut world, ORCHID_2, CLAN, now + DAY_MS);
         event(&mut world, npc, "ClanHallManager", "manageFunctions");
         let html = served_html(&mut rx).expect("the function menu");
         assert!(html.contains("[Manage Clan Hall]"), "{html}");
@@ -333,7 +326,7 @@ mod clan_hall {
         let mut gm = ingame_player_access(&mut world, 1, GM, 100);
         world.clans.insert(CLAN, clan(CLAN, GM));
         world.player_mut(GM).clan_id = CLAN;
-        own(
+        own_hall(
             &mut world,
             ORCHID_2,
             CLAN,

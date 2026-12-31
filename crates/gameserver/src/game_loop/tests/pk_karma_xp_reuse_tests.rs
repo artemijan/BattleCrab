@@ -110,9 +110,8 @@ fn reuse_skill_by_id_trims_or_clears_the_cooldown() {
     crate::game_loop::skills::cast::set_skill_reuse(&mut world, PLAYER, &target);
     let key = target.reuse_key();
     let until = |w: &World| {
-        w.objects
-            .get_component::<Reuses>(&PLAYER)
-            .and_then(|r| r.0.get(&key).map(|r| r.until_tick))
+        let reuses = w.comp_opt::<Reuses>(PLAYER)?;
+        reuses.0.get(&key).map(|r| r.until_tick)
     };
     let start = until(&world).expect("on cooldown");
 

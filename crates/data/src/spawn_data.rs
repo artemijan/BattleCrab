@@ -676,11 +676,15 @@ mod tests {
 
     #[test]
     fn parses_durations() {
-        assert_eq!(parse_duration_secs("60sec"), Some(60));
-        assert_eq!(parse_duration_secs("9min"), Some(540));
-        assert_eq!(parse_duration_secs("1hour"), Some(3600));
-        assert_eq!(parse_duration_secs("2hours"), Some(7200));
-        assert_eq!(parse_duration_secs("bogus"), None);
+        for (text, seconds) in [
+            ("60sec", Some(60)),
+            ("9min", Some(540)),
+            ("1hour", Some(3600)),
+            ("2hours", Some(7200)),
+            ("bogus", None),
+        ] {
+            assert_eq!(parse_duration_secs(text), seconds, "{text}");
+        }
     }
 
     fn parsed(xml: &str) -> SpawnTemplate {

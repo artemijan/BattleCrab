@@ -1027,20 +1027,18 @@ fn an_offline_senders_cod_payment_goes_into_their_stored_inventory() {
     assert_eq!(adena_of(&world, 3002), 500);
     // Java writes a new adena row owned by the sender at INVENTORY.
     assert!(world.mail.inbox(4242).is_empty(), "no payout mail");
-    let rows: Vec<_> = drain_db(&mut db)
-        .into_iter()
-        .filter_map(|c| match c {
-            db::DbCommand::StoreOfflineItems {
-                owner_id: 4242,
-                loc: "INVENTORY",
-                items,
-            } => Some(items),
-            _ => None,
-        })
-        .flatten()
-        .collect();
-    assert_eq!(rows.len(), 1);
-    assert_eq!((rows[0].item_id, rows[0].count), (57, 500));
+    let mut rows = Vec::new();
+    for written in drain_db(&mut db) {
+        if let db::DbCommand::StoreOfflineItems {
+            owner_id: 4242,
+            loc: "INVENTORY",
+            items,
+        } = written
+        {
+            rows.extend(items.iter().map(|i| (i.item_id, i.count)));
+        }
+    }
+    assert_eq!(rows, [(57, 500)]);
 }
 
 #[test]

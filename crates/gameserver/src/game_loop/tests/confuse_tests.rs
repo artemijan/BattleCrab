@@ -60,31 +60,6 @@ pub(crate) fn set_hate(world: &mut World, npc: i32, target: i32, hate: f64) {
         .hate = hate;
 }
 
-/// Cast a one-effect skill from `CASTER` at `target`. `magic_level` feeds the
-/// `calcProbability` gate.
-fn cast(
-    world: &mut World,
-    skill_id: i32,
-    effects: Vec<SkillEffect>,
-    magic_level: i32,
-    target: i32,
-) {
-    use data::model::skill::Skill;
-    use data::model::skill::target::TargetType;
-    let skill = Skill {
-        id: skill_id,
-        name: format!("C{skill_id}"),
-        target_type: TargetType::Enemy,
-        magic_type: 1,
-        magic_level,
-        is_debuff: true,
-        effects,
-        ..Default::default()
-    };
-    world.data.skill_data.insert_for_test(skill.clone());
-    effects::apply_skill_effects(world, CASTER, target, &skill);
-}
-
 // ---------------------------------------------------------------------------
 // The chance gate
 // ---------------------------------------------------------------------------
@@ -209,11 +184,12 @@ fn a_far_higher_level_target_is_never_confused() {
     add_test_npc(&mut world, VICTIM_OID, MOB_ID, "Monster", 5, 100, 0, 0);
     add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
     // Skill magicLevel 1, chance 1, victim level 5 → threshold -3.
-    cast(
+    land_effects(
         &mut world,
-        9800,
+        CASTER,
+        (9800, 1),
         vec![SkillEffect::Confuse { chance: 1 }],
-        1,
+        TargetType::Enemy,
         VICTIM_OID,
     );
     assert_eq!(
@@ -250,11 +226,12 @@ fn a_confused_mob_turns_on_a_bystander_and_keeps_its_old_hate() {
     // (The magic crit is rolled by the damage and heal handlers only, so no
     // per-cast throwaway comes first any more.)
     world.force_rolls([0, 1]);
-    cast(
+    land_effects(
         &mut world,
-        9801,
+        CASTER,
+        (9801, 80),
         vec![SkillEffect::Confuse { chance: 100 }],
-        80,
+        TargetType::Enemy,
         VICTIM_OID,
     );
 
@@ -284,11 +261,12 @@ fn confuse_with_no_bystanders_does_nothing() {
     add_test_npc(&mut world, VICTIM_OID, MOB_ID, "Monster", 5, 100, 0, 0);
     set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
 
-    cast(
+    land_effects(
         &mut world,
-        9803,
+        CASTER,
+        (9803, 80),
         vec![SkillEffect::Confuse { chance: 100 }],
-        80,
+        TargetType::Enemy,
         VICTIM_OID,
     );
 
@@ -309,65 +287,43 @@ fn confuse_with_no_bystanders_does_nothing() {
 // RandomizeHate
 // ---------------------------------------------------------------------------
 
-/// The caster's hate is **moved**, not copied: they drop off the aggro list
-/// entirely and the bystander inherits the whole amount.
+/// Randomize Hate hands all of the caster's hate to a bystander, but "aggro
+/// cannot be transfered to a mob of the same faction": with only a clan-mate
+/// near there is no valid recipient and the hate stays put. This is the
+/// exclusion `Confuse` does *not* have.
 #[test]
-fn randomize_hate_moves_the_casters_hate_to_a_bystander() {
-    let (mut world, _db, _l) = confuse_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, VICTIM_OID, MOB_ID, "Monster", 5, 100, 0, 0);
-    add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
-    set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
+fn randomize_hate_moves_the_casters_hate_but_not_to_a_clan_mate() {
+    for (who, victim, bystander, casters, bystanders) in [
+        ("a stranger", MOB_ID, MOB_ID, 0.0, 500.0),
+        ("a clan-mate", ORC_A, ORC_B, 500.0, 0.0),
+    ] {
+        let (mut world, _db, _l) = confuse_world();
+        let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
+        for (oid, npc_id, x) in [(VICTIM_OID, victim, 100), (BYSTANDER_OID, bystander, 150)] {
+            add_test_npc(&mut world, oid, npc_id, "Monster", 5, x, 0, 0);
+        }
+        set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
 
-    cast(
-        &mut world,
-        9810,
-        vec![SkillEffect::RandomizeHate { chance: 100 }],
-        80,
-        VICTIM_OID,
-    );
+        land_effects(
+            &mut world,
+            CASTER,
+            (9810, 80),
+            vec![SkillEffect::RandomizeHate { chance: 100 }],
+            TargetType::Enemy,
+            VICTIM_OID,
+        );
 
-    assert_eq!(
-        hate_on(&world, VICTIM_OID, CASTER),
-        0.0,
-        "the caster is off the list entirely"
-    );
-    assert_eq!(
-        hate_on(&world, VICTIM_OID, BYSTANDER_OID),
-        500.0,
-        "and the bystander inherited all of it"
-    );
-}
-
-/// "Aggro cannot be transfered to a mob of the same faction" — with the only
-/// bystander being a clan-mate, there is no valid recipient and the hate stays
-/// put. This is the exclusion `Confuse` does *not* have.
-#[test]
-fn randomize_hate_refuses_to_pass_aggro_to_a_clan_mate() {
-    let (mut world, _db, _l) = confuse_world();
-    let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    add_test_npc(&mut world, VICTIM_OID, ORC_A, "Monster", 5, 100, 0, 0);
-    add_test_npc(&mut world, BYSTANDER_OID, ORC_B, "Monster", 5, 150, 0, 0);
-    set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
-
-    cast(
-        &mut world,
-        9811,
-        vec![SkillEffect::RandomizeHate { chance: 100 }],
-        80,
-        VICTIM_OID,
-    );
-
-    assert_eq!(
-        hate_on(&world, VICTIM_OID, CASTER),
-        500.0,
-        "no valid recipient, so nothing moved"
-    );
-    assert_eq!(
-        hate_on(&world, VICTIM_OID, BYSTANDER_OID),
-        0.0,
-        "the clan-mate is never handed the aggro"
-    );
+        assert_eq!(
+            hate_on(&world, VICTIM_OID, CASTER),
+            casters,
+            "the caster's, next to {who}"
+        );
+        assert_eq!(
+            hate_on(&world, VICTIM_OID, BYSTANDER_OID),
+            bystanders,
+            "the bystander's, being {who}"
+        );
+    }
 }
 
 /// A confused **player** attacks the bystander, not just selects it: Java's
@@ -384,11 +340,12 @@ fn a_confused_player_attacks_the_bystander() {
     // The chance gate, then index 1 of `[CASTER, BYSTANDER_OID]` (the victim
     // never sees itself).
     world.force_rolls([0, 1]);
-    cast(
+    land_effects(
         &mut world,
-        9813,
+        CASTER,
+        (9813, 80),
         vec![SkillEffect::Confuse { chance: 100 }],
-        80,
+        TargetType::Enemy,
         victim,
     );
     assert_eq!(
@@ -431,11 +388,12 @@ fn randomize_hate_ignores_a_non_attackable_target() {
     add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
     set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
 
-    cast(
+    land_effects(
         &mut world,
-        9812,
+        CASTER,
+        (9812, 80),
         vec![SkillEffect::RandomizeHate { chance: 100 }],
-        80,
+        TargetType::Enemy,
         VICTIM_OID,
     );
     assert_eq!(hate_on(&world, VICTIM_OID, CASTER), 500.0);

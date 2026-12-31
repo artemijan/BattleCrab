@@ -41,14 +41,6 @@ fn global_aggro(world: &World) -> i32 {
     world.comp::<NpcAi>(MOB).global_aggro
 }
 
-fn hate_count(world: &World) -> usize {
-    world
-        .objects
-        .get_component::<AggroList>(&MOB)
-        .map(|a| a.0.len())
-        .unwrap_or(0)
-}
-
 // ---------------------------------------------------------------------------
 // The −10 post-spawn window.
 // ---------------------------------------------------------------------------
@@ -139,7 +131,7 @@ fn a_mob_whose_only_target_leaves_the_block_stands_down_for_25s() {
         .x = 3 * 2048 + 100;
     visibility::update_region(&mut world, PLAYER);
 
-    assert_eq!(hate_count(&world), 0, "the target's entry is removed");
+    assert_eq!(hate_count(&world, MOB), 0, "the target's entry is removed");
     assert_eq!(
         global_aggro(&world),
         -25,
@@ -164,7 +156,7 @@ fn a_logout_mid_fight_also_stands_the_mob_down() {
 
     visibility::on_leave_world(&mut world, PLAYER);
 
-    assert_eq!(hate_count(&world), 0, "the target's entry is removed");
+    assert_eq!(hate_count(&world, MOB), 0, "the target's entry is removed");
     assert_eq!(global_aggro(&world), -25, "stood down");
 }
 
@@ -184,7 +176,11 @@ fn a_second_attacker_on_the_list_keeps_the_mob_engaged() {
     world.position_mut(PLAYER).x = 3 * 2048 + 100;
     visibility::update_region(&mut world, PLAYER);
 
-    assert_eq!(hate_count(&world), 1, "only the departed target is dropped");
+    assert_eq!(
+        hate_count(&world, MOB),
+        1,
+        "only the departed target is dropped"
+    );
     assert_ne!(
         global_aggro(&world),
         -25,
@@ -212,7 +208,7 @@ fn a_grudge_seeded_across_the_map_is_not_a_forget() {
         .x = 6 * 2048;
     visibility::update_region(&mut world, PLAYER);
 
-    assert_eq!(hate_count(&world), 1, "the seeded grudge survives");
+    assert_eq!(hate_count(&world, MOB), 1, "the seeded grudge survives");
     assert_ne!(global_aggro(&world), -25, "no spurious stand-down");
 }
 
@@ -324,6 +320,6 @@ fn an_invulnerable_target_is_struck_off_when_weighed() {
     for _ in 0..11 {
         ai::npc_ai_tick(&mut world);
     }
-    assert_eq!(hate_count(&world), 0, "struck off");
+    assert_eq!(hate_count(&world, MOB), 0, "struck off");
     assert_eq!(intention(&world, MOB), NpcIntention::Active);
 }

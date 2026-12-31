@@ -205,12 +205,6 @@ fn the_story_of_freya() {
     assert_eq!(instance_of(&world, PLAYER), 0);
 }
 
-fn wave(world: &mut World, id: i32, monster: i32) {
-    for npc in alive(world, id, monster) {
-        npc_do_die(world, npc, PLAYER);
-    }
-}
-
 #[test]
 fn the_story_of_tauti() {
     let (mut world, mut all, id) = into(TAUTI);
@@ -258,14 +252,14 @@ fn the_story_of_tauti() {
     assert!(hurt(&world) > 0, "the Stakatos eat");
     pass_with_sweeps(&mut world, 75);
     assert_eq!(status(&world), 3);
-    wave(&mut world, id, 23681);
+    slay_every(&mut world, PLAYER, id, 23681);
     assert_eq!(status(&world), 4);
 
     go(&mut world, (146_900, -148_800, -8770));
     assert_eq!(status(&world), 5);
     pass_with_sweeps(&mut world, 6);
     assert_eq!(alive(&world, id, 23682).len(), 10);
-    wave(&mut world, id, 23682);
+    slay_every(&mut world, PLAYER, id, 23682);
     assert_eq!(status(&world), 6);
     assert_eq!(conds(&world, Q833), vec![Some(2); 5]);
     pass_with_sweeps(&mut world, 60);
@@ -340,7 +334,7 @@ fn the_story_of_tauti() {
     pass_with_sweeps(&mut world, 13);
     assert!(!stunned(&world));
 
-    wave(&mut world, id, 23685);
+    slay_every(&mut world, PLAYER, id, 23685);
     let last = alive(&world, id, 23683)[0];
     assert!((health(&world, last) - 0.5).abs() < 0.01);
     strike(&mut world, last, 0.2);

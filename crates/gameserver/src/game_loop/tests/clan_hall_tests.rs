@@ -483,12 +483,6 @@ fn bids_are_restored_at_boot() {
 
 const DAY_MS: i64 = 86_400_000;
 
-fn own_hall(world: &mut World, hall_id: i32, clan_id: i32, paid_until: i64) {
-    let h = world.clan_halls.get_mut(&hall_id).unwrap();
-    h.owner_id = clan_id;
-    h.paid_until = paid_until;
-}
-
 /// **The weekly rent.** A clan that can pay is charged one lease and its clock
 /// moves a week; one that cannot is reminded daily and keeps the hall; more
 /// than a week overdue the hall goes back to the free pool. The clan is told

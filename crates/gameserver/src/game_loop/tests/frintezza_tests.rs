@@ -7,7 +7,6 @@ use crate::game_loop::npc::bosses::frintezza;
 use crate::game_loop::npc::npc_id_of;
 use data::door_data::{DoorOpenMethod, DoorTemplate};
 use data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
-use data::model::components::commerce::GroundItem;
 use data::model::components::space::InstanceDoorOpen;
 use data::model::door::Door;
 
@@ -188,18 +187,10 @@ fn crawl_trash_can_drop_a_dewdrop_of_destruction() {
     world.force_roll(3); // < 5
     frintezza::on_monster_killed(&mut world, 100, mob, TRASH);
 
-    let dropped = world
-        .ground_item_regions
-        .values()
-        .flatten()
-        .copied()
-        .any(|o| {
-            world
-                .objects
-                .get_component::<GroundItem>(&o)
-                .is_some_and(|g| g.item_id == 8556)
-        });
-    assert!(dropped, "the forced roll dropped a Dewdrop of Destruction");
+    assert!(
+        !ground_items_of(&world, 8556).is_empty(),
+        "the forced roll dropped a Dewdrop of Destruction"
+    );
 }
 
 #[test]

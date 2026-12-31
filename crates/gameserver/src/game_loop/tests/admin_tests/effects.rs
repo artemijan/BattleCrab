@@ -53,13 +53,7 @@ fn gm_startup_builder_hide_short_circuits() {
     world.data.gm.startup_builder_hide = false;
     let _rx = ingame_player_access(&mut world, 2, 6422, 100);
     admin::apply_gm_startup(&mut world, 2, 6422);
-    assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&6422)
-            .is_some_and(|f| f.diet),
-        "GMStartupDietMode applied"
-    );
+    assert!(world.admin_flags(6422).diet, "GMStartupDietMode applied");
 }
 
 /// `//silence` toggles message-refusal mode: on → MESSAGE_REFUSAL_MODE (177),
@@ -610,10 +604,7 @@ fn admin_invis_menu_hides_and_reserves_panel() {
 
     gm(&mut world, 1, "invis_menu");
     assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&7101)
-            .is_some_and(|f| f.hidden),
+        world.admin_flags(7101).hidden,
         "GM hidden after the Invis button"
     );
     let obs = drain(&mut obs_rx);
@@ -659,12 +650,7 @@ fn vis_and_invis_are_sets_not_toggles() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7111, 100);
     drain(&mut gm_rx);
-    let hidden = |world: &World| {
-        world
-            .objects
-            .get_component::<AdminFlags>(&7111)
-            .is_some_and(|f| f.hidden)
-    };
+    let hidden = |world: &World| world.admin_flags(7111).hidden;
 
     gm(&mut world, 1, "vis");
     assert!(!hidden(&world), "//vis while visible stays visible");
@@ -691,17 +677,11 @@ fn setinvis_toggles_the_targeted_player() {
 
     gm(&mut world, 1, "setinvis");
     assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&7122)
-            .is_some_and(|f| f.hidden),
+        world.admin_flags(7122).hidden,
         "the targeted player is hidden"
     );
     assert!(
-        !world
-            .objects
-            .get_component::<AdminFlags>(&7121)
-            .is_some_and(|f| f.hidden),
+        !world.admin_flags(7121).hidden,
         "the GM themself stays visible"
     );
 
@@ -709,10 +689,7 @@ fn setinvis_toggles_the_targeted_player() {
     world.objects.add_components(&7121, TargetRef(Some(7122)));
     gm(&mut world, 1, "setinvis");
     assert!(
-        world
-            .objects
-            .get_component::<AdminFlags>(&7122)
-            .is_some_and(|f| !f.hidden),
+        !world.admin_flags(7122).hidden,
         "and the second time shows them again"
     );
 }

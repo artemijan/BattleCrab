@@ -4,6 +4,7 @@
 use super::*;
 
 use crate::game_loop::client::flood;
+use crate::game_loop::scheduler::ScheduledTask;
 use data::config::flood_protector::FloodAction;
 use network::client_packets::ex_opcodes as exop;
 
@@ -165,33 +166,19 @@ fn a_despawned_group_s_respawns_go_stale_without_a_queue_rebuild() {
     let queued = world.scheduler.len();
     crate::game_loop::npc::spawn_scripts::despawn_group(&mut world, 3, 1);
     assert_eq!(world.scheduler.len(), queued, "the queue is left alone");
-    let epochs: Vec<u32> = world
-        .scheduler
-        .pending_tasks_for_test()
-        .into_iter()
-        .filter_map(|t| match t {
-            crate::game_loop::scheduler::ScheduledTask::NpcRespawn {
-                spawn_idx: 3,
-                group_idx: 1,
-                epoch,
-                ..
-            } => Some(epoch),
-            _ => None,
+    let armed = |world: &World, generation: u32| {
+        armed_tasks(world, |t| {
+            matches!(t, ScheduledTask::NpcRespawn { spawn_idx: 3, group_idx: 1, epoch, .. }
+                if *epoch == generation)
         })
-        .collect();
-    assert_eq!(epochs, vec![0]);
+    };
+    assert_eq!([0, 1].map(|g| armed(&world, g)), [1, 0]);
     assert_eq!(world.respawn_epochs.get(&(3, 1)), Some(&1), "now stale");
 
     crate::game_loop::npc::death::schedule_line_respawn(&mut world, (3, 1, 0), (5, 5), None);
-    assert!(
-        world
-            .scheduler
-            .pending_tasks_for_test()
-            .iter()
-            .any(|t| matches!(
-                t,
-                crate::game_loop::scheduler::ScheduledTask::NpcRespawn { epoch: 1, .. }
-            )),
+    assert_eq!(
+        armed(&world, 1),
+        1,
         "a later respawn carries the new generation"
     );
 }

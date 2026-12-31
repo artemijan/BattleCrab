@@ -3,10 +3,8 @@
 
 use super::*;
 use crate::game_loop::quests;
-use crate::game_loop::testutils::story::{PLAYER, complete};
-use data::model::components::player::LastFolkNpc;
+use crate::game_loop::testutils::story::{PLAYER, at_folk, complete};
 
-const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
 const RAINA: i32 = 33491;
 
 const HUMAN: i32 = 0;
@@ -26,15 +24,7 @@ const Q10472: &str = "Q10472_WindsOfFateEncroachingShadows";
 
 /// A player of `class` (and `race`) at `level`, standing at Raina.
 fn raina_world(level: i32, race: i32, class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    set_level_race_class(&mut world, PLAYER, level, race, class);
-    let raina =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, RAINA, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
-            .unwrap();
-    world.objects.add_components(&PLAYER, LastFolkNpc(raina));
-    (world, rx, raina)
+    at_folk(RAINA, level, race, class)
 }
 
 /// A menu row as the client sends it, so through the NPC it last spoke to.

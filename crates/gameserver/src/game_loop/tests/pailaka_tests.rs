@@ -8,7 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, SPOT, give_quest, npc_here, open_chat, strike, ti_world, unhurt_world,
+    PLAYER, SPOT, give_quest, hardy, npc_here, open_chat, strike, ti_world,
 };
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
@@ -24,14 +24,6 @@ pub(super) const MATE: i32 = 7_902;
 const SPECIAL_CAMERA: u8 = 0xD6;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
-
-fn hardy(level: i32) -> (World, Rx) {
-    let (mut world, rx) = unhurt_world(level);
-    world.cfg.general.instance_finish_time_min = 5;
-    // The sweep that boot starts; it goes on by itself.
-    game_loop::quests::handle_creature_see_sweep(&mut world);
-    (world, rx)
-}
 
 /// A point of the zone at `z` where the zones about are as `fits` wants them.
 fn spot_in(world: &World, zone: &Zone, z: i32, fits: impl Fn(&[&Zone]) -> bool) -> (i32, i32, i32) {
@@ -65,16 +57,16 @@ fn near(world: &World, oid: i32, spot: (i32, i32, i32), within: f64) -> bool {
 }
 
 /// What lies in the instance: item id and count.
-fn floor(world: &mut World, id: i32) -> Vec<(i32, i64)> {
-    let mut items = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&GroundItem, &model::components::space::InstanceId)>(|(g, i)| {
-            if i.0 == id {
-                items.push((g.item_id, g.count));
-            }
-        });
-    items
+fn floor(world: &World, id: i32) -> Vec<(i32, i64)> {
+    let mut lying: Vec<i32> = world
+        .ground_item_regions
+        .values()
+        .flatten()
+        .copied()
+        .collect();
+    lying.retain(|&oid| instance_of(world, oid) == id);
+    let items = lying.iter().map(|&oid| world.comp::<GroundItem>(oid));
+    items.map(|g| (g.item_id, g.count)).collect()
 }
 
 #[test]
@@ -106,7 +98,7 @@ fn the_forgotten_temple() {
         strike(&mut world, bottle, 1.0);
     }
     let seen = drain(&mut rx).iter().filter(|p| p[0] == 0x16).count();
-    let items = floor(&mut world, id);
+    let items = floor(&world, id);
     assert!(items.len() >= bottles.len() / 2);
     assert_eq!(seen, items.len(), "the player sees them fall");
     assert!(
@@ -132,9 +124,9 @@ fn the_forgotten_temple() {
         hidden(&world)
     });
     assert!(gone);
-    let before = floor(&mut world, id).len();
+    let before = floor(&world, id).len();
     npc_do_die(&mut world, bloom, PLAYER);
-    assert!(floor(&mut world, id).len() > before);
+    assert!(floor(&world, id).len() > before);
 
     // Off the temple's floor, and back.
     step(&mut world, PLAYER, (-52875, 188_232, -4696));
@@ -144,7 +136,7 @@ fn the_forgotten_temple() {
 
     // What lay there goes with the instance.
     instances::destroy(&mut world, id);
-    assert!(floor(&mut world, id).is_empty());
+    assert!(floor(&world, id).is_empty());
 }
 
 /// Round 5: the Adler at the temple's end sends one who has finished to
@@ -204,7 +196,7 @@ fn the_devils_isle() {
     // A chest.
     let chest = alive(&world, id, 32495)[0];
     strike(&mut world, chest, 1.0);
-    assert_eq!(floor(&mut world, id).len(), 1);
+    assert_eq!(floor(&world, id).len(), 1);
     pass(&mut world, 4);
     assert!(!alive(&world, id, 32495).contains(&chest));
 

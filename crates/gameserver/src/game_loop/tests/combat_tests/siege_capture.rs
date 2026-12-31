@@ -56,20 +56,13 @@ fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
     crate::game_loop::siege::capture(&mut world, 3, 700);
     assert_eq!(world.clans[&700].castle_id, 3, "captor now owns the castle");
     assert_eq!(world.clans[&500].castle_id, 0, "old owner lost the castle");
-    let role = |cid: i32| {
-        world.sieges[&3]
-            .clans
-            .iter()
-            .find(|c| c.clan_id == cid)
-            .map(|c| c.kind)
-    };
     assert_eq!(
-        role(700),
+        siege_role(&world, 3, 700),
         Some(SiegeClanType::Owner),
         "captor is the new owner side"
     );
     assert_eq!(
-        role(500),
+        siege_role(&world, 3, 500),
         Some(SiegeClanType::Attacker),
         "old owner becomes an attacker"
     );
@@ -249,13 +242,7 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
 
     // One control tower and one flame tower for castle 3.
-    let tower = |npc_id: i32| SiegeSpawn {
-        npc_id,
-        x: 100,
-        y: 100,
-        z: 0,
-        heading: 0,
-    };
+    let tower = |npc_id| SiegeSpawn::tower(npc_id, (100, 100, 0));
     for (npc_id, ty) in [(13007, "ControlTower"), (13004, "FlameTower")] {
         let mut t = data::npc_data::default_template(npc_id);
         t.type_name = ty.into();
@@ -441,16 +428,13 @@ fn a_captors_allies_do_not_fight_it() {
     let mut world = npc_castle_siege(&[(700, 9), (701, 9), (702, 0)]);
     crate::game_loop::siege::capture(&mut world, 3, 700);
     assert!(world.sieges[&3].in_progress, "702 still fights");
-    let kind = |id| {
-        world.sieges[&3]
-            .clans
-            .iter()
-            .find(|c| c.clan_id == id)
-            .map(|c| c.kind)
-    };
-    assert_eq!(kind(700), Some(SiegeClanType::Owner));
-    assert_eq!(kind(701), Some(SiegeClanType::Defender), "the ally defends");
-    assert_eq!(kind(702), Some(SiegeClanType::Attacker));
+    assert_eq!(siege_role(&world, 3, 700), Some(SiegeClanType::Owner));
+    assert_eq!(
+        siege_role(&world, 3, 701),
+        Some(SiegeClanType::Defender),
+        "the ally defends"
+    );
+    assert_eq!(siege_role(&world, 3, 702), Some(SiegeClanType::Attacker));
 }
 
 /// Audit 3.3: on a capture the attackers *standing in the zone* go to their

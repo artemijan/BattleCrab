@@ -40,9 +40,7 @@ fn place(world: &mut World, npc_id: i32, cur_hp: f64) -> i32 {
 
 /// Fire `n` regen beats on every wounded NPC (the formula, not the task phase).
 fn regen(world: &mut World, n: usize) {
-    for _ in 0..n {
-        crate::game_loop::stats::regen::regen_all_npcs_now(world);
-    }
+    beats(world, n, crate::game_loop::stats::regen::regen_all_npcs_now);
 }
 
 /// NPC regen is the bare template value — no levelMod, no CON bonus, no

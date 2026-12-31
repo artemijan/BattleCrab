@@ -25,12 +25,6 @@ fn enter(level: i32, npc: i32, script: &str) -> (World, Vec<Rx>, i32, i32) {
     (world, all, id, npc)
 }
 
-fn kill_all(world: &mut World, id: i32, npc: i32) {
-    for oid in alive(world, id, npc) {
-        npc_do_die(world, oid, PLAYER);
-    }
-}
-
 /// Whether this very packet waits on `rx`.
 fn received(rx: &mut Rx, pkt: &[u8]) -> bool {
     drain(rx).iter().any(|p| p[..] == *pkt)
@@ -117,7 +111,7 @@ fn the_captives_of_gludin() {
 
     for wave in 1..=2 {
         assert_eq!(status(&world, id), wave);
-        kill_all(&mut world, id, 23651);
+        slay_every(&mut world, PLAYER, id, 23651);
         let commanders: Vec<i32> = (23653..=23664).flat_map(|c| alive(&world, id, c)).collect();
         assert_eq!(commanders.len(), 1);
         let x = pos_of(&world, commanders[0]).unwrap().0;
@@ -186,7 +180,7 @@ fn height(world: &World, player: i32) -> i32 {
 fn clear_the_hall(world: &mut World, id: i32) {
     for npc in [23595, 23596, 23597, 23600] {
         assert_eq!(status(world, id), 1);
-        kill_all(world, id, npc);
+        slay_every(world, PLAYER, id, npc);
     }
 }
 

@@ -6,10 +6,7 @@ use network::client_packets::ex_opcodes as exop;
 const CLAN: i32 = 5000;
 
 fn sized(s: &str, show: u8) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_sized_string(s);
-    w.write_u8(show);
-    w.into_bytes()
+    packet_body(&[&SizedStr(s), &show])
 }
 
 /// Set stores the notice and flag (row and memory) and answers the level

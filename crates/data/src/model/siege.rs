@@ -44,6 +44,19 @@ pub struct SiegeSpawn {
     pub heading: i32,
 }
 
+impl SiegeSpawn {
+    /// A tower: `Siege.ini` gives it no heading.
+    pub const fn tower(npc_id: i32, at: (i32, i32, i32)) -> Self {
+        Self {
+            npc_id,
+            x: at.0,
+            y: at.1,
+            z: at.2,
+            heading: 0,
+        }
+    }
+}
+
 /// A mercenary the castle owner has posted with a ticket (Java's
 /// `castle_siege_guards` rows with `isHired = 1`, plus the ticket item lying on
 /// the ground that marks the spot).
@@ -257,30 +270,5 @@ impl Siege {
             count(SiegeClanType::Defender),
             count(SiegeClanType::DefenderPending),
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The `siege_clans.type` column: `OWNER` is `-1`, not an ordinal, so the
-    /// numbers are pinned here — renumbering would silently re-side every
-    /// registered clan in an existing database.
-    #[test]
-    fn siege_clan_type_db_values_round_trip() {
-        let expected = [
-            (SiegeClanType::Owner, -1),
-            (SiegeClanType::Defender, 0),
-            (SiegeClanType::Attacker, 1),
-            (SiegeClanType::DefenderPending, 2),
-        ];
-        for (kind, db) in expected {
-            assert_eq!(kind.as_db(), db, "{kind:?}");
-            assert_eq!(SiegeClanType::from_db(db), Some(kind));
-        }
-        for db in [i32::MIN, -2, 3, i32::MAX] {
-            assert_eq!(SiegeClanType::from_db(db), None, "{db}");
-        }
     }
 }

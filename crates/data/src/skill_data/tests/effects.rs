@@ -4,7 +4,10 @@
 use super::{named_xml, one_skill};
 use crate::model::movement::Position;
 use crate::model::skill::effect_flag;
-use crate::model::skill::effects::{AttackerType, DamageTrigger, SkillEffect, StatModifierEffect};
+use crate::model::skill::effects::{
+    AttackerType, DamageTrigger, SkillEffect, StatModifierEffect,
+    stat_modifier_for_test as stat_modifier,
+};
 use crate::model::skill::target::TargetType;
 use crate::model::stats::StatModifierType::{Diff, Per};
 use crate::model::stats::{Element, MoveType, Stat, StatModifierType, StatQualifier};
@@ -637,12 +640,7 @@ fn stat_effects_pick_their_stat_and_mode() {
 
 fn plain(rows: &[(Stat, StatModifierType, f64)]) -> Vec<StatModifierEffect> {
     rows.iter()
-        .map(|&(stat, mode, amount)| StatModifierEffect {
-            stat,
-            mode,
-            amount,
-            ..Default::default()
-        })
+        .map(|&(stat, mode, amount)| stat_modifier(stat, mode, amount))
         .collect()
 }
 
@@ -661,50 +659,44 @@ fn modifiers(effects: &[SkillEffect]) -> Vec<StatModifierEffect> {
 /// way the creature moves, the side it is hit from.
 #[test]
 fn stat_effects_carry_their_conditions() {
-    let one = |stat, mode, amount| StatModifierEffect {
-        stat,
-        mode,
-        amount,
-        ..Default::default()
-    };
     let positioned = |stat, amount, position| StatModifierEffect {
         qualifier: Some(StatQualifier::Position(position)),
-        ..one(stat, Per, amount)
+        ..stat_modifier(stat, Per, amount)
     };
     // `WeaponType::mask_bit`: SWORD 1, BLUNT 2, BOW 8. `ArmorType`: LIGHT 2, HEAVY 4.
     let two_handed = |weapon_condition, stat, mode, amount| StatModifierEffect {
         weapon_condition,
         two_handed: true,
-        ..one(stat, mode, amount)
+        ..stat_modifier(stat, mode, amount)
     };
     #[rustfmt::skip]
     let rows = [
         (
             "PhysicalAttackRange",
             "amount=-50 mode=PER weaponType=<item>BOW</item><item>SWORD</item>",
-            vec![StatModifierEffect { weapon_condition: 9, ..one(Stat::PhysicalAttackRange, Per, -50.0) }],
+            vec![StatModifierEffect { weapon_condition: 9, ..stat_modifier(Stat::PhysicalAttackRange, Per, -50.0) }],
         ),
         (
             "DefenceCriticalRate",
             "amount=-30 mode=PER armorType=<item>HEAVY</item><item>LIGHT</item>",
-            vec![StatModifierEffect { armor_condition: 6, ..one(Stat::DefenceCriticalRate, Per, -30.0) }],
+            vec![StatModifierEffect { armor_condition: 6, ..stat_modifier(Stat::DefenceCriticalRate, Per, -30.0) }],
         ),
         (
             "StatBonusSpeed",
             "stat=STR armorType=<item>HEAVY</item>",
-            vec![StatModifierEffect { armor_condition: 4, ..one(Stat::StatBonusSpeed, Diff, 0.0) }],
+            vec![StatModifierEffect { armor_condition: 4, ..stat_modifier(Stat::StatBonusSpeed, Diff, 0.0) }],
         ),
         (
             "PhysicalDefence",
             "amount=30 hpPercent=60",
-            vec![StatModifierEffect { hp_percent: 60, ..one(Stat::PhysicalDefence, Diff, 30.0) }],
+            vec![StatModifierEffect { hp_percent: 60, ..stat_modifier(Stat::PhysicalDefence, Diff, 30.0) }],
         ),
         (
             "StatByMoveType",
             "stat=REGENERATE_HP_RATE type=RUNNING value=1.9 mode=PER",
             vec![StatModifierEffect {
                 qualifier: Some(StatQualifier::MoveType(MoveType::Running)),
-                ..one(Stat::RegenerateHpRate, Diff, 1.9)
+                ..stat_modifier(Stat::RegenerateHpRate, Diff, 1.9)
             }],
         ),
         ("CriticalDamagePosition", "amount=30", vec![positioned(Stat::CriticalDamage, 30.0, Position::Front)]),
@@ -736,7 +728,7 @@ fn stat_effects_carry_their_conditions() {
                 .into_iter()
                 .map(|el| StatModifierEffect {
                     qualifier: Some(StatQualifier::StrongestAttackAttribute(el)),
-                    ..one(el.attribute_stat(false), Diff, 10.0)
+                    ..stat_modifier(el.attribute_stat(false), Diff, 10.0)
                 })
                 .collect(),
         ),

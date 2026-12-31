@@ -39,11 +39,7 @@ fn compound_world_with(jewel: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn oid_body(oids: &[i32]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    for &o in oids {
-        w.write_i32(o);
-    }
-    w.into_bytes()
+    oids.iter().flat_map(|oid| oid.to_le_bytes()).collect()
 }
 
 /// One packet of the compound window.

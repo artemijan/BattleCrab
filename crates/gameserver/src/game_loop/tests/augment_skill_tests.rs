@@ -385,36 +385,14 @@ fn destroying_a_worn_augmented_item_takes_its_option_back() {
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     use data::model::components::commerce::{ActiveMultisell, PreparedRow};
-    use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
 
     let (mut world, _rx) = wearing_the_active();
     world.bag_mut(PLAYER).set_item_enchant(BLADE_OID, 1);
 
     const LIST_ID: i32 = 990_501;
-    world.data.multisells.insert_for_test(MultisellList {
-        list_id: LIST_ID,
-        is_chance_multisell: false,
-        apply_taxes: false,
-        maintain_enchantment: false,
-        ingredient_multiplier: 1.0,
-        product_multiplier: 1.0,
-        entries: vec![MultisellEntry {
-            ingredients: vec![Ingredient {
-                id: BLADE,
-                count: 1,
-                enchant_level: 1,
-                maintain: false,
-            }],
-            products: vec![Product {
-                id: 57,
-                count: 1,
-                chance: None,
-                enchant_level: 0,
-            }],
-            stackable: false,
-        }],
-        npcs_allowed: Some(rustc_hash::FxHashSet::from_iter([-1])),
-    });
+    let mut list = test_multisell(LIST_ID, -1, &[(&[(BLADE, 1)], (57, 1))]);
+    list.entries[0].ingredients[0].enchant_level = 1;
+    world.data.multisells.insert_for_test(list);
     // An *unpaired* row: the enchanted ingredient is looked up by id and
     // level, and the worn instance is the only copy.
     world.objects.add_components(

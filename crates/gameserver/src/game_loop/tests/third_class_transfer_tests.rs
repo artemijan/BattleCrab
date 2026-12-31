@@ -51,14 +51,11 @@ fn talk_beside(world: &mut World, npc: i32, script: &str) {
 }
 
 fn page(file: &str, npc: i32) -> String {
-    dist_page(
-        &format!("data/scripts/quests/Q10341_DayOfDestinyHumansFate/{file}"),
-        npc,
-    )
+    script_page("quests/Q10341_DayOfDestinyHumansFate", file, npc)
 }
 
 fn instance_page(file: &str, npc: i32) -> String {
-    dist_page(&format!("data/scripts/instances/EvilIncubator/{file}"), npc)
+    script_page("instances/EvilIncubator", file, npc)
 }
 
 fn cond(world: &World) -> Option<i32> {

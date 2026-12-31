@@ -4,7 +4,8 @@
 
 use super::*;
 use crate::game_loop::testutils::story::{
-    PLAYER, beside, complete, created, inner, inside, kill, strike, ti_world, warp_to_npc,
+    PLAYER, beside, complete, created, inner, inside, kill, page_after, strike, ti_world,
+    warp_to_npc,
 };
 use data::model::components::space::InMovie;
 use game_loop::space::instances;
@@ -118,12 +119,7 @@ pub(super) fn feed_kegor(world: &mut World) -> i32 {
 fn attackers(world: &World) -> Vec<i32> {
     inner(world, 22766)
         .into_iter()
-        .filter(|o| {
-            world
-                .objects
-                .get_component::<model::npc::Npc>(o)
-                .is_some_and(|n| n.script_value == 1)
-        })
+        .filter(|&o| script_value(world, o) == 1)
         .collect()
 }
 
@@ -346,12 +342,6 @@ fn q10289_darkness_then_splendor() {
     }
     assert_eq!(item_count(&world, PLAYER, 15528), 1);
     assert_eq!(item_count(&world, PLAYER, 15527), 1);
-}
-
-fn first_page(world: &mut World, rx: &mut Outbox, npc: i32) -> String {
-    drain(rx);
-    first_talk(world, PLAYER, npc);
-    any_html(rx)
 }
 
 /// The hideout talk with Jinia and Sirra, up to cond 5. F176, F208.
@@ -588,12 +578,7 @@ fn the_fight_with_freya() {
     let freya = inner(&world, 29179)[0];
     strike(&mut world, freya, 0.15);
     // The flag alone: these players never report the end of their teleport.
-    let invul = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<model::components::player::AdminFlags>(&oid)
-            .is_some_and(|f| f.invul)
-    };
+    let invul = |world: &World, oid: i32| world.admin_flags(oid).invul;
     assert!(invul(&world, PLAYER + 2) && invul(&world, freya));
     // F208: a player who leaves now is an ordinary mortal again.
     instances::exit(&mut world, PLAYER + 6);
@@ -609,7 +594,7 @@ fn the_fight_with_freya() {
         "Kegor is after her"
     );
     warp_to_npc(&mut world, kegor);
-    assert!(first_page(&mut world, &mut rx, kegor).is_empty());
+    assert!(page_after(&mut world, &mut rx, |w| first_talk(w, PLAYER, kegor)).is_empty());
     event(&mut world, kegor, BATTLE, "killFreya");
     assert_eq!(quest_cond(&world, PLAYER, Q10286), Some(6), "F208: alive");
 
@@ -617,7 +602,9 @@ fn the_fight_with_freya() {
     fight_on(&mut world, 1);
     let kegor = inner(&world, 18851)[0];
     warp_to_npc(&mut world, kegor);
-    assert!(first_page(&mut world, &mut rx, kegor).contains("killFreya"));
+    assert!(
+        page_after(&mut world, &mut rx, |w| first_talk(w, PLAYER, kegor)).contains("killFreya")
+    );
     assert!(
         instances::instance_time(&mut world, PLAYER, 139).is_some(),
         "not again before the reset"
@@ -658,20 +645,14 @@ fn freyas_blizzard_waits_for_her() {
     let (gate, _rxs) = raid_at_the_gate(&mut world, 7);
     to_stage_1(&mut world, gate, "enterEasy");
     let freya = inner(&world, 29177)[0];
-    let cast = |world: &World| {
-        world
-            .objects
-            .get_component::<model::components::combat::Casting>(&freya)
-            .map(|c| c.0.skill_id)
-    };
     let mut seen = false;
     for _ in 0..70 {
-        if cast(&world).is_none() {
+        if casting_skill(&world, freya).is_none() {
             game_loop::npc::cast::cast_skill(&mut world, freya, freya, 6279, 1);
         }
         for _ in 0..10 {
             advance_world(&mut world, 1);
-            seen |= cast(&world) == Some(6274);
+            seen |= casting_skill(&world, freya) == Some(6274);
         }
         for i in 0..14 {
             game_loop::helpers::restore_hp_mp(&mut world, PLAYER + i);

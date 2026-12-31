@@ -204,8 +204,8 @@ process each.
   needs. A script that needs its real world may use the shipped spawns.
 - **One rule, one test.** Cases of a rule are rows of a table, each with a label
   that the assert prints.
-- **Use the shared helpers** in `game_loop/testutils/`; `cargo dupes` does not
-  check test code. A test file sees them through `use super::*`, and may not
+- **Use the shared helpers** in `game_loop/testutils/`; `cargo dupes`
+  checks the tests too. A test file sees them through `use super::*`, and may not
   have a helper of its own with the same name (`test_helpers.rs` checks that).
 
   | Module | What it holds |

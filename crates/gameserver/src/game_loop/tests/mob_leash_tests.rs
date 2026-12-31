@@ -8,7 +8,7 @@
 //! own code defaults (on, 1500 / 3000), so the numbers below are the 1500 one.
 
 use super::*;
-use data::model::npc::{AggroList, Npc, NpcAi, NpcIntention};
+use data::model::npc::{Npc, NpcAi, NpcIntention};
 
 const PLAYER: i32 = 3001;
 const MOB: i32 = NPC_OID;
@@ -60,14 +60,6 @@ fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
             .objects
             .get_component::<Movement>(&oid)
             .is_some_and(|m| (m.0.dest_x, m.0.dest_y) == home)
-}
-
-fn hate_count(world: &World, oid: i32) -> usize {
-    world
-        .objects
-        .get_component::<AggroList>(&oid)
-        .map(|a| a.0.len())
-        .unwrap_or(0)
 }
 
 // ---------------------------------------------------------------------------

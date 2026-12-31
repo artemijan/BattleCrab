@@ -294,17 +294,24 @@ fn cp_effect_restores_and_drains() {
 // ---------------------------------------------------------------------------
 
 const RELAX: i32 = 9560;
+const CHAMELEON: i32 = 9561;
 
-fn relax_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+/// A world that knows both toggles that seat their caster, Relax and
+/// Chameleon Rest.
+fn seating_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
-    world.data.skill_data.insert_for_test(periodic_skill(
-        RELAX,
-        vec![SkillEffect::Relax {
-            power: 1.0,
-            ticks: 3,
-        }],
-        true,
-    ));
+    let relax = SkillEffect::Relax {
+        power: 1.0,
+        ticks: 3,
+    };
+    let chameleon = SkillEffect::ChameleonRest {
+        power: 2.0,
+        ticks: 5,
+    };
+    for (id, effect) in [(RELAX, relax), (CHAMELEON, chameleon)] {
+        let toggle = periodic_skill(id, vec![effect], true);
+        world.data.skill_data.insert_for_test(toggle);
+    }
     (world, db, l)
 }
 
@@ -319,7 +326,7 @@ fn wound(world: &mut World, oid: i32) {
 /// seated it drains MP each tick: the upkeep that pays for the HP regen.
 #[test]
 fn relax_seats_its_caster_and_drains_mp() {
-    let (mut world, _db, _l) = relax_world();
+    let (mut world, _db, _l) = seating_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     wound(&mut world, CASTER);
     assert!(!sit_stand::is_sitting(&world, CASTER));
@@ -341,7 +348,7 @@ fn relax_seats_its_caster_and_drains_mp() {
 /// effects.
 #[test]
 fn relax_switches_off_when_mp_runs_out() {
-    let (mut world, _db, _l) = relax_world();
+    let (mut world, _db, _l) = seating_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     wound(&mut world, CASTER);
     land_skill_on_target(&mut world, RELAX, CASTER);
@@ -363,7 +370,7 @@ fn relax_switches_off_when_mp_runs_out() {
 /// into the MP check.
 #[test]
 fn relax_switches_off_at_full_hp_with_its_own_message() {
-    let (mut world, _db, _l) = relax_world();
+    let (mut world, _db, _l) = seating_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     wound(&mut world, CASTER);
     land_skill_on_target(&mut world, RELAX, CASTER);
@@ -392,21 +399,7 @@ fn relax_switches_off_at_full_hp_with_its_own_message() {
 // G34 S4 sub-slice 11 — ChameleonRest and ManaHealOverTime
 // ---------------------------------------------------------------------------
 
-const CHAMELEON: i32 = 9561;
 const MANA_HOT: i32 = 9562;
-
-fn chameleon_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    let (mut world, db, l) = cast_test_world();
-    world.data.skill_data.insert_for_test(periodic_skill(
-        CHAMELEON,
-        vec![SkillEffect::ChameleonRest {
-            power: 2.0,
-            ticks: 5,
-        }],
-        true,
-    ));
-    (world, db, l)
-}
 
 /// **The difference from Relax.** Both sit you down and both drain MP, but
 /// Relax retires itself once HP is full — it exists to regenerate. Chameleon
@@ -415,7 +408,7 @@ fn chameleon_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
 /// off exactly when a healthy player wanted to hide.
 #[test]
 fn chameleon_rest_keeps_running_at_full_hp_where_relax_would_stop() {
-    let (mut world, _db, _l) = chameleon_world();
+    let (mut world, _db, _l) = seating_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     // Deliberately *not* wounded — this is the state that stops Relax.
     assert_eq!(
@@ -454,7 +447,8 @@ fn chameleon_rest_keeps_running_at_full_hp_where_relax_would_stop() {
 /// stops the upkeep at once rather than up to an interval later.
 #[test]
 fn standing_up_ends_relax_and_chameleon_rest_immediately() {
-    for ((mut world, _db, _l), skill) in [(relax_world(), RELAX), (chameleon_world(), CHAMELEON)] {
+    for skill in [RELAX, CHAMELEON] {
+        let (mut world, _db, _l) = seating_world();
         let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
         wound(&mut world, CASTER);
         land_skill_on_target(&mut world, skill, CASTER);

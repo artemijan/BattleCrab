@@ -11,14 +11,7 @@ const GM: i32 = 3001;
 const OTHER: i32 = 3002;
 
 fn gm_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    world_with_access(70)
-}
-
-fn world_with_access(access_level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = admin_world();
-    world.data.root = data::DIST_GAME.to_string();
-    let rx = ingame_player_access(&mut world, 1, GM, access_level);
-    (world, rx)
+    player_with_pages(GM, 70)
 }
 
 pub(crate) fn shift_click(
@@ -52,7 +45,7 @@ fn leftover_tokens(html: &str) -> Vec<&str> {
 #[test]
 fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
     let click_as = |access_level| {
-        let (mut world, mut rx) = world_with_access(access_level);
+        let (mut world, mut rx) = player_with_pages(GM, access_level);
         let door = crate::game_loop::npc::doors::spawn_door_for_test(
             &mut world,
             test_door(9001, DoorOpenMethod::None),

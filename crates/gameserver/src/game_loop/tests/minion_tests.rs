@@ -4,8 +4,6 @@
 use super::*;
 
 use crate::game_loop::npc::minions::MinionOf;
-use data::model::components::stats::Vitals;
-use data::model::npc::Npc;
 use data::npc_data::MinionHolder;
 
 const PLAYER: i32 = 2001;
@@ -75,21 +73,15 @@ fn place_leader(world: &mut World, npc_id: i32) -> i32 {
 }
 
 pub(crate) fn minions_of(world: &mut World, master: i32) -> Vec<i32> {
-    let mut out = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&Npc, &MinionOf, &Vitals)>(|(n, m, v)| {
-            if m.0 == master && !v.dead {
-                out.push(n.object_id);
-            }
-        });
-    out
+    let mut npcs = npc_oids_where(world, |_| true);
+    npcs.retain(|&oid| world.comp_is::<MinionOf>(oid, |m| m.0 == master));
+    npcs.retain(|&oid| !world.vitals(oid).dead);
+    npcs
 }
 
 pub(crate) fn kill(world: &mut World, oid: i32) {
-    let v = world.vitals_mut(oid);
-    v.cur_hp = 0.0;
-    v.dead = true;
+    world.vitals_mut(oid).cur_hp = 0.0;
+    mark_dead(world, oid);
 }
 
 // ---------------------------------------------------------------------------

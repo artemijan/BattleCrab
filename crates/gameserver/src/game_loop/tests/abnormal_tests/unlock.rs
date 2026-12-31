@@ -176,7 +176,7 @@ fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
         "the remap target does not exist on this dist — recorded, not assumed"
     );
     assert!(
-        crate::game_loop::death::chest_drop_template_for_test(&world, chest, &template).is_none(),
+        crate::game_loop::death::chest_drop_template(&world, chest, &template).is_none(),
         "so a smashed chest falls back to its own list"
     );
 
@@ -184,8 +184,7 @@ fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
     // what this asserts, independently of whether this dist ships the target.
     register_npc_kind(&mut world, 21801, "Monster");
     assert_eq!(
-        crate::game_loop::death::chest_drop_template_for_test(&world, chest, &template)
-            .map(|t| t.id),
+        crate::game_loop::death::chest_drop_template(&world, chest, &template).map(|t| t.id),
         Some(21801),
         "a chest that was not unlocked rolls 21801's drop list, not its own"
     );
@@ -200,7 +199,7 @@ fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
     set_level(&mut world, CASTER, chest_level);
     land(&mut world, CASTER, chest, 9405);
     assert!(
-        crate::game_loop::death::chest_drop_template_for_test(&world, chest, &template).is_none(),
+        crate::game_loop::death::chest_drop_template(&world, chest, &template).is_none(),
         "an unlocked chest always rolls its own list"
     );
     assert_eq!(

@@ -290,8 +290,7 @@ async fn assert_refused(addr: std::net::SocketAddr) {
         .await
         .unwrap()
         .expect("no packet");
-    commons::crypt::NewCrypt::new(&common::STATIC_BLOWFISH_KEY).decrypt(&mut first);
-    common::dec_xor_pass(&mut first);
+    fake_client::login_cipher::open_first_packet(&mut first);
     assert_eq!(first[0], 0x01, "LoginFail opcode");
     assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED");
 }

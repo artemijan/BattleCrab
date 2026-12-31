@@ -11,15 +11,8 @@ use data::model::stats::Stat;
 const ATTACKER: i32 = 3001;
 const VICTIM: i32 = 3002;
 
-fn two_players() -> (
-    World,
-    UnboundedReceiver<bytes::Bytes>,
-    UnboundedReceiver<bytes::Bytes>,
-) {
-    let (mut world, ..) = combat_test_world();
-    let a = ingame_caster(&mut world, 1, ATTACKER, 0, 0);
-    let b = ingame_caster(&mut world, 2, VICTIM, 50, 0);
-    (world, a, b)
+fn two_players() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
+    with_two_casters(combat_test_world().0, ATTACKER, VICTIM, 50)
 }
 
 fn lethal() -> Skill {
@@ -41,7 +34,7 @@ fn lethal() -> Skill {
 #[test]
 fn instant_kill_resist_evades_a_lethal_strike() {
     use server_packets::sm_ids;
-    let (mut world, mut a, mut b) = two_players();
+    let (mut world, [mut a, mut b]) = two_players();
     let before = hp(&world, VICTIM);
     drain(&mut b);
     effects::apply_skill_effects(&mut world, ATTACKER, VICTIM, &lethal());
@@ -78,7 +71,7 @@ fn ignore_death() -> Skill {
 /// player and for an NPC (Mass Servitor Ultimate Defense covers servitors).
 #[test]
 fn ignore_death_floors_a_killing_blow_at_one_hp() {
-    let (mut world, _a, _b) = two_players();
+    let (mut world, _rxs) = two_players();
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let skill = ignore_death();
     world.data.skill_data.insert_for_test(skill.clone());
@@ -106,7 +99,7 @@ fn ignore_death_floors_a_killing_blow_at_one_hp() {
 /// a 3-4-5 slope, 50 away.
 #[test]
 fn fly_away_throws_to_the_radius_along_the_line() {
-    let (mut world, _a, _b) = two_players();
+    let (mut world, _rxs) = two_players();
     crate::game_loop::space::position::set_position(&mut world, VICTIM, (30, 40, 0));
     let collision = |oid: i32| {
         crate::game_loop::combat::combatant(&world, oid)

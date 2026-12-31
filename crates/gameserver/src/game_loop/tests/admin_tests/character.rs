@@ -397,20 +397,6 @@ fn admin_undying_floors_hp_at_one() {
     assert!(!v.dead, "undying player does not die");
 }
 
-/// `//setinvul` toggles invulnerability on the targeted player.
-#[test]
-fn admin_setinvul_targets_a_player() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7803, 100);
-    let mut other_rx = ingame_player_access(&mut world, 2, 7804, 0);
-    drain(&mut gm_rx);
-    drain(&mut other_rx);
-
-    world.objects.add_components(&7803, TargetRef(Some(7804)));
-    gm(&mut world, 1, "setinvul");
-    assert!(world.comp::<AdminFlags>(7804).invul);
-}
-
 /// The `//editchar` field setters mutate the targeted player and broadcast.
 #[test]
 fn admin_editchar_field_setters() {

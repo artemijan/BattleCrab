@@ -914,16 +914,7 @@ pub(super) fn admin_login_ban(world: &mut World, client_id: u32, args: &[&str]) 
     relay_account_access(world, client_id, account, -1);
     // Kick any online characters on that account (Java sets the LS level; we
     // also drop live sessions so the ban bites immediately, not just next login).
-    let online: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Player>(oid)
-                .is_some_and(|p| p.account == *account)
-        })
-        .collect();
-    for oid in online {
+    for oid in crate::game_loop::moderation::punishment::players_on_account(world, account) {
         disconnect_player(world, oid);
     }
     send_message(

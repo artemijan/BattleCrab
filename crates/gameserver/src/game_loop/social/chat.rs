@@ -599,10 +599,8 @@ fn chat_whisper(
     let receiver_oid = super::super::party::find_player_by_name(world, target_name)
         .map(|(_, oid)| oid)
         .or_else(|| {
-            world.offline_traders.keys().copied().find(|oid| {
-                world
-                    .objects
-                    .get_component::<Player>(oid)
+            world.offline_traders.keys().copied().find(|&oid| {
+                helpers::player(world, oid)
                     .is_some_and(|p| p.name.eq_ignore_ascii_case(target_name))
             })
         });

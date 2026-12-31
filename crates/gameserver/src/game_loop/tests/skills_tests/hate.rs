@@ -177,7 +177,7 @@ mod hate_effects {
             assert!(skill.is_bad(), "{name} reaches the gate");
             assert_eq!(skill.has_hate_effect(), sheds_hate, "{name}");
 
-            apply_bad_skill_aggro_for_test(&mut world, 3001, npc_oid, &skill);
+            apply_cast_consequences(&mut world, 3001, npc_oid, &skill);
 
             assert_eq!(
                 world.comp::<NpcAi>(npc_oid).intention == NpcIntention::Attack,

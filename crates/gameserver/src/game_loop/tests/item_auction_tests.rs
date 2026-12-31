@@ -320,10 +320,8 @@ fn a_last_minute_bid_extends_the_ending_time() {
 // --- Finish: delivery + expiry (slice 4) ---
 
 fn warehouse_count(world: &World, oid: i32, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<model::inventory::Warehouse>(&oid)
-        .map_or(0, |wh| wh.0.count_of(item_id))
+    let warehouse = world.comp_opt::<model::inventory::Warehouse>(oid);
+    warehouse.map_or(0, |wh| wh.0.count_of(item_id))
 }
 
 #[test]
@@ -395,10 +393,7 @@ fn auction_infos(out: &[Vec<u8>]) -> usize {
 }
 
 fn bid_body(instance_id: i32, bid: i64) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(instance_id);
-    w.write_i64(bid);
-    w.into_bytes()
+    packet_body(&[&instance_id, &bid])
 }
 
 /// Short of adena: Java's "not enough adena", then the bid refusal (which

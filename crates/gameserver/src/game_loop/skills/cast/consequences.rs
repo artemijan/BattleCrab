@@ -68,15 +68,6 @@ pub(super) fn matchup_effects(
     attackable.then(|| skill.pve_effects.clone())
 }
 
-#[cfg(test)]
-pub(crate) fn apply_bad_skill_aggro_for_test(
-    world: &mut World,
-    player_object_id: i32,
-    target_oid: i32,
-    skill: &Skill,
-) {
-    apply_cast_consequences(world, player_object_id, target_oid, skill);
-}
 /// `caster.asPlayer() != null` — the gate on `callSkill`'s per-target
 /// consequences: a player, or what acts for one — a summon (`Summon.asPlayer`
 /// is its owner), and a decoy, symbol totem (`EffectPoint`), trap or
@@ -104,7 +95,7 @@ pub(crate) fn caster_has_player(world: &World, caster_oid: i32) -> bool {
 /// the AI wake. Split out of [`handle_skill_finish`] when affect scopes landed
 /// so every creature an AoE touches gets the same treatment the single target
 /// used to get.
-pub(super) fn apply_cast_consequences(
+pub(crate) fn apply_cast_consequences(
     world: &mut World,
     player_object_id: i32,
     target_oid: i32,

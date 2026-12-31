@@ -55,10 +55,7 @@ fn click(world: &mut World, npc: i32, script: &str, what: &str) {
 }
 
 fn chamber_page(file: &str, npc: i32) -> String {
-    dist_page(
-        &format!("data/scripts/instances/ChamberOfProphecies/{file}"),
-        npc,
-    )
+    script_page("instances/ChamberOfProphecies", file, npc)
 }
 
 /// An Ertheia Stratomancer at Gereth with Q10753 on `cond`.

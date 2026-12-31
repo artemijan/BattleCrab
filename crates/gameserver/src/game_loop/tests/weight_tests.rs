@@ -110,12 +110,8 @@ fn crossing_a_band_replaces_the_4270_passive_and_unloading_removes_it() {
 
     // The level of every 4270 entry held.
     let levels = |w: &World| -> Vec<i32> {
-        w.comp::<Buffs>(PLAYER)
-            .0
-            .iter()
-            .filter(|a| a.skill_id == 4270)
-            .map(|a| a.skill_level)
-            .collect()
+        let held = buffs_on(w, PLAYER).filter(|b| b.skill_id == 4270);
+        held.map(|b| b.skill_level).collect()
     };
 
     weight::refresh_weight_penalty(&mut world, PLAYER);

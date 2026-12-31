@@ -34,10 +34,9 @@ fn kept_at(world: &World, target: i32, x: i32) -> bool {
 }
 
 fn cast_intent_at(world: &World, oid: i32, target: i32) -> bool {
-    matches!(
-        world.objects.get_component::<Intent>(&oid),
-        Some(Intent(PlayerIntent::Cast { target_object_id, .. })) if *target_object_id == target
-    )
+    world.comp_is::<Intent>(oid, |i| {
+        matches!(i.0, PlayerIntent::Cast { target_object_id, .. } if target_object_id == target)
+    })
 }
 
 /// The next pass of the 1 s follow grid.

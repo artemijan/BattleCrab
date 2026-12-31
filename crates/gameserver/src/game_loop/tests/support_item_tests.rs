@@ -8,10 +8,7 @@ const PLAYER: i32 = 7701;
 const BOX_OID: i32 = 990_001;
 
 fn item_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = quest_test_world();
-    world.data = dist::game_data_owned();
-    let rx = ingame_player(&mut world, 1, PLAYER, 43000, -47700, -792);
-    (world, rx)
+    dist_player(PLAYER, (43000, -47700, -792))
 }
 
 fn use_box(world: &mut World, item_id: i32) {
@@ -238,12 +235,6 @@ fn the_login_check_tops_the_pomanders_up() {
 #[test]
 fn expoff_stops_exp_until_expon() {
     let (mut world, mut rx) = item_world();
-    let exp_of = |w: &World| {
-        w.objects
-            .get_component::<data::model::Player>(&PLAYER)
-            .map(|p| (p.exp, p.sp))
-            .unwrap()
-    };
     say(&mut world, ".expoff");
     assert!(
         drain(&mut rx)
@@ -251,14 +242,14 @@ fn expoff_stops_exp_until_expon() {
             .filter_map(|p| sysmsg_text(p))
             .any(|t| t.contains("Experience gain is disabled"))
     );
-    let (exp0, sp0) = exp_of(&world);
+    let (exp0, sp0) = exp_and_sp(&world, PLAYER);
     crate::game_loop::death::add_exp_and_sp(&mut world, PLAYER, 100.0, 10.0, false);
-    let (exp1, sp1) = exp_of(&world);
+    let (exp1, sp1) = exp_and_sp(&world, PLAYER);
     assert_eq!(exp1, exp0, "no exp");
     assert_eq!(sp1, sp0 + 10, "sp still");
     assert!(has_sm(&drain(&mut rx), sm_ids::YOU_HAVE_ACQUIRED_S1_SP));
 
     say(&mut world, ".expon");
     crate::game_loop::death::add_exp_and_sp(&mut world, PLAYER, 100.0, 10.0, false);
-    assert_eq!(exp_of(&world).0, exp0 + 100, "exp again");
+    assert_eq!(exp_and_sp(&world, PLAYER).0, exp0 + 100, "exp again");
 }

@@ -508,7 +508,8 @@ mod correct_prices_tests {
     use super::*;
     use crate::dist;
 
-    fn entry(adena: i64, products: &[(i32, i64, Option<f64>)]) -> MultisellEntry {
+    /// `count` of item 1 for that much adena.
+    fn entry(adena: i64, count: i64, chance: Option<f64>) -> MultisellEntry {
         MultisellEntry {
             ingredients: vec![Ingredient {
                 id: crate::item_data::ADENA_ID,
@@ -516,15 +517,12 @@ mod correct_prices_tests {
                 enchant_level: 0,
                 maintain: false,
             }],
-            products: products
-                .iter()
-                .map(|&(id, count, chance)| Product {
-                    id,
-                    count,
-                    chance,
-                    enchant_level: 0,
-                })
-                .collect(),
+            products: vec![Product {
+                id: 1,
+                count,
+                chance,
+                enchant_level: 0,
+            }],
             stackable: true,
         }
     }
@@ -542,16 +540,16 @@ mod correct_prices_tests {
         let sell = items.get(1).expect("item 1").sell_price();
         assert!(sell > 1, "the fixture item needs a sell value");
 
-        let mut cheap = entry(1, &[(1, 1, None)]);
+        let mut cheap = entry(1, 1, None);
         correct_entry_price(&mut cheap, items, 0);
         assert_eq!(cost(&cheap), sell, "raised to the product's sell value");
 
         // Count multiplies, and a fair price is left alone.
-        let mut two = entry(sell * 2, &[(1, 2, None)]);
+        let mut two = entry(sell * 2, 2, None);
         correct_entry_price(&mut two, items, 0);
         assert_eq!(cost(&two), sell * 2, "already fair");
 
-        let mut cheap_two = entry(1, &[(1, 2, None)]);
+        let mut cheap_two = entry(1, 2, None);
         correct_entry_price(&mut cheap_two, items, 0);
         assert_eq!(cost(&cheap_two), sell * 2);
     }
@@ -563,12 +561,12 @@ mod correct_prices_tests {
         let items = dist::items();
         let sell = items.get(1).expect("item 1").sell_price();
 
-        let mut half = entry(1, &[(1, 1, Some(50.0))]);
+        let mut half = entry(1, 1, Some(50.0));
         correct_entry_price(&mut half, items, 0);
         assert_eq!(cost(&half), sell / 2);
 
         // `chance="0"` takes Java's *else* branch and counts in full.
-        let mut zero = entry(1, &[(1, 1, Some(0.0))]);
+        let mut zero = entry(1, 1, Some(0.0));
         correct_entry_price(&mut zero, items, 0);
         assert_eq!(cost(&zero), sell);
     }
@@ -579,7 +577,7 @@ mod correct_prices_tests {
         let items = dist::items();
         let sell = items.get(1).expect("item 1").sell_price();
 
-        let mut two_ingredients = entry(1, &[(1, 1, None)]);
+        let mut two_ingredients = entry(1, 1, None);
         two_ingredients.ingredients.push(Ingredient {
             id: 1,
             count: 1,
@@ -589,7 +587,7 @@ mod correct_prices_tests {
         correct_entry_price(&mut two_ingredients, items, 0);
         assert_eq!(cost(&two_ingredients), 1, "two ingredients: not priced");
 
-        let mut barter = entry(1, &[(1, 1, None)]);
+        let mut barter = entry(1, 1, None);
         barter.ingredients[0].id = 1; // paid in swords, not adena
         correct_entry_price(&mut barter, items, 0);
         assert_eq!(cost(&barter), 1, "not adena: not priced");

@@ -32,16 +32,6 @@ const ELISE: i32 = 33617;
 const ROOM_3: (i32, i32, i32) = (-111618, 18200, -10319);
 const DOORS: [i32; 3] = [16180031, 16180032, 16180033];
 
-/// One who only cannot die: an invulnerable one is struck off a mob's
-/// hate list when it weighs its targets (`Attackable.getHating`).
-fn set_undying(world: &mut World, oid: i32) {
-    let flags = AdminFlags {
-        undying: true,
-        ..Default::default()
-    };
-    world.objects.add_components(&oid, flags);
-}
-
 fn flags(world: &World, oid: i32) -> (bool, bool) {
     let f = world.comp::<AdminFlags>(oid);
     (f.untargetable, f.invul)
@@ -87,7 +77,7 @@ fn set_hp_fraction(world: &mut World, oid: i32, fraction: f64) {
 fn enter_solo(messenger: &str) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(85);
     world.cfg.general.instance_finish_time_min = 5;
-    set_undying(&mut world, PLAYER);
+    make_undying(&mut world, PLAYER);
     let researcher = npc_here(&mut world, RESEARCHER);
     talk(&mut world, researcher, Q497);
     event(&mut world, researcher, Q497, "33647-03.htm");
@@ -252,7 +242,7 @@ fn helpers() {
     let guard = instances::spawn_npc(&mut world, id, GUARD, at.x + 100, at.y, at.z, 0).unwrap();
     // It must outlast the twelve seconds: undying, as a raised max HP would
     // be put back by the next stat refresh.
-    set_undying(&mut world, guard);
+    make_undying(&mut world, guard);
     let mut fought = [false; 3];
     for _ in 0..12 {
         pass_with_sweeps(&mut world, 1);
@@ -316,7 +306,7 @@ fn enter_party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let researcher = npc_here(&mut world, RESEARCHER);
     mate_on(&mut world, Q494, 1, 100);
     for oid in [PLAYER, MATE] {
-        set_undying(&mut world, oid);
+        make_undying(&mut world, oid);
     }
     talk(&mut world, researcher, Q494);
     event(&mut world, researcher, Q494, "33647-03.htm");
@@ -773,7 +763,7 @@ fn elise_heals_one_or_gives_the_player_mp() {
         v.cur_mp = f64::from(v.max_mp) * players_mp;
         let elise = alive(&world, id, ELISE)[0];
         clock(&mut world, elise, "CHECK_ACTION");
-        assert_eq!(casting(&world, elise), Some(skill));
+        assert_eq!(casting_skill(&world, elise), Some(skill));
         advance_world(&mut world, 20);
         let recharged = affected(&world, PLAYER, 14905);
         assert_eq!(recharged, skill == 14905, "{skill}");
@@ -792,7 +782,7 @@ fn adolph_uses_his_skills() {
         world.force_roll(2);
         clock(&mut world, adolph, "USE_SKILL");
         world.clear_forced_rolls();
-        assert_eq!(casting(&world, adolph), Some(skill));
+        assert_eq!(casting_skill(&world, adolph), Some(skill));
         advance_world(&mut world, 15);
         assert_eq!(affected(&world, adolph, 14852), skill == 14852);
     }
@@ -955,10 +945,4 @@ fn clock(world: &mut World, helper: i32, event: &str) {
     let mut ctx = script_at(world, HELPERS, helper);
     ctx.player = 0;
     script.on_timer_event(&mut ctx, event);
-}
-
-/// The skill it is casting.
-fn casting(world: &World, oid: i32) -> Option<i32> {
-    let cast = world.objects.get_component::<Casting>(&oid);
-    cast.map(|c| c.0.skill_id)
 }

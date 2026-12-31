@@ -153,10 +153,8 @@ fn an_attack_trait_buff_installs_and_removes_its_trait() {
 
     let beast = TraitType::Weakness(WeaknessTrait::Beast);
     let trait_of = |world: &World| {
-        world
-            .objects
-            .get_component::<AttackTraits>(&CASTER)
-            .and_then(|t| t.values.get(&beast).copied())
+        let traits = world.comp_opt::<AttackTraits>(CASTER)?;
+        traits.values.get(&beast).copied()
     };
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);

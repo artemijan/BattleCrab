@@ -39,14 +39,6 @@ fn on_the_clock(world: &mut World, knight: i32) -> bool {
     QuestCtx::outside_event(world, 1, 0, script).has_timer("KNIGHT", knight, 0)
 }
 
-fn prey(world: &World, knight: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::npc::Npc>(&knight)
-        .and_then(|n| n.vars.get("prey").copied())
-        .unwrap_or(0)
-}
-
 /// J, fixed: the knights' order to fight went through `asAttackable()`, which
 /// folk are not. Each goes for a young dragon by them, and keeps at it.
 #[test]
@@ -56,7 +48,7 @@ fn the_knights_hold_back_the_young_dragons() {
     assert_eq!(knights.len(), 14);
     for &k in &knights {
         clock(&mut world, k, "KNIGHT");
-        let young = prey(&world, k);
+        let young = npc_var(&world, k, "prey");
         assert!(
             matches!(npc_id_of(&world, young), Some(24090 | 24091)),
             "a young dragon by knight {k}"
@@ -65,7 +57,7 @@ fn the_knights_hold_back_the_young_dragons() {
     }
     // Its young dead, the knight stands.
     let k = knights[0];
-    let young = prey(&world, k);
+    let young = npc_var(&world, k, "prey");
     npc_do_die(&mut world, young, PLAYER);
     {
         let script = world.quests.by_name(NEST).unwrap();
@@ -73,7 +65,7 @@ fn the_knights_hold_back_the_young_dragons() {
         ctx.cancel_timer("KNIGHT", k, 0);
     }
     clock(&mut world, k, "KNIGHT");
-    assert_eq!(prey(&world, k), young);
+    assert_eq!(npc_var(&world, k, "prey"), young);
     assert!(!on_the_clock(&mut world, k));
 }
 

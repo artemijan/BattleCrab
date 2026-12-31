@@ -30,18 +30,11 @@ fn submit(world: &mut World, content: &str) -> i32 {
 }
 
 pub(crate) fn petition_body(content: &str, type_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(content);
-    w.write_i32(type_id);
-    w.into_bytes()
+    packet_body(&[&content, &type_id])
 }
 
 fn feedback_body(rate: i32, message: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(0); // unknown
-    w.write_i32(rate);
-    w.write_string(message);
-    w.into_bytes()
+    packet_body(&[&0, &rate, &message])
 }
 
 #[test]

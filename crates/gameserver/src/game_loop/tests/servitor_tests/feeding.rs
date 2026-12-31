@@ -130,7 +130,7 @@ fn items_travel_to_the_pet_and_back() {
     let in_pet = |world: &World| world.comp::<PetInventory>(OWNER).0.items()[0];
 
     world.tick += 20; // past the Transaction flood protector
-    handle_give_item_to_pet(&mut world, CID, &transfer_body(food_oid, 3));
+    handle_give_item_to_pet(&mut world, CID, &item_count_body(food_oid, 3));
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 3);
     assert_eq!(
         item_count(&world, OWNER, WOLF_FOOD),
@@ -139,7 +139,7 @@ fn items_travel_to_the_pet_and_back() {
     );
     let taken = in_pet(&world).object_id;
     world.tick += 20;
-    handle_get_item_from_pet(&mut world, CID, &transfer_body(taken, 3));
+    handle_get_item_from_pet(&mut world, CID, &item_count_body(taken, 3));
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 0);
     assert_eq!(
         item_count(&world, OWNER, WOLF_FOOD),
@@ -149,11 +149,11 @@ fn items_travel_to_the_pet_and_back() {
 
     world.bag_mut(OWNER).set_item_enchant(food_oid, 3);
     world.tick += 20;
-    handle_give_item_to_pet(&mut world, CID, &transfer_body(food_oid, 5));
+    handle_give_item_to_pet(&mut world, CID, &item_count_body(food_oid, 5));
     let whole = in_pet(&world);
     assert_eq!(whole.enchant_level, 3);
     world.tick += 20;
-    handle_get_item_from_pet(&mut world, CID, &transfer_body(whole.object_id, 5));
+    handle_get_item_from_pet(&mut world, CID, &item_count_body(whole.object_id, 5));
     let back = *world.bag(OWNER).first_of_item(WOLF_FOOD).unwrap();
     assert_eq!((back.count, back.enchant_level), (5, 3));
 }
@@ -312,7 +312,7 @@ fn a_dead_pet_takes_nothing() {
     crate::game_loop::servitor::handle_give_item_to_pet(
         &mut world,
         CID,
-        &transfer_body(food_oid, 1),
+        &item_count_body(food_oid, 1),
     );
     assert!(has_sm(
         &drain(&mut rx),
@@ -334,13 +334,13 @@ fn giving_to_the_pet_too_fast_says_so() {
     crate::game_loop::servitor::handle_give_item_to_pet(
         &mut world,
         CID,
-        &transfer_body(food_oid, 1),
+        &item_count_body(food_oid, 1),
     );
     drain(&mut rx);
     crate::game_loop::servitor::handle_give_item_to_pet(
         &mut world,
         CID,
-        &transfer_body(food_oid, 1),
+        &item_count_body(food_oid, 1),
     );
     assert!(
         drain(&mut rx)
@@ -360,7 +360,7 @@ fn a_full_pet_bag_refuses_a_new_item() {
     crate::game_loop::servitor::handle_give_item_to_pet(
         &mut world,
         CID,
-        &transfer_body(food_oid, 1),
+        &item_count_body(food_oid, 1),
     );
     assert!(has_sm(
         &drain(&mut rx),

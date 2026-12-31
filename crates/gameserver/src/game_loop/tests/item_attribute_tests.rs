@@ -57,12 +57,6 @@ fn set_attr(world: &mut World, oid: i32, el: Element, value: i32) {
         .set(el, value);
 }
 
-fn enchant_body(object_id: i32, count: i64) -> Vec<u8> {
-    let mut b = object_id.to_le_bytes().to_vec();
-    b.extend_from_slice(&count.to_le_bytes());
-    b
-}
-
 fn ints(values: &[i32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
@@ -70,7 +64,7 @@ fn ints(values: &[i32]) -> Vec<u8> {
 /// Use the stone, then answer the window with `count` stones on `target`.
 fn use_stone(world: &mut World, target: i32, count: i64) {
     use_item(world, STONE_OID);
-    attributes::handle_enchant_item_attribute(world, CID, &enchant_body(target, count));
+    attributes::handle_enchant_item_attribute(world, CID, &item_count_body(target, count));
 }
 
 /// The stone opens the window listing the elementable items, then three
@@ -104,7 +98,7 @@ fn stones_roll_one_by_one_and_all_are_spent() {
 
     // S grade weapon stone: 50 %. Success, failure, success.
     world.force_rolls([0, 99, 0]);
-    attributes::handle_enchant_item_attribute(&mut world, CID, &enchant_body(MACE_OID, 3));
+    attributes::handle_enchant_item_attribute(&mut world, CID, &item_count_body(MACE_OID, 3));
 
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(25));
     assert_eq!(

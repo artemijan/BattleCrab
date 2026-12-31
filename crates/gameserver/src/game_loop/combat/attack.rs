@@ -936,12 +936,7 @@ pub(crate) fn handle_attack_hit(
 /// cursed weapon is hit by a Hero, CP is reduced to 0." — unless the target
 /// is HP-blocked. `setCurrentCp(0)` sends the StatusUpdate (self and party).
 fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
-    let cursed = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::Player>(&oid)
-            .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
-    };
+    use crate::game_loop::items::cursed_weapon::is_cursed;
     let Some(hero) = world
         .objects
         .get_component::<data::model::Player>(&attacker)
@@ -950,7 +945,7 @@ fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
         return;
     };
     if crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
-        || !(cursed(world, attacker) || (hero && cursed(world, target)))
+        || !(is_cursed(world, attacker) || (hero && is_cursed(world, target)))
     {
         return;
     }

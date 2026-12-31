@@ -665,12 +665,7 @@ fn add_duel(world: &mut World, a: i32, b: i32, party: bool) {
     } else {
         vec![a, b]
     };
-    let flagged = everyone.iter().any(|&m| {
-        world
-            .objects
-            .get_component::<data::model::components::combat::PvpState>(&m)
-            .is_some_and(|p| p.flag != 0)
-    });
+    let flagged = everyone.iter().any(|&m| pvp_flagged(world, m));
     if flagged {
         for m in everyone {
             sm(

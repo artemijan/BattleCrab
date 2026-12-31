@@ -39,17 +39,7 @@ fn heard(sounds: &[String], sound: &str) -> bool {
 
 /// How many kill counts (`ExQuestNpcLogList`) were sent.
 fn log_lists(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
-    drain(rx)
-        .iter()
-        .filter(|p| is_ex(p, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST))
-        .count()
-}
-
-/// The quest's own kill counts, as its next list would send them.
-fn log(world: &mut World, quest: &str) -> Vec<(i32, bool, i32)> {
-    let script = world.quests.by_name(quest).expect("registered").clone();
-    let mut ctx = quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
-    script.npc_log_list(&mut ctx)
+    drain_ex(rx, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST).len()
 }
 
 /// 665: one draw over the whole party's hunters, of both missions. The
@@ -318,7 +308,7 @@ fn the_kill_count_goes_out_once_a_kill() {
         let (mut world, mut rx) = ti_world(level);
         give_quest(&mut world, PLAYER, quest, "1");
         if listed.is_some() {
-            assert!(log(&mut world, quest).is_empty(), "{quest}");
+            assert!(quest_log(&mut world, PLAYER, quest).is_empty(), "{quest}");
         }
         drain(&mut rx);
         for &mob in mobs {
@@ -330,7 +320,11 @@ fn the_kill_count_goes_out_once_a_kill() {
             assert_eq!(quest_cond(&world, PLAYER, quest), Some(cond), "{quest}");
         }
         if let Some(string) = listed {
-            assert_eq!(log(&mut world, quest), [(string, true, 1)], "{quest}");
+            assert_eq!(
+                quest_log(&mut world, PLAYER, quest),
+                [(string, true, 1)],
+                "{quest}"
+            );
         }
     }
 }

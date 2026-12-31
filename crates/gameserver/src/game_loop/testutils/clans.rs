@@ -63,10 +63,14 @@ pub(crate) fn test_clan(id: i32, leader_id: i32) -> Clan {
 ///
 /// [`ClanSkills`]: model::components::skills::ClanSkills
 pub(crate) fn has_clan_skill(world: &World, oid: i32, id: i32) -> bool {
-    world
-        .objects
-        .get_component::<model::components::skills::ClanSkills>(&oid)
-        .is_some_and(|c| c.0.contains_key(&id))
+    world.comp_is::<model::components::skills::ClanSkills>(oid, |c| c.0.contains_key(&id))
+}
+
+/// Give the hall to `clan_id` (0: to nobody), its lease paid until then.
+pub(crate) fn own_hall(world: &mut World, hall_id: i32, clan_id: i32, paid_until: i64) {
+    let h = world.clan_halls.get_mut(&hall_id).unwrap();
+    h.owner_id = clan_id;
+    h.paid_until = paid_until;
 }
 
 /// Make player 100 the leader of clan 500 owning `castle_id` (Java
@@ -394,3 +398,13 @@ pub(crate) fn siege_with_attacker(castle_id: i32) -> data::model::siege::Siege {
 
 /// The roster-only attacker clan of [`siege_with_attacker`].
 pub(crate) const SIEGE_FIXTURE_ATTACKER: i32 = 999_001;
+
+/// The side `clan_id` takes in the castle's siege, if it is registered.
+pub(crate) fn siege_role(
+    world: &World,
+    castle_id: i32,
+    clan_id: i32,
+) -> Option<model::siege::SiegeClanType> {
+    let clans = &world.sieges[&castle_id].clans;
+    clans.iter().find(|c| c.clan_id == clan_id).map(|c| c.kind)
+}

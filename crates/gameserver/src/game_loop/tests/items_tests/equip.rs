@@ -16,9 +16,7 @@ const PLAYER: i32 = 3001;
 
 /// A caster in game as client 1, on the cast-test world.
 fn caster_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = cast_test_world();
-    let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    (world, rx)
+    with_caster(cast_test_world().0, PLAYER)
 }
 
 /// Register `template` and what it adds to `bonuses` while worn, and put one

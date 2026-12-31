@@ -141,14 +141,19 @@ fn square_is_a_forward_rectangle_that_turns_with_the_caster() {
 // RING_RANGE
 // ---------------------------------------------------------------------------
 
-/// Divine Judgment's shape: a 100..270 annulus around the target. The mob 150
-/// out is hit; the one 50 out (inside the inner radius), the one 400 out and
-/// the **epicenter target itself** are not — that is the donut hole.
+/// Divine Judgment's shape: a 100..270 annulus around the target, which is
+/// the **epicenter** and never hit itself — that is the donut hole.
 #[test]
 fn ring_range_is_a_donut_around_the_target() {
     let skill = geo_skill(AffectScope::RingRange, [0, 0, 100, 0], 270);
-    let mobs = [(500, 0), (650, 0), (550, 0), (900, 0)];
-    assert_eq!(swept(0, &skill, 0, &mobs), [1]);
+    for (label, x, hit) in [
+        ("150 out, in the ring", 650, &[1][..]),
+        ("50 out, inside the inner radius", 550, &[]),
+        ("400 out, past the ring", 900, &[]),
+    ] {
+        let mobs = [(500, 0), (x, 0)];
+        assert_eq!(swept(0, &skill, 0, &mobs), hit, "{label}");
+    }
 }
 
 // ---------------------------------------------------------------------------

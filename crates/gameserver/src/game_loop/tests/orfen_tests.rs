@@ -173,13 +173,13 @@ fn riba_faction_call_heals_half_dead_orfen() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 200, 0);
 
     // Healthy Orfen: nothing, no roll consumed.
-    ai::on_faction_call_script_for_test(&mut world, riba, ORFEN_OID, PLAYER);
+    ai::on_faction_call_script(&mut world, riba, ORFEN_OID, PLAYER);
     assert!(!world.objects.has_component::<Casting>(&riba));
 
     // Half-dead Orfen, roll 9 (>= chance 9): the 1-in-10 miss.
     wound_to(&mut world, ORFEN_OID, 0.3);
     world.force_roll(9);
-    ai::on_faction_call_script_for_test(&mut world, riba, ORFEN_OID, PLAYER);
+    ai::on_faction_call_script(&mut world, riba, ORFEN_OID, PLAYER);
     assert!(
         !world.objects.has_component::<Casting>(&riba),
         "roll 9 misses the 9-in-10 chance"
@@ -187,7 +187,7 @@ fn riba_faction_call_heals_half_dead_orfen() {
 
     // Roll 0: the heal fires.
     world.force_roll(0);
-    ai::on_faction_call_script_for_test(&mut world, riba, ORFEN_OID, PLAYER);
+    ai::on_faction_call_script(&mut world, riba, ORFEN_OID, PLAYER);
     assert!(
         world.objects.has_component::<Casting>(&riba),
         "the recruited Riba Iren heals the half-dead Orfen"

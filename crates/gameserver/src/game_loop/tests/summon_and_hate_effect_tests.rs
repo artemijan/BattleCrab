@@ -261,16 +261,9 @@ fn summon_npc_refuses_zero_and_keeps_a_single_instance() {
     register(&mut world, TOTEM, "Npc", &[], 0);
     let cast = skill(9900, SkillEffect::GetAgro);
     let summoned = |world: &World| {
-        world
-            .objects
-            .get_component::<model::components::summons::SummonedNpcs>(&CASTER)
-            .map(|s| {
-                s.0.iter()
-                    .copied()
-                    .filter(|o| world.objects.has_component::<model::npc::Npc>(o))
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default()
+        let mut npcs = summoned_npcs(world, CASTER);
+        npcs.retain(|o| world.objects.has_component::<model::npc::Npc>(o));
+        npcs
     };
 
     summon_npc(&mut world, CASTER, &cast, TOTEM, 0, 0, false, false);

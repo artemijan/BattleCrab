@@ -202,9 +202,8 @@ fn load_rune(world: &mut World) {
 }
 
 fn user_info_masks(pkts: &[Vec<u8>]) -> Vec<(usize, [u8; 3])> {
-    pkts.iter()
-        .enumerate()
-        .filter(|(_, p)| p[0] == network::user_info::OPCODE_USER_INFO)
+    let infos = sent_at(pkts, network::user_info::OPCODE_USER_INFO).into_iter();
+    infos
         .map(|(i, p)| (i, p[11..14].try_into().unwrap()))
         .collect()
 }

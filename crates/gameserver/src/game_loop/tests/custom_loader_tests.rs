@@ -8,52 +8,53 @@
 use crate::game_loop::testutils::with_datapack_file;
 use data::htm_cache::{HtmlSettings, strip_htm_with};
 
-/// `load(root, custom)` with the key on, then off, over a datapack whose `dir`
-/// holds `stock` and whose `dir/custom` holds `custom`.
-fn with_and_without_overlay<T>(
+/// The names of ids 1 to 3 with the key on, then off, over a datapack whose
+/// `dir` holds "Stock" 1 and 2 and whose `dir/custom` holds "Custom" 2 and 3.
+fn names_with_and_without_overlay<T>(
     dir: &str,
-    stock: &str,
-    custom: &str,
+    entry: impl Fn(i32, &str) -> String,
     load: impl Fn(&str, bool) -> T,
-) -> [T; 2] {
-    with_datapack_file(dir, stock, |root| {
+    name: impl Fn(&T, i32) -> Option<String>,
+) -> [[Option<String>; 3]; 2] {
+    let file =
+        |ids: [i32; 2], of: &str| format!("<list>{}</list>", ids.map(|i| entry(i, of)).concat());
+    with_datapack_file(dir, &file([1, 2], "Stock"), |root| {
         let overlay = std::path::Path::new(root).join(dir).join("custom");
         std::fs::create_dir_all(&overlay).unwrap();
-        std::fs::write(overlay.join("custom.xml"), custom).unwrap();
-        [load(root, true), load(root, false)]
+        std::fs::write(overlay.join("custom.xml"), file([2, 3], "Custom")).unwrap();
+        [true, false].map(|custom| {
+            let loaded = load(root, custom);
+            [1, 2, 3].map(|id| name(&loaded, id))
+        })
     })
 }
 
 /// `CustomNpcData`: `stats/npcs/custom/` is read after the main directory, so
-/// it adds templates and its version of an id wins. Off, only the overlay goes.
+/// it adds templates and its version of an id wins. Off, only the overlay
+/// goes. `CustomSkillsLoad` is the same for `stats/skills/custom/`.
 #[test]
-fn custom_npcs_are_laid_over_the_stock_ones() {
-    let [on, off] = with_and_without_overlay(
+fn custom_npcs_and_skills_are_laid_over_the_stock_ones() {
+    let npcs = names_with_and_without_overlay(
         data::npc_data::NPCS_DIR,
-        r#"<list><npc id="1" type="Folk" name="Stock"></npc><npc id="2" type="Folk" name="Stock"></npc></list>"#,
-        r#"<list><npc id="2" type="Folk" name="Custom"></npc><npc id="3" type="Folk" name="Custom"></npc></list>"#,
+        |id, name| format!(r#"<npc id="{id}" type="Folk" name="{name}"></npc>"#),
         data::NpcData::load_from_with,
+        |npcs, id| npcs.get(id).map(|t| t.name.clone()),
     );
-    let names = |npcs: &data::NpcData| [1, 2, 3].map(|id| npcs.get(id).map(|t| t.name.clone()));
-    let some = |name: &str| Some(name.to_string());
-    assert_eq!(names(&on), [some("Stock"), some("Custom"), some("Custom")]);
-    assert_eq!(names(&off), [some("Stock"), some("Stock"), None]);
-}
-
-/// `CustomSkillsLoad`, the same for `stats/skills/custom/`.
-#[test]
-fn custom_skills_are_laid_over_the_stock_ones() {
-    let [on, off] = with_and_without_overlay(
+    let skills = names_with_and_without_overlay(
         data::skill_data::SKILLS_DIR,
-        r#"<list><skill id="1" toLevel="1" name="Stock"></skill><skill id="2" toLevel="1" name="Stock"></skill></list>"#,
-        r#"<list><skill id="2" toLevel="1" name="Custom"></skill><skill id="3" toLevel="1" name="Custom"></skill></list>"#,
+        |id, name| format!(r#"<skill id="{id}" toLevel="1" name="{name}"></skill>"#),
         data::SkillData::load_from_with,
+        |skills, id| skills.get(id, 1).map(|s| s.name.clone()),
     );
-    let names =
-        |skills: &data::SkillData| [1, 2, 3].map(|id| skills.get(id, 1).map(|s| s.name.clone()));
     let some = |name: &str| Some(name.to_string());
-    assert_eq!(names(&on), [some("Stock"), some("Custom"), some("Custom")]);
-    assert_eq!(names(&off), [some("Stock"), some("Stock"), None]);
+    for (what, [on, off]) in [("npcs", npcs), ("skills", skills)] {
+        assert_eq!(
+            on,
+            [some("Stock"), some("Custom"), some("Custom")],
+            "{what}: on"
+        );
+        assert_eq!(off, [some("Stock"), some("Stock"), None], "{what}: off");
+    }
 }
 
 /// `CheckHtmlEncoding` is a **diagnostic**: a non-ASCII file still loads and is

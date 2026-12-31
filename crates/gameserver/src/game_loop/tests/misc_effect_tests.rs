@@ -47,9 +47,8 @@ fn hair_accessory_set_toggles_the_look() {
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let skill = dist::skills().get(17192, 1).unwrap().clone();
     let shown = |w: &World| {
-        w.objects
-            .get_component::<PlayerVariables>(&PLAYER)
-            .is_none_or(|v| v.get_bool(HAIR_ACCESSORY_ENABLED, true))
+        let vars = w.comp_opt::<PlayerVariables>(PLAYER);
+        vars.is_none_or(|v| v.get_bool(HAIR_ACCESSORY_ENABLED, true))
     };
     assert!(shown(&world));
     drain(&mut rx);

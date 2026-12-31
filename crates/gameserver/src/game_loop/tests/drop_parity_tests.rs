@@ -25,7 +25,7 @@
 
 use super::*;
 
-use data::npc_data::{DropGroup, DropHolder, NpcTemplate};
+use data::npc_data::{DropGroup, NpcTemplate};
 use rustc_hash::FxHashMap;
 use std::cell::Cell;
 
@@ -116,6 +116,7 @@ fn dist_cfg() -> Cfg {
 mod java {
     use super::{Cfg, Rolls};
     use data::npc_data::{DropHolder, NpcTemplate};
+    use rustc_hash::FxHashMap;
 
     const ADENA: i32 = 57;
 
@@ -127,18 +128,8 @@ mod java {
     /// The chance chain of `calculateGroupDrop`/`calculateUngroupedDrop`. Herb
     /// and raid arms are folded away: both multipliers are 1 on this dist, and
     /// the grid carries no herb.
-    fn rate_chance(cfg: &Cfg, item_id: i32) -> f64 {
-        match cfg.by_id_chance.get(&item_id) {
-            Some(&by_id) => by_id,
-            None => cfg.death_chance,
-        }
-    }
-
-    fn rate_amount(cfg: &Cfg, item_id: i32) -> f64 {
-        match cfg.by_id_amount.get(&item_id) {
-            Some(&by_id) => by_id,
-            None => cfg.death_amount,
-        }
+    fn rate(by_id: &FxHashMap<i32, f64>, item_id: i32, otherwise: f64) -> f64 {
+        by_id.get(&item_id).copied().unwrap_or(otherwise)
     }
 
     /// `(long) (Rnd.get(min, max) * rateAmount)` — the port rounds and floors
@@ -249,7 +240,7 @@ mod java {
                 // down the cumulative lines; Java draws one per line.
                 let mut group_roll: Option<f64> = None;
                 for drop_item in &group.items {
-                    let rate_chance = rate_chance(cfg, drop_item.item_id);
+                    let rate_chance = rate(&cfg.by_id_chance, drop_item.item_id, cfg.death_chance);
                     if rate_chance == 1.0 {
                         total_chance += drop_item.chance;
                     } else {
@@ -290,7 +281,11 @@ mod java {
                     }
                     let drop = (
                         drop_item.item_id,
-                        amount(rolls, drop_item, rate_amount(cfg, drop_item.item_id)),
+                        amount(
+                            rolls,
+                            drop_item,
+                            rate(&cfg.by_id_amount, drop_item.item_id, cfg.death_amount),
+                        ),
                     );
 
                     // J, fixed (round 23): `groupItemChance` already carries
@@ -378,13 +373,17 @@ mod java {
                 if rolls.next_f64() * 100.0 > gap {
                     continue;
                 }
-                let rate_chance = rate_chance(cfg, drop_item.item_id);
+                let rate_chance = rate(&cfg.by_id_chance, drop_item.item_id, cfg.death_chance);
                 if rolls.next_f64() * 100.0 >= drop_item.chance * rate_chance {
                     continue;
                 }
                 let drop = (
                     drop_item.item_id,
-                    amount(rolls, drop_item, rate_amount(cfg, drop_item.item_id)),
+                    amount(
+                        rolls,
+                        drop_item,
+                        rate(&cfg.by_id_amount, drop_item.item_id, cfg.death_amount),
+                    ),
                 );
 
                 let under_100 = match cfg.by_id_chance.get(&drop_item.item_id) {
@@ -407,16 +406,6 @@ mod java {
     }
 }
 
-fn line(item_id: i32, min: i64, max: i64, chance: f64) -> DropHolder {
-    DropHolder {
-        item_id,
-        min,
-        max,
-        chance,
-        lucky: false,
-    }
-}
-
 /// The templates under test, each aimed at one clause of the algorithm.
 fn templates() -> Vec<(&'static str, NpcTemplate)> {
     let mut out = Vec::new();
@@ -427,26 +416,23 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     // the occurrence budget.
     let mut plain = data::npc_data::default_template(90001);
     plain.level = 20;
-    plain.drop_list_death = vec![
-        line(116, 1, 1, 7.027),
-        line(118, 1, 1, 5.579),
-        line(112, 1, 1, 2.092),
-        line(57, 13, 30, 70.0),
-        line(17, 10, 30, 15.52),
-        line(1868, 1, 1, 6.222),
-        line(1867, 1, 1, 4.202),
-    ];
+    plain.drop_list_death = drop_lines([
+        (116, 1, 1, 7.027),
+        (118, 1, 1, 5.579),
+        (112, 1, 1, 2.092),
+        (57, 13, 30, 70.0),
+        (17, 10, 30, 15.52),
+        (1868, 1, 1, 6.222),
+        (1867, 1, 1, 4.202),
+    ]);
     out.push(("plain monster", plain));
 
     // A 100 % line, which is outside the budget on both sides and must drop
     // whatever else happened.
     let mut guaranteed = data::npc_data::default_template(90002);
     guaranteed.level = 20;
-    guaranteed.drop_list_death = vec![
-        line(1060, 1, 1, 100.0),
-        line(116, 1, 1, 40.0),
-        line(118, 1, 1, 40.0),
-    ];
+    guaranteed.drop_list_death =
+        drop_lines([(1060, 1, 1, 100.0), (116, 1, 1, 40.0), (118, 1, 1, 40.0)]);
     out.push(("guaranteed line", guaranteed));
 
     // Grouped drops, the Stakato Nest shape: two groups, several lines each,
@@ -457,15 +443,11 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     grouped.drop_groups = vec![
         DropGroup {
             chance: 70.0,
-            items: vec![
-                line(1342, 1, 1, 12.5),
-                line(1343, 1, 1, 25.0),
-                line(1344, 1, 2, 62.5),
-            ],
+            items: drop_lines([(1342, 1, 1, 12.5), (1343, 1, 1, 25.0), (1344, 1, 2, 62.5)]),
         },
         DropGroup {
             chance: 30.0,
-            items: vec![line(2000, 1, 1, 50.0), line(2001, 1, 1, 50.0)],
+            items: drop_lines([(2000, 1, 1, 50.0), (2001, 1, 1, 50.0)]),
         },
     ];
     out.push(("grouped", grouped));
@@ -475,13 +457,10 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     mixed.level = 40;
     mixed.drop_groups = vec![DropGroup {
         chance: 80.0,
-        items: vec![line(1342, 1, 1, 30.0), line(1343, 1, 1, 70.0)],
+        items: drop_lines([(1342, 1, 1, 30.0), (1343, 1, 1, 70.0)]),
     }];
-    mixed.drop_list_death = vec![
-        line(57, 100, 200, 80.0),
-        line(116, 1, 1, 30.0),
-        line(118, 1, 1, 30.0),
-    ];
+    mixed.drop_list_death =
+        drop_lines([(57, 100, 200, 80.0), (116, 1, 1, 30.0), (118, 1, 1, 30.0)]);
     out.push(("grouped + ungrouped", mixed));
 
     // A group carrying a per-id-rated line, which switches Java out of its
@@ -490,11 +469,7 @@ fn templates() -> Vec<(&'static str, NpcTemplate)> {
     rated_group.level = 40;
     rated_group.drop_groups = vec![DropGroup {
         chance: 100.0,
-        items: vec![
-            line(1342, 1, 1, 20.0),
-            line(6360, 1, 1, 1.5),
-            line(1343, 1, 1, 20.0),
-        ],
+        items: drop_lines([(1342, 1, 1, 20.0), (6360, 1, 1, 1.5), (1343, 1, 1, 20.0)]),
     }];
     out.push(("group with a rated line", rated_group));
 
@@ -548,7 +523,7 @@ fn drop_lists_match_java_across_the_grid() {
                     .forced_rolls
                     .borrow_mut()
                     .extend(script.values.iter().copied().cycle().take(512));
-                let ours = crate::game_loop::death::roll_drops_for_test(&mut world, &t, killer);
+                let ours = crate::game_loop::death::roll_drops(&mut world, &t, killer, false);
 
                 let script = Rolls::seeded(seed, 64);
                 let theirs = java::calculate_drops(&t, killer_level, &cfg, &script);
@@ -583,15 +558,11 @@ fn adena_does_not_spend_the_occurrence_budget() {
     world.player_mut(killer).level = 20;
     let mut t = data::npc_data::default_template(90010);
     t.level = 20;
-    t.drop_list_death = vec![
-        line(116, 1, 1, 100.0),
-        line(57, 13, 30, 70.0),
-        line(118, 1, 1, 100.0),
-    ];
+    t.drop_list_death = drop_lines([(116, 1, 1, 100.0), (57, 13, 30, 70.0), (118, 1, 1, 100.0)]);
     // Every gap and chance roll succeeds; the count rolls land on the minimum.
     world.forced_rolls.borrow_mut().clear();
     world.forced_rolls.borrow_mut().extend([0; 64]);
-    let drops = crate::game_loop::death::roll_drops_for_test(&mut world, &t, killer);
+    let drops = crate::game_loop::death::roll_drops(&mut world, &t, killer, false);
     let ids: Vec<i32> = drops.iter().map(|&(id, _)| id).collect();
     assert_eq!(
         ids,

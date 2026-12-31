@@ -1,6 +1,5 @@
-//! Shared test client: performs the protocol exactly as a real client
-//! does — Init decode (static Blowfish + XOR unwrap), session-key packet
-//! encryption, RSA modulus unscramble and credential-block encryption.
+//! What the login server's tests share: the server itself, its database, a
+//! client and a game server that talk to it.
 
 // Each test binary compiles this module separately and uses a different
 // subset of it, so per-binary dead_code warnings are false positives.
@@ -9,22 +8,20 @@
 use std::sync::Arc;
 
 use commons::crypt::NewCrypt;
-use commons::network::{read_frame, write_frame};
+use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
 use entities::entity::{account_data, accounts, ip_bans};
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::Expr;
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use fake_client::login_cipher;
 use loginserver::config::LoginConfig;
 use loginserver::context::{LoginContext, Timeouts};
 use loginserver::controller::{ControllerHandle, ControllerSettings, spawn};
+use loginserver::gs_link::packets::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
 use loginserver::network::client_connection;
 use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
-
-pub const STATIC_BLOWFISH_KEY: [u8; 16] = [
-    0x6b, 0x60, 0xcb, 0x5b, 0x82, 0xce, 0x90, 0xb1, 0xcc, 0x2b, 0x6c, 0x55, 0x6c, 0x6c, 0x6c, 0x6c,
-];
 
 pub fn test_config() -> LoginConfig {
     LoginConfig {
@@ -221,62 +218,67 @@ pub async fn set_ip_ban_expiry(db: &DatabaseConnection, expires_at: i64) {
         .unwrap();
 }
 
-/// Client-side inverse of `NewCrypt.encXORPass` (as the real client decodes `Init`).
-pub fn dec_xor_pass(data: &mut [u8]) {
-    let stop = data.len() - 8;
-    let read = |d: &[u8], i: usize| i32::from_le_bytes(d[i..i + 4].try_into().unwrap());
-    let mut ecx = read(data, stop);
-    let mut pos = stop as isize - 4;
-    while pos >= 4 {
-        let enc = read(data, pos as usize);
-        let edx = enc ^ ecx;
-        data[pos as usize..pos as usize + 4].copy_from_slice(&edx.to_le_bytes());
-        ecx = ecx.wrapping_sub(edx);
-        pos -= 4;
+/// The game server's end of its link to the login server.
+pub struct SimGameServer {
+    read: OwnedReadHalf,
+    write: OwnedWriteHalf,
+    pub crypt: NewCrypt,
+}
+
+impl SimGameServer {
+    pub async fn send(&mut self, body: Vec<u8>) {
+        let data = gs_encrypt(&self.crypt, body);
+        write_frame(&mut self.write, &data).await.unwrap();
+    }
+
+    pub async fn recv(&mut self) -> Option<Vec<u8>> {
+        let mut data = read_frame(&mut self.read, 65533).await.unwrap()?;
+        assert!(gs_decrypt(&self.crypt, &mut data), "GS-link checksum");
+        Some(data)
     }
 }
 
-/// Client-side packet encryption: checksum + pad + Blowfish.
-pub fn client_encrypt(crypt: &NewCrypt, body: &[u8]) -> Vec<u8> {
-    let mut size = body.len() + 4;
-    size += 8 - (size % 8);
-    let mut data = body.to_vec();
-    data.resize(size, 0);
-    NewCrypt::append_checksum(&mut data);
-    crypt.crypt(&mut data);
-    data
+/// Connects and reads `InitLS`: the link and the login server's RSA modulus. A
+/// connection hung up on at once is tried again, since the login server gives a
+/// closed link's slot back just after it closes the socket.
+pub async fn open_link(gs_addr: std::net::SocketAddr) -> (SimGameServer, BigUint) {
+    for _ in 0..200 {
+        let (read, write) = TcpStream::connect(gs_addr).await.unwrap().into_split();
+        let mut gs = SimGameServer {
+            read,
+            write,
+            crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
+        };
+        let Some(init) = gs.recv().await else {
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+            continue;
+        };
+        // Protocol rev + RSA modulus (BigInteger.toByteArray()).
+        let mut r = PacketReader::new(&init);
+        assert_eq!(r.read_u8().unwrap(), 0x00, "InitLS opcode");
+        assert_eq!(r.read_i32().unwrap(), 0x0106, "protocol rev");
+        let key_len = r.read_i32().unwrap() as usize;
+        let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
+        return (gs, modulus);
+    }
+    panic!("no InitLS: the login server refuses every connection");
 }
 
-/// Client-side inverse of the server's modulus scramble.
-pub fn unscramble_modulus(scrambled: &[u8]) -> BigUint {
-    let mut m: Vec<u8> = scrambled.to_vec();
-    for i in 0..0x40 {
-        m[0x40 + i] ^= m[i];
-    }
-    for i in 0..4 {
-        m[0x0d + i] ^= m[0x34 + i];
-    }
-    for i in 0..0x40 {
-        m[i] ^= m[0x40 + i];
-    }
-    for i in 0..4 {
-        m.swap(i, 0x4d + i);
-    }
-    BigUint::from_bytes_be(&m)
-}
+/// Connect and send `key` as the session Blowfish key, the first half of the
+/// handshake. The link still uses the static key afterwards.
+pub async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGameServer {
+    let (mut gs, modulus) = open_link(gs_addr).await;
 
-/// Old-method (128-byte) credential block: user at 0x5E, password at 0x6C,
-/// raw-RSA encrypted with the server's public key.
-pub fn encrypt_credentials(modulus: &BigUint, user: &str, password: &str) -> [u8; 0x80] {
-    let mut plain = [0u8; 0x80];
-    plain[0x5E..0x5E + user.len()].copy_from_slice(user.as_bytes());
-    plain[0x6C..0x6C + password.len()].copy_from_slice(password.as_bytes());
-    let m = BigUint::from_bytes_be(&plain);
-    let c = m.modpow(&BigUint::from(65537u32), modulus);
-    let bytes = c.to_bytes_be();
-    let mut out = [0u8; 0x80];
-    out[0x80 - bytes.len()..].copy_from_slice(&bytes);
-    out
+    let c = BigUint::from_bytes_be(key).modpow(&BigUint::from(65537u32), &modulus);
+    let cb = c.to_bytes_be();
+    let mut block = vec![0u8; 64];
+    block[64 - cb.len()..].copy_from_slice(&cb);
+    let mut w = PacketWriter::new();
+    w.write_u8(0x00);
+    w.write_i32(block.len() as i32);
+    w.write_bytes(&block);
+    gs.send(w.into_bytes()).await;
+    gs
 }
 
 pub struct HandshakedClient {
@@ -289,7 +291,7 @@ pub struct HandshakedClient {
 
 impl HandshakedClient {
     pub async fn send(&mut self, body: &[u8]) {
-        let data = client_encrypt(&self.crypt, body);
+        let data = login_cipher::encrypt(&self.crypt, body);
         write_frame(&mut self.write, &data).await.unwrap();
     }
 
@@ -311,17 +313,14 @@ pub async fn handshake(addr: std::net::SocketAddr) -> HandshakedClient {
         .await
         .unwrap()
         .expect("no Init frame");
-    NewCrypt::new(&STATIC_BLOWFISH_KEY).decrypt(&mut init);
-    dec_xor_pass(&mut init);
+    login_cipher::open_first_packet(&mut init);
     assert_eq!(init[0], 0x00, "Init opcode");
     let session_id = i32::from_le_bytes(init[1..5].try_into().unwrap());
     assert_eq!(
         i32::from_le_bytes(init[5..9].try_into().unwrap()),
         0x0000c621
     );
-    let modulus = unscramble_modulus(&init[9..9 + 128]);
-    let blowfish_key: [u8; 16] = init[9 + 128 + 16..9 + 128 + 16 + 16].try_into().unwrap();
-    let crypt = NewCrypt::new(&blowfish_key);
+    let (crypt, modulus) = login_cipher::read_init(&init);
 
     let mut client = HandshakedClient {
         read,
@@ -348,7 +347,7 @@ pub async fn login(
     password: &str,
 ) -> (HandshakedClient, Vec<u8>) {
     let mut client = handshake(addr).await;
-    let block = encrypt_credentials(&client.modulus, user, password);
+    let block = login_cipher::encrypt_credentials(&client.modulus, user, password);
     let mut body = vec![0x00u8];
     body.extend_from_slice(&block);
     client.send(&body).await;

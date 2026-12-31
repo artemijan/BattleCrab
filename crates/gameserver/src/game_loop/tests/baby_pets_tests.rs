@@ -224,12 +224,8 @@ fn buffer_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn ask_buffer(world: &mut World, event: &str) {
-    bypass(
-        world,
-        CID,
-        &format!("npc_{BUFFER_OID}_Script OlyBuffer {event}"),
-    );
+fn ask_buffer(world: &mut World, button: &str) {
+    event(world, BUFFER_OID, "OlyBuffer", button);
 }
 
 fn has_buff(world: &World, skill_id: i32) -> bool {

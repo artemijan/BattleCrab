@@ -7,8 +7,8 @@
 use super::*;
 
 use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
+use crate::game_loop::death::{roll_drops, roll_spoil_drops};
 use data::config::premium::PremiumConfig;
-use data::model::Player;
 
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
@@ -28,6 +28,14 @@ fn drop_rates() -> PremiumConfig {
         rate_drop_amount_by_id: by_id(),
         ..Default::default()
     }
+}
+
+/// What `combat_test_world`'s mob drops for the player: the level-gap roll,
+/// then the chance roll.
+fn death_drops(world: &mut World, rolls: [i32; 2]) -> Vec<(i32, i64)> {
+    let t = world.data.npc_data.get(40001).unwrap().clone();
+    world.force_rolls(rolls);
+    roll_drops(world, &t, PLAYER, false)
 }
 
 pub(super) fn grant_premium(world: &mut World, oid: i32) {
@@ -98,12 +106,8 @@ fn herbs_and_raid_drops_get_no_premium_bonus() {
 /// adena once that character's account is premium.
 #[test]
 fn a_premium_killer_gets_the_doubled_adena_count() {
-    let loot = |world: &mut World| {
-        let t = world.data.npc_data.get(40001).unwrap().clone();
-        // chance roll pass, amount is fixed (min == max), gap gates pass.
-        world.force_rolls([0, 0]);
-        crate::game_loop::death::roll_drops_for_test(world, &t, PLAYER)
-    };
+    // Chance roll pass, amount is fixed (min == max), gap gates pass.
+    let loot = |world: &mut World| death_drops(world, [0, 0]);
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -138,21 +142,15 @@ fn premium_multiplies_quest_rewards() {
     world.cfg.premium.rate_quest_xp = 3.0;
     world.cfg.premium.rate_quest_sp = 3.0;
 
-    let exp_of = |w: &World| {
-        w.objects
-            .get_component::<Player>(&PLAYER)
-            .map(|p| (p.exp, p.sp))
-            .unwrap()
-    };
-    let (e0, s0) = exp_of(&world);
+    let (e0, s0) = exp_and_sp(&world, PLAYER);
     crate::game_loop::quests::add_quest_exp_and_sp(&mut world, PLAYER, 1_000, 100);
-    let (e1, s1) = exp_of(&world);
+    let (e1, s1) = exp_and_sp(&world, PLAYER);
     assert_eq!(e1 - e0, 2_000, "server rate only");
     assert_eq!(s1 - s0, 200);
 
     grant_premium(&mut world, PLAYER);
     crate::game_loop::quests::add_quest_exp_and_sp(&mut world, PLAYER, 1_000, 100);
-    let (e2, s2) = exp_of(&world);
+    let (e2, s2) = exp_and_sp(&world, PLAYER);
     assert_eq!(e2 - e1, 6_000, "premium x3 then server x2");
     assert_eq!(s2 - s1, 600);
 }
@@ -163,11 +161,7 @@ fn premium_multiplies_quest_rewards() {
 fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
     // The fixture mob drops adena at 70 %. Roll 0.80: a miss at 70, a hit once
     // adena's ×2 override takes it to 140.
-    let loot = |world: &mut World| {
-        let t = world.data.npc_data.get(40001).unwrap().clone();
-        world.force_rolls([0, 800_000]); // level-gap pass, then the chance roll
-        crate::game_loop::death::roll_drops_for_test(world, &t, PLAYER)
-    };
+    let loot = |world: &mut World| death_drops(world, [0, 800_000]); // level gap, chance
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -190,7 +184,7 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
     let spoil = |world: &mut World| {
         let t = world.data.npc_data.get(40001).unwrap().clone();
         world.force_rolls([0, 800_000]); // level-gap pass, then the chance roll
-        crate::game_loop::death::roll_spoil_drops_for_test(world, &t, PLAYER)
+        roll_spoil_drops(world, &t, PLAYER)
     };
 
     let (mut world, _db, _l) = combat_test_world();
@@ -232,13 +226,6 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
 // `.premium` — the account panel (G33)
 // ---------------------------------------------------------------------------
 
-/// Decode the `NpcHtmlMessage` a voiced command produced, if any.
-fn voiced_html(pkts: &[Vec<u8>]) -> Option<String> {
-    pkts.iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .and_then(|p| decode_npc_html(p))
-}
-
 /// **Without premium the panel advertises what premium would give**, showing
 /// the base rates as "Normal" alongside the premium ones.
 #[test]
@@ -251,7 +238,7 @@ fn the_premium_panel_shows_normal_status_and_the_upgrade_rates() {
     drain(&mut rx);
 
     say(&mut world, ".premium");
-    let html = voiced_html(&drain(&mut rx)).expect("the panel is an NpcHtmlMessage");
+    let html = html_among(&drain(&mut rx)).expect("the panel is an NpcHtmlMessage");
     assert!(
         html.contains("Normal"),
         "no premium → Normal status: {html}"
@@ -274,7 +261,7 @@ fn the_premium_panel_reports_status_and_expiry_when_active() {
     drain(&mut rx);
 
     say(&mut world, ".premium");
-    let html = voiced_html(&drain(&mut rx)).expect("the panel is an NpcHtmlMessage");
+    let html = html_among(&drain(&mut rx)).expect("the panel is an NpcHtmlMessage");
     assert!(
         html.contains("Account Status: <font color=\"LEVEL\">Premium<"),
         "active status: {html}"
@@ -299,7 +286,7 @@ fn premium_is_not_a_command_when_the_system_is_disabled() {
     say(&mut world, ".premium");
     let pkts = drain(&mut rx);
     assert!(
-        voiced_html(&pkts).is_none(),
+        html_among(&pkts).is_none(),
         "no panel when the system is off"
     );
 }

@@ -272,7 +272,10 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
     // `BuildCampSkillCondition`'s HQ patch — the camp may only go up in one.
-    insert_hq_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    world.data.zone_data.insert(data::zone_data::Zone {
+        castle_id: 3,
+        ..cuboid_zone(data::zone_data::ZoneKind::Hq, (-1000, 1000), (-1000, 1000))
+    });
     // The HQ flag NPC (35062) template.
     let mut t = data::npc_data::default_template(35062);
     t.type_name = "Folk".into();
@@ -314,7 +317,7 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     // The attacker respawns at the flag on "to siege HQ" (type 4).
     world.vitals_mut(3001).dead = true;
     let flag_pos = *world.position(flag);
-    handle_request_restart_point(&mut world, 1, &restart_to(4));
+    handle_request_restart_point(&mut world, 1, &int_body(4));
     let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y),
@@ -404,7 +407,7 @@ fn siege_guard_attackable_by_attacker_not_defender() {
 #[test]
 fn a_struck_door_calls_defenders_in_clan_help_range() {
     use data::door_data::DoorOpenMethod;
-    use model::npc::{AggroList, NpcAi, NpcIntention};
+    use model::npc::NpcIntention;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let near = NPC_OID + 42;
     let far = NPC_OID + 43;
@@ -435,22 +438,11 @@ fn a_struck_door_calls_defenders_in_clan_help_range() {
         crate::game_loop::combat::DamageHit::default(),
     );
 
-    let hate = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<AggroList>(&oid)
-            .and_then(|a| a.0.get(&3001).map(|i| i.hate))
-    };
-    let intention = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<NpcAi>(&oid)
-            .map(|ai| ai.intention)
-    };
+    let hate = |world: &World, oid: i32| hate_entry(world, oid, 3001);
     assert_eq!(hate(&world, near), Some(15.0), "the near guard is called");
-    assert_eq!(intention(&world, near), Some(NpcIntention::Attack));
+    assert_eq!(intention(&world, near), NpcIntention::Attack);
     assert_eq!(hate(&world, far), None, "beyond its clan-help range");
-    assert_ne!(intention(&world, far), Some(NpcIntention::Attack));
+    assert_ne!(intention(&world, far), NpcIntention::Attack);
     assert_eq!(hate(&world, monster), None, "only Defenders answer a door");
 }
 
@@ -683,7 +675,10 @@ fn the_headquarters_names_its_clan_and_calls_for_help() {
     use model::siege::{Siege, SiegeClanType};
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
-    insert_hq_zone(&mut world, 3, -1000, 1000, -1000, 1000);
+    world.data.zone_data.insert(data::zone_data::Zone {
+        castle_id: 3,
+        ..cuboid_zone(data::zone_data::ZoneKind::Hq, (-1000, 1000), (-1000, 1000))
+    });
     world
         .data
         .npc_data

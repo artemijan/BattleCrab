@@ -293,16 +293,23 @@ fn killing_a_boss_banks_its_absolute_respawn_time() {
     // Kill it: `Npc.doDie` banks the time, the corpse need not decay.
     death::npc_do_die(&mut world, oid, 0);
 
-    let cmds = drain_db(&mut db);
-    let banked = cmds.iter().find_map(|c| match c {
-        db::DbCommand::StoreNpcRespawn {
-            npc_id: BOSS_ID,
-            respawn_time,
-            ..
-        } => Some(*respawn_time),
-        _ => None,
+    let mut cmds = drain_db(&mut db).into_iter();
+    let row = cmds.find(|c| {
+        matches!(
+            c,
+            db::DbCommand::StoreNpcRespawn {
+                npc_id: BOSS_ID,
+                ..
+            }
+        )
     });
-    let banked = banked.expect("a dbSave boss's death must write its respawn row");
+    let Some(db::DbCommand::StoreNpcRespawn {
+        respawn_time: banked,
+        ..
+    }) = row
+    else {
+        panic!("a dbSave boss's death must write its respawn row");
+    };
     // 24 h out, give or take the moment the test ran.
     let expected = commons::util::now_millis() + 86_400 * 1000;
     assert!(

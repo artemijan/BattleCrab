@@ -406,9 +406,7 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
 
 /// A world without the datapack: the condition is built in the test.
 fn light_world() -> World {
-    let (mut world, ..) = cast_test_world();
-    let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    world
+    with_caster(cast_test_world().0, CASTER).0
 }
 
 /// `OpMainjob` — the summon spellbooks refuse on a subclass.

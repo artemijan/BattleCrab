@@ -5,10 +5,7 @@ use super::*;
 
 /// AllianceMaster's dist page, run through the same strip the cache applies.
 fn alliance_page(name: &str) -> String {
-    dist_page(
-        &format!("data/scripts/village_master/AllianceMaster/{name}"),
-        NPC_OID,
-    )
+    script_page("village_master/AllianceMaster", name, NPC_OID)
 }
 
 /// Talking to any village master opens the alliance menu, with no clan check,

@@ -334,23 +334,17 @@ fn spawn_instance_doors(
     }
 }
 
+/// `Instance.getDoor(doorId)`: the instance's own copy of the door.
+pub(crate) fn find_door(world: &World, instance_id: i32, door_id: i32) -> Option<i32> {
+    let mut doors = world.instances.get(instance_id)?.doors.iter().copied();
+    doors.find(|&oid| crate::game_loop::npc::doors::has_door_id(world, oid, door_id))
+}
+
 /// Open or close one of an instance's private doors (Java
 /// `Instance.openCloseDoor`): flip the copy's own state and broadcast the new
 /// look to the instance's players.
 pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32, open: bool) {
-    let Some(&door_oid) = world
-        .instances
-        .get(instance_id)
-        .map(|i| &i.doors)
-        .and_then(|doors| {
-            doors.iter().find(|&&oid| {
-                world
-                    .objects
-                    .get_component::<Door>(&oid)
-                    .is_some_and(|d| d.door_id == door_id)
-            })
-        })
-    else {
+    let Some(door_oid) = find_door(world, instance_id, door_id) else {
         return;
     };
     // Java opens only a closed door and closes only an open one: a door

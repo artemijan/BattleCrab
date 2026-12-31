@@ -48,10 +48,7 @@ fn fall_pending(world: &World) -> bool {
 
 /// Run the game-loop sweep `n` ticks forward.
 fn advance(world: &mut World, ticks: u64) {
-    for _ in 0..ticks {
-        world.tick += 1;
-        falling::falling_damage_tick(world);
-    }
+    each_tick(world, ticks, falling::falling_damage_tick);
 }
 
 /// The whole chain, end to end: the client reports a Z far below the server's,

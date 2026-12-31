@@ -98,14 +98,7 @@ impl QuestCtx<'_> {
 
     /// `Instance.getDoor(doorId)`.
     pub fn instance_door(&self, instance_id: i32, door_id: i32) -> Option<i32> {
-        let doors = &self.world.instances.get(instance_id)?.doors;
-        let is_it = |oid: &&i32| {
-            self.world
-                .objects
-                .get_component::<data::model::door::Door>(oid)
-                .is_some_and(|d| d.door_id == door_id)
-        };
-        doors.iter().find(is_it).copied()
+        instances::find_door(self.world, instance_id, door_id)
     }
 
     /// `door.setIsAttackableDoor(true)`.

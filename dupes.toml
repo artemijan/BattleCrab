@@ -1,8 +1,7 @@
 min_nodes = 15
 min_lines = 5
 similarity_threshold = 0.85
-exclude = ["tests", "testutils", "benches", "generated.rs", "migration"]
-exclude_tests = true
+exclude = [ "benches", "generated.rs", "migration"]
 max_exact_duplicates = 0
 max_near_duplicates = 0
 max_exact_percent = 0.0

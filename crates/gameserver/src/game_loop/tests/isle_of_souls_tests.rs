@@ -33,19 +33,6 @@ fn exp(world: &World) -> i64 {
     player.unwrap().exp
 }
 
-fn set_var(world: &mut World, quest: &str, key: &str, value: &str) {
-    let quests = world.comp_mut::<Quests>(PLAYER);
-    let qs = quests.0.get_mut(quest).unwrap();
-    qs.vars.insert(key.into(), value.into());
-}
-
-/// What the quest window counts.
-fn quest_log(world: &mut World, quest: &str) -> Vec<(i32, bool, i32)> {
-    let script = world.quests.by_name(quest).unwrap().clone();
-    let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
-    script.npc_log_list(&mut ctx)
-}
-
 /// 10386: one Vaccine Box however often the button is pressed, and each step
 /// in its turn. 10387 wants it done, the party kills Spicula Zero, and the
 /// third reward is the talk_page's four pouches (F215).
@@ -115,18 +102,18 @@ fn q587_more_aggressive_operation() {
     let golem = npcs_of(&mut world, 24130)[0];
     let hate = world.objects.get_component::<model::npc::AggroList>(&golem);
     assert!(hate.unwrap().0.contains_key(&PLAYER));
-    set_var(&mut world, Q587, "killed_23254", "399");
+    set_quest_var(&mut world, PLAYER, Q587, "killed_23254", "399");
     kill_rolling(&mut world, 23260, 99);
-    assert_eq!(quest_log(&mut world, Q587), [(58711, true, 400)]);
+    assert_eq!(quest_log(&mut world, PLAYER, Q587), [(58711, true, 400)]);
     assert_eq!(quest_cond(&world, PLAYER, Q587), Some(1), "no modules yet");
-    set_var(&mut world, Q587, "killed_23254", "0");
+    set_quest_var(&mut world, PLAYER, Q587, "killed_23254", "0");
     kill_rolling(&mut world, 24130, 40);
     assert_eq!(item_count(&world, PLAYER, 48383), 0);
     for _ in 0..40 {
         kill(&mut world, 24130);
     }
     assert_eq!(item_count(&world, PLAYER, 48383), 4);
-    set_var(&mut world, Q587, "killed_23254", "398");
+    set_quest_var(&mut world, PLAYER, Q587, "killed_23254", "398");
     kill(&mut world, 23254);
     assert_eq!(quest_cond(&world, PLAYER, Q587), Some(1));
     kill(&mut world, 23267);
@@ -145,7 +132,7 @@ fn q588_head_on_crash() {
     event(&mut world, verna, Q588, "33796-02.htm");
     for kills in 1..=4 {
         kill(&mut world, 23304);
-        assert_eq!(quest_log(&mut world, Q588), [(58811, true, kills)]);
+        assert_eq!(quest_log(&mut world, PLAYER, Q588), [(58811, true, kills)]);
     }
     event(&mut world, verna, Q588, "33796-05.html");
     assert_eq!(quest_cond(&world, PLAYER, Q588), Some(1));
@@ -239,7 +226,7 @@ fn q753_reacting_to_a_crisis() {
             .get_component::<Vitals>(&generator)
             .is_none_or(|v| v.dead)
     );
-    assert_eq!(quest_log(&mut world, Q753), [(539354, true, 1)]);
+    assert_eq!(quest_log(&mut world, PLAYER, Q753), [(539354, true, 1)]);
     let golems = npcs_of(&mut world, 23269);
     assert_eq!(golems.len(), 4);
     let hate = world
@@ -360,7 +347,7 @@ fn q568_special_mission_nornils_cave() {
     assert_ne!(quest_cond(&world, PLAYER, Q567), Some(1), "93 and 94");
     talk(&mut world, penny, Q568);
     event(&mut world, penny, Q568, "34413-04.htm");
-    set_var(&mut world, Q568, "cond", "5");
+    set_quest_var(&mut world, PLAYER, Q568, "cond", "5");
     for quest in [Q752, Q587, Q753] {
         done_today(&mut world, quest);
     }
@@ -430,7 +417,7 @@ fn q493_and_q569_seal_of_shilen() {
     // Java's `actionForEachPlayer` has no range.
     mate_on(&mut world, Q493, 1, 5000);
     kill(&mut world, 23147);
-    assert_eq!(quest_log(&mut world, Q493)[0], (23147, false, 1));
+    assert_eq!(quest_log(&mut world, PLAYER, Q493)[0], (23147, false, 1));
     for guest in 23147..=23151 {
         assert_eq!(quest_cond(&world, PLAYER, Q493), Some(1));
         for _ in 0..50 {
@@ -444,7 +431,7 @@ fn q493_and_q569_seal_of_shilen() {
     talk(&mut world, georgio, Q569);
     assert_eq!(quest_cond(&world, PLAYER, Q569), Some(2), "yesterday's");
     let before = exp(&world);
-    set_var(&mut world, Q493, "cond", "2");
+    set_quest_var(&mut world, PLAYER, Q493, "cond", "2");
     let quests = world.comp_mut::<Quests>(PLAYER);
     quests.0.get_mut(Q493).unwrap().state = model::quest::state::STARTED;
     event(&mut world, georgio, Q493, "33515-08.html");

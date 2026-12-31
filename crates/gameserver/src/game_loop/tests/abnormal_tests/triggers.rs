@@ -311,18 +311,8 @@ fn fatal_counter_scales_with_the_archers_missing_hp() {
         "NONE",
     ));
 
-    let damage_at = |world: &mut World, hp_fraction: f64| -> f64 {
-        set_hp_pool(world, CASTER, 1000.0 * hp_fraction, 1000);
-        set_hp_pool(world, NPC_OID, 1_000_000.0, 1_000_000);
-        world.clear_forced_rolls();
-        world.force_rolls([50; 12]);
-        land(world, CASTER, NPC_OID, 9413);
-        1_000_000.0 - hp_of(world, NPC_OID)
-    };
-
-    let at_full = damage_at(&mut world, 1.0);
-    let at_half = damage_at(&mut world, 0.5);
-    let at_death = damage_at(&mut world, 0.01);
+    let [at_full, at_half, at_death] =
+        [1.0, 0.5, 0.01].map(|hp| damage_at_hp(&mut world, 9413, hp));
 
     assert_eq!(at_full, 0.0, "at full HP the multiplier is 0 — no damage");
     assert!(at_half > 0.0, "half HP: {at_half}");

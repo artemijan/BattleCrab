@@ -4,36 +4,14 @@
 
 mod common;
 
-use common::{login, start_server, test_config};
+use common::{SimGameServer, connect_with_key, login, start_server, test_config};
 use commons::crypt::{NewCrypt, verify_password};
-use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
-use loginserver::gs_link::packets::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
+use commons::network::{PacketReader, PacketWriter, read_frame};
 use loginserver::gs_table::hexid_from_string;
-use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 
 const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
 const HEXID2: &str = "-0011223344556677889900aabbccddee";
-
-struct SimGameServer {
-    read: OwnedReadHalf,
-    write: OwnedWriteHalf,
-    crypt: NewCrypt,
-}
-
-impl SimGameServer {
-    async fn send(&mut self, body: Vec<u8>) {
-        let data = gs_encrypt(&self.crypt, body);
-        write_frame(&mut self.write, &data).await.unwrap();
-    }
-
-    async fn recv(&mut self) -> Option<Vec<u8>> {
-        let mut data = read_frame(&mut self.read, 65533).await.unwrap()?;
-        assert!(gs_decrypt(&self.crypt, &mut data), "GS-link checksum");
-        Some(data)
-    }
-}
 
 async fn register_game_server(gs_addr: std::net::SocketAddr) -> SimGameServer {
     register_game_server_as(gs_addr, 1, HEXID).await
@@ -44,37 +22,12 @@ async fn register_game_server_as(
     desired_id: u8,
     hexid_str: &str,
 ) -> SimGameServer {
-    let stream = TcpStream::connect(gs_addr).await.unwrap();
-    let (read, write) = stream.into_split();
-    let mut gs = SimGameServer {
-        read,
-        write,
-        crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
-    };
-
-    let init = gs.recv().await.expect("no InitLS");
-    let mut r = PacketReader::new(&init);
-    r.read_u8();
-    r.read_i32();
-    let key_len = r.read_i32().unwrap() as usize;
-    let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
-
     let mut new_key = [0u8; 16];
     new_key[0] = 0x37;
     for (i, b) in new_key.iter_mut().enumerate().skip(1) {
         *b = (i as u8).wrapping_mul(53).wrapping_add(7);
     }
-    let mut plain = [0u8; 64];
-    plain[48..].copy_from_slice(&new_key);
-    let c = BigUint::from_bytes_be(&plain).modpow(&BigUint::from(65537u32), &modulus);
-    let mut block = vec![0u8; 64];
-    let cb = c.to_bytes_be();
-    block[64 - cb.len()..].copy_from_slice(&cb);
-    let mut w = PacketWriter::new();
-    w.write_u8(0x00);
-    w.write_i32(block.len() as i32);
-    w.write_bytes(&block);
-    gs.send(w.into_bytes()).await;
+    let mut gs = connect_with_key(gs_addr, &new_key).await;
     gs.crypt = NewCrypt::new(&new_key);
 
     let hexid = hexid_from_string(hexid_str).unwrap();
@@ -253,8 +206,7 @@ async fn temp_ban_writes_account_data_and_bans_ip() {
         .await
         .unwrap()
         .expect("no packet");
-    NewCrypt::new(&common::STATIC_BLOWFISH_KEY).decrypt(&mut first);
-    common::dec_xor_pass(&mut first);
+    fake_client::login_cipher::open_first_packet(&mut first);
     assert_eq!(first[0], 0x01, "LoginFail opcode");
     assert_eq!(first[1], 0x06, "REASON_NOT_AUTHED — IP banned by temp ban");
 

@@ -2,7 +2,6 @@
 //! and its `<passiveConditions>` gate, and Shadow Sense (294) grants its
 //! night accuracy as the passive it is. Real dist skills throughout.
 
-use super::skills_tests::passives::pumped;
 use super::*;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::stat_add;

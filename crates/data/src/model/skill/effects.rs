@@ -89,6 +89,25 @@ impl Default for StatModifierEffect {
     }
 }
 
+/// A modifier that nothing narrows.
+#[cfg(any(test, feature = "test-support"))]
+pub fn stat_modifier_for_test(
+    stat: Stat,
+    mode: StatModifierType,
+    amount: f64,
+) -> StatModifierEffect {
+    StatModifierEffect {
+        stat,
+        mode,
+        amount,
+        armor_condition: 0,
+        weapon_condition: 0,
+        qualifier: None,
+        two_handed: false,
+        hp_percent: 0,
+    }
+}
+
 /// One entry inside a `RestorationRandom` reward group (Java
 /// `RestorationItemHolder`). `min_enchant`/`max_enchant` drive the grant-time
 /// enchant roll (`game_loop::skills::effects::support::give_item_random`: when
@@ -1997,6 +2016,21 @@ pub enum SkillEffect {
     Transform {
         transformation_id: i32,
     },
+}
+
+impl SkillEffect {
+    /// The `Heal` powers of an effect list, in order: a fixture that gives
+    /// each effect its own power can name exactly which ones loaded.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn heal_powers_for_test(effects: &[SkillEffect]) -> Vec<f64> {
+        effects
+            .iter()
+            .map(|e| match e {
+                SkillEffect::Heal { power } => *power,
+                other => panic!("not a Heal: {other:?}"),
+            })
+            .collect()
+    }
 }
 
 /// The parameters both damage triggers read (Java declares them twice, field

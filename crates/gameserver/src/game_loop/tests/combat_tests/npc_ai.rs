@@ -207,10 +207,7 @@ fn on_spawn_hook_fires_for_registered_npcs() {
         Arc::new(SpawnStamp),
     ]));
     let stamp = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&oid)
-            .map(|n| n.script_value)
+        crate::game_loop::helpers::is_npc(world, oid).then(|| script_value(world, oid))
     };
     let mut line = spawn_line(40001);
     line.loc = Some(data::spawn_data::FixedLoc {
@@ -292,22 +289,16 @@ fn an_unseen_target_is_walked_to_only_from_within_6000() {
     let _a_rx = ingame_caster(&mut world, 1, 3001, 4000, 4000);
     let npc_oid = NPC_OID + 9;
     mob_on_player(&mut world, npc_oid, 100, 100);
-    let heading_for_it = |world: &World| {
-        world.objects.has_component::<Movement>(&npc_oid)
-            || world
-                .objects
-                .has_component::<data::model::components::space::PathWait>(&npc_oid)
-    };
 
     // Behind the wall at x 160..176 and 6055 away in 3D.
     world.position_mut(3001).z = 2500;
     ai::npc_ai_tick(&mut world);
-    assert!(!heading_for_it(&world), "too far to go after");
+    assert!(!is_moving(&world, npc_oid), "too far to go after");
 
     // At ground level the same spot is 5515 away.
     world.position_mut(3001).z = 0;
     ai::npc_ai_tick(&mut world);
-    assert!(heading_for_it(&world), "close enough to walk round to");
+    assert!(is_moving(&world, npc_oid), "close enough to walk round to");
 }
 
 /// `thinkActive`'s "chance to forget attackers": at full HP and MP an idle mob

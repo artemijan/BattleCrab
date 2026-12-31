@@ -183,6 +183,13 @@ impl Reply {
         self.headers.get(name).map(|value| value.to_str().unwrap())
     }
 
+    fn assert_header_has(&self, name: &str, parts: &[&str]) {
+        let value = self.header(name).unwrap_or_default();
+        for part in parts {
+            assert!(value.contains(part), "{part} in {name}: {value:?}");
+        }
+    }
+
     /// The error code the website reads.
     fn code(&self) -> &str {
         self.body["error"]["code"].as_str().unwrap_or_default()
@@ -193,6 +200,13 @@ impl Reply {
         let set = self.header("set-cookie").expect("a session cookie");
         set.split(';').next().unwrap().to_string()
     }
+}
+
+/// The text at `pointer` in each item of a JSON list.
+fn texts(list: &serde_json::Value, pointer: &str) -> Vec<String> {
+    let text = |item: &serde_json::Value| item.pointer(pointer)?.as_str().map(str::to_string);
+    let items = list.as_array().expect("a list").iter();
+    items.map(|item| text(item).expect(pointer)).collect()
 }
 
 async fn send(app: &axum::Router, request: Request<Body>) -> Reply {
@@ -231,11 +245,36 @@ async fn login(app: &axum::Router, email: &str, password: &str) -> Reply {
     post(app, "/api/v1/auth/login", "", body).await
 }
 
+async fn try_register(app: &axum::Router, email: &str, password: &str) -> Reply {
+    let body = serde_json::json!({ "email": email, "password": password });
+    post(app, "/api/v1/auth/register", "", body).await
+}
+
+async fn create_game_account(
+    app: &axum::Router,
+    cookie: &str,
+    login: &str,
+    password: &str,
+) -> Reply {
+    let body = serde_json::json!({ "login": login, "password": password });
+    post(app, "/api/v1/account/game-accounts", cookie, body).await
+}
+
+/// Writes a column of the master account directly in the database.
+async fn update_master(pool: &TestPool, email: &str, assignment: &str) {
+    q(&format!(
+        "UPDATE accounts SET {assignment} WHERE login IS NULL AND email = ?"
+    ))
+    .bind(email)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
 /// Registers a master account, its address unconfirmed, and returns the
 /// session cookie.
 async fn register(app: &axum::Router, email: &str) -> String {
-    let body = serde_json::json!({ "email": email, "password": "correct-horse" });
-    let registered = post(app, "/api/v1/auth/register", "", body).await;
+    let registered = try_register(app, email, "correct-horse").await;
     assert_eq!(registered.status, StatusCode::CREATED, "{email}");
     registered.cookie()
 }
@@ -248,11 +287,7 @@ async fn register(app: &axum::Router, email: &str) -> String {
 /// (`a_master_account_starts_unverified_and_the_link_verifies_it`).
 async fn verified_master(pool: &TestPool, app: &axum::Router, email: &str) -> String {
     let cookie = register(app, email).await;
-    q("UPDATE accounts SET is_verified = 1 WHERE login IS NULL AND email = ?")
-        .bind(email)
-        .execute(pool)
-        .await
-        .unwrap();
+    update_master(pool, email, "is_verified = 1").await;
     cookie
 }
 
@@ -261,11 +296,7 @@ async fn verified_master(pool: &TestPool, app: &axum::Router, email: &str) -> St
 /// deliberately no API path to reach this state.
 async fn admin_master(pool: &TestPool, app: &axum::Router, email: &str) -> String {
     let cookie = verified_master(pool, app, email).await;
-    q("UPDATE accounts SET \"accessLevel\" = 100 WHERE login IS NULL AND email = ?")
-        .bind(email)
-        .execute(pool)
-        .await
-        .unwrap();
+    update_master(pool, email, "\"accessLevel\" = 100").await;
     cookie
 }
 
@@ -295,27 +326,22 @@ async fn register_stores_the_hash_the_game_client_expects() {
 }
 
 #[tokio::test]
-async fn registration_requires_something_that_looks_like_an_address() {
-    let (app, _pool) = test_app().await;
-
-    for bad in [
-        "alice",
-        "alice@localhost",
-        "alice@",
-        "@example.com",
-        "a b@c.d",
+async fn registration_requires_an_address_and_a_long_enough_password() {
+    for (email, password) in [
+        ("alice", "correct-horse"),
+        ("alice@localhost", "correct-horse"),
+        ("alice@", "correct-horse"),
+        ("@example.com", "correct-horse"),
+        ("a b@c.d", "correct-horse"),
+        ("alice@example.com", "short"),
     ] {
-        let response = post(
-            &app,
-            "/api/v1/auth/register",
-            "",
-            serde_json::json!({ "email": bad, "password": "correct-horse" }),
-        )
-        .await;
+        // A fresh app each: the rate limit allows five attempts.
+        let (app, _pool) = test_app().await;
+        let response = try_register(&app, email, password).await;
         assert_eq!(
             response.status,
             StatusCode::BAD_REQUEST,
-            "{bad} should not be accepted as an email address"
+            "{email} with the password {password}"
         );
     }
 }
@@ -451,13 +477,7 @@ async fn a_game_account_is_created_under_the_masters_address() {
     let (app, pool) = test_app().await;
     let cookie = verified_master(&pool, &app, "alice@example.com").await;
 
-    let created = post(
-        &app,
-        "/api/v1/account/game-accounts",
-        &cookie,
-        serde_json::json!({ "login": "Alice1", "password": "game-password" }),
-    )
-    .await;
+    let created = create_game_account(&app, &cookie, "Alice1", "game-password").await;
     assert_eq!(created.status, StatusCode::CREATED);
     assert_eq!(created.body["login"], "alice1");
 
@@ -500,13 +520,7 @@ async fn a_game_accounts_password_does_not_open_the_dashboard() {
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "no master at all");
 
     let cookie = verified_master(&pool, &app, "alice@example.com").await;
-    let created = post(
-        &app,
-        "/api/v1/account/game-accounts",
-        &cookie,
-        serde_json::json!({ "login": "alice1", "password": "game-password" }),
-    )
-    .await;
+    let created = create_game_account(&app, &cookie, "alice1", "game-password").await;
     assert_eq!(created.status, StatusCode::CREATED);
     for (password, status) in [
         ("older-password", StatusCode::UNAUTHORIZED),
@@ -525,29 +539,9 @@ async fn an_unverified_master_cannot_create_game_accounts() {
     // Registered but never confirmed — the address may belong to someone else.
     let cookie = register(&app, "alice@example.com").await;
 
-    let response = post(
-        &app,
-        "/api/v1/account/game-accounts",
-        &cookie,
-        serde_json::json!({ "login": "alice1", "password": "game-password" }),
-    )
-    .await;
+    let response = create_game_account(&app, &cookie, "alice1", "game-password").await;
     assert_eq!(response.status, StatusCode::FORBIDDEN);
     assert_eq!(response.code(), "email_not_verified");
-}
-
-#[tokio::test]
-async fn creating_a_game_account_requires_a_session() {
-    let (app, _pool) = test_app().await;
-
-    let response = post(
-        &app,
-        "/api/v1/account/game-accounts",
-        "",
-        serde_json::json!({ "login": "alice1", "password": "game-password" }),
-    )
-    .await;
-    assert_eq!(response.status, StatusCode::UNAUTHORIZED);
 }
 
 /// A taken login must be refused rather than reassigned — an UPDATE-shaped bug
@@ -558,13 +552,7 @@ async fn a_login_taken_by_another_master_is_refused_and_left_untouched() {
     add_game_account(&pool, "mallory@example.com", "taken").await;
 
     let cookie = verified_master(&pool, &app, "alice@example.com").await;
-    let response = post(
-        &app,
-        "/api/v1/account/game-accounts",
-        &cookie,
-        serde_json::json!({ "login": "taken", "password": "game-password" }),
-    )
-    .await;
+    let response = create_game_account(&app, &cookie, "taken", "game-password").await;
     assert_eq!(response.status, StatusCode::CONFLICT);
     assert_eq!(response.code(), "login_taken");
 
@@ -588,23 +576,12 @@ async fn game_accounts_are_capped_per_master() {
 
     // test_config caps at 3.
     for n in 1..=3 {
-        let response = post(
-            &app,
-            "/api/v1/account/game-accounts",
-            &cookie,
-            serde_json::json!({ "login": format!("alice{n}"), "password": "game-password" }),
-        )
-        .await;
+        let response =
+            create_game_account(&app, &cookie, &format!("alice{n}"), "game-password").await;
         assert_eq!(response.status, StatusCode::CREATED, "account {n} of 3");
     }
 
-    let over = post(
-        &app,
-        "/api/v1/account/game-accounts",
-        &cookie,
-        serde_json::json!({ "login": "alice4", "password": "game-password" }),
-    )
-    .await;
+    let over = create_game_account(&app, &cookie, "alice4", "game-password").await;
     assert_eq!(over.status, StatusCode::CONFLICT);
     assert_eq!(over.code(), "too_many_game_accounts");
 
@@ -641,13 +618,7 @@ async fn game_account_credentials_are_validated() {
             "non-ASCII password is untypeable in the client",
         ),
     ] {
-        let response = post(
-            &app,
-            "/api/v1/account/game-accounts",
-            &cookie,
-            serde_json::json!({ "login": login, "password": password }),
-        )
-        .await;
+        let response = create_game_account(&app, &cookie, login, password).await;
         assert_eq!(response.status, StatusCode::BAD_REQUEST, "{why}");
     }
 
@@ -662,8 +633,7 @@ async fn game_account_credentials_are_validated() {
 async fn a_master_account_starts_unverified_and_the_link_verifies_it() {
     let (app, pool) = test_app().await;
 
-    let body = serde_json::json!({ "email": "alice@example.com", "password": "correct-horse" });
-    let registered = post(&app, "/api/v1/auth/register", "", body).await;
+    let registered = try_register(&app, "alice@example.com", "correct-horse").await;
     let cookie = registered.cookie();
     assert_eq!(registered.body["isVerified"], false);
 
@@ -726,14 +696,10 @@ async fn duplicate_registration_is_rejected() {
 
     // Same address in different case must still collide — addresses are
     // normalized, and the partial unique index is case-insensitive to match.
-    let second = post(
-        &app,
-        "/api/v1/auth/register",
-        "",
-        serde_json::json!({ "email": "ALICE@EXAMPLE.COM", "password": "correct-horse" }),
-    )
-    .await;
-    assert_eq!(second.status, StatusCode::CONFLICT);
+    for email in ["alice@example.com", "ALICE@EXAMPLE.COM"] {
+        let second = try_register(&app, email, "correct-horse").await;
+        assert_eq!(second.status, StatusCode::CONFLICT, "{email}");
+    }
 }
 
 #[tokio::test]
@@ -763,6 +729,9 @@ async fn protected_routes_reject_missing_and_forged_cookies() {
     )
     .await;
     assert_eq!(forged.status, StatusCode::UNAUTHORIZED);
+
+    let created = create_game_account(&app, "", "alice1", "game-password").await;
+    assert_eq!(created.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -937,19 +906,6 @@ async fn request_bodies_are_limited() {
         let answer = post(&app, "/api/v1/auth/login", "", body).await;
         assert_eq!(answer.status, status, "a password of {password}");
     }
-}
-
-#[tokio::test]
-async fn weak_passwords_are_rejected_at_registration() {
-    let (app, _pool) = test_app().await;
-    let response = post(
-        &app,
-        "/api/v1/auth/register",
-        "",
-        serde_json::json!({ "email": "alice@example.com", "password": "short" }),
-    )
-    .await;
-    assert_eq!(response.status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
@@ -1158,21 +1114,13 @@ async fn answers_and_refusals_carry_cors_headers() {
 async fn session_cookie_is_usable_cross_origin() {
     let (app, _pool) = test_app().await;
 
-    let registered = post(
-        &app,
-        "/api/v1/auth/register",
-        "",
-        serde_json::json!({ "email": "alice@example.com", "password": "correct-horse" }),
-    )
-    .await;
-
-    let set_cookie = registered.header("set-cookie").unwrap();
+    let registered = try_register(&app, "alice@example.com", "correct-horse").await;
 
     // battlecrab.com and api.battlecrab.com are cross-origin but same-*site*,
     // so Lax still sends the cookie. It must NOT be SameSite=Strict, which
     // would block it, and it must stay HttpOnly so script cannot read it.
-    assert!(set_cookie.contains("SameSite=Lax"), "got: {set_cookie}");
-    assert!(set_cookie.contains("HttpOnly"), "got: {set_cookie}");
+    registered.assert_header_has("set-cookie", &["SameSite=Lax", "HttpOnly"]);
+    let set_cookie = registered.header("set-cookie").unwrap();
     assert!(!set_cookie.contains("SameSite=Strict"), "got: {set_cookie}");
 }
 
@@ -1297,11 +1245,10 @@ async fn pages_carry_the_security_headers_and_plain_http_no_hsts() {
 async fn pages_carry_the_policy_of_the_websites_build() {
     let (app, _pool) = test_app().await;
     let response = get(&app, "/login", "").await;
-    let policy = response
-        .header("content-security-policy")
-        .expect("the website's policy");
-    assert!(policy.contains("default-src 'self'"), "{policy}");
-    assert!(policy.contains("challenges.cloudflare.com"), "{policy}");
+    response.assert_header_has(
+        "content-security-policy",
+        &["default-src 'self'", "challenges.cloudflare.com"],
+    );
 }
 
 #[tokio::test]
@@ -1426,11 +1373,7 @@ async fn every_admin_route_refuses_everybody_but_admins() {
     let (app, pool) = test_app().await;
     let player = verified_master(&pool, &app, "player@example.com").await;
     let helper = verified_master(&pool, &app, "helper@example.com").await;
-    q("UPDATE accounts SET \"accessLevel\" = 99 WHERE login IS NULL AND email = ?")
-        .bind("helper@example.com")
-        .execute(&pool)
-        .await
-        .unwrap();
+    update_master(&pool, "helper@example.com", "\"accessLevel\" = 99").await;
     let admin = admin_master(&pool, &app, "admin@example.com").await;
 
     for (method, route, body) in ADMIN_ROUTES {
@@ -1829,14 +1772,7 @@ async fn the_master_list_sorts_by_whitelisted_columns() {
     add_character(&pool, "bobgame", 1, "Kai", 30, 1).await;
     add_character(&pool, "bobgame", 2, "Rin", 12, 2).await;
 
-    let emails = |body: &serde_json::Value| -> Vec<String> {
-        body["accounts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|a| a["email"].as_str().unwrap().to_string())
-            .collect()
-    };
+    let emails = |body: &serde_json::Value| texts(&body["accounts"], "/email");
 
     let by_email = get(&app, "/api/v1/admin/accounts?sort=email&dir=asc", &admin).await;
     assert_eq!(by_email.status, StatusCode::OK);
@@ -2005,13 +1941,7 @@ async fn register_demands_a_captcha_when_the_verifier_is_enabled() {
     let (app, _pool) = test_app_with_turnstile().await;
 
     // No token at all: the SPA is told to render the widget.
-    let missing = post(
-        &app,
-        "/api/v1/auth/register",
-        "",
-        serde_json::json!({ "email": "alice@example.com", "password": "correct-horse" }),
-    )
-    .await;
+    let missing = try_register(&app, "alice@example.com", "correct-horse").await;
     assert_eq!(missing.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(missing.code(), "captcha_required");
 
@@ -2885,14 +2815,7 @@ async fn admins_list_streams_and_page_through_a_search() {
     )
     .await
     .body;
-    let msgs = |v: &serde_json::Value| -> Vec<String> {
-        v["hits"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|h| h["line"]["message"].as_str().unwrap().to_string())
-            .collect()
-    };
+    let msgs = |v: &serde_json::Value| texts(&v["hits"], "/line/message");
     assert_eq!(msgs(&first), vec!["event 4", "event 3"]);
     assert_eq!(first["stopped"], "limit");
     assert_eq!(first["truncated"], false);

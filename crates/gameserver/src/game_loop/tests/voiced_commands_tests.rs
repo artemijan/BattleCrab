@@ -239,12 +239,9 @@ fn the_premium_panel_prints_javas_floats() {
 }
 
 fn play_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    world.cfg.auto_play.enabled = true;
-    world.cfg.auto_play.premium_only = false;
+    let (mut world, rx) = auto_play_player(MOD);
     // The panel and page templates are the dist's `mods/AutoPlay/*.htm`.
     world.data.root = data::DIST_GAME.to_string();
-    let rx = ingame_player(&mut world, 1, MOD, 0, 0, 0);
     // Only the skills a test teaches are on the skill page.
     world.comp_mut::<SkillBook>(MOD).0.clear();
     (world, rx)
@@ -380,7 +377,7 @@ fn the_item_pages_filter_by_skill_kind() {
             abnormal_type: abnormal.into(),
             ..Default::default()
         });
-        give_to_player(&mut world, item_id, 1, 0x7000_0700 + item_id, MOD);
+        give_item(&mut world, MOD, 0x7000_0700 + item_id, item_id, 1);
     }
     drain(&mut rx);
 

@@ -56,11 +56,7 @@ fn fixture() -> Fixture {
 }
 
 fn cycle(world: &World, ship: i32) -> u8 {
-    world
-        .objects
-        .get_component::<AirShip>(&ship)
-        .and_then(|a| a.cycle)
-        .unwrap()
+    world.comp::<AirShip>(ship).cycle.unwrap()
 }
 
 /// Run the world until the schedule reaches `step`, collecting what the

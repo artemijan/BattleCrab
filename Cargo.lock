@@ -1570,6 +1570,7 @@ dependencies = [
  "data",
  "db",
  "entities",
+ "fake_client",
  "geo",
  "libmimalloc-sys",
  "loginserver",
@@ -2289,6 +2290,7 @@ version = "0.1.0"
 dependencies = [
  "commons",
  "entities",
+ "fake_client",
  "migration",
  "num-bigint-dig",
  "quick-xml",

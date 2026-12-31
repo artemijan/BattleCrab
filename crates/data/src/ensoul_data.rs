@@ -248,9 +248,7 @@ mod tests {
     use super::*;
 
     fn parse(content: &str) -> EnsoulData {
-        let mut data = EnsoulData::default();
-        data.parse(content);
-        data
+        crate::xml::parsed(EnsoulData::parse, content)
     }
 
     /// Java files a fee on its `first`/`secondary`/`third` child, replacing

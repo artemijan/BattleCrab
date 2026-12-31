@@ -52,19 +52,12 @@ fn releasing_both_seals_frees_hermuncus() {
 #[test]
 fn each_seal_counts_its_clock_down() {
     let (mut world, _rx, _id, seals) = seals_out();
-    let count = |world: &World, seal: i32| {
-        world
-            .objects
-            .get_component::<data::model::npc::Npc>(&seal)
-            .and_then(|n| n.vars.get("timerCount").copied())
-            .unwrap_or(0)
-    };
     advance_ticks(&mut world, 101);
     for &seal in &seals {
-        assert_eq!(count(&world, seal), 1, "50 seconds said");
+        assert_eq!(npc_var(&world, seal, "timerCount"), 1, "50 seconds said");
     }
     advance_ticks(&mut world, 100);
     for &seal in &seals {
-        assert_eq!(count(&world, seal), 2, "40 seconds said");
+        assert_eq!(npc_var(&world, seal, "timerCount"), 2, "40 seconds said");
     }
 }

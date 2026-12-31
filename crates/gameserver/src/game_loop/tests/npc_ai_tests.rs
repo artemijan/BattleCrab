@@ -575,13 +575,6 @@ fn the_heal_rung_points_the_ai_target_at_the_healed() {
     assert_eq!(world.comp::<NpcAi>(mob).target, mob);
 }
 
-fn hate_count(world: &World, oid: i32) -> usize {
-    world
-        .objects
-        .get_component::<AggroList>(&oid)
-        .map_or(0, |a| a.0.len())
-}
-
 /// A wounded monster at `x` fighting `PLAYER`, spawned at the origin: past the
 /// 1500 leash once `x` is.
 fn dragged_mob(world: &mut World, x: i32) {

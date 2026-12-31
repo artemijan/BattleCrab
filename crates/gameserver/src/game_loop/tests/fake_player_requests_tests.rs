@@ -188,10 +188,7 @@ fn invite_to_party(world: &mut World, name: &str) {
 }
 
 fn duel_body(name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_string(name);
-    w.write_i32(0);
-    w.into_bytes()
+    packet_body(&[&name, &0])
 }
 
 /// Party, friend, duel, trade and couple action against a talkable fake

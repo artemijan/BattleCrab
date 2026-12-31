@@ -488,12 +488,15 @@ mod java {
     pub fn attribute_bonus(attack: f64, defence: f64) -> f64 {
         let diff = attack - defence;
         if diff > 0.0 {
-            (1.025 + ((diff.powi(3) / 2.0).sqrt() * 0.0001)).min(1.25)
-        } else if diff < 0.0 {
-            (0.975 - (((-diff).powi(3) / 2.0).sqrt() * 0.0001)).max(0.75)
-        } else {
-            1.0
+            return f64::min(1.025 + (f64::sqrt(f64::powi(diff, 3) / 2.0) * 0.0001), 1.25);
         }
+        if diff < 0.0 {
+            return f64::max(
+                0.975 - (f64::sqrt(f64::powi(-diff, 3) / 2.0) * 0.0001),
+                0.75,
+            );
+        }
+        1.0
     }
 
     /// `Formulas.calcShldUse` — the arithmetic half, with the paperdoll and
@@ -1214,8 +1217,8 @@ const SHOTS: &[(bool, f64)] = &[
     (true, 1.112),
 ];
 
+/// The `proxBonus` fraction Java picks per position, for a swing and a blow.
 fn positions() -> [(Position, f64); 3] {
-    // The `proxBonus` fraction Java picks per position.
     [
         (Position::Front, 0.0),
         (Position::Side, 0.05),
@@ -1299,13 +1302,13 @@ fn auto_attack_damage_matches_java_across_the_grid() {
 /// grid coordinate.
 #[test]
 fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
-    let plain = |is_ranged| {
+    let swing = |crit, is_ranged| {
         formulas::physical::calc_auto_attack_damage(
             100.0,
             1.0,
             Position::Front,
             50.0,
-            false,
+            crit,
             CritDamage::default(),
             false,
             1.0,
@@ -1316,6 +1319,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
             1.0,
         )
     };
+    let plain = |is_ranged| swing(false, is_ranged);
     assert!(
         (plain(true) - plain(false) * 2.0).abs() < 1e-9,
         "a bow swings on 154 where a sword swings on 77"
@@ -1324,23 +1328,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
     // A ranged **crit** takes half the crit branch and half the flat one; a
     // melee crit takes the crit branch alone. With cAtk 2 that makes the
     // ranged crit 1.5× its own flat hit, not 2×.
-    let crit = |is_ranged| {
-        formulas::physical::calc_auto_attack_damage(
-            100.0,
-            1.0,
-            Position::Front,
-            50.0,
-            true,
-            CritDamage::default(),
-            false,
-            1.0,
-            is_ranged,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-        )
-    };
+    let crit = |is_ranged| swing(true, is_ranged);
     assert!(
         (crit(false) - plain(false) * 2.0).abs() < 1e-9,
         "melee crit: the whole crit branch"
@@ -1514,7 +1502,7 @@ fn blow_damage_matches_java_across_the_grid() {
     for &p_atk in P_ATKS {
         for &p_def in P_DEFS {
             for &power in &[0.0, 90.0, 2_000.0] {
-                for &(position, is_position) in &positions_blow() {
+                for &(position, is_position) in &positions() {
                     for &random_mod in RANDOM_MULS {
                         for &(ss, shots_bonus) in SHOTS {
                             for &cd_mult in &[1.0, 1.35, 2.2] {
@@ -1625,15 +1613,6 @@ fn mana_damage_matches_java_across_the_grid() {
         }
     }
     assert!(cases > 3_000, "the grid collapsed to {cases} cases");
-}
-
-/// The blow formula's positions, with the fraction Java picks for each.
-fn positions_blow() -> [(Position, f64); 3] {
-    [
-        (Position::Front, 0.0),
-        (Position::Side, 0.05),
-        (Position::Back, 0.2),
-    ]
 }
 
 /// **The timing sweep** — attack speed, the swing interval and the cast-time

@@ -18,9 +18,7 @@ const DEAD: i32 = NPC_OID + 5_003;
 const CASTLE: i32 = 5;
 
 fn world_with_me() -> World {
-    let (mut world, ..) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
-    world
+    with_caster(combat_test_world().0, ME).0
 }
 
 fn add_summon(world: &mut World) {
@@ -200,16 +198,13 @@ fn is_auto_attackable_owes_the_get_hating_write_back() {
 
     assert!(!is_auto_attackable(&world, MOB, NPC));
     assert!(!is_auto_attackable(&world, MOB, DEAD));
-    let aggro = |world: &World, t: i32| {
-        world
-            .comp::<data::model::npc::AggroList>(MOB)
-            .0
-            .get(&t)
-            .map(|i| i.hate)
-    };
-    assert_eq!(aggro(&world, NPC), Some(50.0));
+    assert_eq!(hate_entry(&world, MOB, NPC), Some(50.0));
     settle_hate_write_backs(&mut world);
-    assert_eq!(aggro(&world, NPC), None, "hidden: struck off");
-    assert_eq!(aggro(&world, DEAD), Some(0.0), "dead: hate stopped");
+    assert_eq!(hate_entry(&world, MOB, NPC), None, "hidden: struck off");
+    assert_eq!(
+        hate_entry(&world, MOB, DEAD),
+        Some(0.0),
+        "dead: hate stopped"
+    );
     assert!(world.pending_hate_write_backs.borrow().is_empty());
 }

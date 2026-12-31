@@ -259,9 +259,7 @@ mod tests {
     use super::*;
 
     fn recipes(xml: &str) -> RecipeData {
-        let mut data = RecipeData::default();
-        data.parse(xml);
-        data
+        crate::xml::parsed(RecipeData::parse, xml)
     }
 
     /// Each `<item>` goes to the list it stands in. Java `put`s by id, so a

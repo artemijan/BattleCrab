@@ -82,14 +82,8 @@ fn a_healing_potion_regenerates_with_the_bonus() {
     drain(&mut rx);
 
     items::handle_use_item(&mut world, CID, &use_item_body(POTION_OID));
-    let buff_potion = |w: &World| {
-        w.objects.get_component::<Buffs>(&PLAYER).and_then(|b| {
-            b.0.iter()
-                .find(|x| x.skill_id == 2037)
-                .map(|x| x.item_potion)
-        })
-    };
-    assert_eq!(buff_potion(&world), Some(true));
+    let from_potion = buff_of(&world, PLAYER, 2037).map(|b| b.item_potion);
+    assert_eq!(from_potion, Some(true));
     // `ExRegenMax(15, 3, 50 + 30 / 3)`.
     let regen = drain(&mut rx)
         .into_iter()

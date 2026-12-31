@@ -18,10 +18,8 @@ pub(crate) use abort::{
     break_cast, known_skill_level, set_cast_item_potion, set_cast_trigger_item,
 };
 pub(crate) use channeling::{handle_channeling_tick, stop_channelizing};
-#[cfg(test)]
-pub(crate) use consequences::apply_bad_skill_aggro_for_test;
-pub(crate) use consequences::caster_has_player;
-use consequences::{apply_cast_consequences, calc_buff_debuff_reflection, matchup_effects};
+pub(crate) use consequences::{apply_cast_consequences, caster_has_player};
+use consequences::{calc_buff_debuff_reflection, matchup_effects};
 use lifecycle::live_cast_skill;
 #[cfg(test)]
 pub(crate) use lifecycle::resume_action_after_cast_for_test;
@@ -45,7 +43,3 @@ pub(crate) use target::{
     in_cast_range, is_artefact, resolve_cast_target, resolve_handler_target, target_state,
 };
 pub(crate) use trigger::{trigger_cast, trigger_cast_at_own_target};
-// A deliberate one-function test seam, not path plumbing: `consequences` is the
-// only module here imported with a *private* glob (`use consequences::*` below),
-// because the cast pipeline's consequence half is internal. The shim on the
-// other end is `#[cfg(test)]` too, which is what forces the cfg here.

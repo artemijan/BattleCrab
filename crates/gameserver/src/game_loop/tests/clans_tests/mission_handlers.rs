@@ -78,12 +78,7 @@ fn entry_status(world: &World, oid: i32, id: i32) -> Option<MissionStatus> {
 }
 
 pub(super) fn claim(world: &mut World, client_id: u32, id: i32) {
-    send_ex(
-        world,
-        client_id,
-        exop::EX_PLEDGE_MISSION_REWARD,
-        &id.to_le_bytes(),
-    );
+    send_ex_int(world, client_id, exop::EX_PLEDGE_MISSION_REWARD, id);
 }
 
 /// A script with nothing in it, to own a `QuestState`.

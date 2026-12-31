@@ -17,13 +17,6 @@ fn html_of(pkt: &[u8]) -> String {
     decode_npc_html(pkt).expect("an NpcHtmlMessage")
 }
 
-pub(crate) fn npc_say_ids(out: &[Vec<u8>]) -> Vec<i32> {
-    out.iter()
-        .filter(|p| p[0] == server_packets::opcodes::NPC_SAY)
-        .map(|p| i32::from_le_bytes(p[9..13].try_into().unwrap()))
-        .collect()
-}
-
 // ---------------------------------------------------------------------------
 // AbstractHtmlPacket.setHtml
 // ---------------------------------------------------------------------------
@@ -134,19 +127,13 @@ fn come_here_calls_the_targeted_npc_over() {
         game_loop::npc::spawn::spawn_npc_at(&mut world, 30001, SPOT.0 + 600, SPOT.1, SPOT.2, 0)
             .expect("spawned");
     world.objects.add_components(&PLAYER, TargetRef(Some(npc)));
-    let intention = |world: &World| {
-        world
-            .objects
-            .get_component::<NpcAi>(&npc)
-            .map(|ai| ai.intention)
-    };
 
     handle_request_bypass_to_server(&mut world, CID, &bypass_body("come_here"));
-    assert_ne!(intention(&world), Some(NpcIntention::MoveTo), "not a GM");
+    assert_ne!(intention(&world, npc), NpcIntention::MoveTo, "not a GM");
 
     world.player_mut(PLAYER).access_level = world.data.admin.highest_level();
     handle_request_bypass_to_server(&mut world, CID, &bypass_body("come_here"));
-    assert_eq!(intention(&world), Some(NpcIntention::MoveTo));
+    assert_eq!(intention(&world, npc), NpcIntention::MoveTo);
 }
 
 // ---------------------------------------------------------------------------
@@ -171,9 +158,14 @@ fn npc_say_uses_the_display_id() {
 }
 
 /// `broadcastSay(NPC_GENERAL, npcStringId)` reaches the known players within
-/// 1250 only; a shout reaches every known player.
+/// 1250 only; a shout, and `broadcastPacket(new NpcSay(…))`, reach every known
+/// player.
 #[test]
-fn npc_general_say_carries_1250() {
+fn how_far_an_npcs_line_carries() {
+    use game_loop::npc::say::{npc_say, npc_say_known, npc_say_typed};
+    const LINE: i32 = 1_800_001;
+    const SHOUT: i32 = 23;
+    type Say = fn(&World, i32);
     let (mut world, ..) = quest_test_world();
     register_npc_kind(&mut world, 30001, "Folk");
     let mut near = ingame_player(&mut world, CID, PLAYER, SPOT.0 + 1000, SPOT.1, SPOT.2);
@@ -183,13 +175,21 @@ fn npc_general_say_carries_1250() {
     drain(&mut near);
     drain(&mut far);
 
-    game_loop::npc::say::npc_say(&world, npc, 1_800_001);
-    assert_eq!(npc_say_ids(&drain(&mut near)).len(), 1);
-    assert!(npc_say_ids(&drain(&mut far)).is_empty(), "past 1250");
-
-    game_loop::npc::say::npc_say_typed(&world, npc, 23, 1_800_001);
-    assert_eq!(npc_say_ids(&drain(&mut near)).len(), 1);
-    assert_eq!(npc_say_ids(&drain(&mut far)).len(), 1, "a shout carries");
+    // (the way it is said, whether it is heard past 1250)
+    let ways: [(&str, Say, usize); 3] = [
+        ("general", |w, npc| npc_say(w, npc, LINE), 0),
+        ("a shout", |w, npc| npc_say_typed(w, npc, SHOUT, LINE), 1),
+        (
+            "to all who know it",
+            |w, npc| npc_say_known(w, npc, LINE),
+            1,
+        ),
+    ];
+    for (way, say, past_1250) in ways {
+        say(&world, npc);
+        assert_eq!(npc_say_ids(&drain(&mut near)).len(), 1, "{way}: near");
+        assert_eq!(npc_say_ids(&drain(&mut far)).len(), past_1250, "{way}: far");
+    }
 }
 
 // ---------------------------------------------------------------------------

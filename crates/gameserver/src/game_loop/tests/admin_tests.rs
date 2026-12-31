@@ -21,6 +21,16 @@ use crate::game_loop::admin;
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position::set_position;
 
+/// What a GM alone in the world is sent for `command`.
+fn gm_told(command: &str) -> Vec<Vec<u8>> {
+    let (mut world, ..) = admin_world();
+    world.data.root = data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7005, 100);
+    drain(&mut gm_rx);
+    gm(&mut world, 1, command);
+    drain(&mut gm_rx)
+}
+
 /// The html body of the most recent `NpcHtmlMessage` in `packets`, if any.
 fn last_admin_html(packets: &[Vec<u8>]) -> Option<String> {
     let pkt = packets

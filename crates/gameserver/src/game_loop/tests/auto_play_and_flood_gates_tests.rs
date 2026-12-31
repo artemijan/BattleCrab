@@ -160,15 +160,6 @@ fn a_lower_case_link_keeps_its_dialog_anchor() {
     }
 }
 
-fn play_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, ..) = test_world();
-    world.id_pool = 0x4E00_0000..0x4E00_0100;
-    world.cfg.auto_play.enabled = true;
-    world.cfg.auto_play.premium_only = false;
-    let rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
-    (world, rx)
-}
-
 fn set_play(world: &mut World, f: impl FnOnce(&mut AutoPlaySettings)) {
     let mut s = play::settings(world, PLAYER).unwrap();
     f(&mut s);
@@ -208,7 +199,7 @@ fn the_two_loops_keep_their_own_cadence() {
 /// while mode 0 takes any other NPC outside a peace zone.
 #[test]
 fn an_invulnerable_npc_is_never_a_target() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     add_test_npc(&mut world, 4101, 30101, "Npc", 10, 100, 0, 0);
     add_test_npc(&mut world, 4102, 20101, "Monster", 10, 300, 0, 0);
     set_play(&mut world, |s| {
@@ -230,7 +221,7 @@ fn an_invulnerable_npc_is_never_a_target() {
 #[test]
 fn a_target_800_units_above_or_below_is_skipped() {
     for side in [-1, 1] {
-        let (mut world, _rx) = play_world();
+        let (mut world, _rx) = auto_play_player(PLAYER);
         set_play(&mut world, |s| s.active = true);
         add_test_npc(&mut world, 4111, 20111, "Monster", 10, 100, 0, side * 800);
         play::tick(&mut world);
@@ -250,7 +241,7 @@ fn a_target_800_units_above_or_below_is_skipped() {
 /// A configured auto-play loop stops itself once the feature is off.
 #[test]
 fn turning_the_feature_off_stops_the_loop() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     set_play(&mut world, |s| s.active = true);
     world.cfg.auto_play.enabled = false;
     play::tick(&mut world);
@@ -278,7 +269,7 @@ fn learn(world: &mut World, id: i32, effect_point: i32, abnormal_type: &str) {
 /// being tried every pass.
 #[test]
 fn attack_skills_take_turns() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     learn(&mut world, ATTACK_A, -100, "NONE");
     learn(&mut world, ATTACK_B, -100, "NONE");
     add_test_npc(&mut world, 4121, 20121, "Monster", 10, 100, 0, 0);
@@ -307,7 +298,7 @@ fn attack_skills_take_turns() {
 /// (3 s) of running out.
 #[test]
 fn a_running_buff_is_recast_only_near_its_end() {
-    let (mut world, _rx) = play_world();
+    let (mut world, _rx) = auto_play_player(PLAYER);
     // `checkUseConditions` refuses a cast with HP at or under the skill's HP
     // cost; the fixture player starts at 0.
     let v = world.vitals_mut(PLAYER);

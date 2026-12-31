@@ -4,7 +4,6 @@ use super::*;
 use crate::game_loop::space::sayune;
 use data::model::components::space::SayuneRequest;
 use data::sayune_data::SayuneData;
-use data::spawn_data::Territory;
 use data::zone_data::{Zone, ZoneKind};
 use network::client_packets::ex_opcodes as exop;
 
@@ -15,24 +14,10 @@ const AWAKENED: i32 = 148;
 
 /// A Sayune zone ±100 around the origin on `map_id`.
 fn sayune_zone(map_id: i32) -> Zone {
-    Zone {
-        id: 0,
-        name: format!("Sayune_{map_id}"),
-        sayune_map_id: map_id,
-        ..test_zone(
-            ZoneKind::Sayune,
-            Territory {
-                form: data::spawn_data::ZoneForm::Cuboid {
-                    x1: -100,
-                    x2: 100,
-                    y1: -100,
-                    y2: 100,
-                },
-                min_z: -100,
-                max_z: 100,
-            },
-        )
-    }
+    let mut zone = cuboid_zone(ZoneKind::Sayune, (-100, 100), (-100, 100));
+    zone.sayune_map_id = map_id;
+    (zone.territory.min_z, zone.territory.max_z) = (-100, 100);
+    zone
 }
 
 /// The real Sayune maps, a zone on `map_id` at the origin, and a player of

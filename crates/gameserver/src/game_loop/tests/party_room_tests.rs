@@ -26,30 +26,19 @@ fn room_world<const N: usize>() -> (World, [UnboundedReceiver<bytes::Bytes>; N])
 
 /// `RequestPartyMatchConfig` body: page, location, level-filter.
 fn match_config_body(page: i32, location: i32, level_filter: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(page);
-    w.write_i32(location);
-    w.write_i32(level_filter);
-    w.into_bytes()
+    packet_body(&[&page, &location, &level_filter])
 }
 
 /// `RequestPartyMatchList` body: room id, max members, min/max level, loot, title.
 fn match_list_body(
     room_id: i32,
-    max_members: i32,
+    cap: i32,
     min_level: i32,
     max_level: i32,
     loot: i32,
     title: &str,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i32(room_id);
-    w.write_i32(max_members);
-    w.write_i32(min_level);
-    w.write_i32(max_level);
-    w.write_i32(loot);
-    w.write_string(title);
-    w.into_bytes()
+    packet_body(&[&room_id, &cap, &min_level, &max_level, &loot, &title])
 }
 
 /// `RequestListPartyMatchingWaitingRoom` body.

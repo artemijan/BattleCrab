@@ -21,12 +21,6 @@ fn set_guild_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, "ADVENTURE_GUILD", points);
 }
 
-fn log(world: &mut World, quest: &str) -> Vec<(i32, bool, i32)> {
-    let script = world.quests.by_name(quest).unwrap().clone();
-    let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script.clone());
-    script.npc_log_list(&mut ctx)
-}
-
 /// Runs 585, 586 or 774 to its reward at `level`.
 fn daily(world: &mut World, npc: i32, npc_id: i32, quest: &str, monster: i32, needed: i32) {
     let level = world.player(PLAYER).level;
@@ -53,7 +47,10 @@ fn calm_the_flood(world: &mut World, citizen: i32) {
     for _ in 0..201 {
         kill(world, 22884);
     }
-    assert_eq!(log(world, Q773), [(19705, false, 200), (19706, false, 0)]);
+    assert_eq!(
+        quest_log(world, PLAYER, Q773),
+        [(19705, false, 200), (19706, false, 0)]
+    );
     for _ in 0..199 {
         kill(world, 22887);
     }
@@ -154,10 +151,10 @@ fn q773_and_q774_party_and_windows() {
     assert_eq!(mate_kills(&world), 1, "1300 away");
     talk(&mut world, nerupa, Q774);
     event(&mut world, nerupa, Q774, "30370-04.htm");
-    assert!(log(&mut world, Q774).is_empty());
+    assert!(quest_log(&mut world, PLAYER, Q774).is_empty());
     drain(&mut rx);
     kill(&mut world, 23763);
-    assert_eq!(log(&mut world, Q774), [(77405, true, 1)]);
+    assert_eq!(quest_log(&mut world, PLAYER, Q774), [(77405, true, 1)]);
     let window = server_packets::opcodes::EX_QUEST_NPC_LOG_LIST;
     assert!(drain(&mut rx).iter().any(|p| is_ex(p, window)));
 }
@@ -215,7 +212,7 @@ fn q571_to_q573_field_raids() {
         for _ in 0..4 {
             kill(&mut world, boss);
         }
-        assert_eq!(log(&mut world, quest), [(log_id, true, 4)]);
+        assert_eq!(quest_log(&mut world, PLAYER, quest), [(log_id, true, 4)]);
         event(&mut world, penny, quest, "34413-07.html");
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
         kill(&mut world, boss);

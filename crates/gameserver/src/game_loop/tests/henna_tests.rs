@@ -2,21 +2,11 @@ use super::*;
 
 use crate::game_loop::character::henna;
 use data::henna_data::Henna;
-use data::item_data::kinds::ItemKind;
-use data::item_data::template::ItemTemplate;
 use data::model::components::skills::HennaSlots;
 use data::model::components::stats::BaseStats;
 
 const DYE_ITEM: i32 = 4445;
 const DYE_ID: i32 = 1;
-
-fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
-    ItemTemplate {
-        name: name.into(),
-        is_stackable: true,
-        ..gear(item_id, ItemKind::Etc, 0)
-    }
-}
 
 /// A dye giving STR +5 / CON -2, allowed for class 0.
 fn test_dye() -> Henna {
@@ -58,14 +48,7 @@ fn set_class(world: &mut World, oid: i32, class_id: i32) {
 fn install(world: &mut World) {
     world.id_pool = 0x4000_0000..0x4000_0100;
     world.data.hennas.insert_for_test(test_dye());
-    world
-        .data
-        .item_data
-        .insert_for_test(etc_template(DYE_ITEM, "Dye"));
-    world
-        .data
-        .item_data
-        .insert_for_test(etc_template(57, "Adena"));
+    add_quest_items(world, &[(DYE_ITEM, "Dye", false), (57, "Adena", false)]);
 }
 
 fn str_of(world: &World, oid: i32) -> i32 {
@@ -391,13 +374,6 @@ fn install_second_class(world: &mut World) {
     install(world);
     world.data.hennas.insert_for_test(premium_dye());
     world.data.skill_data = data::dist::skills_owned();
-}
-
-fn option_skill(world: &World, oid: i32, id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<data::model::components::skills::OptionSkills>(&oid)
-        .and_then(|o| o.0.get(&id).copied())
 }
 
 fn duration_var(world: &World, oid: i32, slot: usize) -> Option<i64> {

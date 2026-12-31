@@ -13,18 +13,6 @@ use data::model::skill::effects::SkillEffect;
 const CASTER: i32 = 9501;
 const CID: u32 = 1;
 
-/// The `Heal` powers of an effect list, in order: a fixture that gives each
-/// effect its own power can name exactly which ones loaded.
-pub(super) fn heal_powers(effects: &[SkillEffect]) -> Vec<f64> {
-    effects
-        .iter()
-        .map(|e| match e {
-            SkillEffect::Heal { power } => *power,
-            other => panic!("not a Heal: {other:?}"),
-        })
-        .collect()
-}
-
 // ---------------------------------------------------------------------------
 // Parsing
 // ---------------------------------------------------------------------------
@@ -56,7 +44,11 @@ fn each_scope_loads_into_its_own_list() {
         ("startEffects", &s.start_effects, 6.0),
         ("endEffects", &s.end_effects, 7.0),
     ] {
-        assert_eq!(heal_powers(effects), [power], "<{scope}>");
+        assert_eq!(
+            SkillEffect::heal_powers_for_test(effects),
+            [power],
+            "<{scope}>"
+        );
     }
 }
 

@@ -93,10 +93,7 @@ fn register(f: &mut Fixture, price: i64, count: i64, duration: i32, discount: i1
 }
 
 fn id_body(commission_id: i64) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_i64(commission_id);
-    w.write_i32(0);
-    w.into_bytes()
+    packet_body(&[&commission_id, &0])
 }
 
 fn only_listing(world: &World) -> CommissionItem {

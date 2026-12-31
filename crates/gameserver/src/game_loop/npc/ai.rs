@@ -507,7 +507,7 @@ mod think;
 use crate::game_loop::net::broadcast::broadcast_near_region_in;
 pub(crate) use faction::faction_call_on_kill;
 #[cfg(test)]
-pub(crate) use faction::on_faction_call_script_for_test;
+pub(crate) use faction::on_faction_call_script;
 use hate::{check_hate, get_hating};
 pub(crate) use hate::{clear_aggro, go_calm, on_forget_object, stop_npc};
 pub(crate) use intentions::{
