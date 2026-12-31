@@ -9,6 +9,7 @@ use crate::game_loop::character::requests;
 use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_player as send};
 use crate::game_loop::items::item_lock;
+use crate::game_loop::stats::weight::slots_needed;
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::number::ToNumber;
@@ -443,10 +444,7 @@ fn add_item(
     if world.objects.get_component::<Trade>(&me)?.locked {
         return None;
     }
-    let item = *world
-        .objects
-        .get_component::<Inventory>(&me)?
-        .by_object_id(object_id)?;
+    let item = inventory::item_copy(world, me, object_id)?;
     let t = world.data.item_data.get(item.item_id)?;
     if !item_lock::may_be_offered(world, me, &item, t)
         || count <= 0
@@ -612,19 +610,8 @@ fn items_weight(world: &World, lines: &[StoreItem]) -> i64 {
 fn items_slots(world: &World, lines: &[StoreItem], receiver: i32) -> i64 {
     lines
         .iter()
-        .filter_map(|l| world.data.item_data.get(l.item_id).map(|t| (l, t)))
-        .map(|(l, t)| {
-            if t.is_stackable {
-                i64::from(
-                    world
-                        .objects
-                        .get_component::<Inventory>(&receiver)
-                        .is_none_or(|inv| inv.count_of(l.item_id) == 0),
-                )
-            } else {
-                l.count
-            }
-        })
+        .filter(|l| world.data.item_data.get(l.item_id).is_some())
+        .map(|l| slots_needed(world, receiver, l.item_id, l.count))
         .sum()
 }
 

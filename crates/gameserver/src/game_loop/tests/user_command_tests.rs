@@ -15,6 +15,16 @@ fn page_of_command(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, 
     served_html(rx).unwrap_or_else(|| panic!("command {id} shows a page"))
 }
 
+/// The ids of the system messages client 1 is sent for the `/command` numbered
+/// `id`.
+fn messages_of_command(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    id: i32,
+) -> Vec<i16> {
+    sm_ids_of(&seen_after(world, rx, |w| user_cmd(w, 1, id)))
+}
+
 fn named_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
     Clan {
         name: name.into(),
@@ -31,13 +41,8 @@ fn named_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
 fn time_reports_the_game_clock() {
     const IG_DAY_MS: i64 = 14_400_000;
 
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
-    user_cmd(&mut world, 1, 77);
-
-    let ids = ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE);
+    let (mut world, mut rx) = with_player(test_world().0, 3001);
+    let ids = messages_of_command(&mut world, &mut rx, 77);
     assert_eq!(ids.len(), 1, "one message");
     assert!(
         ids[0] == server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2
@@ -63,13 +68,9 @@ fn time_reports_the_game_clock() {
 /// the header and Java's trailing blank line.
 #[test]
 fn party_info_reports_the_loot_rule() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
-    user_cmd(&mut world, 1, 81);
+    let (mut world, mut rx) = with_player(test_world().0, 3001);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 81),
         vec![
             server_packets::sm_ids::PARTY_INFORMATION,
             server_packets::sm_ids::EMPTY_3
@@ -84,9 +85,8 @@ fn party_info_reports_the_loot_rule() {
         model::party::Party::new(3001, LootRule::Random, 0),
     );
     world.objects.add_components(&3001, PartyRef(party_id));
-    user_cmd(&mut world, 1, 81);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 81),
         vec![
             server_packets::sm_ids::PARTY_INFORMATION,
             server_packets::sm_ids::LOOTING_METHOD_RANDOM,
@@ -102,14 +102,10 @@ fn party_info_reports_the_loot_rule() {
 fn clan_war_lists_exclude_mutual_wars() {
     use data::model::clan::{ClanWar, ClanWarState};
 
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
+    let (mut world, mut rx) = with_player(test_world().0, 3001);
     // No clan → "not joined in any clan".
-    user_cmd(&mut world, 1, 88);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 88),
         vec![server_packets::sm_ids::NOT_JOINED_IN_ANY_CLAN]
     );
 
@@ -124,10 +120,8 @@ fn clan_war_lists_exclude_mutual_wars() {
     world.clan_wars.push(war(10, 12)); // …and declared back below
     world.clan_wars.push(war(12, 10));
 
-    user_cmd(&mut world, 1, 88);
-    let ids = ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert_eq!(
-        ids,
+        messages_of_command(&mut world, &mut rx, 88),
         vec![
             server_packets::sm_ids::CLANS_YOU_VE_DECLARED_WAR_ON,
             server_packets::sm_ids::S1_NO_ALLIANCE_EXISTS,
@@ -204,30 +198,24 @@ fn olympiad_stat_says_so_when_the_olympiad_is_off() {
 /// so; with one it gets the record + the weekly allowance.
 #[test]
 fn olympiad_stat_needs_a_noble_target() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
+    let (mut world, mut rx) = with_player(test_world().0, 3001);
     // No target at all.
-    user_cmd(&mut world, 1, 109);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 109),
         vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
     );
 
     // A player who is not a noble is no better than no target.
     let _rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     world.objects.add_components(&3001, TargetRef(Some(3002)));
-    user_cmd(&mut world, 1, 109);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 109),
         vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
     );
 
     world.player_mut(3002).is_noble = true;
-    user_cmd(&mut world, 1, 109);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 109),
         vec![
             server_packets::sm_ids::FOR_THE_CURRENT_OLYMPIAD_YOU_HAVE_PARTICIPATED_IN_S1_MATCH_ES_AND_HAD_S2_WIN_S_AND_S3_DEFEAT_S_YOU_CURRENTLY_HAVE_S4_OLYMPIAD_POINT_S,
             server_packets::sm_ids::THIS_WEEK_YOU_CAN_PARTICIPATE_IN_A_TOTAL_OF_S1_MATCHES
@@ -239,13 +227,9 @@ fn olympiad_stat_needs_a_noble_target() {
 /// else — including a noble leader with no siege — gets the refusal.
 #[test]
 fn siege_status_needs_a_noble_leader_in_a_siege() {
-    let (mut world, ..) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    drain(&mut rx);
-
-    user_cmd(&mut world, 1, 99);
+    let (mut world, mut rx) = with_player(test_world().0, 3001);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 99),
         vec![server_packets::sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR],
         "a plain player is refused"
     );
@@ -266,9 +250,8 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
     }
 
     // In the clan, in the siege — but not a noble leader: still refused.
-    user_cmd(&mut world, 1, 99);
     assert_eq!(
-        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        messages_of_command(&mut world, &mut rx, 99),
         vec![server_packets::sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR],
         "the noble + leader gate still refuses"
     );

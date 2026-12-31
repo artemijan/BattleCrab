@@ -1,6 +1,7 @@
 //! The refusal flags: debuff, control and buff block, the passive flag, the
 //! shield angle, and the abnormal slot cap.
 
+use super::super::stealth_tests::register_watcher;
 use super::*;
 
 /// `DEBUFF_BLOCK` refuses incoming debuffs outright while leaving buffs alone.
@@ -156,14 +157,7 @@ fn the_passive_flag_pacifies_an_aggressive_monster() {
         .data
         .skill_data
         .insert_for_test(cc_skill(PACIFY_ID, SkillEffect::Passive, "PASSIVE"));
-    let mut t = data::npc_data::default_template(WATCHER);
-    t.type_name = "Monster".into();
-    t.level = 20;
-    t.base_hp_max = 500.0;
-    t.is_aggressive = true;
-    t.aggro_range = 450;
-    t.collision_radius = 10.0;
-    world.data.npc_data.insert_for_test(t);
+    register_watcher(&mut world, WATCHER, "Monster");
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, WATCHER, "Monster", 20, 100, 0, 0);
     ai_intention_test(&mut world, NPC_OID, NpcIntention::Active);
@@ -296,17 +290,19 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
             })
     };
 
+    let land_three = |world: &mut World| {
+        for id in 9371..9374 {
+            land(world, CASTER, CASTER, id);
+        }
+    };
+
     // Without the boost the cap holds at 2.
-    for id in 9371..9374 {
-        land(&mut world, CASTER, CASTER, id);
-    }
+    land_three(&mut world);
     assert_eq!(buff_count(&world), 2, "the base cap of 2 holds");
 
     // With it, four fit (2 base + 2 granted) — the boost itself occupies one.
     land(&mut world, CASTER, CASTER, 9361);
-    for id in 9371..9374 {
-        land(&mut world, CASTER, CASTER, id);
-    }
+    land_three(&mut world);
     assert_eq!(
         buff_count(&world),
         4,

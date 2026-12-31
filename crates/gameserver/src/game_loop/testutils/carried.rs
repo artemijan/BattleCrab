@@ -393,8 +393,8 @@ pub(crate) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
 }
 
 /// A stackable item that casts `skill_id` on its user and is spent by it.
-pub(crate) fn insert_skill_item(world: &mut World, item_id: i32, skill_id: i32) {
-    let mut t = data::item_data::template::ItemTemplate::default();
+pub(crate) fn spent_skill_item(item_id: i32, skill_id: i32) -> ItemTemplate {
+    let mut t = ItemTemplate::default();
     t.item_id = item_id;
     t.name = format!("Item {item_id}");
     t.is_stackable = true;
@@ -404,7 +404,13 @@ pub(crate) fn insert_skill_item(world: &mut World, item_id: i32, skill_id: i32) 
     // potions: what makes the handler consume one.
     t.default_action = data::item_data::kinds::ActionType::SkillReduce;
     t.immediate_effect = true;
-    world.data.item_data.insert_for_test(t);
+    t
+}
+
+/// Registers a [`spent_skill_item`] and an empty skill for it to cast.
+pub(crate) fn insert_skill_item(world: &mut World, item_id: i32, skill_id: i32) {
+    let item = spent_skill_item(item_id, skill_id);
+    world.data.item_data.insert_for_test(item);
     stub_skill(world, skill_id, 1);
 }
 

@@ -4,6 +4,7 @@
 //! Both blocks were parsed into `PremiumConfig` and read by nobody — a premium
 //! killer's drops and quest rewards were identical to everyone else's.
 
+use super::npc_tests::assert_shows;
 use super::*;
 
 use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
@@ -247,14 +248,16 @@ fn the_premium_panel_shows_normal_status_and_the_upgrade_rates() {
     world.cfg.premium.rate_xp = 3.0;
 
     let html = premium_panel(&mut world, &mut rx);
-    assert!(
-        html.contains("Normal"),
-        "no premium → Normal status: {html}"
+    assert_shows(
+        &html,
+        &[
+            ("Normal", "no premium → Normal status"),
+            // Java multiplies the premium rate *onto* the base rate, so the
+            // page shows the effective x6, not the x3 multiplier.
+            ("x2", "base rate shown"),
+            ("x6", "effective premium rate shown"),
+        ],
     );
-    // Java multiplies the premium rate *onto* the base rate, so the page shows
-    // the effective x6, not the x3 multiplier.
-    assert!(html.contains("x2"), "base rate shown: {html}");
-    assert!(html.contains("x6"), "effective premium rate shown: {html}");
 }
 
 /// **With premium it reports Premium status and the date it ends.**

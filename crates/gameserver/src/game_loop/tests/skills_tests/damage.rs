@@ -59,11 +59,7 @@ fn cast_nuke_damages_siege_door() {
     // Ctrl-cast Wind Strike (1177, EnemyOnly) at the gate.
     handle_action(&mut world, 1, &action_body(door, 0));
     drain(&mut rx);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "the door is a valid enemy target"
-    );
+    assert_cast_starts(&mut world, 1177, true, "the door is a valid enemy target");
     advance_ticks(&mut world, 45); // launch (35) + finish (5) with margin
 
     assert!(
@@ -139,11 +135,7 @@ fn nuke_kills_monster_and_rewards() {
 
     // Monsters are valid Enemy targets without ctrl.
     let exp_before = world.player(3001).exp;
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "cast accepted without force-use"
-    );
+    assert_cast_starts(&mut world, 1177, false, "cast accepted without force-use");
     // Roll order at cast finish: magic crit (d1000, 999_999 → no crit), the
     // `MagicFailures` success roll (d100, 0 → lands at full damage against a
     // level-5 mob), then the drop roll at death (999_999 → fails, so no loot
@@ -265,12 +257,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     drain(&mut a_rx);
 
     // Mortal Blow (FatalBlow) — lands from behind, deals damage.
-    let mortal = world
-        .data
-        .skill_data
-        .get(16, 1)
-        .expect("Mortal Blow")
-        .clone();
+    let mortal = skill_by_id(&world, 16, 1).expect("Mortal Blow");
     assert!(
         blow_damage(&mut world, npc_oid, &mortal) > 0.0,
         "FatalBlow dealt damage (was a no-op before)"
@@ -283,7 +270,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         .objects
         .remove_component::<model::components::space::Movement>(&npc_oid);
     world.position_mut(npc_oid).heading = 0;
-    let backstab = world.data.skill_data.get(30, 1).expect("Backstab").clone();
+    let backstab = skill_by_id(&world, 30, 1).expect("Backstab");
     assert!(
         blow_damage(&mut world, npc_oid, &backstab) > 0.0,
         "Backstab from the flank landed"

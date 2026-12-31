@@ -187,11 +187,7 @@ pub(in crate::game_loop::admin) fn admin_find_account(
         admin_character_list(world, client_id, 0);
         return;
     };
-    let Some(account) = world
-        .objects
-        .get_component::<Player>(&target)
-        .map(|p| p.account.clone())
-    else {
+    let Some(account) = helpers::account_name(world, target) else {
         return;
     };
     // `Player.getAccountChars()`: the account's other characters, as the

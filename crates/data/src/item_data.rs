@@ -346,6 +346,17 @@ impl ItemData {
         }
     }
 
+    /// [`from_templates`](Self::from_templates) with a plain item under each of
+    /// `ids`.
+    #[cfg(test)]
+    pub(crate) fn with_plain_items(ids: impl IntoIterator<Item = i32>) -> Self {
+        let plain = |item_id| ItemTemplate {
+            item_id,
+            ..ItemTemplate::for_test()
+        };
+        Self::from_templates(ids.into_iter().map(plain).collect())
+    }
+
     /// Register one synthetic template (same hook as `NpcData`'s).
     #[doc(hidden)]
     /// A neutral template to build test fixtures from — a plain, weightless,

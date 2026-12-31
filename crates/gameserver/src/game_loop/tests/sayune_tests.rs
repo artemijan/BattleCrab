@@ -141,6 +141,17 @@ fn a_junction_offers_its_choices_and_follows_the_pick() {
     assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
 }
 
+/// The jump button is answered with one message, called `name`, and no flight.
+#[track_caller]
+fn assert_jump_refused(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, name: &str) {
+    press_jump(world);
+    assert!(
+        !world.objects.has_component::<SayuneRequest>(&PLAYER),
+        "{name}"
+    );
+    assert_eq!(count_system_messages(&drain(rx)), 1, "{name}");
+}
+
 /// The button's refusals: a chaotic player and one with another request open
 /// are told why; nothing is flown.
 #[test]
@@ -150,26 +161,16 @@ fn the_jump_is_refused_while_chaotic_or_busy() {
     drain(&mut rx);
 
     world.player_mut(PLAYER).reputation = -1;
-    press_jump(&mut world);
-    assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
-    assert_eq!(
-        count_system_messages(&drain(&mut rx)),
-        1,
-        "YOU_CANNOT_USE_SAYUNE_WHILE_IN_A_CHAOTIC_STATE"
-    );
+    let chaotic = "YOU_CANNOT_USE_SAYUNE_WHILE_IN_A_CHAOTIC_STATE";
+    assert_jump_refused(&mut world, &mut rx, chaotic);
 
     world.player_mut(PLAYER).reputation = 0;
     world.objects.add_components(
         &PLAYER,
         data::model::components::commerce::EnchantRequest::default(),
     );
-    press_jump(&mut world);
-    assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
-    assert_eq!(
-        count_system_messages(&drain(&mut rx)),
-        1,
-        "SAYUNE_CANNOT_BE_USED_WHILE_TAKING_OTHER_ACTIONS"
-    );
+    let busy = "SAYUNE_CANNOT_BE_USED_WHILE_TAKING_OTHER_ACTIONS";
+    assert_jump_refused(&mut world, &mut rx, busy);
 }
 
 /// The two client packets reach their handlers through the ex dispatch.

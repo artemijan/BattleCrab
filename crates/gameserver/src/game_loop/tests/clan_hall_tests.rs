@@ -1,6 +1,7 @@
 //! Clan halls (G24) — the residence definitions load, and persisted ownership
 //! overlays onto them at boot.
 
+use super::npc_tests::assert_shows;
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
@@ -1266,11 +1267,13 @@ fn the_bid_form_shows_clan_adena() {
 
     let html = render_bid_form(&world, 10, ONYX, 0).expect("bid form");
     assert!(!html.contains("%clanAdena%") && !html.contains("%minBid%"));
-    assert!(html.contains("12345678"), "the clan's adena");
-    assert!(html.contains("120000000"), "the current minimum bid");
-    assert!(
-        html.contains("id=27"),
-        "the hall id is baked into the bypass"
+    assert_shows(
+        &html,
+        &[
+            ("12345678", "the clan's adena"),
+            ("120000000", "the current minimum bid"),
+            ("id=27", "the hall id is baked into the bypass"),
+        ],
     );
 }
 

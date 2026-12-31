@@ -113,11 +113,7 @@ fn a_successful_enchant_applies_and_casts_stronger() {
     let _out = enchanter(&mut world);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 100, 0, 0);
-    {
-        let v = world.vitals_mut(mob);
-        v.max_hp = 100_000;
-        v.cur_hp = 100_000.0;
-    }
+    set_hp_pool(&mut world, mob, 100_000.0, 100_000);
     let sp_before = world.player(CASTER).sp;
     let adena_before = count_of_item(&world, CASTER, ADENA);
 

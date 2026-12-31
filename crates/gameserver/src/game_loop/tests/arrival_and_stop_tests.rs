@@ -445,6 +445,12 @@ fn talking_to_an_npc_mid_search_stops_the_player() {
     assert_eq!(stop_moves(&drain(&mut rx)), 1);
 }
 
+/// Holds a move back for the player to make later.
+fn hold_back_a_move(world: &mut World) {
+    let queued = QueuedAction::Move { x: 9, y: 9, z: 0 };
+    world.objects.add_components(&ME, queued);
+}
+
 /// The talk stop of a moving player is `setIntention(ACTIVE)`, which
 /// `PlayerAI` turns into IDLE: the follow, the intention and the move held
 /// back for later all go, not only the walk.
@@ -469,9 +475,7 @@ fn talking_while_moving_goes_idle() {
             target_object_id: OTHER,
         }),
     );
-    world
-        .objects
-        .add_components(&ME, QueuedAction::Move { x: 9, y: 9, z: 0 });
+    hold_back_a_move(&mut world);
     drain(&mut rx);
 
     interact_with_npc(&mut world, 1, ME, FOLK);
@@ -490,9 +494,7 @@ fn talking_while_standing_keeps_the_queue() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     add_test_npc(&mut world, FOLK, FOLK_ID, "Folk", 50, 50, 0, 0);
-    world
-        .objects
-        .add_components(&ME, QueuedAction::Move { x: 9, y: 9, z: 0 });
+    hold_back_a_move(&mut world);
     drain(&mut rx);
 
     interact_with_npc(&mut world, 1, ME, FOLK);

@@ -154,16 +154,9 @@ pub fn ex_cursed_weapon_list(item_ids: &[i32]) -> Vec<u8> {
 /// where. Java sends nothing at all when the list is empty.
 #[must_use]
 pub fn ex_cursed_weapon_location(entries: &[(i32, i32, i32, i32, i32)]) -> Vec<u8> {
-    let mut w = opcodes::EX_CURSED_WEAPON_LOCATION.writer();
-    w.write_i32(entries.len().to_i32());
-    for (item_id, activated, x, y, z) in entries {
-        w.write_i32(*item_id);
-        w.write_i32(*activated);
-        w.write_i32(*x);
-        w.write_i32(*y);
-        w.write_i32(*z);
-    }
-    w.into_bytes()
+    opcodes::EX_CURSED_WEAPON_LOCATION.rows(entries, |&(item_id, activated, x, y, z)| {
+        [item_id, activated, x, y, z].map(I32)
+    })
 }
 
 /// `ExCuriousHouseState`: 0 idle, 1 registration, 2 registered, 3 starting.

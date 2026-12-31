@@ -243,10 +243,7 @@ fn premium_account_of(world: &World, object_id: i32) -> Option<String> {
     if !premium_system_enabled(world) {
         return None;
     }
-    world
-        .objects
-        .get_component::<data::model::Player>(&object_id)
-        .map(|p| p.account.clone())
+    crate::game_loop::helpers::account_name(world, object_id)
 }
 
 /// `PremiumExpireTask.run` → `setPremiumStatus(false)`: the badge goes. The

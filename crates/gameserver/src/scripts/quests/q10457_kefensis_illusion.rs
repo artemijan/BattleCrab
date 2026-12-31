@@ -120,10 +120,7 @@ impl QuestScript for Q10457KefensisIllusion {
         if !ctx.has_qs() {
             return;
         }
-        if !ctx.is_started()
-            || !ctx.in_range_of_npc(ctx.player, ctx.world.cfg.character.alt_party_range, true)
-            || ctx.roll(100) >= 25
-        {
+        if !ctx.is_started() || !ctx.player_in_party_range() || ctx.roll(100) >= 25 {
             return;
         }
         let (npc, player) = (ctx.npc, ctx.player);

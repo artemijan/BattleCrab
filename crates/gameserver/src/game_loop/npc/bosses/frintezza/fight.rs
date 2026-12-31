@@ -128,36 +128,8 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
         0 => {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
             if scarlet != 0 {
-                camera(
-                    world,
-                    instance_id,
-                    scarlet,
-                    300,
-                    heading - 180,
-                    5,
-                    0,
-                    7000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
-                camera(
-                    world,
-                    instance_id,
-                    scarlet,
-                    200,
-                    heading,
-                    85,
-                    4000,
-                    10000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
+                camera(world, instance_id, scarlet, 300, heading - 180, 5, 0, 7000);
+                camera(world, instance_id, scarlet, 200, heading, 85, 4000, 10000);
             }
             schedule_finish(world, instance_id, 1, 7400);
             schedule_finish(world, instance_id, 2, 7500);
@@ -172,56 +144,14 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
         }
         2 => {
             if frintezza != 0 {
-                camera(
-                    world,
-                    instance_id,
-                    frintezza,
-                    100,
-                    120,
-                    5,
-                    0,
-                    7000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
-                camera(
-                    world,
-                    instance_id,
-                    frintezza,
-                    100,
-                    90,
-                    5,
-                    5000,
-                    15000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
+                camera(world, instance_id, frintezza, 100, 120, 5, 0, 7000);
+                camera(world, instance_id, frintezza, 100, 90, 5, 5000, 15000);
             }
             schedule_finish(world, instance_id, 3, 7000);
         }
         3 => {
             if frintezza != 0 {
-                camera(
-                    world,
-                    instance_id,
-                    frintezza,
-                    900,
-                    90,
-                    25,
-                    7000,
-                    10000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
+                camera(world, instance_id, frintezza, 900, 90, 25, 7000, 10000);
             }
             schedule_finish(world, instance_id, 4, 9000);
         }
@@ -283,36 +213,8 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         // `_CAMERA_1`: Frintezza gestures; the shot snaps in, then holds.
         s if s == MORPH_CAMERA + 1 => {
             social(world, instance_id, frintezza, 4);
-            camera(
-                world,
-                instance_id,
-                frintezza,
-                250,
-                120,
-                15,
-                0,
-                1000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
-            camera(
-                world,
-                instance_id,
-                frintezza,
-                250,
-                120,
-                15,
-                0,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, frintezza, 250, 120, 15, 0, 1000);
+            camera(world, instance_id, frintezza, 250, 120, 15, 0, 10000);
             schedule_fight(world, instance_id, MORPH_CAMERA + 2, 7000);
         }
         // `_CAMERA_2`: the Mournful Chorale Prelude again.
@@ -327,21 +229,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
                     &[],
                 ),
             );
-            camera(
-                world,
-                instance_id,
-                frintezza,
-                500,
-                70,
-                15,
-                3000,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, frintezza, 500, 70, 15, 3000, 10000);
             if let Some(p) = maybe_position(world, frintezza) {
                 let src = (frintezza, p.x, p.y, p.z);
                 instances::broadcast_to_instance(
@@ -361,21 +249,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             schedule_fight(world, instance_id, MORPH_CAMERA + 3, 3000);
         }
         s if s == MORPH_CAMERA + 3 => {
-            camera(
-                world,
-                instance_id,
-                frintezza,
-                2500,
-                90,
-                12,
-                6000,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, frintezza, 2500, 90, 12, 6000, 10000);
             schedule_fight(world, instance_id, MORPH_CAMERA + 4, 3000);
         }
         // `_CAMERA_4`: the shot turns to face Scarlet; where she stands is
@@ -395,36 +269,8 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             ] {
                 world.instances.set_var(instance_id, key, i64::from(value));
             }
-            camera(
-                world,
-                instance_id,
-                scarlet,
-                250,
-                heading,
-                12,
-                0,
-                1000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
-            camera(
-                world,
-                instance_id,
-                scarlet,
-                250,
-                heading,
-                12,
-                0,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, scarlet, 250, heading, 12, 0, 1000);
+            camera(world, instance_id, scarlet, 250, heading, 12, 0, 10000);
             schedule_fight(world, instance_id, MORPH_CAMERA + 5, 500);
         }
         // `_CAMERA_5`: the first form dies by her own hand.
@@ -432,21 +278,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             if scarlet != 0 {
                 crate::game_loop::npc::death::npc_do_die(world, scarlet, scarlet);
             }
-            camera(
-                world,
-                instance_id,
-                scarlet,
-                450,
-                heading,
-                14,
-                8000,
-                8000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, scarlet, 450, heading, 14, 8000, 8000);
             schedule_fight(world, instance_id, MORPH_CAMERA + 6, 6250);
             schedule_fight(world, instance_id, MORPH_CAMERA + 7, 7200);
         }
@@ -471,21 +303,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
                     .instances
                     .set_var(instance_id, "activeScarlet", i64::from(scarlet2));
                 hold_weapon(world, scarlet2, SECOND_SCARLET_WEAPON, true);
-                camera(
-                    world,
-                    instance_id,
-                    scarlet2,
-                    450,
-                    heading,
-                    12,
-                    500,
-                    14000,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                );
+                camera(world, instance_id, scarlet2, 450, heading, 12, 500, 14000);
             }
             schedule_fight(world, instance_id, MORPH_CAMERA + 8, 8100);
         }

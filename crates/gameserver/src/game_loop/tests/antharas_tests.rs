@@ -60,16 +60,15 @@ fn the_first_two_waves_are_one_pair_each() {
     let (mut world, _db, _l) = antharas_world();
     place_antharas(&mut world, (0, 0, 0));
     antharas::begin_waves(&mut world, ANTHARAS_OID);
-    assert_eq!(state(&world).multiplier, 0);
-
-    world.force_roll(50); // > 10: the multiplier grows
-    antharas::handle_wave(&mut world, ANTHARAS_OID);
-    assert_eq!(spawned(&mut world), 2, "one Behemoth and one Tarask");
-    assert_eq!(state(&world).multiplier, 1);
-
-    world.force_roll(50);
-    antharas::handle_wave(&mut world, ANTHARAS_OID);
-    assert_eq!(spawned(&mut world), 4, "again one pair");
+    for (multiplier, minions, what) in [
+        (0, 2, "one Behemoth and one Tarask"),
+        (1, 4, "again one pair"),
+    ] {
+        assert_eq!(state(&world).multiplier, multiplier);
+        world.force_roll(50); // > 10: the multiplier grows
+        antharas::handle_wave(&mut world, ANTHARAS_OID);
+        assert_eq!(spawned(&mut world), minions, "{what}");
+    }
     assert_eq!(
         state(&world).multiplier,
         2,

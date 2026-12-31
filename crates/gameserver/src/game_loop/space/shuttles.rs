@@ -407,8 +407,8 @@ pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
 
 /// `CannotMoveAnymoreInShuttle` (ex 0x7F).
 pub(crate) fn handle_cannot_move(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (shuttle, x, y, z, heading))) =
-        helpers::player_and_fields::<(i32, i32, i32, i32, i32)>(world, client_id, body)
+    let Some((player, [shuttle, x, y, z, heading])) =
+        helpers::player_and_ints(world, client_id, body)
     else {
         return;
     };

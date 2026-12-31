@@ -13,6 +13,7 @@ use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::Player;
@@ -514,13 +515,10 @@ fn try_sweep(world: &mut World, player_oid: i32, target: i32) -> bool {
     {
         return false;
     }
-    let (Some(p), Some(t)) = (
-        maybe_position(world, player_oid),
-        maybe_position(world, target),
-    ) else {
+    let Some((p, t)) = positions_of(world, player_oid, target) else {
         return false;
     };
-    if distance_2d(&p, &t) > 40.0 {
+    if p.distance_2d(&t) > 40.0 {
         if !is_moving(world, player_oid) {
             move_to(world, player_oid, p, (t.x, t.y, t.z));
         }
@@ -542,10 +540,7 @@ fn try_sweep(world: &mut World, player_oid: i32, target: i32) -> bool {
 
 /// The kept-target branch: the target is fighting this player or nobody.
 fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings) {
-    let (Some(p), Some(t)) = (
-        maybe_position(world, player_oid),
-        maybe_position(world, target),
-    ) else {
+    let Some((p, t)) = positions_of(world, player_oid, target) else {
         return;
     };
     // `GeoEngine.canSeeTarget(player, creature)`, else drop it.
@@ -610,10 +605,7 @@ fn target_in_combat(world: &World, target: i32) -> bool {
 /// collision diameter forward, a melee player walks to a point that far past
 /// the target, so it goes *through* whatever it is stuck on.
 fn nudge(world: &mut World, player_oid: i32, target: i32, ranged: bool) {
-    let (Some(p), Some(t)) = (
-        maybe_position(world, player_oid),
-        maybe_position(world, target),
-    ) else {
+    let Some((p, t)) = positions_of(world, player_oid, target) else {
         return;
     };
     let distance = if ranged {
@@ -680,7 +672,7 @@ fn try_pickup(world: &mut World, player_oid: i32) -> bool {
         })
         .collect();
     for (item_oid, ipos, owner_id) in candidates {
-        let d = distance_2d(&pos, &ipos);
+        let d = pos.distance_2d(&ipos);
         if d > PICKUP_RANGE {
             continue;
         }
@@ -739,7 +731,7 @@ fn find_target(world: &mut World, player_oid: i32, s: &AutoPlaySettings) -> Opti
         let Some(opos) = maybe_position(world, other) else {
             continue;
         };
-        if distance_2d(&pos, &opos) > range || is_alike_dead(world, other) {
+        if pos.distance_2d(&opos) > range || is_alike_dead(world, other) {
             continue;
         }
         // `isRespectfulHunting`: leave a non-playable already on somebody
@@ -764,7 +756,7 @@ fn find_target(world: &mut World, player_oid: i32, s: &AutoPlaySettings) -> Opti
         {
             continue;
         }
-        let d = distance_2d(&pos, &opos);
+        let d = pos.distance_2d(&opos);
         if best.is_none_or(|(_, bd)| d < bd) {
             best = Some((other, d));
         }
@@ -793,10 +785,7 @@ enum LeaderAssist {
 /// targets an `Attackable` or a playable outside the party; otherwise, in
 /// range, Java sets FOLLOW on the leader.
 fn leader_target(world: &World, player_oid: i32, leader: i32) -> LeaderAssist {
-    let (Some(p), Some(l)) = (
-        maybe_position(world, player_oid),
-        maybe_position(world, leader),
-    ) else {
+    let Some((p, l)) = positions_of(world, player_oid, leader) else {
         return LeaderAssist::OutOfRange;
     };
     if p.distance_3d(&l) >= f64::from(world.cfg.character.alt_party_range * 2) {
@@ -905,11 +894,6 @@ fn is_moving(world: &World, oid: i32) -> bool {
 }
 
 // --- small helpers ---------------------------------------------------------
-
-fn distance_2d(a: &Position, b: &Position) -> f64 {
-    let (dx, dy) = (f64::from(a.x - b.x), f64::from(a.y - b.y));
-    (dx * dx + dy * dy).sqrt()
-}
 
 /// What auto play does in the player's name.
 #[derive(Clone, Copy)]

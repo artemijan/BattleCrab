@@ -9,6 +9,14 @@ fn give_hp(world: &mut World, oid: i32, hp: i32) {
     world.vitals_mut(oid).dead = false;
 }
 
+/// GM `oid` in the world with 1000 HP, all of it there.
+fn gm_with_1000_hp(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, ..) = admin_world();
+    let rx = gm_enters(&mut world, oid);
+    give_hp(&mut world, oid, 1000);
+    (world, rx)
+}
+
 /// `//show_characters` renders the roster window (Java `listCharacters`), not
 /// text lines: the regression the user flagged. Bare, it is Java's
 /// `substring(22)` throwing: the usage line and no window.
@@ -308,9 +316,7 @@ fn admin_target_selects_named_player() {
 /// `//invul` toggles invulnerability; incoming damage is ignored while on.
 #[test]
 fn admin_invul_blocks_damage() {
-    let (mut world, ..) = admin_world();
-    let _gm_rx = gm_enters(&mut world, 7801);
-    give_hp(&mut world, 7801, 1000);
+    let (mut world, _gm_rx) = gm_with_1000_hp(7801);
 
     gm(&mut world, 1, "invul");
     assert!(world.comp::<AdminFlags>(7801).invul);
@@ -341,9 +347,7 @@ fn admin_invul_blocks_damage() {
 /// `//undying` lets damage apply but never kills — HP floors at 1.
 #[test]
 fn admin_undying_floors_hp_at_one() {
-    let (mut world, ..) = admin_world();
-    let _gm_rx = gm_enters(&mut world, 7802);
-    give_hp(&mut world, 7802, 1000);
+    let (mut world, _gm_rx) = gm_with_1000_hp(7802);
 
     gm(&mut world, 1, "undying");
     combat::player_receive_damage(&mut world, 7802, 12345, 100_000.0);

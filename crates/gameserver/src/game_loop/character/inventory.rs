@@ -84,6 +84,31 @@ pub(crate) fn item_copy(
         .copied()
 }
 
+/// The item and what the datapack says of its kind; `None` without either.
+pub(crate) fn item_and_template(
+    world: &World,
+    player: i32,
+    object_id: i32,
+) -> Option<(
+    data::model::inventory::ItemInstance,
+    &data::item_data::template::ItemTemplate,
+)> {
+    let item = item_copy(world, player, object_id)?;
+    let template = world.data.item_data.get(item.item_id)?;
+    Some((item, template))
+}
+
+/// The `player`'s item `object_id`, when they wear it.
+pub(crate) fn worn_item(
+    world: &World,
+    player: i32,
+    object_id: i32,
+) -> Option<&data::model::inventory::ItemInstance> {
+    let inv = world.comp_opt::<Inventory>(player)?;
+    inv.paperdoll_slot_of(object_id)?;
+    inv.by_object_id(object_id)
+}
+
 /// How much adena `object_id` is carrying — Java `Inventory.getAdena`. Zero for
 /// anything with no [`Inventory`] at all, which is what every caller wants.
 pub(crate) fn adena(world: &World, object_id: i32) -> i64 {
@@ -249,14 +274,7 @@ pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id
     if gm || crate::game_loop::stats::weight::validate_capacity(world, player, 0) {
         return;
     }
-    let Some(item) = world
-        .objects
-        .get_component::<Inventory>(&player)
-        .and_then(|inv| inv.by_object_id(oid).copied())
-    else {
-        return;
-    };
-    let Some(template) = world.data.item_data.get(item.item_id) else {
+    let Some((item, template)) = item_and_template(world, player, oid) else {
         return;
     };
     if template.is_quest_item

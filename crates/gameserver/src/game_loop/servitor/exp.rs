@@ -177,11 +177,7 @@ fn refill_if_alive(world: &mut World, summon_oid: i32) {
 /// Java `PetStat.addLevel(value)` over `PlayableStat.addLevel`: change the
 /// level by `value`, and on an increase refill HP/MP and play the animation.
 fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_level: i32) {
-    let Some(pet) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .copied()
-    else {
+    let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
     // `PetStat.addLevel` refuses past `getMaxLevel() - 1`.
@@ -366,11 +362,7 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
 /// *is* the pet's level, which is how the client shows "Wolf Collar +12" and
 /// how a traded pet advertises what it is without being summoned.
 pub(crate) fn sync_collar_enchant(world: &mut World, owner_oid: i32, pet_oid: i32) {
-    let Some(pet) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .copied()
-    else {
+    let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
     if let Some(inv) = world

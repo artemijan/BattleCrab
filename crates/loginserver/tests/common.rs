@@ -521,3 +521,16 @@ pub async fn login(addr: std::net::SocketAddr, user: &str, password: &str) -> (C
     let reply = client.recv().await.expect("no auth reply");
     (client, reply)
 }
+
+/// [`login`] with the password "pw", which lets `user` in; the session ints.
+pub async fn logged_in(addr: std::net::SocketAddr, user: &str) -> (Client, SessionInts) {
+    let (client, reply) = login(addr, user, "pw").await;
+    (client, login_ok(&reply))
+}
+
+/// [`login`] of a `user` whose account is in use, so it is refused.
+pub async fn login_in_use(addr: std::net::SocketAddr, user: &str) -> Client {
+    let (client, reply) = login(addr, user, "pw").await;
+    assert_login_fail(&reply, 0x07, "REASON_ACCOUNT_IN_USE");
+    client
+}

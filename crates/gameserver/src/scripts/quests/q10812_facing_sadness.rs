@@ -12,7 +12,7 @@ use crate::game_loop::quests::tables::{
     Step::{ExpSp, Finish, Give, NeedLevel, Take, Tell},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::{kills, talk};
 
 const ELIKIA: i32 = 31620;
 const ELIKIA_CERTIFICATE: i32 = 45623;
@@ -99,12 +99,8 @@ impl QuestScript for Q10812FacingSadness {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        if ctx.is_created() {
-            return Some("31620-01.htm".to_string());
+        if let Some(page) = talk::offer_or_completed(ctx, "31620-01.htm") {
+            return Some(page);
         }
         // Java shows Elikia's page at cond 2 only with every proof in the
         // bag, the no-quest page otherwise.

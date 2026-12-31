@@ -114,7 +114,8 @@ import it from its new home. Do not leave a `pub use` behind.
 data becomes rows in a table, a parameter or a shared helper, as long as that
 reads at least as well. `cargo dupes check` finds both, for whole functions and
 closures. A few lines pasted into functions that otherwise differ are counted by
-`crates/copied_code`; its limits only go down.
+`crates/copied_code`: two copies from 40 tokens on, five from 30 tokens on. Its
+limits only go down.
 
 **All of `clippy::pedantic` is on,** from `[workspace.lints.clippy]` in the root
 `Cargo.toml`, so the IDE, the pre-commit hook and CI all check it. Four lints

@@ -14,7 +14,8 @@ mod teleport;
 mod transforms;
 mod world;
 
-use super::admin_player_commands_tests::{gm_cmd_confirmed, no_teleport_scatter};
+use super::admin_player_commands_tests::{gm_answer, gm_cmd_confirmed, no_teleport_scatter};
+use super::npc_tests::assert_shows;
 use super::packet_gap_tests::found_clan;
 use super::shift_click_tests::target_of;
 use super::*;
@@ -23,7 +24,7 @@ use crate::game_loop::admin;
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position::set_position;
 
-/// What a GM alone in the world is sent for `command`.
+/// What a GM (7005) alone in the world is sent for `command`.
 fn gm_told(command: &str) -> Vec<Vec<u8>> {
     let (mut world, mut gm_rx) = gm_with_pages(7005);
     gm(&mut world, 1, command);

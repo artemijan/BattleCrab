@@ -98,6 +98,16 @@ pub(crate) fn drain_db(rx: &mut db::CmdRx) -> Vec<db::DbCommand> {
     drain_rx(rx)
 }
 
+/// The access levels on their way to the database, as `(character, level)`.
+/// Drains the queue.
+pub(crate) fn saved_access_levels(rx: &mut db::CmdRx) -> Vec<(i32, i32)> {
+    let level_of = |command: db::DbCommand| match command {
+        db::DbCommand::SetAccessLevel { char_id, level } => Some((char_id, level)),
+        _ => None,
+    };
+    drain_db(rx).into_iter().filter_map(level_of).collect()
+}
+
 /// Parsed `CreatureSay` (test-side): (sender oid, chat type, name, text,
 /// whisper tail).
 pub(crate) fn parse_creature_say(pkt: &[u8]) -> (i32, i32, String, String, Option<(u8, u8)>) {
@@ -446,6 +456,20 @@ pub(crate) fn info(pkts: &[Vec<u8>]) -> Option<Vec<(i32, i32, u8)>> {
 /// id. [`texts`] reads `S1_2` only.
 pub(crate) fn sm_texts(pkts: &[Vec<u8>]) -> Vec<String> {
     pkts.iter().filter_map(|p| sysmsg_text(p)).collect()
+}
+
+/// Whether a system message waiting on `rx` has `line` in its text. Drains the
+/// queue.
+pub(crate) fn told(rx: &mut UnboundedReceiver<bytes::Bytes>, line: &str) -> bool {
+    sm_texts(&drain(rx)).iter().any(|t| t.contains(line))
+}
+
+/// `ActionFailed` waits on `rx`, and nothing after it.
+#[track_caller]
+pub(crate) fn assert_only_action_failed(rx: &mut UnboundedReceiver<bytes::Bytes>) {
+    let packet = rx.try_recv().expect("a packet is waiting");
+    assert_eq!(packet[0], server_packets::opcodes::ACTION_FAIL);
+    assert!(rx.try_recv().is_err(), "nothing after ActionFailed");
 }
 
 /// The ids of the system messages among `pkts`.

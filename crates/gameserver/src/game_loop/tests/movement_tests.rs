@@ -1,5 +1,6 @@
 //! Move orders, walks and what stops them, position reports, and sitting.
 
+use super::cast_intention_tests::assert_the_walk_became_a_cast;
 use super::npc_tests::{casting_at_another, next_packet, select};
 use super::*;
 use crate::game_loop::character::sit_stand;
@@ -79,13 +80,7 @@ fn move_click_mid_swing_defers_to_swing_end() {
 
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
     assert_click_saved(&world, &mut a_rx, "no move mid-swing");
-    assert!(
-        matches!(
-            world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { .. }))
-        ),
-        "the attack intention stands until the saved move replays"
-    );
+    assert_attacking(&world, 3001, "until the saved move replays");
 
     let remaining = swing_end - world.tick;
     advance_ticks(&mut world, remaining);
@@ -394,11 +389,7 @@ fn move_into_wall_from_adjacent_cell_is_cancelled() {
         !world.objects.has_component::<Movement>(&4001),
         "no movement into the wall"
     );
-    assert_eq!(
-        mover_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(mover_rx.try_recv().is_err());
+    assert_only_action_failed(&mut mover_rx);
 }
 
 /// `ValidatePosition` reconciliation, one branch at a time: a plausible
@@ -699,14 +690,7 @@ fn walk_to_cast_boundary_rounding_still_casts() {
 
     // ~93 units to walk at run speed — in range well within 20 ticks.
     advance_world(&mut world, 20);
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "cast starts on arrival despite boundary rounding"
-    );
-    assert!(
-        !world.objects.has_component::<Intent>(&3001),
-        "the walk-to-cast intent is consumed"
-    );
+    assert_the_walk_became_a_cast(&world);
     let packets = drain(&mut a_rx);
     assert!(
         has_opcode(&packets, server_packets::opcodes::MAGIC_SKILL_USE),
@@ -1137,11 +1121,7 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     assert!(!sit_stand::is_sitting(&world, 3001));
     drain(&mut rx);
     handle_action(&mut world, 1, &action_body(3002, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "standing, the cast goes through"
-    );
+    assert_cast_starts(&mut world, 1177, true, "standing, the cast goes through");
 }
 
 /// **Sitting down must not cancel the combat stance — only the swing.** Java's

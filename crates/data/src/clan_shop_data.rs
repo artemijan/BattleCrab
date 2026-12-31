@@ -7,7 +7,6 @@
 
 use crate::ItemData;
 use crate::xml;
-use quick_xml::events::Event;
 use tracing::info;
 
 pub const CLAN_SHOP_FILE: &str = "config/ClanShop.xml";
@@ -36,13 +35,7 @@ impl ClanShopData {
 
     fn parse_str(content: &str, items: &ItemData) -> Self {
         let mut products = Vec::new();
-        for event in xml::events(content) {
-            let (Event::Start(e) | Event::Empty(e)) = event else {
-                continue;
-            };
-            if e.name().as_ref() != "clan" {
-                continue;
-            }
+        for e in xml::elements(content, "clan") {
             let item_id = xml::attr_i32(&e, "item").unwrap_or(0);
             if items.get(item_id).is_none() {
                 info!(

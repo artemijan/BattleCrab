@@ -382,11 +382,7 @@ fn move_to_attachments(
     object_id: i32,
     count: i64,
 ) {
-    let Some(src) = world
-        .objects
-        .get_component::<Inventory>(&player)
-        .and_then(|inv| inv.by_object_id(object_id).copied())
-    else {
+    let Some(src) = inventory::item_copy(world, player, object_id) else {
         return;
     };
     let have = src.count;

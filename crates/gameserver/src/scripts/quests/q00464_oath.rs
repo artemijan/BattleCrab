@@ -8,7 +8,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use commons::number::ToNumber;
-use data::model::quest::state;
+use commons::util::keys_of;
 
 pub const QUEST_NAME: &str = "Q00464_Oath";
 
@@ -47,15 +47,7 @@ const MOBS: [(i32, i32); 12] = [
     (22799, 9),
     (22800, 10),
 ];
-const MOB_IDS: [i32; 12] = {
-    let mut ids = [0; 12];
-    let mut i = 0;
-    while i < ids.len() {
-        ids[i] = MOBS[i].0;
-        i += 1;
-    }
-    ids
-};
+const MOB_IDS: [i32; 12] = keys_of(&MOBS);
 
 /// The friend named at this cond.
 fn friend(cond: i32) -> Option<&'static (i32, &'static str, i64, i64, i64)> {
@@ -130,11 +122,8 @@ impl QuestScript for Q00464Oath {
         if ctx.is_started() {
             return Some("strongbox-02.html".to_string());
         }
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("strongbox-03.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some("strongbox-03.html".to_string());
         }
         if ctx.player_level() < MIN_LEVEL {
             return Some("strongbox-00.htm".to_string());

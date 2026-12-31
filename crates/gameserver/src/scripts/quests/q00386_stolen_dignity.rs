@@ -16,6 +16,7 @@
 //! the killer three times and dropping nothing when the pick stood too far.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::keys_of;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00386_StolenDignity";
@@ -41,15 +42,7 @@ const MONSTERS: [(i32, i32); 15] = [
     (21113, 370), // Hames Orc Sniper
     (21116, 487), // Hames Orc Prefect
 ];
-const MONSTER_IDS: [i32; 15] = {
-    let mut ids = [0; 15];
-    let mut i = 0;
-    while i < 15 {
-        ids[i] = MONSTERS[i].0;
-        i += 1;
-    }
-    ids
-};
+const MONSTER_IDS: [i32; 15] = keys_of(&MONSTERS);
 /// The weapon parts a board pays, one picked at random.
 const REWARDS: [i32; 33] = [
     5529, 5532, 5533, 5534, 5535, 5536, 5537, 5538, 5539, 5541, 5542, 5543, 5544, 5545, 5546, 5547,

@@ -573,6 +573,13 @@ fn a_stale_ai_target_leaving_the_world_ends_a_waiting_cast() {
     assert_eq!(drain_count(&mut rx, opcodes::ACTION_FAIL), 0);
 }
 
+/// The caster keeps the gone `npc_oid`'s last spot, at `x = 700`.
+#[track_caller]
+fn assert_last_seen_at_700(world: &World, npc_oid: i32) {
+    let seen = world.comp::<CastTargetLastSeen>(CASTER);
+    assert_eq!((seen.target_object_id, seen.x), (npc_oid, 700));
+}
+
 /// A CAST target that leaves the world while the walk to it is not
 /// following it (the caster rooted) is kept at its last coordinates: once
 /// free the caster walks there, and the arrival's `doCast` refuses it
@@ -591,12 +598,7 @@ fn a_rooted_cast_s_gone_target_is_walked_to_once_free_then_refused() {
         world.objects.get_component::<Intent>(&CASTER),
         Some(Intent(PlayerIntent::Cast { .. }))
     ));
-    assert!(
-        world
-            .objects
-            .get_component::<CastTargetLastSeen>(&CASTER)
-            .is_some_and(|s| s.target_object_id == npc_oid && s.x == 700)
-    );
+    assert_last_seen_at_700(&world, npc_oid);
     combat::player_cast_think(&mut world, CASTER);
     assert_eq!(drain_count(&mut rx, opcodes::ACTION_FAIL), 0);
     assert!(world.objects.has_component::<Intent>(&CASTER));
@@ -631,12 +633,7 @@ fn freed_cast_at_gone_target(
     world.objects.add_components(&CASTER, Immobilized);
     handle_request_magic_skill_use(world, 1, &magic_skill_use_body(1177, false));
     despawn_npc_by_oid(world, npc_oid);
-    assert!(
-        world
-            .objects
-            .get_component::<CastTargetLastSeen>(&CASTER)
-            .is_some_and(|s| s.target_object_id == npc_oid && s.x == 700)
-    );
+    assert_last_seen_at_700(world, npc_oid);
     world.objects.remove_component::<Immobilized>(&CASTER);
     drain(rx);
 }

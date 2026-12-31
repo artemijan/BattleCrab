@@ -19,6 +19,7 @@ use super::tactics::{ai_type_of, crowded_on, movement_disabled, retreat_from, sh
 use crate::game_loop::combat;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
+use crate::game_loop::space::position;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::combat::Casting;
@@ -164,15 +165,8 @@ fn think_attack(world: &mut World, npc_oid: i32) {
             range += 50;
         }
     }
-    let can_see = match (
-        crate::game_loop::space::position::maybe_position(world, npc_oid),
-        crate::game_loop::space::position::maybe_position(world, target_oid),
-    ) {
-        (Some(from), Some(to)) => crate::game_loop::space::position::can_see_object(
-            world, npc_oid, &from, target_oid, &to,
-        ),
-        _ => false,
-    };
+    let can_see = position::positions_of(world, npc_oid, target_oid)
+        .is_some_and(|(from, to)| position::can_see_object(world, npc_oid, &from, target_oid, &to));
     if dist2 > range || !can_see {
         if target_moving {
             range -= 100;

@@ -196,13 +196,24 @@ pub fn ex_show_seed_info(
         w.write_i64(seed.amount); // left to buy
         w.write_i64(seed.start_amount); // started amount
         w.write_i64(seed.price); // sell price
-        w.write_i32(seed.seed_level);
-        w.write_u8(1); // reward 1 present
-        w.write_i32(seed.reward1_item_id);
-        w.write_u8(1); // reward 2 present
-        w.write_i32(seed.reward2_item_id);
+        write_seed(
+            &mut w,
+            seed.seed_level,
+            seed.reward1_item_id,
+            seed.reward2_item_id,
+        );
     }
     w.into_bytes()
+}
+
+/// A seed as every manor list shows it: its level and its two rewards, each
+/// behind a byte that says it is there.
+fn write_seed(w: &mut PacketWriter, level: i32, first_reward: i32, second_reward: i32) {
+    w.write_i32(level);
+    for reward in [first_reward, second_reward] {
+        w.write_u8(1);
+        w.write_i32(reward);
+    }
 }
 
 /// One crop-procurement line for [`ex_show_crop_info`], flattening the fields
@@ -248,11 +259,12 @@ pub fn ex_show_crop_info(
             w.write_i64(crop.start_amount); // buy
             w.write_i64(crop.price); // buy price
             w.write_u8(crop.reward);
-            w.write_i32(crop.seed_level);
-            w.write_u8(1); // reward 1 present
-            w.write_i32(crop.reward1_item_id);
-            w.write_u8(1); // reward 2 present
-            w.write_i32(crop.reward2_item_id);
+            write_seed(
+                &mut w,
+                crop.seed_level,
+                crop.reward1_item_id,
+                crop.reward2_item_id,
+            );
         }
     }
     w.into_bytes()
@@ -313,11 +325,7 @@ pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8>
     for c in crops {
         w.write_i32(c.object_id);
         w.write_i32(c.crop_id);
-        w.write_i32(c.seed_level);
-        w.write_u8(1);
-        w.write_i32(c.reward1_item_id);
-        w.write_u8(1);
-        w.write_i32(c.reward2_item_id);
+        write_seed(&mut w, c.seed_level, c.reward1_item_id, c.reward2_item_id);
         if let Some((amount, price, reward)) = c.procure {
             w.write_i32(manor_id);
             w.write_i64(amount);

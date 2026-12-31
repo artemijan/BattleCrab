@@ -205,20 +205,12 @@ impl ElementalAttributeData {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::item_data::template::ItemTemplate;
 
     /// The power is 0 when a row gives none, and a row whose item does not
     /// exist is skipped.
     #[test]
     fn a_row_needs_an_item_and_may_leave_its_power_out() {
-        let items = ItemData::from_templates(
-            [1, 2]
-                .map(|item_id| ItemTemplate {
-                    item_id,
-                    ..ItemTemplate::for_test()
-                })
-                .into(),
-        );
+        let items = ItemData::with_plain_items([1, 2]);
         let data = ElementalAttributeData::parse_str(
             r#"<list>
                 <item id="1" elemental="FIRE" type="STONE"/>

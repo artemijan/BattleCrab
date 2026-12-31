@@ -705,11 +705,7 @@ pub(crate) fn load_schedule(root: &str) -> Vec<String> {
         match reader.read_event_into(&mut buf) {
             Ok(quick_xml::events::Event::Start(e) | quick_xml::events::Event::Empty(e)) => {
                 if e.name().as_ref() == "schedule"
-                    && let Some(pattern) = e
-                        .attributes()
-                        .flatten()
-                        .find(|a| a.key.as_ref() == "pattern")
-                        .map(|a| a.value.into_owned())
+                    && let Some(pattern) = data::xml::attr_str(&e, "pattern")
                 {
                     out.push(pattern);
                 }

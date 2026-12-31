@@ -9,7 +9,7 @@ use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
+use crate::game_loop::helpers::{player_and_fields, player_and_ints, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::number::ToNumber;
@@ -558,9 +558,7 @@ fn send_waiting_list(world: &World, client_id: u32, clan_id: i32) {
 /// `RequestPledgeWaitingUser` (ex 0xDA): one applicant's detail, or the whole
 /// queue when that player has no application (Java's own fallback).
 pub(crate) fn handle_request_pledge_waiting_user(world: &World, client_id: u32, ex_body: &[u8]) {
-    let Some((player, (clan_id, player_id))) =
-        player_and_fields::<(i32, i32)>(world, client_id, ex_body)
-    else {
+    let Some((player, [clan_id, player_id])) = player_and_ints(world, client_id, ex_body) else {
         return;
     };
     if clan_of_or_zero(world, player) != clan_id {
@@ -589,8 +587,8 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some((player, (accept, player_id, _clan_id_echo))) =
-        player_and_fields::<(i32, i32, i32)>(world, client_id, ex_body)
+    let Some((player, [accept, player_id, _clan_id_echo])) =
+        player_and_ints(world, client_id, ex_body)
     else {
         return;
     };
@@ -710,9 +708,7 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some((player, (apply_type, karma))) =
-        player_and_fields::<(i32, i32)>(world, client_id, ex_body)
-    else {
+    let Some((player, [apply_type, karma])) = player_and_ints(world, client_id, ex_body) else {
         return;
     };
     let Some(p) = world.objects.get_component::<Player>(&player) else {

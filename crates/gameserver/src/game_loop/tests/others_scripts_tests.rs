@@ -244,10 +244,7 @@ fn make_castle_lord(world: &mut World) {
 fn talk_to_npc(world: &mut World, client_id: u32, rx: &mut PktRx) -> String {
     handle_action(world, client_id, &action_body(NPC_OID, 0));
     handle_action(world, client_id, &action_body(NPC_OID, 0));
-    drain(rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .unwrap_or_default()
+    served_html(rx).unwrap_or_default()
 }
 
 type PktRx = UnboundedReceiver<bytes::Bytes>;
@@ -395,15 +392,11 @@ fn mercenary_manager_limit_page_names_the_castle() {
     drain(&mut rx);
 
     event(&mut world, NPC_OID, "CastleMercenaryManager", "limit");
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("limit page");
+    let html = served_html(&mut rx).expect("limit page");
     assert!(
-        html.contains("1001001"),
-        "Gludio's feud name (1001000 + 1): {html}"
+        html.contains("1001001") && !html.contains("%feud_name%"),
+        "Gludio's feud name (1001000 + 1) in place of the placeholder: {html}"
     );
-    assert!(!html.contains("%feud_name%"), "no leftover placeholder");
 }
 
 /// The warehouse keeper hands the castle's lord the Blood Alliances the clan
@@ -1036,6 +1029,13 @@ fn exchange_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
+/// The rows of the exchange window the blacksmith opens for the player.
+fn exchange_rows(world: &mut World) -> Vec<model::components::commerce::PreparedRow> {
+    let command = format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}");
+    bypass(world, 1, &command);
+    rows_of(world, 8801)
+}
+
 /// **An `exc_multisell` window shows only what the player is carrying.** The
 /// blacksmith's unsealing list has 153 entries; a player holding one sealed
 /// Dark Crystal Breastplate (5287) sees exactly the row for it, carrying that
@@ -1051,13 +1051,7 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     }
     drain(&mut rx);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}"),
-    );
-
-    let rows = rows_of(&world, 8801);
+    let rows = exchange_rows(&mut world);
     assert_eq!(rows.len(), 1, "only the held weapon's row is shown");
     assert_eq!(rows[0].item_object_id, oids[0], "paired to that instance");
     assert_eq!(rows[0].enchant_level, 5, "with its enchant level");
@@ -1093,14 +1087,8 @@ fn an_equipped_item_is_not_offered() {
     }
     drain(&mut rx);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}"),
-    );
-
     assert!(
-        rows_of(&world, 8801).is_empty(),
+        exchange_rows(&mut world).is_empty(),
         "an equipped item is not exchangeable"
     );
 }
@@ -1122,12 +1110,7 @@ fn the_exchange_consumes_the_paired_instance() {
     inventory::add_inventory_item(&mut world, 8801, 57, 347_250);
     drain(&mut rx);
 
-    bypass(
-        &mut world,
-        1,
-        &format!("npc_{NPC_OID}_exc_multisell {EXCHANGE_LIST}"),
-    );
-    let rows = rows_of(&world, 8801);
+    let rows = exchange_rows(&mut world);
     assert_eq!(rows.len(), 2, "one row per instance");
     let plain_row = rows.iter().position(|r| r.item_object_id == plain).unwrap();
 

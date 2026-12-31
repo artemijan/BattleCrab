@@ -44,17 +44,15 @@ use data::model::components::commerce::EnchantRequest;
 use data::model::inventory::Inventory;
 use network::server_packets::{self as sp, enchant_result};
 
-use crate::game_loop::helpers::{player_and_fields, player_of, send_to_client as send};
+use crate::game_loop::helpers::{
+    player_and_fields, player_and_ints, player_of, send_to_client as send,
+};
 use crate::game_loop::items::{finish_equip_change, unequip_if_worn};
 use crate::game_loop::moderation::punishment;
 /// Facts about an inventory item the enchant flow needs (item id + current
 /// enchant), or `None` if the object id isn't in the player's inventory.
 fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .and_then(|inv| inv.by_object_id(object_id))
-        .map(|it| (it.item_id, it.enchant_level))
+    inventory::item_copy(world, player, object_id).map(|it| (it.item_id, it.enchant_level))
 }
 
 /// `EnchantScrolls.useItem`: open the enchant window for a scroll — add the
@@ -105,9 +103,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
 /// target it wants to enchant. Validates the scroll is a real enchant scroll
 /// and acks with `ExPutEnchantScrollItemResult`.
 pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (scroll_oid, item_oid))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [scroll_oid, item_oid])) = player_and_ints(world, client_id, body) else {
         return;
     };
 
@@ -216,9 +212,7 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
 /// validate it against the scroll + target and ack with
 /// `ExPutEnchantSupportItemResult` (Java `RequestExTryToPutEnchantSupportItem`).
 pub(crate) fn handle_put_support(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (support_oid, item_oid))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [support_oid, item_oid])) = player_and_ints(world, client_id, body) else {
         return;
     };
 

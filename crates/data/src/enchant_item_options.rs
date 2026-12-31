@@ -111,20 +111,12 @@ fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::item_data::template::ItemTemplate;
     use crate::option_data::OptionEntry;
 
     /// The quirks listed on [`parse`], one item each.
     #[test]
     fn lines_are_filed_as_java_files_them() {
-        let items = ItemData::from_templates(
-            (1..=3)
-                .map(|item_id| ItemTemplate {
-                    item_id,
-                    ..ItemTemplate::for_test()
-                })
-                .collect(),
-        );
+        let items = ItemData::with_plain_items(1..=3);
         let mut options = OptionData::empty();
         for id in 10..=13 {
             options.insert_for_test(OptionEntry {

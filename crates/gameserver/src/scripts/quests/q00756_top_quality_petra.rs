@@ -14,7 +14,6 @@ use crate::game_loop::quests::tables::{
     When::{Completed, Created, HoldingAt, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const AKU: i32 = 33671;
@@ -90,11 +89,8 @@ impl QuestScript for Q00756TopQualityPetra {
         if ctx.is_started() {
             return Some("petra_of_zahaq_q0756_01.htm".to_string());
         }
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some(ctx.already_completed_daily_html());
         }
         if ctx.player_level() < MIN_LEVEL {
             return Some("petra_of_zahaq_q0756_02.htm".to_string());

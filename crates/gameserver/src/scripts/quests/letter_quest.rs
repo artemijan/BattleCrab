@@ -161,6 +161,11 @@ impl Letter {
     }
 }
 
+/// Whether `event` asks for the `page` of `npc`.
+pub(in crate::scripts) fn is_page_of(event: &str, npc: i32, page: &str) -> bool {
+    event == format!("{npc}-{page}")
+}
+
 /// `onTalk` of the two people a letter leads to: the `first` answers with his
 /// `offer` until the player has the way on from him, the `second` after that.
 pub(in crate::scripts) fn talk_on_the_way(

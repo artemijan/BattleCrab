@@ -34,12 +34,18 @@ pub(super) fn castle_door_oids(world: &World, castle_id: i32) -> Vec<i32> {
         .collect()
 }
 
+/// `CastleManager.getCastle(object)`: the castle whose siege zone the object
+/// stands in.
+pub(crate) fn castle_grounds_at(world: &World, oid: i32) -> Option<i32> {
+    let p = maybe_position(world, oid)?;
+    world.data.zone_data.siege_castle_at(p.x, p.y, p.z)
+}
+
 /// `Castle.getDoor(doorId)`: the door of that id, if it is one of this
 /// castle's own (standing in its siege zone, as `Door.getCastle()` reads it).
 pub(crate) fn castle_door(world: &World, castle_id: i32, door_id: i32) -> Option<i32> {
     let oid = crate::game_loop::npc::doors::find_shared_door(world, door_id)?;
-    let p = world.objects.get_component::<Position>(&oid)?;
-    (world.data.zone_data.siege_castle_at(p.x, p.y, p.z) == Some(castle_id)).then_some(oid)
+    on_battlefield(world, oid, castle_id).then_some(oid)
 }
 
 /// `Castle.openCloseDoor(player, doorId, open)` past its owner check, which
@@ -262,17 +268,13 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
         return;
     }
     // `CastleManager.getCastle(effector)`.
-    let Some(castle_id) = maybe_position(world, player_oid)
-        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
-    else {
+    let Some(castle_id) = castle_grounds_at(world, player_oid) else {
         return;
     };
     // `if (!_artefacts.contains(target)) return;` — an artifact registers with
     // the castle whose grounds it spawns on.
     let on_this_castle = crate::game_loop::skills::cast::is_artefact(world, artifact_oid)
-        && maybe_position(world, artifact_oid)
-            .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
-            == Some(castle_id);
+        && on_battlefield(world, artifact_oid, castle_id);
     let clan_id = clan_of_or_zero(world, player_oid);
     if !on_this_castle || clan_id == 0 {
         return;
@@ -311,9 +313,7 @@ pub(crate) fn announce_engraving_start(
     if !world.objects.has_component::<Player>(&player_oid) {
         return;
     }
-    let Some(castle_id) = maybe_position(world, artifact_oid)
-        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
-    else {
+    let Some(castle_id) = castle_grounds_at(world, artifact_oid) else {
         return;
     };
     let Some(siege) = world.sieges.get(&castle_id).filter(|s| s.in_progress) else {
@@ -345,11 +345,7 @@ pub(crate) fn announce_engraving_start(
 
 /// The player or door stands on the castle's battlefield.
 pub(super) fn on_battlefield(world: &World, oid: i32, castle_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Position>(&oid)
-        .and_then(|pos| world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z))
-        == Some(castle_id)
+    castle_grounds_at(world, oid) == Some(castle_id)
 }
 
 /// `Siege.teleportPlayer`'s loop guard: a GM or a jailed player is never

@@ -123,11 +123,7 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
     use network::server_packets::{SmParam, sm_ids};
 
     // "dead or gone → the chain ends", the same contract the life tick uses.
-    let Some(pet) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .copied()
-    else {
+    let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
     if is_dead(world, pet_oid) {
@@ -414,11 +410,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
         );
         return;
     }
-    let Some(item) = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&owner)
-        .and_then(|inv| inv.by_object_id(object_id).copied())
-    else {
+    let Some(item) = inventory::item_copy(world, owner, object_id) else {
         return;
     };
     if amount > item.count {

@@ -14,7 +14,7 @@ use super::*;
 /// in `handle_skill_finish`) and forces the land roll to fail.
 #[test]
 fn resisted_debuff_still_aggros_monster() {
-    use model::npc::{AggroList, NpcAi, NpcIntention};
+    use model::npc::{AggroList, NpcIntention};
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -47,9 +47,8 @@ fn resisted_debuff_still_aggros_monster() {
 
     // The debuff resisted (the resist line fired above), yet the mob is now
     // attacking the caster: `callSkill` woke its AI + added hate regardless.
-    let ai = world.comp::<NpcAi>(npc_oid);
     assert_eq!(
-        ai.intention,
+        intention(&world, npc_oid),
         NpcIntention::Attack,
         "resisted debuff still wakes the mob"
     );
@@ -106,9 +105,8 @@ mod hate_effects {
         let skill = hate_skill(&world, 28, "Aggression", SkillEffect::GetAgro);
         effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
-        let ai = world.comp::<NpcAi>(npc_oid);
         assert_eq!(
-            ai.intention,
+            intention(&world, npc_oid),
             NpcIntention::Attack,
             "the mob intends to attack"
         );

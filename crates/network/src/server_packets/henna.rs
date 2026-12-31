@@ -106,6 +106,17 @@ pub fn henna_remove_list(adena: i64, max: i32, used: i32, lines: &[HennaRemoveLi
 /// for the item-info previews.
 pub type StatPreview = [(i32, i16); 8];
 
+/// What both previews say of the player: whether the dye is for them, the
+/// adena they have, and the stat columns.
+fn write_terms(w: &mut PacketWriter, allowed: bool, adena: i64, stats: &StatPreview) {
+    w.write_i32(i32::from(allowed));
+    w.write_i64(adena);
+    for &(current, preview) in stats {
+        w.write_i32(current);
+        w.write_i16(preview);
+    }
+}
+
 /// Port of `serverpackets/HennaItemDrawInfo` — the "draw this dye" preview:
 /// costs + the current vs. after-adding stat columns.
 #[must_use]
@@ -120,12 +131,7 @@ pub fn henna_item_draw_info(
     w.write_i32(dye.dye_item_id);
     w.write_i64(dye.wear_count);
     w.write_i64(dye.wear_fee);
-    w.write_i32(i32::from(allowed));
-    w.write_i64(adena);
-    for &(current, preview) in stats {
-        w.write_i32(current);
-        w.write_i16(preview);
-    }
+    write_terms(&mut w, allowed, adena, stats);
     w.write_i32(dye.duration);
     w.into_bytes()
 }
@@ -146,12 +152,7 @@ pub fn henna_item_remove_info(
     w.write_i32(item_id);
     w.write_i64(count);
     w.write_i64(fee);
-    w.write_i32(i32::from(allowed));
-    w.write_i64(adena);
-    for &(current, preview) in stats {
-        w.write_i32(current);
-        w.write_i16(preview);
-    }
+    write_terms(&mut w, allowed, adena, stats);
     w.write_i32(0);
     w.into_bytes()
 }

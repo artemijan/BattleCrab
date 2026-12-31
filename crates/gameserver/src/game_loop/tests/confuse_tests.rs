@@ -274,6 +274,14 @@ fn confuse_with_no_bystanders_does_nothing() {
 // RandomizeHate
 // ---------------------------------------------------------------------------
 
+/// The victim hates the caster by 500, who lands Randomize Hate on it.
+fn randomize_the_victims_hate(world: &mut World) {
+    set_hate(world, VICTIM_OID, CASTER, 500.0);
+    let randomize = vec![SkillEffect::RandomizeHate { chance: 100 }];
+    let aim = TargetType::Enemy;
+    land_effects(world, CASTER, (9810, 80), randomize, aim, VICTIM_OID);
+}
+
 /// Randomize Hate hands all of the caster's hate to a bystander, but "aggro
 /// cannot be transfered to a mob of the same faction": with only a clan-mate
 /// near there is no valid recipient and the hate stays put. This is the
@@ -289,16 +297,7 @@ fn randomize_hate_moves_the_casters_hate_but_not_to_a_clan_mate() {
         for (oid, npc_id, x) in [(VICTIM_OID, victim, 100), (BYSTANDER_OID, bystander, 150)] {
             add_test_npc(&mut world, oid, npc_id, "Monster", 5, x, 0, 0);
         }
-        set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
-
-        land_effects(
-            &mut world,
-            CASTER,
-            (9810, 80),
-            vec![SkillEffect::RandomizeHate { chance: 100 }],
-            TargetType::Enemy,
-            VICTIM_OID,
-        );
+        randomize_the_victims_hate(&mut world);
 
         assert_eq!(
             hate_on(&world, VICTIM_OID, CASTER),
@@ -371,16 +370,7 @@ fn randomize_hate_ignores_a_non_attackable_target() {
         0,
     );
     add_test_npc(&mut world, BYSTANDER_OID, MOB_ID, "Monster", 5, 150, 0, 0);
-    set_hate(&mut world, VICTIM_OID, CASTER, 500.0);
-
-    land_effects(
-        &mut world,
-        CASTER,
-        (9812, 80),
-        vec![SkillEffect::RandomizeHate { chance: 100 }],
-        TargetType::Enemy,
-        VICTIM_OID,
-    );
+    randomize_the_victims_hate(&mut world);
     assert_eq!(hate_on(&world, VICTIM_OID, CASTER), 500.0);
     assert_eq!(hate_on(&world, VICTIM_OID, BYSTANDER_OID), 0.0);
 }

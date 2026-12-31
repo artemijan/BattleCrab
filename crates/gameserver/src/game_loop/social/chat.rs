@@ -312,6 +312,34 @@ struct Speaker<'a> {
     is_gm: bool,
 }
 
+impl<'a> Speaker<'a> {
+    /// The line `text` under the speaker's own name; `packet` is its
+    /// `CreatureSay`.
+    fn line(&self, packet: &'a [u8], chat_type: ChatType, text: &'a str) -> ChatLine<'a> {
+        ChatLine {
+            packet,
+            chat_type,
+            name: self.name,
+            text,
+        }
+    }
+}
+
+/// The speaker's `CreatureSay` with `text`, or `None` when the ban or the jail
+/// closes the channel to them ([`handler_refuses`] tells them so).
+fn say_if_allowed(
+    world: &World,
+    speaker: &Speaker<'_>,
+    chat_type: ChatType,
+    text: &str,
+) -> Option<Vec<u8>> {
+    if handler_refuses(world, speaker.client_id, speaker.oid, chat_type, true) {
+        return None;
+    }
+    let say = server_packets::creature_say(speaker.oid, chat_type, speaker.name, text, None);
+    Some(say)
+}
+
 /// `ChatGeneral`: the voiced-command lookup first; when it finds
 /// nothing, the ban test, then `MinimumChatLevel` (0 on this dist),
 /// then everyone within 1250 units + the speaker, under the name
@@ -732,23 +760,16 @@ fn chat_party(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, tex
     let Speaker {
         client_id,
         oid: sender_oid,
-        name: sender_name,
         ..
     } = *speaker;
     if !world.objects.has_component::<PartyRef>(&sender_oid) {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
         return;
     }
-    if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+    let Some(say) = say_if_allowed(world, speaker, chat_type, text) else {
         return;
-    }
-    let say = server_packets::creature_say(sender_oid, chat_type, sender_name, text, None);
-    let line = ChatLine {
-        packet: &say,
-        chat_type,
-        name: sender_name,
-        text,
     };
+    let line = speaker.line(&say, chat_type, text);
     super::super::party::party_say(world, sender_oid, &line);
 }
 
@@ -758,12 +779,7 @@ fn chat_party(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, tex
 /// Then the ban and jail tests, and every CC member who has not
 /// blocked the speaker receives it.
 fn chat_partyroom(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text: &str) {
-    let Speaker {
-        client_id,
-        oid: sender_oid,
-        name: sender_name,
-        ..
-    } = *speaker;
+    let sender_oid = speaker.oid;
     let Some(party_id) = super::super::party::command_channel::party_id_of(world, sender_oid)
     else {
         return;
@@ -785,16 +801,10 @@ fn chat_partyroom(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType,
     if !may_speak {
         return;
     }
-    if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+    let Some(say) = say_if_allowed(world, speaker, chat_type, text) else {
         return;
-    }
-    let say = server_packets::creature_say(sender_oid, chat_type, sender_name, text, None);
-    let line = ChatLine {
-        packet: &say,
-        chat_type,
-        name: sender_name,
-        text,
     };
+    let line = speaker.line(&say, chat_type, text);
     super::super::party::command_channel::broadcast_creature_say_to_cc(
         world, cc_id, &line, sender_oid,
     );
@@ -849,7 +859,6 @@ fn chat_clan(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text
     let Speaker {
         client_id,
         oid: sender_oid,
-        name: sender_name,
         ..
     } = *speaker;
     let clan_id = clan_of_or_zero(world, sender_oid);
@@ -857,16 +866,10 @@ fn chat_clan(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_CLAN);
         return;
     };
-    if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+    let Some(say) = say_if_allowed(world, speaker, chat_type, text) else {
         return;
-    }
-    let say = server_packets::creature_say(sender_oid, chat_type, sender_name, text, None);
-    let line = ChatLine {
-        packet: &say,
-        chat_type,
-        name: sender_name,
-        text,
     };
+    let line = speaker.line(&say, chat_type, text);
     for m in &clan.members {
         if block_list::is_blocked(world, m.char_id, sender_oid) {
             continue;
@@ -881,28 +884,17 @@ fn chat_clan(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text
 /// included. Unlike clan chat, Java applies no block-list filter
 /// here.
 fn chat_alliance(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text: &str) {
-    let Speaker {
-        client_id,
-        oid: sender_oid,
-        name: sender_name,
-        ..
-    } = *speaker;
-    let clan_id = clan_of_or_zero(world, sender_oid);
+    let clan_id = clan_of_or_zero(world, speaker.oid);
     let ally_id = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
     if clan_id == 0 || ally_id == 0 {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE);
+        let not_allied = sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE;
+        helpers::send_sm_bare_to_client(world, speaker.client_id, not_allied);
         return;
     }
-    if handler_refuses(world, client_id, sender_oid, chat_type, true) {
+    let Some(say) = say_if_allowed(world, speaker, chat_type, text) else {
         return;
-    }
-    let say = server_packets::creature_say(sender_oid, chat_type, sender_name, text, None);
-    let line = ChatLine {
-        packet: &say,
-        chat_type,
-        name: sender_name,
-        text,
     };
+    let line = speaker.line(&say, chat_type, text);
     for ally_clan in super::super::clans::ally_clan_ids(world, ally_id) {
         let Some(clan) = world.clans.get(&ally_clan) else {
             continue;

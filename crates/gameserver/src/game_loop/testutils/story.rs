@@ -271,6 +271,21 @@ pub(crate) fn letter(world: &mut World, id: i32) {
     );
 }
 
+/// The player's class takes the letter `(id, quest)`, which leaves its quest at
+/// cond 2, and not `other`, which is for another class.
+#[track_caller]
+pub(crate) fn assert_letter_is_for_the_class(
+    world: &mut World,
+    (id, quest): (i32, &str),
+    other: (i32, &str),
+) {
+    letter(world, other.0);
+    let refused = quest_cond(world, PLAYER, other.1);
+    assert_eq!(refused, None, "the other class's letter");
+    letter(world, id);
+    assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
+}
+
 /// [`ti_world`] with the player shielded by `shield`, [`make_invul`] or
 /// [`make_undying`].
 fn shielded_world(

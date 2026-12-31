@@ -263,8 +263,8 @@ pub(crate) fn on_intention(world: &mut World, player: i32, cast: bool) {
 
 /// `AnswerCoupleAction`: `player` answers `requester`'s couple social.
 pub(crate) fn handle_answer_couple_action(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (action, answer, requester))) =
-        helpers::player_and_fields::<(i32, i32, i32)>(world, client_id, body)
+    let Some((player, [action, answer, requester])) =
+        helpers::player_and_ints(world, client_id, body)
     else {
         return;
     };

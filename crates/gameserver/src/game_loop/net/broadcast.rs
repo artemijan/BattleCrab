@@ -35,14 +35,20 @@ fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: &bytes
         if other_id == from_object_id {
             continue;
         }
-        if instance_of(world, other_id) != from_instance {
-            continue;
-        }
-        if let Some(cs) = world.clients.session_of_player(other_id) {
-            cs.send(shared.clone());
-        }
+        send_if_in_instance(world, other_id, from_instance, shared);
     }
 }
+
+/// Sends the shared packet to the player's client, if they are in `instance`.
+fn send_if_in_instance(world: &World, player: i32, instance: i32, shared: &bytes::Bytes) {
+    if instance_of(world, player) != instance {
+        return;
+    }
+    if let Some(session) = world.clients.session_of_player(player) {
+        session.send(shared.clone());
+    }
+}
+
 /// Send `packet` to every in-game player in `instance` whose region cell is
 /// adjacent to `region` — the broadcast shape for NPC-originated packets (Java
 /// `Npc.broadcastPacket`; NPCs never hold a session, so there is no self/others
@@ -57,12 +63,7 @@ pub(crate) fn broadcast_near_region_in(
     // One `Bytes` for the whole block; see `broadcast_to_others`.
     let shared = bytes::Bytes::copy_from_slice(packet);
     for oid in world.players_visible_from(region) {
-        if instance_of(world, oid) != instance {
-            continue;
-        }
-        if let Some(cs) = world.clients.session_of_player(oid) {
-            cs.send(shared.clone());
-        }
+        send_if_in_instance(world, oid, instance, &shared);
     }
 }
 

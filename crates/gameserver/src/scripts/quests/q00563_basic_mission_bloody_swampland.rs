@@ -5,13 +5,12 @@
 //! F176 on the start button. F212: yesterday's 583 and 584 counted for
 //! today, and the reward did not need Vollodos at all.
 
-use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::swampland_dailies;
 use data::enums::Faction;
 
 pub const QUEST_NAME: &str = "Q00563_BasicMissionBloodySwampland";
-const PENNY: i32 = 34413;
 const VOLLODOS: i32 = 30137;
 const SCROLL_OF_ESCAPE_BLOODY_SWAMPLAND: i32 = 39494;
 const MIN_LEVEL: i32 = 86;
@@ -74,9 +73,7 @@ impl QuestScript for Q00563BasicMissionBloodySwampland {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.npc_id == PENNY
-            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
-        {
+        if let Some(page) = penny::done_today(ctx) {
             return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {

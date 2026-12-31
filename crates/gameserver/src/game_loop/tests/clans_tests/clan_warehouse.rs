@@ -83,6 +83,12 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
     );
 }
 
+/// The adena in the warehouse of `clan_id`, and in the bag of the player 3001.
+fn adena_stored_and_kept(world: &World, clan_id: i32) -> (i64, i64) {
+    let stored = world.clans[&clan_id].warehouse.0.count_of(57);
+    (stored, world.bag(3001).count_of(57))
+}
+
 #[test]
 fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     let (mut world, _tx, mut db_rx, _lrx) = admin_world();
@@ -111,11 +117,10 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         packet_body(&[&&lines[..]]),
     );
     assert_eq!(
-        world.clans[&clan_id].warehouse.0.count_of(57),
-        500,
-        "deposited into clan warehouse"
+        adena_stored_and_kept(&world, clan_id),
+        (500, 0),
+        "from the leader's bag into the clan warehouse"
     );
-    assert_eq!(world.bag(3001).count_of(57), 0, "left leader inventory");
     // Persistence flush emitted for the clan.
     let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(c, db::DbCommand::StoreClanWarehouse { clan_id: cid, items } if *cid == clan_id && items.iter().any(|r| r.item_id == 57 && r.count == 500 && r.loc == "CLANWH"))), "clan warehouse persisted");
@@ -149,9 +154,8 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         packet_body(&[&&lines[..]]),
     );
     assert_eq!(
-        world.clans[&clan_id].warehouse.0.count_of(57),
-        300,
-        "300 remains in clan warehouse"
+        adena_stored_and_kept(&world, clan_id),
+        (300, 200),
+        "300 remains in the clan warehouse, 200 withdrawn to the leader"
     );
-    assert_eq!(world.bag(3001).count_of(57), 200, "200 withdrawn to leader");
 }

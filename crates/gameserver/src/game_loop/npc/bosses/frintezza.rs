@@ -232,8 +232,8 @@ const INTRO_WAIT_MS: u64 = 10 * 60 * 1000;
 
 /// One `SpecialCamera` shot to the instance, its numbers in the order the
 /// script writes them, which is the order the client reads them in: force, two
-/// angles, time, duration, turn, rise, wide screen, relative angle, and one
-/// nobody knows.
+/// angles, time, duration. The script ends every such shot the same way: no
+/// turn, no rise, wide screen, no relative angle, and a zero nobody knows.
 ///
 /// F232. Java's overload for these ten names the fifth `range` and the sixth
 /// `duration`, and hands them on one place off: the turn was lost, the rise
@@ -248,18 +248,11 @@ fn camera(
     a2: i32,
     time: i32,
     lasts: i32,
-    turn: i32,
-    rise: i32,
-    wide: i32,
-    rangle: i32,
-    unk: i32,
 ) {
     instances::broadcast_to_instance(
         world,
         instance_id,
-        &camera_packet(
-            oid, force, a1, a2, time, lasts, turn, rise, wide, rangle, unk,
-        ),
+        &camera_packet(oid, force, a1, a2, time, lasts, 0, 0, 1, 0, 0),
     );
 }
 

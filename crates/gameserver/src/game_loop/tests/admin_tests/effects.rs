@@ -342,9 +342,7 @@ fn admin_social_gestures_for_the_gm_or_those_in_the_radius() {
 /// GM, both numbers in their places.
 #[test]
 fn admin_earthquake_broadcasts() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8805, 100);
-    drain(&mut gm_rx);
+    let (mut world, [mut gm_rx]) = admin_world_with([(8805, 100)]);
 
     gm(&mut world, 1, "earthquake 20 10");
     let quake = drain(&mut gm_rx)
@@ -371,11 +369,7 @@ fn admin_atmosphere_broadcasts_to_all() {
 /// `//play_sound <name>` plays the sound and confirms to the GM.
 #[test]
 fn admin_play_sound_plays() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = gm_enters(&mut world, 8808);
-
-    gm(&mut world, 1, "play_sound ItemSound.quest_middle");
-    let pkts = drain(&mut gm_rx);
+    let pkts = gm_told("play_sound ItemSound.quest_middle");
     assert!(
         has_opcode(&pkts, server_packets::opcodes::PLAY_SOUND),
         "PlaySound sent"
@@ -739,14 +733,16 @@ fn ave_abnormal_without_args_serves_the_numbered_effect_pages() {
         !page1.contains("bypass admin_ave_abnormal STUN"),
         "and not the first page's"
     );
-    let last = page("ave_abnormal 2");
-    assert!(
-        last.contains("bypass admin_ave_abnormal BR_Y_3_ACCESSORY_NECKRACE"),
-        "the last page holds the tail of the enum"
-    );
-    assert!(
-        last.contains("<td>3</td>") && last.contains("admin_ave_abnormal 0"),
-        "and pages back to the first"
+    assert_shows(
+        &page("ave_abnormal 2"),
+        &[
+            (
+                "bypass admin_ave_abnormal BR_Y_3_ACCESSORY_NECKRACE",
+                "the last page holds the tail of the enum",
+            ),
+            ("<td>3</td>", "its own number is plain text"),
+            ("admin_ave_abnormal 0", "and it pages back to the first"),
+        ],
     );
 
     // A name still toggles, so the buttons work.
@@ -774,39 +770,20 @@ fn effects_panel_menu_commands_reserve_their_pages() {
     world.objects.add_components(&7510, TargetRef(Some(7510)));
     drain(&mut rx);
 
-    let click =
-        |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, cmd: &str| -> String {
-            gm(world, 1, cmd);
-            last_admin_html(&drain(rx)).unwrap_or_default()
-        };
-
-    assert!(
-        click(&mut world, &mut rx, "social_menu 2").contains("Social Menu"),
-        "social lands on social.htm"
-    );
-    assert!(
-        click(&mut world, &mut rx, "effect_menu").contains("Effects Menu"),
-        "effect_menu serves the panel"
-    );
-    for cmd in [
-        "para_menu",
-        "unpara_menu",
-        "para_all_menu",
-        "unpara_all_menu",
+    for (cmd, title) in [
+        ("social_menu 2", "Social Menu"),
+        ("effect_menu", "Effects Menu"),
+        ("para_menu", "Effects Menu"),
+        ("unpara_menu", "Effects Menu"),
+        ("para_all_menu", "Effects Menu"),
+        ("unpara_all_menu", "Effects Menu"),
+        ("earthquake_menu 20 10", "Effects Menu"),
+        // The transform sub-page, not gm_menu.
+        ("transform_menu", "Transform"),
     ] {
-        assert!(
-            click(&mut world, &mut rx, cmd).contains("Effects Menu"),
-            "{cmd} leaves the panel up"
-        );
+        let page = window_of(&mut world, &mut rx, cmd);
+        assert!(page.contains(title), "{cmd} opens {title}, got: {page}");
     }
-    assert!(
-        click(&mut world, &mut rx, "earthquake_menu 20 10").contains("Effects Menu"),
-        "earthquake_menu leaves the panel up"
-    );
-    assert!(
-        click(&mut world, &mut rx, "transform_menu").contains("Transform"),
-        "transform_menu opens the transform sub-page, not gm_menu"
-    );
     // A non-menu command must NOT drag a page in.
     gm(&mut world, 1, "para");
     assert!(

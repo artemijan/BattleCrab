@@ -7,7 +7,6 @@ use commons::number::ToNumber;
 use super::lookup::find_online_player;
 use crate::game_loop::world::World;
 use crate::game_loop::{clans, helpers};
-use data::model::Player;
 use network::server_packets::{self};
 
 /// `RequestGMCommand` (0x7E) — the GM client's "view player" panes, reached
@@ -23,10 +22,7 @@ use network::server_packets::{self};
 /// a player name — Java's null check reads
 /// `(player == null) && ((clan == null) || (_command != 6))`.
 pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(gm_oid) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(gm) = world.objects.get_component::<Player>(&gm_oid) else {
+    let Some(gm) = helpers::client_player(world, client_id) else {
         return;
     };
     if !gm.is_gm(&world.data) || !world.data.admin.access_level(gm.access_level).allow_alt_g {

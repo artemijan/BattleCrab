@@ -9,7 +9,6 @@
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
-use data::model::quest::state;
 
 const AMER: i32 = 33092;
 const FILAUR: i32 = 30535;
@@ -77,11 +76,8 @@ impl QuestScript for Q00460PreciousResearchMaterial {
                 ctx.no_quest_html()
             });
         }
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.no_quest_html());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some(ctx.no_quest_html());
         }
         if !ctx.is_created() {
             return Some("33092-01.htm".to_string());

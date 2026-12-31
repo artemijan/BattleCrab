@@ -13,22 +13,46 @@ use network::server_packets::sm_ids;
 
 const STRATEGY_GUIDE: i32 = 8871;
 
-/// Two two-man parties: A = 3001 (leader) + 3002, B = 3003 (leader) + 3004.
-/// Returns the four receivers in that order.
-fn two_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
+/// A party of two for each of `leaders`, whose member has the next object id.
+/// The receivers go leader, member, party by party, on clients 1 and up;
+/// nothing waits in them.
+pub(super) fn parties_of_two(
+    world: &mut World,
+    leaders: &[i32],
+) -> Vec<UnboundedReceiver<bytes::Bytes>> {
     // Item object ids for the Strategy Guide `add_inventory_item` (the bare
     // `test_world` pool is empty).
     world.id_pool = 0x2000_0000..0x2000_1000;
-    let mut rxs = Vec::new();
-    for (cid, oid) in [(1u32, 3001), (2, 3002), (3, 3003), (4, 3004)] {
-        rxs.push(ingame_player(world, cid, oid, 0, 0, 0));
+    let players = leaders.iter().flat_map(|&leader| [leader, leader + 1]);
+    let mut rxs: Vec<_> = (1..)
+        .zip(players)
+        .map(|(client_id, oid)| ingame_player(world, client_id, oid, 0, 0, 0))
+        .collect();
+    for &leader in leaders {
+        make_party(world, &[leader, leader + 1], LootRule::FindersKeepers);
     }
-    make_party(world, &[3001, 3002], LootRule::FindersKeepers);
-    make_party(world, &[3003, 3004], LootRule::FindersKeepers);
     for rx in &mut rxs {
         drain(rx);
     }
     rxs
+}
+
+/// Two two-man parties: A = 3001 (leader) + 3002, B = 3003 (leader) + 3004.
+/// Returns the four receivers in that order.
+fn two_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
+    parties_of_two(world, &[3001, 3003])
+}
+
+/// A world where the [`two_parties`] are in a channel led by 3001; nothing
+/// waits in the receivers.
+fn world_with_a_channel() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
+    let (mut world, ..) = test_world();
+    let mut rxs = two_parties(&mut world);
+    form_channel(&mut world);
+    for rx in &mut rxs {
+        drain(rx);
+    }
+    (world, rxs)
 }
 
 /// Invite B (via its member P3004 — the dialog must land on leader P3003) and
@@ -143,12 +167,7 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
 
 #[test]
 fn ousting_the_second_party_disbands_the_channel() {
-    let (mut world, ..) = test_world();
-    let mut rxs = two_parties(&mut world);
-    form_channel(&mut world);
-    for rx in &mut rxs {
-        drain(rx);
-    }
+    let (mut world, mut rxs) = world_with_a_channel();
 
     // A non-CC-leader oust: SM 50.
     send_ex(
@@ -188,12 +207,7 @@ fn ousting_the_second_party_disbands_the_channel() {
 
 #[test]
 fn party_collapse_of_the_leading_party_kills_the_channel() {
-    let (mut world, ..) = test_world();
-    let mut rxs = two_parties(&mut world);
-    form_channel(&mut world);
-    for rx in &mut rxs {
-        drain(rx);
-    }
+    let (mut world, mut rxs) = world_with_a_channel();
 
     // 3002 leaves party A → A collapses (2 members) → the CC leader's party
     // is gone → the whole channel disbands.
@@ -208,12 +222,7 @@ fn party_collapse_of_the_leading_party_kills_the_channel() {
 
 #[test]
 fn roster_query_answers_with_the_party_members() {
-    let (mut world, ..) = test_world();
-    let mut rxs = two_parties(&mut world);
-    form_channel(&mut world);
-    for rx in &mut rxs {
-        drain(rx);
-    }
+    let (mut world, mut rxs) = world_with_a_channel();
 
     send_ex(
         &mut world,
@@ -233,12 +242,7 @@ fn roster_query_answers_with_the_party_members() {
 
 #[test]
 fn cc_chat_channels_gate_on_leadership() {
-    let (mut world, ..) = test_world();
-    let mut rxs = two_parties(&mut world);
-    form_channel(&mut world);
-    for rx in &mut rxs {
-        drain(rx);
-    }
+    let (mut world, mut rxs) = world_with_a_channel();
     let commander = data::enums::ChatType::PartyroomCommander.client_id();
     let all = data::enums::ChatType::PartyroomAll.client_id();
 

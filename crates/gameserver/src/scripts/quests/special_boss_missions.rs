@@ -15,10 +15,10 @@
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::penny::PENNY;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
-const PENNY: i32 = 34413;
 const KILL_COUNT: &str = "KillCount";
 
 pub struct BossMission {

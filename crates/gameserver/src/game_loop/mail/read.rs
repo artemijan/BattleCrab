@@ -8,16 +8,16 @@
 use super::attachment_views;
 use super::char_name_by_id;
 use super::delete_message;
+use super::mail_request;
 use super::owns_message;
 use super::persist_flags;
 use super::refuse_attachments_outside_peace_zone;
-use super::requested_message;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::world::World;
 use data::model::inventory::ItemInstance;
 use network::server_packets;
 pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, message_id)) = requested_message(world, client_id, body) else {
+    let Some((player, message_id)) = mail_request(world, client_id, body) else {
         return;
     };
     if !owns_message(
@@ -65,7 +65,7 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
 }
 
 pub(crate) fn handle_sent_post(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, message_id)) = requested_message(world, client_id, body) else {
+    let Some((player, message_id)) = mail_request(world, client_id, body) else {
         return;
     };
     if !owns_message(

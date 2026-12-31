@@ -38,12 +38,16 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
     plain.x = 400;
     let plain_oid = crate::game_loop::npc::doors::spawn_door_for_test(&mut world, plain);
 
+    let pick = |world: &mut World, door: i32, roll: i32| {
+        world.clear_forced_rolls();
+        world.force_rolls([roll; 4]);
+        land(world, CASTER, door, 9403);
+    };
+
     // A `BY_CLICK` door: refused outright, with its own message, and the roll
     // is never reached.
     drain(&mut out);
-    world.clear_forced_rolls();
-    world.force_rolls([0; 4]);
-    land(&mut world, CASTER, plain_oid, 9403);
+    pick(&mut world, plain_oid, 0);
     let pkts = drain(&mut out);
     assert!(
         has_system_message(&pkts, server_packets::sm_ids::THIS_DOOR_CANNOT_BE_UNLOCKED),
@@ -52,9 +56,7 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
     assert!(!world.geo.doors.is_open(9902), "and it stays shut");
 
     // A `BY_SKILL` door with a failing roll: the softer message, still shut.
-    world.clear_forced_rolls();
-    world.force_rolls([50; 4]);
-    land(&mut world, CASTER, pickable, 9403);
+    pick(&mut world, pickable, 50);
     let pkts = drain(&mut out);
     assert!(
         has_system_message(
@@ -66,9 +68,7 @@ fn unlock_picks_a_by_skill_door_and_refuses_the_rest() {
     assert!(!world.geo.doors.is_open(9901), "and the door is still shut");
 
     // Same door, a roll under the chance: it opens.
-    world.clear_forced_rolls();
-    world.force_rolls([10; 4]);
-    land(&mut world, CASTER, pickable, 9403);
+    pick(&mut world, pickable, 10);
     assert!(world.geo.doors.is_open(9901), "a passing roll opens it");
 }
 

@@ -10,6 +10,7 @@ use crate::game_loop::helpers::{player_and_fields, send_sm_to_player as send_sm,
 use crate::game_loop::items::item_lock;
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
+use commons::network::ReadField;
 use commons::number::ToNumber;
 use data::model::inventory::ItemInstance;
 use data::model::mail::{MailListRow, Message};
@@ -38,13 +39,17 @@ pub(crate) use store::{
 // Small helpers
 // ---------------------------------------------------------------------------
 
-/// The player and the message id a mail packet names; `None` with mail
-/// switched off.
-fn requested_message(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, i32)> {
+/// The player and what their mail packet names, a message or a contact; `None`
+/// with mail switched off.
+pub(crate) fn mail_request<T: ReadField>(
+    world: &World,
+    client_id: u32,
+    body: &[u8],
+) -> Option<(i32, T)> {
     if !world.cfg.general.allow_mail {
         return None;
     }
-    player_and_fields::<i32>(world, client_id, body)
+    player_and_fields(world, client_id, body)
 }
 
 /// Whether the message exists and `side` of it, its sender or its receiver, is

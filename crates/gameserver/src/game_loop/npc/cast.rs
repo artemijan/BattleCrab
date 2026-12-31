@@ -51,13 +51,11 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
         return false;
     }
 
-    let Some(template_id) = npc::npc_id_of(world, npc_oid) else {
+    let Some(template) = npc::npc_template(world, npc_oid) else {
         return false;
     };
-    let Some(template) = world.data.npc_data.get(template_id) else {
-        return false;
-    };
-    let (ai_type, min_chance, max_chance) = (
+    let (template_id, ai_type, min_chance, max_chance) = (
+        template.id,
         template.ai_type,
         template.min_skill_chance,
         template.max_skill_chance,

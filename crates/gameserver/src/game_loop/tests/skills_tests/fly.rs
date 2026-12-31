@@ -164,11 +164,7 @@ fn rooted_caster_cannot_rush() {
     );
     assert!(!world.objects.has_component::<Casting>(&3001));
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "being rooted only blocks the fly type"
-    );
+    assert_cast_starts(&mut world, 1177, true, "rooted blocks only the fly type");
 }
 
 /// A self-targeted rush (`creature == target`) goes `castRange` straight ahead

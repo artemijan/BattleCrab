@@ -8,7 +8,6 @@
 
 use crate::SkillData;
 use crate::xml;
-use quick_xml::events::Event;
 use std::collections::BTreeMap;
 use tracing::info;
 
@@ -45,13 +44,7 @@ impl ClanMasteryData {
 
     fn parse_str(content: &str, skills: &SkillData) -> Self {
         let mut masteries = BTreeMap::new();
-        'nodes: for event in xml::events(content) {
-            let (Event::Start(e) | Event::Empty(e)) = event else {
-                continue;
-            };
-            if e.name().as_ref() != "clan" {
-                continue;
-            }
+        'nodes: for e in xml::elements(content, "clan") {
             let Some(id) = xml::attr_i32(&e, "mastery") else {
                 continue;
             };

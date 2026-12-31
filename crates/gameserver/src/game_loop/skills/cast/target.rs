@@ -3,7 +3,7 @@
 
 use crate::game_loop::npc::is_chest;
 use crate::game_loop::npc::npc_template;
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::Collision;
@@ -621,10 +621,7 @@ pub(crate) fn finalize_target(
     skill: &Skill,
 ) -> Result<i32, i16> {
     use server_packets::sm_ids;
-    let (Some(from), Some(to)) = (
-        maybe_position(world, caster_oid),
-        maybe_position(world, resolved),
-    ) else {
+    let Some((from, to)) = positions_of(world, caster_oid, resolved) else {
         return Err(sm_ids::CANNOT_SEE_TARGET);
     };
     // `Target.java`/`EnemyNot.java`, ahead of their LOS check: a rush needs a

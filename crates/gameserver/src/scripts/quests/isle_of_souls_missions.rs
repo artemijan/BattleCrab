@@ -15,14 +15,13 @@
 //!
 //! The pages are the Altar of Evil mission's (562), down to the names.
 
-use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::isle_of_souls_dailies as dailies;
 use crate::scripts::quests::q10386_mysterious_journey::MYSTERIOUS_JOURNEY;
 use crate::scripts::quests::q10387_soulless_one::SOULLESS_ONE;
 use data::enums::Faction;
 
-const PENNY: i32 = 34413;
 const HESED: i32 = 33780;
 const TAPOY: i32 = 30499;
 const SCROLL_OF_ESCAPE_TOWN_OF_ADEN: i32 = 48413;
@@ -182,9 +181,7 @@ impl QuestScript for IsleOfSoulsMission {
         if ctx.is_completed() && !self.daily {
             return Some(ctx.already_completed_html());
         }
-        if ctx.npc_id == PENNY
-            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
-        {
+        if let Some(page) = penny::done_today(ctx) {
             return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {

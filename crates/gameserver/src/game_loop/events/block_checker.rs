@@ -279,8 +279,7 @@ pub(crate) fn handle_ready_answer(world: &mut World, client_id: u32, body: &[u8]
 /// A lobby packet: the player, the arena (sent as a -1-based number) and the
 /// value that follows it.
 fn read_arena_request(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, usize, i32)> {
-    let (player, (arena_no, value)) =
-        helpers::player_and_fields::<(i32, i32)>(world, client_id, body)?;
+    let (player, [arena_no, value]) = helpers::player_and_ints(world, client_id, body)?;
     Some((player, arena_index(arena_no.checked_add(1)?)?, value))
 }
 

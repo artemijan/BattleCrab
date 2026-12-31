@@ -16,6 +16,18 @@ pub fn lookup<K: PartialEq + Copy, V: Copy>(table: &[(K, V)], key: K) -> Option<
     table.iter().find(|(k, _)| *k == key).map(|&(_, v)| v)
 }
 
+/// The keys of such a table, in its order.
+#[must_use]
+pub const fn keys_of<V, const N: usize>(table: &[(i32, V); N]) -> [i32; N] {
+    let mut keys = [0; N];
+    let mut i = 0;
+    while i < N {
+        keys[i] = table[i].0;
+        i += 1;
+    }
+    keys
+}
+
 /// The number (or other parsed value) `texts` holds under `key`; `default` when
 /// it is absent or does not parse.
 pub fn parsed_or<T: FromStr, S: std::hash::BuildHasher>(

@@ -5,7 +5,7 @@ use super::attackable::{can_interact, is_auto_attackable};
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::npc::teleporter;
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use data::model;
 use data::model::{components, npc};
@@ -151,13 +151,8 @@ pub(crate) fn interact_with_npc(
     // when the beast (the flag) is auto-attackable and within 100 in height,
     // otherwise it is an `ActionFailed` — neither ever talks.
     if matches!(t.type_name.as_str(), "TamedBeast" | "SiegeFlag") {
-        let z_ok = matches!(
-            (
-                maybe_position(world, object_id),
-                maybe_position(world, npc_object_id),
-            ),
-            (Some(a), Some(b)) if (a.z - b.z).abs() < 100
-        );
+        let z_ok = positions_of(world, object_id, npc_object_id)
+            .is_some_and(|(a, b)| (a.z - b.z).abs() < 100);
         if z_ok && is_auto_attackable(world, object_id, npc_object_id) {
             crate::game_loop::combat::start_attack_intent(
                 world,
@@ -173,10 +168,8 @@ pub(crate) fn interact_with_npc(
     // `Tower.onAction`: the second click attacks when the tower is open to
     // the player, within 100 in height and in sight; a tower never talks.
     if matches!(t.type_name.as_str(), "ControlTower" | "FlameTower") {
-        if let (Some(p), Some(n)) = (
-            maybe_position(world, object_id),
-            maybe_position(world, npc_object_id),
-        ) && (p.z - n.z).abs() < 100
+        if let Some((p, n)) = positions_of(world, object_id, npc_object_id)
+            && (p.z - n.z).abs() < 100
             && is_auto_attackable(world, object_id, npc_object_id)
             && crate::game_loop::space::position::can_see_object(
                 world,
@@ -209,13 +202,8 @@ pub(crate) fn interact_with_npc(
     // height; otherwise the player walks up, and that is all — a siege guard
     // never talks. The port attacked at any height and opened a chat window.
     if model::npc::is_defender_type(&t.type_name) {
-        let z_ok = matches!(
-            (
-                maybe_position(world, object_id),
-                maybe_position(world, npc_object_id),
-            ),
-            (Some(a), Some(b)) if (a.z - b.z).abs() < 600
-        );
+        let z_ok = positions_of(world, object_id, npc_object_id)
+            .is_some_and(|(a, b)| (a.z - b.z).abs() < 600);
         let attackable = is_auto_attackable(world, object_id, npc_object_id);
         if attackable && z_ok && !helpers::is_alike_dead(world, npc_object_id) {
             crate::game_loop::combat::start_attack_intent(
@@ -274,10 +262,7 @@ pub(crate) fn interact_with_npc(
     // to the NPC, except at the Mystic Tavern globe and while seated.
     if npc_id != 34200
         && !crate::game_loop::character::sit_stand::is_sitting(world, object_id)
-        && let (Some(p), Some(n)) = (
-            maybe_position(world, object_id),
-            maybe_position(world, npc_object_id),
-        )
+        && let Some((p, n)) = positions_of(world, object_id, npc_object_id)
     {
         helpers::send_to_client(
             world,
@@ -335,10 +320,7 @@ pub(crate) fn interact_with_npc(
     // player.getAI().setIntention(FOLLOW, npc)`: talking to a fake player
     // walks after it.
     if crate::game_loop::npc::fake_player::is_fake(world, npc_object_id)
-        && let (Some(from), Some(to)) = (
-            maybe_position(world, object_id),
-            maybe_position(world, npc_object_id),
-        )
+        && let Some((from, to)) = positions_of(world, object_id, npc_object_id)
         && crate::game_loop::space::position::can_see_object(
             world,
             object_id,

@@ -12,6 +12,7 @@ use data::GameData;
 use data::model::Player;
 use data::model::components::stats::{BaseStats, PlayerVitals, StatModifiers, Vitals};
 use data::model::stats::{BaseStat, MoveType, Stat};
+use data::player_template::PlayerTemplate;
 use network::server_packets;
 
 /// `Formulas.getRegeneratePeriod`: 3000 ms for player characters (30 × the
@@ -242,13 +243,7 @@ fn player_pool_regen(
     mother_tree: f64,
     cfg_mult: f64,
 ) -> f64 {
-    let t = data
-        .player_templates
-        .get_or_base(p.class_id, p.base_class_id)
-        .unwrap_or(&DEFAULT_TEMPLATE);
-    let level_mod = data
-        .transforms
-        .level_mod(p.transform_id, p.is_female, p.level);
+    let (t, level_mod) = template_and_level_mod(p, data);
     let (stat, base_regen, bonus) = if mp {
         (
             Stat::RegenerateMpRate,
@@ -276,6 +271,19 @@ fn player_pool_regen(
     )
 }
 
+/// What a player's regeneration of any pool starts from: the class template,
+/// and the level modifier of the player or of the form they are in.
+fn template_and_level_mod<'a>(p: &Player, data: &'a GameData) -> (&'a PlayerTemplate, f64) {
+    let template = data
+        .player_templates
+        .get_or_base(p.class_id, p.base_class_id)
+        .unwrap_or(&DEFAULT_TEMPLATE);
+    let level_mod = data
+        .transforms
+        .level_mod(p.transform_id, p.is_female, p.level);
+    (template, level_mod)
+}
+
 /// `RegenCPFinalizer` for a player.
 fn player_cp_regen(
     p: &Player,
@@ -285,13 +293,7 @@ fn player_cp_regen(
     data: &GameData,
     cfg_cp_mult: f64,
 ) -> f64 {
-    let t = data
-        .player_templates
-        .get_or_base(p.class_id, p.base_class_id)
-        .unwrap_or(&DEFAULT_TEMPLATE);
-    let level_mod = data
-        .transforms
-        .level_mod(p.transform_id, p.is_female, p.level);
+    let (t, level_mod) = template_and_level_mod(p, data);
     let con_bonus = data.stat_bonus.bonus(BaseStat::Con, base.con);
     finalize_regen(
         mods,
@@ -307,7 +309,7 @@ fn player_cp_regen(
 
 /// The static default template both regen paths fall back to — kept so the
 /// miss arm stays allocation-free.
-static DEFAULT_TEMPLATE: std::sync::LazyLock<data::player_template::PlayerTemplate> =
+static DEFAULT_TEMPLATE: std::sync::LazyLock<PlayerTemplate> =
     std::sync::LazyLock::new(Default::default);
 
 /// The clan-hall HP/MP regen multipliers for a player: `(1.0, 1.0)` unless the

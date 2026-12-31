@@ -50,10 +50,9 @@ fn goto_takes_an_area_then_a_player() {
     assert_eq!((pos.x, pos.y), (1000, 2000), "then an online player");
 
     drain(&mut rx);
-    gm(&mut world, 1, "goto");
     assert_eq!(
-        texts(&drain(&mut rx)),
-        vec!["Usage: //goto <area name, player name, npc name or npc id>".to_string()],
+        gm_answer(&mut world, &mut rx, "goto"),
+        ["Usage: //goto <area name, player name, npc name or npc id>"],
         "F161: no argument is the usage line"
     );
 }
@@ -220,10 +219,9 @@ fn olympiad_points_commands_edit_the_targeted_noble() {
     gm(&mut world, 1, "setolypoints 1001");
     assert_eq!(points(&world), Some(0), "refused above 1000");
     drain(&mut rx);
-    gm(&mut world, 1, "setolypoints");
     assert_eq!(
-        texts(&drain(&mut rx)),
-        vec!["Syntax: //setolypoints <points>".to_string()],
+        gm_answer(&mut world, &mut rx, "setolypoints"),
+        ["Syntax: //setolypoints <points>"],
         "F163: no number is the syntax line"
     );
 

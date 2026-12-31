@@ -256,6 +256,16 @@ pub(crate) fn spawn_npc_at(
     place_npc_at(world, npc_id, (x, y, z), heading, None, None)
 }
 
+/// [`spawn_npc_at`] for each `(npc_id, (x, y, z), heading)`: the object ids of
+/// those that came.
+pub(crate) fn spawn_npcs_at(world: &mut World, spots: &[(i32, (i32, i32, i32), i32)]) -> Vec<i32> {
+    let mut spawned = Vec::with_capacity(spots.len());
+    for &(npc_id, (x, y, z), heading) in spots {
+        spawned.extend(spawn_npc_at(world, npc_id, x, y, z, heading));
+    }
+    spawned
+}
+
 /// [`spawn_npc_at`], then shown to the players around.
 pub(crate) fn spawn_and_show(
     world: &mut World,

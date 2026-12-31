@@ -116,10 +116,7 @@ pub(crate) fn damage_taken(
         && !hit.dot
         && hit.skill
         && hit.cast_range > 0
-        && let (Some(from), Some(to)) = (
-            position::maybe_position(world, attacker),
-            position::maybe_position(world, target),
-        )
+        && let Some((from, to)) = position::positions_of(world, attacker, target)
         && !position::can_see_object(world, attacker, &from, target, &to)
     {
         amount = 0.0;

@@ -15,7 +15,6 @@
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00763_ADauntingTask";
@@ -107,11 +106,8 @@ impl QuestScript for Q00763ADauntingTask {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some(ctx.already_completed_daily_html());
         }
         let page = if ctx.is_created() {
             "31292-01.htm"

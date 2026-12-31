@@ -156,11 +156,7 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
                 "30289-02.html"
             }
             (RAYMOND, 6) if ctx.is_started() => {
-                ctx.give_adena(92_676, true);
-                if ctx.player_level() <= MAX_REWARD_LEVEL {
-                    ctx.add_exp_and_sp(223_036, 13_091);
-                }
-                ctx.exit_quest(false, true);
+                ctx.finish_paying(92_676, (223_036, 13_091), MAX_REWARD_LEVEL);
                 "30289-07.html"
             }
             (RAYMOND, _) if ctx.is_started() => "30289-06.html",

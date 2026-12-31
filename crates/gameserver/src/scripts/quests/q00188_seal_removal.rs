@@ -7,6 +7,7 @@
 //! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::nikola_chain::finish;
 
 pub const QUEST_NAME: &str = "Q00188_SealRemoval";
 
@@ -84,11 +85,7 @@ impl QuestScript for Q00188SealRemoval {
             }
             "30621-04.html" | "30970-02.html" if memo == 2 => {}
             "30970-03.html" if memo == 2 => {
-                ctx.give_adena(98583, true);
-                if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(285_935, 18711);
-                }
-                ctx.exit_quest(false, true);
+                finish(ctx, 98583, MAX_LEVEL_FOR_EXP_SP, (285_935, 18711));
             }
             _ => return None,
         }

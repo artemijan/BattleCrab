@@ -138,11 +138,8 @@ fn clan_create_guards_and_success() {
 #[test]
 fn clan_master_dialog_gates_on_leadership() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-
-    // Click the NPC so LastFolkNpc resolves the bare Quest bypasses.
-    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    // Clicked, so that LastFolkNpc resolves the bare Quest bypasses.
+    let mut rx = player_at_clicked_npc(&mut world, 30026, "VillageMaster", 5);
     drain(&mut rx);
 
     let page = |name: &str| {

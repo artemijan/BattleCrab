@@ -3,7 +3,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{is_dead, player_and_fields};
+use crate::game_loop::helpers::{is_dead, player_and_ints};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
@@ -271,8 +271,8 @@ pub(crate) fn charge_shot(
 /// the player's own or a summon's — into the auto-use set.
 /// Body: `itemId:i32, enable:i32(1/0), type:i32`.
 pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, ex_body: &[u8]) {
-    let Some((object_id, (item_id, enable, shot_type))) =
-        player_and_fields::<(i32, i32, i32)>(world, client_id, ex_body)
+    let Some((object_id, [item_id, enable, shot_type])) =
+        player_and_ints(world, client_id, ex_body)
     else {
         return;
     };

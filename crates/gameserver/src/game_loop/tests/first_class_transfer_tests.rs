@@ -44,6 +44,20 @@ fn question_marks(pkts: &[Vec<u8>]) -> Vec<i32> {
     i32s_at(pkts, TUTORIAL_SHOW_QUESTION_MARK, 2)
 }
 
+/// Talking to `npc` about Q10331 shows the quest's page `file`.
+#[track_caller]
+fn assert_talk_shows(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    npc: i32,
+    file: &str,
+) {
+    drain(rx);
+    talk(world, npc, Q10331);
+    let page = dist_page(&format!("data/scripts/quests/{Q10331}/{file}"), npc);
+    assert_eq!(any_html(rx), page);
+}
+
 /// The three class transfers (10331, 10360 and Day of Destiny's shared 101):
 /// login from the quest's level on and the level-up onto exactly that level
 /// show its mark to the class it is for, and the mark's click opens the popup.
@@ -108,15 +122,7 @@ fn each_class_transfer_shows_its_mark_from_its_level() {
 fn sebion_starts_the_quest_and_sends_the_player_into_the_labyrinth() {
     let (mut world, mut rx) = ti_world(20);
     let sebion = npc_here(&mut world, SEBION);
-    drain(&mut rx);
-    talk(&mut world, sebion, Q10331);
-    assert_eq!(
-        any_html(&mut rx),
-        dist_page(
-            "data/scripts/quests/Q10331_StartOfFate/32978-01.htm",
-            sebion
-        )
-    );
+    assert_talk_shows(&mut world, &mut rx, sebion, "32978-01.htm");
     event(&mut world, sebion, Q10331, "32978-03.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10331), Some(1));
 
@@ -332,15 +338,7 @@ fn franco_changes_a_human_fighter_into_a_warrior() {
     assert_eq!(item_count(&world, PLAYER, SARIL_NECKLACE), 1);
 
     let franco = npc_here(&mut world, FRANCO);
-    drain(&mut rx);
-    talk(&mut world, franco, Q10331);
-    assert_eq!(
-        any_html(&mut rx),
-        dist_page(
-            "data/scripts/quests/Q10331_StartOfFate/32153-07.html",
-            franco
-        )
-    );
+    assert_talk_shows(&mut world, &mut rx, franco, "32153-07.html");
     event(&mut world, franco, Q10331, "classChange;11");
     assert_eq!(world.player(PLAYER).class_id, 0);
 

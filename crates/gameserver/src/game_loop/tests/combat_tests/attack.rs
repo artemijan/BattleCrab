@@ -129,13 +129,7 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
     // The second Ctrl-click on the selected target attacks.
     world.force_rolls([0, 99, 10]);
     on_packet(&mut world, 1, &ctrl_click);
-    assert!(
-        matches!(
-            world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { .. }))
-        ),
-        "the second Ctrl-click engages the attack intent"
-    );
+    assert_attacking(&world, 3001, "the second Ctrl-click engages");
     assert!(
         has_opcode(&drain(&mut a_rx), server_packets::opcodes::ATTACK),
         "Attack broadcast"
@@ -167,13 +161,7 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
         Some(npc_oid),
         "the target stays selected"
     );
-    assert!(
-        matches!(
-            world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { .. }))
-        ),
-        "shift-attack engages it — the shift byte changes nothing"
-    );
+    assert_attacking(&world, 3001, "the shift byte changes nothing");
     let packets = drain(&mut a_rx);
     assert!(
         has_opcode(&packets, server_packets::opcodes::MOVE_TO_PAWN),
@@ -189,13 +177,7 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
 
     // A plain (non-shift) attack behaves identically.
     send(&mut world, 1, cop::ATTACK, attack_request_body(npc_oid));
-    assert!(
-        matches!(
-            world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { .. }))
-        ),
-        "a non-shift attack engages too"
-    );
+    assert_attacking(&world, 3001, "a non-shift attack engages too");
 }
 
 /// Chasing: an `AttackRequest` from out of melee reach walks the player

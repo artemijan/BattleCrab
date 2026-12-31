@@ -26,6 +26,7 @@ use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::player_and_fields;
+use crate::game_loop::helpers::player_and_ints;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
@@ -149,9 +150,7 @@ pub(super) fn refuse_if_full(world: &World, asker: i32, clan: &Clan, pledge_type
 /// then parks the invite in the `PendingPartnerRequest` slot and puts `AskJoinPledge`
 /// on the target's screen.
 pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (target_oid, pledge_type))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [target_oid, pledge_type])) = player_and_ints(world, client_id, body) else {
         return;
     };
 

@@ -377,14 +377,7 @@ pub(crate) fn call_pc_player(
     use server_packets::{SmParam, sm_ids};
 
     // `if (effector == effected) return` and the player-effector gate.
-    if caster_oid == target_oid
-        || !world
-            .objects
-            .has_component::<data::model::Player>(&caster_oid)
-        || !world
-            .objects
-            .has_component::<data::model::Player>(&target_oid)
-    {
+    if !helpers::are_two_players(world, caster_oid, target_oid) {
         return;
     }
     if let Some((sm, params)) = check_summon_target_status(world, target_oid)
@@ -574,10 +567,7 @@ pub(crate) fn teleport_to_summon(
 /// heading flipped), clipped by geodata, with the idle/abort prologue and the
 /// `FlyToLocation` / `ValidateLocation` pair.
 fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
-    let (Some(from), Some(to)) = (
-        maybe_position(world, caster_oid),
-        maybe_position(world, target_oid),
-    ) else {
+    let Some((from, to)) = position::positions_of(world, caster_oid, target_oid) else {
         return;
     };
 
@@ -647,10 +637,7 @@ fn blink_to(
 /// `canStart` line-of-sight test never runs (an instant effect is only asked
 /// `calcSuccess`), so the swap goes through walls; no geodata clamp either.
 pub(crate) fn blink_swap(world: &mut World, caster_oid: i32, target_oid: i32) {
-    let (Some(caster_at), Some(target_at)) = (
-        maybe_position(world, caster_oid),
-        maybe_position(world, target_oid),
-    ) else {
+    let Some((caster_at, target_at)) = position::positions_of(world, caster_oid, target_oid) else {
         return;
     };
     for (mover, from, to) in [

@@ -39,20 +39,12 @@ fn isabella_calls_her_guard_three_times() {
         .count();
     assert!(called >= 6, "set on the striker: {called}");
 
-    strike(&mut world, isabella, 0.7);
-    pass(&mut world, 1);
-    assert_eq!(
-        living_any(&world, &[CROA, AMIS]).len(),
-        before + 6,
-        "once per mark"
-    );
-    strike(&mut world, isabella, 0.45);
-    pass(&mut world, 1);
-    assert_eq!(
-        living_any(&world, &[CROA, AMIS]).len(),
-        before + 12,
-        "the second call"
-    );
+    for (health, called, what) in [(0.7, 6, "once per mark"), (0.45, 12, "the second call")] {
+        strike(&mut world, isabella, health);
+        pass(&mut world, 1);
+        let guards = living_any(&world, &[CROA, AMIS]).len();
+        assert_eq!(guards, before + called, "{what}");
+    }
 
     slay(&mut world, PLAYER, isabella);
     assert!(

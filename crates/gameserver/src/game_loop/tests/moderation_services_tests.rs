@@ -168,10 +168,8 @@ fn the_punishment_holder_keeps_one_per_type_and_skips_expired() {
     m.add(jail(2, 0), 1_000);
     assert_eq!(m.iter().count(), 1);
     assert_eq!(m.iter().next().map(|p| p.id), Some(2));
-    assert!(
-        m.remove("42", PunishmentAffect::Character, PunishmentType::Jail)
-            .is_some()
-    );
+    let lifted = m.remove("42", PunishmentAffect::Character, PunishmentType::Jail);
+    assert_eq!(lifted.map(|p| p.id), Some(2));
     assert!(!m.has_punishment("42", PunishmentAffect::Character, PunishmentType::Jail));
 
     m.add(jail(3, 500), 1_000);
@@ -193,13 +191,7 @@ fn a_ban_sets_and_lifts_the_access_level() {
         String::new(),
         "gm".into(),
     ));
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::SetAccessLevel {
-            char_id: 7001,
-            level: -1
-        }
-    )));
+    assert!(saved_access_levels(&mut db_rx).contains(&(7001, -1)));
     assert_eq!(world.char_access_levels[&7001], -1);
     assert!(punishment::stop_punishment(
         &mut world,
@@ -207,13 +199,7 @@ fn a_ban_sets_and_lifts_the_access_level() {
         PunishmentAffect::Character,
         PunishmentType::Ban,
     ));
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        db::DbCommand::SetAccessLevel {
-            char_id: 7001,
-            level: 0
-        }
-    )));
+    assert!(saved_access_levels(&mut db_rx).contains(&(7001, 0)));
 
     assert!(punishment::start_punishment(
         &mut world,

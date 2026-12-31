@@ -35,22 +35,21 @@ fn admin_grandboss_shows_the_menu_and_each_bosss_state() {
 
     // Queen Ant: alive → green, not-yet-respawned label.
     let qa = page("grandboss 29001");
-    assert!(
-        qa.contains("Alive") && qa.contains("00FF00"),
-        "alive status + green color"
-    );
-    assert!(
-        qa.contains("Already respawned!"),
-        "alive boss is not awaiting respawn"
-    );
+    let alive = [
+        ("Alive", "alive status"),
+        ("00FF00", "green color"),
+        ("Already respawned!", "alive boss is not awaiting respawn"),
+    ];
+    assert_shows(&qa, &alive);
 
     // Antharas: dead → red, formatted respawn date (UTC).
     let an = page("grandboss 29068");
-    assert!(
-        an.contains("Dead") && an.contains("FF0000"),
-        "dead status + red color"
-    );
-    assert!(an.contains("2023-11-14 22:13:20"), "formatted respawn time");
+    let dead = [
+        ("Dead", "dead status"),
+        ("FF0000", "red color"),
+        ("2023-11-14 22:13:20", "formatted respawn time"),
+    ];
+    assert_shows(&an, &dead);
     // Antharas has a nest zone (`NoRestartZone` 70050), so the panel shows a
     // **count** — 0 here, with nobody in the lair.
     assert!(

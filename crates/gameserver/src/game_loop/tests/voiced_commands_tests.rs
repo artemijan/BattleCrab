@@ -189,10 +189,7 @@ fn banking_swaps_adena_for_goldbars() {
     drain(&mut rx);
     say(&mut world, ".deposit");
     assert!(
-        drain(&mut rx)
-            .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .any(|t| t.contains("do not have enough Adena")),
+        told(&mut rx, "do not have enough Adena"),
         "the shortfall is explained"
     );
     assert_eq!(held(&world), (0, 0), "nothing moves");

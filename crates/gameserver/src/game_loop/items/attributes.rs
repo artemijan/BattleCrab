@@ -36,7 +36,8 @@ pub(crate) fn refresh_gear_elements(world: &mut World, oid: i32) -> bool {
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::send_user_info;
 use crate::game_loop::helpers::{
-    player_and_fields, player_of, send_sm_bare_to_client, send_sm_to_client, send_to_client,
+    player_and_fields, player_and_ints, player_of, send_sm_bare_to_client, send_sm_to_client,
+    send_to_client,
 };
 use crate::game_loop::moderation::punishment;
 use data::elemental_attribute_data::{
@@ -58,10 +59,7 @@ struct Facts {
 }
 
 fn facts(world: &World, player: i32, object_id: i32) -> Option<Facts> {
-    let item = *world
-        .objects
-        .get_component::<Inventory>(&player)?
-        .by_object_id(object_id)?;
+    let item = inventory::item_copy(world, player, object_id)?;
     let t = world.data.item_data.get(item.item_id)?;
     Some(Facts {
         item,
@@ -441,9 +439,7 @@ pub(crate) fn show_cancel_window(world: &World, client_id: u32, player: i32) {
 /// Fixed (F98): Java's weapon messages carry no element, though both read
 /// one; the removed element is added.
 pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (object_id, element_id))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [object_id, element_id])) = player_and_ints(world, client_id, body) else {
         return;
     };
     let Some(target) = facts(world, player, object_id) else {
@@ -589,9 +585,7 @@ pub(crate) fn handle_send_change_attribute_target_item(
     client_id: u32,
     body: &[u8],
 ) {
-    let Some((player, (crystal_id, object_id))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [crystal_id, object_id])) = player_and_ints(world, client_id, body) else {
         return;
     };
     let current = facts(world, player, object_id)
@@ -624,8 +618,7 @@ pub(crate) fn handle_send_change_attribute_target_item(
 /// first: the crystal is a change crystal of the weapon's grade, the weapon
 /// carries an attribute of its own, and the new element is real and new.
 pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (crystal_id, object_id, new_id))) =
-        player_and_fields::<(i32, i32, i32)>(world, client_id, body)
+    let Some((player, [crystal_id, object_id, new_id])) = player_and_ints(world, client_id, body)
     else {
         return;
     };

@@ -4,6 +4,7 @@ use crate::game_loop::helpers::maybe_object_name;
 use crate::game_loop::session::ClientSession;
 
 use crate::game_loop::combat::target;
+use crate::game_loop::space::distance::{position_of, within_2d_xy};
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
 use data::model::Player;
@@ -123,8 +124,7 @@ pub(in crate::game_loop) fn creatures_in_range(
     include_players: bool,
     include_npcs: bool,
 ) -> Vec<i32> {
-    use data::model::components::space::Position;
-    let Some(&center) = world.objects.get_component::<Position>(&center_oid) else {
+    let Some((x, y, _)) = position_of(world, center_oid) else {
         return Vec::new();
     };
     let r = f64::from(radius);
@@ -136,11 +136,7 @@ pub(in crate::game_loop) fn creatures_in_range(
                 if oid == center_oid {
                     continue;
                 }
-                if world
-                    .objects
-                    .get_component::<Position>(&oid)
-                    .is_some_and(|p| p.distance_2d(&center) <= r)
-                {
+                if within_2d_xy(world, oid, x, y, r) {
                     out.push(oid);
                 }
             }
@@ -148,11 +144,7 @@ pub(in crate::game_loop) fn creatures_in_range(
     }
     if include_npcs && let Some(region) = region_cell_of(world, center_oid) {
         for oid in world.npcs_visible_from(region) {
-            if world
-                .objects
-                .get_component::<Position>(&oid)
-                .is_some_and(|p| p.distance_2d(&center) <= r)
-            {
+            if within_2d_xy(world, oid, x, y, r) {
                 out.push(oid);
             }
         }

@@ -10,13 +10,6 @@ const A: i32 = 3001;
 const B: i32 = 3002;
 const C: i32 = 3003;
 
-fn add_dist_skills(world: &mut World, ids: &[i32]) {
-    for &id in ids {
-        let skill = dist::skills().get(id, 1).unwrap().clone();
-        world.data.skill_data.insert_for_test(skill);
-    }
-}
-
 /// A killing blow on the cloak's bearer casts Power of Darkness, which heals
 /// them full and takes the cloak buff off; a lesser hit does nothing.
 #[test]
@@ -24,7 +17,7 @@ fn a_death_blow_fires_power_of_darkness() {
     let (mut world, ..) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, A, 0, 0);
     let _b = ingame_caster(&mut world, 2, B, 50, 0);
-    add_dist_skills(&mut world, &[28009, 19221]);
+    insert_dist_skills(&mut world, &[(28009, 1), (19221, 1)]);
     land_skill_on_target(&mut world, 28009, A);
     let max = {
         let v = world.vitals_mut(A);

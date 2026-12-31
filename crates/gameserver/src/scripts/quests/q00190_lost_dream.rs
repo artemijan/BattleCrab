@@ -7,6 +7,7 @@
 //! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::nikola_chain::finish;
 
 pub const QUEST_NAME: &str = "Q00190_LostDream";
 
@@ -91,11 +92,7 @@ impl QuestScript for Q00190LostDream {
                 (HEAD_BLACKSMITH_KUSTO, 2) => Some("30512-05.html"),
                 (HEAD_BLACKSMITH_KUSTO, 3 | 4) => Some("30512-07.html"),
                 (HEAD_BLACKSMITH_KUSTO, 5) => {
-                    ctx.give_adena(109_427, true);
-                    if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                        ctx.add_exp_and_sp(309_467, 20614);
-                    }
-                    ctx.exit_quest(false, true);
+                    finish(ctx, 109_427, MAX_LEVEL_FOR_EXP_SP, (309_467, 20614));
                     Some("30512-08.html")
                 }
                 (JURIS, 1) => Some("30113-01.html"),

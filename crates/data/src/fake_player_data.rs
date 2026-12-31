@@ -10,7 +10,7 @@
 //! the chat table is read only with the system on.
 
 use crate::xml;
-use quick_xml::events::{BytesStart, Event};
+use quick_xml::events::BytesStart;
 use rustc_hash::{FxHashMap, FxHashSet};
 use tracing::info;
 
@@ -218,13 +218,7 @@ impl FakePlayerData {
     }
 
     fn parse_chat(&mut self, content: &str) {
-        for event in xml::events(content) {
-            let (Event::Start(e) | Event::Empty(e)) = event else {
-                continue;
-            };
-            if e.name().as_ref() != "fakePlayerChat" {
-                continue;
-            }
+        for e in xml::elements(content, "fakePlayerChat") {
             let s = |key: &str| xml::attr_str(&e, key).unwrap_or_default();
             self.chat.push(FakePlayerChat {
                 fpc_name: s("fpcName"),

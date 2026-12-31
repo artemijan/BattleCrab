@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{assert_login_fail, login, login_ok, start_server, test_config};
+use common::{assert_login_fail, login, login_in_use, login_ok, start_server, test_config};
 use commons::crypt::{hash_password, password_needs_upgrade, sha1_password, verify_password};
 use commons::number::ToNumber;
 use loginserver::controller::AuthOutcome;
@@ -110,8 +110,7 @@ async fn double_login_kicks_first_client() {
     assert_eq!(reply[0], 0x03, "first login succeeds");
 
     // Second login on the same account: Java kicks both with ACCOUNT_IN_USE.
-    let (_second, reply2) = login(server.addr, "dual", "pw").await;
-    assert_login_fail(&reply2, 0x07, "REASON_ACCOUNT_IN_USE");
+    let _second = login_in_use(server.addr, "dual").await;
 
     // First client receives the kick packet.
     let kick = first.recv().await.expect("kick packet");

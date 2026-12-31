@@ -99,13 +99,7 @@ fn casting(world: &mut World, oid: i32, skill_id: i32) {
 #[test]
 fn break_cast_stops_only_magic() {
     let (mut world, _rx) = world();
-    let skills = dist::skills();
-    for id in [1177, 3] {
-        world
-            .data
-            .skill_data
-            .insert_for_test(skills.get(id, 1).unwrap().clone());
-    }
+    insert_dist_skills(&mut world, &[(1177, 1), (3, 1)]);
     casting(&mut world, OTHER, 3);
     crate::game_loop::skills::cast::break_cast(&mut world, OTHER);
     assert!(world.objects.has_component::<Casting>(&OTHER));

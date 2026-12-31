@@ -1,8 +1,7 @@
 //! Port of `data/xml/PetSkillData` — `data/PetSkillData.xml`: which skills a
 //! servitor can be ordered to use, and at which level.
 
-use crate::xml::{self, attr_str};
-use quick_xml::events::Event;
+use crate::xml;
 use rustc_hash::FxHashMap;
 use tracing::info;
 
@@ -20,14 +19,8 @@ impl PetSkillData {
     pub fn load_from(root: &str, skill_data: &crate::SkillData) -> Self {
         let mut skills: FxHashMap<i32, Vec<(i32, i32)>> = FxHashMap::default();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{PET_SKILL_FILE}")) {
-            for event in xml::events(&content) {
-                let (Event::Start(e) | Event::Empty(e)) = event else {
-                    continue;
-                };
-                if e.name().as_ref() != "skill" {
-                    continue;
-                }
-                let int = |key: &str| attr_str(&e, key).and_then(|v| v.parse::<i32>().ok());
+            for e in xml::elements(&content, "skill") {
+                let int = |key: &str| xml::attr_i32(&e, key);
                 if let (Some(npc), Some(skill), Some(level)) =
                     (int("npcId"), int("skillId"), int("skillLevel"))
                 {

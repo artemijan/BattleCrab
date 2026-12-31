@@ -8,8 +8,9 @@
 
 use super::movement::chase;
 use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
-use data::model::components::space::{NpcFollow, Position};
+use data::model::components::space::NpcFollow;
 use data::model::npc::NpcAi;
 
 /// The next point of `CreatureFollowNormalTask`'s one server-wide 1000 ms
@@ -112,13 +113,7 @@ fn follow(world: &mut World, npc_oid: i32) {
 /// (`pawn ± Rnd.get(-offset, offset)`, the target's z) and announces it with
 /// `MoveToLocation` rather than `MoveToPawn`.
 pub(crate) fn follow_step(world: &mut World, npc_oid: i32, target_oid: i32) -> bool {
-    let (Some(me), Some(target)) = (
-        world.objects.get_component::<Position>(&npc_oid).copied(),
-        world
-            .objects
-            .get_component::<Position>(&target_oid)
-            .copied(),
-    ) else {
+    let Some((me, target)) = positions_of(world, npc_oid, target_oid) else {
         return false;
     };
     let range = world.draw_range(50, 100);

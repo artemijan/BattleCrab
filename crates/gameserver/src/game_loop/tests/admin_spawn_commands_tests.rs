@@ -438,17 +438,8 @@ fn recall_npc_recreates_the_npc_at_the_gm() {
     gm_cmd(&mut world, "recall_npc");
     assert!(has_system_message(&drain(&mut gm), sm_ids::INVALID_TARGET));
 
-    named_npc(&mut world, 90513, "Deer");
-    add_test_npc(
-        &mut world,
-        NPC_OID + 461,
-        90513,
-        "Monster",
-        1,
-        1500,
-        1500,
-        0,
-    );
+    let deer = [(NPC_OID + 461, 1500, 1500)];
+    named_npcs_at(&mut world, 90513, "Deer", &deer);
     aim(&mut world, NPC_OID + 461);
     drain(&mut gm);
     gm_cmd(&mut world, "recall_npc");

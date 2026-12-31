@@ -19,7 +19,7 @@
 //! Test-world geometry as in `chase_parity_tests`: melee reach 39, slack band
 //! (39, 139]. The grid is `world.tick % 5 == 0`.
 
-use super::chase_parity_tests::{attack_gremlin_on_tick, swung};
+use super::chase_parity_tests::{assert_think_swings, attack_gremlin_on_tick};
 use super::*;
 use data::model::components::space::{Following, Movement};
 
@@ -160,9 +160,5 @@ fn an_ended_walk_inside_the_slack_engages_off_the_grid() {
     crate::game_loop::space::position::stop_movement(&mut world, PLAYER_OID);
     let px = world.position(PLAYER_OID).x;
     world.position_mut(npc_oid).x = px + 100;
-    for _ in 0..4 {
-        world.force_rolls([0, 0, 0, 99, 10]);
-    }
-    combat::player_combat_tick(&mut world);
-    assert!(swung(&mut rx));
+    assert_think_swings(&mut world, &mut rx);
 }

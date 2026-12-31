@@ -172,11 +172,7 @@ fn holy_weapon_colors_an_attributeless_skill() {
     register_mob(&mut world, 91402, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 91402, "Monster", 5, 100, 0, 0);
-    {
-        let v = world.vitals_mut(mob);
-        v.max_hp = 100_000;
-        v.cur_hp = 100_000.0;
-    }
+    set_hp_pool(&mut world, mob, 100_000.0, 100_000);
     let mut nuke = fire_nuke(9402);
     nuke.attribute_type = None;
     nuke.attribute_value = 0;

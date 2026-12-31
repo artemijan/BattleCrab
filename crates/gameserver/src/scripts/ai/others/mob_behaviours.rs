@@ -12,7 +12,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::skill_by_id;
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use commons::number::ToNumber;
 use data::model::components::combat::Immobilized;
 use data::model::components::space::Position;
@@ -377,10 +377,7 @@ impl QuestScript for FleeMonsters {
         ctx.npc_disable_core_ai(npc);
         ctx.npc_set_running(npc);
         let attacker = attacking_creature(ctx);
-        let (Some(npc_pos), Some(att_pos)) = (
-            ctx.world.objects.get_component::<Position>(&npc).copied(),
-            maybe_position(ctx.world, attacker),
-        ) else {
+        let Some((npc_pos, att_pos)) = positions_of(ctx.world, npc, attacker) else {
             return;
         };
         // `Util.calculateAngleFrom(attacker, npc)` — the direction that points

@@ -10,6 +10,7 @@ use crate::game_loop::npc::cast;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use data::model::components::social::Quests;
 use data::model::components::stats::Vitals;
@@ -176,20 +177,24 @@ impl QuestCtx<'_> {
         self.within(other_oid, f64::from(range), include_z)
     }
 
+    /// [`Self::in_range_of_npc`] for the context's own player at
+    /// `AltPartyRange`, with z.
+    pub fn player_in_party_range(&self) -> bool {
+        self.in_range_of_npc(self.player, self.world.cfg.character.alt_party_range, true)
+    }
+
     fn within(&self, other_oid: i32, range: f64, include_z: bool) -> bool {
-        let pos = |oid: i32| {
-            self.world
-                .comp_opt::<data::model::components::space::Position>(oid)
-                .map(|p| (f64::from(p.x), f64::from(p.y), f64::from(p.z)))
-        };
-        let (Some(a), Some(b)) = (pos(self.npc), pos(other_oid)) else {
+        let Some((a, b)) = positions_of(self.world, self.npc, other_oid) else {
             // A dead or despawned actor is not "in range" — refusing is the
             // safe answer for a reward gate.
             return false;
         };
-        let (dx, dy) = (a.0 - b.0, a.1 - b.1);
-        let d2 = dx * dx + dy * dy + if include_z { (a.2 - b.2).powi(2) } else { 0.0 };
-        d2 <= range * range
+        let distance = if include_z {
+            a.distance_3d(&b)
+        } else {
+            a.distance_2d(&b)
+        };
+        distance <= range
     }
 
     /// `World.getVisibleObjectsInRange(npc, Npc.class, range)` filtered to one

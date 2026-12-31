@@ -350,13 +350,7 @@ impl Player {
         let (skills, illegal_skills) = Self::restored_skills(data, c, &inventory);
 
         // The enchant sub-levels ride the same rows (PLAN_G19_SKILL_ENCHANT.md).
-        let skill_enchants = components::skills::SkillEnchants(
-            c.skills
-                .iter()
-                .filter(|&&(_, _, sub)| sub > 0)
-                .map(|&(id, _, sub)| (id, sub))
-                .collect(),
-        );
+        let skill_enchants = components::skills::SkillEnchants(c.skill_enchants());
         // Java `restoreRecipeBook`: classify each stored recipe-list id into the
         // dwarven/common book by its `RecipeList.isDwarvenRecipe()`; ids with no
         // matching recipe are dropped (Java's `recipe == null` continue).

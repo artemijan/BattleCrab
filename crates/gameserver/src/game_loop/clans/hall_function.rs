@@ -333,6 +333,12 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
         }
     };
 
+    // The decorations that are at stage 1 on level 1 alone, whatever the grade.
+    let plain_stage = |type_name: &str| -> u8 {
+        let lvl = level(type_name);
+        stage(lvl, lvl < 2)
+    };
+
     let mut w = commons::network::PacketWriter::new();
     w.write_u8(network::server_packets::opcodes::AGIT_DECO_INFO);
     w.write_i32(hall_id);
@@ -357,16 +363,13 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
     w.write_u8(mp_stage);
     w.write_u8(mp_stage);
     // Chandelier.
-    let exp = level("EXP_RESTORE");
-    w.write_u8(stage(exp, exp < 2));
+    w.write_u8(plain_stage("EXP_RESTORE"));
     // Mirror.
-    let teleport = level("TELEPORT");
-    w.write_u8(stage(teleport, teleport < 2));
+    w.write_u8(plain_stage("TELEPORT"));
     // Crystal.
     w.write_u8(0);
     // Curtain.
-    let curtain = level("CURTAIN");
-    w.write_u8(stage(curtain, curtain < 2));
+    w.write_u8(plain_stage("CURTAIN"));
     // Magic curtain.
     let item = level("ITEM");
     let item_stage = stage(item, (grade == G::None && item < 2) || item < 3);
@@ -381,11 +384,9 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
             || (grade == G::B && buff < 8),
     ));
     // Flag.
-    let flag = level("OUTERFLAG");
-    w.write_u8(stage(flag, flag < 2));
+    w.write_u8(plain_stage("OUTERFLAG"));
     // Front platform.
-    let platform = level("PLATFORM");
-    w.write_u8(stage(platform, platform < 2));
+    w.write_u8(plain_stage("PLATFORM"));
     // Item create.
     w.write_u8(item_stage);
     w.into_bytes()

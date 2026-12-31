@@ -13,7 +13,7 @@
 //! Each quest file holds its `QueenLetter` as `QUEST`; the logic is here
 //! once.
 
-use super::quests::letter_quest::{Letter, talk_on_the_way};
+use super::quests::letter_quest::{Letter, is_page_of, talk_on_the_way};
 use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -83,21 +83,23 @@ impl QuestScript for QueenLetter {
             return None;
         }
         let [first, second] = self.npcs;
-        let is = |npc: i32, page: &str| event == format!("{npc}-{page}");
-        if is(first, "03.html") && ctx.is_cond(2) {
+        if is_page_of(event, first, "03.html") && ctx.is_cond(2) {
             ctx.set_cond(3, true);
             ctx.give_items(self.scrolls[1], 1);
             if let Some((hint, time)) = self.scroll_hint {
                 ctx.send_screen_message_npc_string(hint, TOP_CENTER, time);
             }
-        } else if is(second, "03.html") && ctx.is_cond(3) {
+        } else if is_page_of(event, second, "03.html") && ctx.is_cond(3) {
             ctx.give_story_quest_reward();
             ctx.add_exp_and_sp(self.reward_exp, self.reward_sp);
             ctx.send_screen_message_npc_string(self.farewell, TOP_CENTER, 8000);
             ctx.exit_quest(false, true);
         } else {
             let answered = match self.answers {
-                Answers::PagesOnly => is(first, "02.html") || is(second, "02.html"),
+                Answers::PagesOnly => self
+                    .npcs
+                    .iter()
+                    .any(|&npc| is_page_of(event, npc, "02.html")),
                 Answers::Everything => true,
             };
             if !answered {

@@ -7,6 +7,7 @@
 //! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::nikola_chain::finish;
 
 pub const QUEST_NAME: &str = "Q00187_NikolasHeart";
 
@@ -64,11 +65,7 @@ impl QuestScript for Q00187NikolasHeart {
             }
             "30512-02.html" if memo == 2 => {}
             "30512-03.html" if memo == 2 => {
-                ctx.give_adena(93383, true);
-                if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(285_935, 18711);
-                }
-                ctx.exit_quest(false, true);
+                finish(ctx, 93383, MAX_LEVEL_FOR_EXP_SP, (285_935, 18711));
             }
             "30621-02.html" if memo == 1 => {}
             "30621-03.html" if memo == 1 => {

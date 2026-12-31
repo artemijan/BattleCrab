@@ -29,7 +29,7 @@ use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::enums::ChatType;
 use data::fake_player_data::{ChatSearch, FakePlayerInfo};
-use data::model::components::space::{Collision, Position};
+use data::model::components::space::Position;
 use data::model::npc::Npc;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self as sp, SmParam, sm_ids};
@@ -849,12 +849,7 @@ pub(crate) fn info_bytes(world: &World, npc_oid: i32) -> Option<bytes::Bytes> {
     v.in_water = crate::game_loop::space::visibility::in_water_zone(world, npc_oid);
     let t = v.npc.template(&world.data)?;
     let clan = world.clans.get(&fpc.clan_id);
-    let collision = world
-        .objects
-        .get_component::<Collision>(&npc_oid)
-        .map_or((t.collision_radius, t.collision_height), |c| {
-            (c.radius, c.height)
-        });
+    let collision = super::object_info::shown_collision(world, npc_oid, t);
     let visuals = crate::game_loop::skills::abnormal::visual_effects(world, npc_oid);
     Some(bytes::Bytes::from(sp::fake_player_info(
         &v, t, fpc, clan, collision, &visuals,

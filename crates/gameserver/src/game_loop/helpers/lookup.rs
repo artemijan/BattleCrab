@@ -73,6 +73,23 @@ pub(crate) fn player_and_fields<T: ReadField>(
     Some((player, fields))
 }
 
+/// [`player_and_fields`] for a packet that starts with a row of `N` ints:
+/// `(player, [item_oid, count])`.
+pub(crate) fn player_and_ints<const N: usize>(
+    world: &World,
+    client_id: u32,
+    body: &[u8],
+) -> Option<(i32, [i32; N])> {
+    let player = player_of(world, client_id)?;
+    Some((player, PacketReader::new(body).read_i32_array()?))
+}
+
+/// The [`Player`] behind the client; `None` when the client has none in the
+/// game.
+pub(crate) fn client_player(world: &World, client_id: u32) -> Option<&Player> {
+    player(world, player_of(world, client_id)?)
+}
+
 /// [`player_and_fields`] for a packet that goes on after those fields: with the
 /// reader standing behind them.
 pub(crate) fn player_fields_and_rest<'a, T: ReadField>(
@@ -211,11 +228,7 @@ pub(crate) fn set_player_var_int(world: &mut World, object_id: i32, key: &str, v
 /// not in the world, which no caller distinguishes from "the key was not set".
 /// `AccountVariables.set` + `storeMe`, written through.
 pub(crate) fn set_account_var(world: &mut World, object_id: i32, key: &str, value: String) {
-    let Some(account) = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.account.clone())
-    else {
+    let Some(account) = account_name(world, object_id) else {
         return;
     };
     if let Some(v) = world
@@ -237,11 +250,7 @@ pub(crate) fn set_account_var(world: &mut World, object_id: i32, key: &str, valu
 
 /// `AccountVariables.remove`, written through.
 pub(crate) fn unset_account_var(world: &mut World, object_id: i32, key: &str) {
-    let Some(account) = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.account.clone())
-    else {
+    let Some(account) = account_name(world, object_id) else {
         return;
     };
     let removed = world
@@ -320,6 +329,18 @@ pub(crate) fn is_npc(world: &World, oid: i32) -> bool {
 /// formatted a `null` name into the message anyway.
 pub(crate) fn player_name(world: &World, object_id: i32) -> Option<String> {
     world.comp_opt::<Player>(object_id).map(|p| p.name.clone())
+}
+
+/// The account a player's character belongs to, or `None` once the object has
+/// left the world.
+pub(crate) fn account_name(world: &World, object_id: i32) -> Option<String> {
+    let player = world.comp_opt::<Player>(object_id)?;
+    Some(player.account.clone())
+}
+
+/// Whether `a` and `b` are two different players.
+pub(crate) fn are_two_players(world: &World, a: i32, b: i32) -> bool {
+    a != b && world.has::<Player>(a) && world.has::<Player>(b)
 }
 
 /// A player's character name, empty when the object has left the world.

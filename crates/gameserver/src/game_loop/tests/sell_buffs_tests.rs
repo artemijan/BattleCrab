@@ -64,13 +64,6 @@ fn shop_bypass(world: &mut World, client_id: u32, cmd: &str) {
     crate::game_loop::commerce::sell_buffs::handle_bypass(world, client_id, oid, c, rest);
 }
 
-/// Whether a line sent since the last drain contains `line`.
-fn told(rx: &mut UnboundedReceiver<bytes::Bytes>, line: &str) -> bool {
-    let out = drain(rx);
-    let mut lines = out.iter().filter_map(|p| sysmsg_text(p));
-    lines.any(|t| t.contains(line))
-}
-
 fn listed(world: &World) -> Vec<(i32, i64)> {
     world.player(SELLER).sell_buff_list.clone()
 }
@@ -81,15 +74,13 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
     let (mut world, mut rx, _b) = sell_world();
     drain(&mut rx);
 
-    // Under the minimum.
-    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 50"));
-    assert!(listed(&world).is_empty(), "too cheap");
-    assert!(told(&mut rx, "Too small price"));
-
-    // Over the maximum.
-    shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 99999"));
-    assert!(listed(&world).is_empty(), "too dear");
-    assert!(told(&mut rx, "Too big price"));
+    // Under the minimum, over the maximum.
+    for (price, refusal) in [(50, "Too small price"), (99_999, "Too big price")] {
+        let command = format!("sellbuffaddskill {BUFF} {price}");
+        shop_bypass(&mut world, 1, &command);
+        assert!(listed(&world).is_empty(), "not for {price}");
+        assert!(told(&mut rx, refusal), "{refusal}");
+    }
 
     // Just right.
     shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));

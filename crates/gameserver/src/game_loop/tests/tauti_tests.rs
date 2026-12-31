@@ -22,7 +22,8 @@ const Q10382: &str = "Q10382_DayOfLiberation";
 const Q10383: &str = "Q10383_FergasonsOffer";
 const Q10384: &str = "Q10384_AnAudienceWithTauti";
 
-/// A mark from everyone, and the level of the temple in question.
+/// A mark from everyone, and the level of the temple in question; returns the
+/// instance the raid has appeared in.
 fn enter_temple(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -30,7 +31,7 @@ fn enter_temple(
     button: &str,
     mark: i32,
     [low, enough]: [i32; 2],
-) {
+) -> i32 {
     let last = RAID[13];
     for (i, &member) in RAID.iter().enumerate().take(13) {
         give_item(world, member, 991_000 + i.to_i32(), mark, 2);
@@ -49,6 +50,10 @@ fn enter_temple(
     event(world, sizrak, SCRIPT, button);
     assert_eq!(item_count(world, PLAYER, mark), 1);
     assert_eq!(item_count(world, last, mark), 0);
+    let id = instance_of(world, PLAYER);
+    assert_ne!(id, 0);
+    appear(world);
+    id
 }
 
 /// Through the hall and Zahak's guard, up to Tauti with the axe; returns him.
@@ -234,17 +239,8 @@ fn the_common_temple_and_q10382() {
     assert_eq!(quest_cond(&world, PLAYER, Q10382), Some(1));
     give_quest(&mut world, RAID[13], Q10382, "1");
 
-    enter_temple(
-        &mut world,
-        &mut rx,
-        sizrak,
-        "enterEasyInstance",
-        34909,
-        [94, 95],
-    );
-    let id = instance_of(&world, PLAYER);
-    assert_ne!(id, 0);
-    appear(&mut world);
+    let button = "enterEasyInstance";
+    let id = enter_temple(&mut world, &mut rx, sizrak, button, 34909, [94, 95]);
     for member in RAID {
         assert_eq!(instance_of(&world, member), id);
     }
@@ -287,17 +283,8 @@ fn the_extreme_temple_and_q10384() {
     assert_eq!(quest_cond(&world, PLAYER, Q10384), Some(2));
     give_quest(&mut world, RAID[8], Q10384, "2");
 
-    enter_temple(
-        &mut world,
-        &mut rx,
-        sizrak,
-        "enterExtremeInstance",
-        34910,
-        [96, 97],
-    );
-    let id = instance_of(&world, PLAYER);
-    assert_ne!(id, 0);
-    appear(&mut world);
+    let button = "enterExtremeInstance";
+    let id = enter_temple(&mut world, &mut rx, sizrak, button, 34910, [96, 97]);
     let tauti = storm(&mut world, &mut rx, id, [29234, 29237]);
     npc_do_die(&mut world, tauti, PLAYER);
     assert_eq!(item_count(&world, PLAYER, 34960), 1);

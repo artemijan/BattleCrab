@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills::each_within_reach_at;
 use network::server_packets::quest_sounds;
 
 const DADFENA: i32 = 33697;
@@ -97,15 +98,7 @@ impl QuestScript for Q10378WeedingWork {
         } else {
             MANDRAGORA_STEM
         };
-        let range = ctx.world.cfg.character.alt_party_range;
-        for member in ctx.players_for_each(true, false) {
-            if !ctx.check_if_in_range(member, range, false) {
-                continue;
-            }
-            ctx.retarget(member);
-            if !ctx.is_cond(1) {
-                continue;
-            }
+        each_within_reach_at(ctx, 1, |ctx| {
             if ctx.quest_items_count(item) < NEEDED {
                 ctx.give_items(item, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
@@ -116,6 +109,6 @@ impl QuestScript for Q10378WeedingWork {
             {
                 ctx.set_cond(2, true);
             }
-        }
+        });
     }
 }

@@ -51,11 +51,7 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     drain(&mut a_rx);
     world.tick += 60;
     apply_due_tasks(&mut world);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "castable again after reuse expiry"
-    );
+    assert_cast_starts(&mut world, 1177, true, "castable again after reuse expiry");
 }
 
 /// Finish-phase MP shortfall stops the cast quietly: SM 24 to the caster,

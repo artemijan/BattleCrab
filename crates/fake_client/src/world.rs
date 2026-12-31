@@ -165,6 +165,15 @@ fn inventory_block(r: R) -> Option<()> {
     Some(())
 }
 
+/// The parameters of an npc string, as many as follow it, joined by `|`.
+fn rest_of_strings(r: R) -> Option<String> {
+    let mut text = Vec::new();
+    while r.remaining() > 0 {
+        text.push(r.read_string()?);
+    }
+    Some(text.join("|"))
+}
+
 /// The parameters of a `SystemMessage` (byte types) or a `ConfirmDlg` (int).
 fn params(r: R, n: i32, wide: bool) -> Option<Vec<String>> {
     let mut out = Vec::new();
@@ -357,12 +366,7 @@ impl World {
             0x30 => {
                 skip(r, 12)?; // object, channel, npc id
                 let id = r.read_i32()?;
-                // The parameters of an npc string follow, as many as it has.
-                let mut text = Vec::new();
-                while r.remaining() > 0 {
-                    text.push(r.read_string()?);
-                }
-                self.push(Event::NpcSay(id, text.join("|")));
+                self.push(Event::NpcSay(id, rest_of_strings(r)?));
             }
             0x31 => {
                 r.read_u8()?;
@@ -600,11 +604,7 @@ impl World {
             0x39 => {
                 skip(r, 10 * 4)?;
                 let id = r.read_i32()?;
-                let mut text = Vec::new();
-                while r.remaining() > 0 {
-                    text.push(r.read_string()?);
-                }
-                self.push(Event::Screen(id, text.join("|")));
+                self.push(Event::Screen(id, rest_of_strings(r)?));
             }
             0x8E => {
                 let npc = r.read_i32()?;

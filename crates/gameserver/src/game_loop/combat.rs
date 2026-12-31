@@ -34,6 +34,7 @@ use data::model::stats::BaseStat;
 
 use network::server_packets;
 
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 
 use crate::game_loop::helpers::{stat_add, stat_mul};
@@ -593,10 +594,7 @@ fn outside_shield_arc(world: &World, attacker_oid: i32, target_oid: i32) -> bool
     if crate::game_loop::skills::abnormal::shields_from_all_angles(world, target_oid) {
         return false;
     }
-    let (Some(a), Some(t)) = (
-        world.objects.get_component::<Position>(&attacker_oid),
-        world.objects.get_component::<Position>(&target_oid),
-    ) else {
+    let Some((a, t)) = positions_of(world, attacker_oid, target_oid) else {
         return false;
     };
     let bearing = f64::from(a.y - t.y)

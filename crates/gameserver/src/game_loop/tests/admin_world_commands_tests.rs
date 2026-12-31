@@ -59,10 +59,9 @@ fn teleport_reads_floats() {
     let (x, y, _) = at(&world, GM);
     assert_eq!((x, y), (100, 200));
     drain(&mut gm);
-    gm_cmd(&mut world, "teleport 100 north 0");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Wrong coordinates!".to_string()]
+        gm_answer(&mut world, &mut gm, "teleport 100 north 0"),
+        ["Wrong coordinates!"]
     );
 }
 
@@ -73,10 +72,9 @@ fn recall_messages_and_jail() {
     let (mut world, _db, mut gm, mut pl) = gm_and_far_player();
     gm_cmd(&mut world, "recall");
     assert!(drain(&mut gm).is_empty(), "bare: nothing");
-    gm_cmd(&mut world, "recall A B");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Usage: //recall <playername>".to_string()]
+        gm_answer(&mut world, &mut gm, "recall A B"),
+        ["Usage: //recall <playername>"]
     );
 
     world.player_mut(PL).jailed = true;
@@ -208,10 +206,9 @@ fn door_commands_are_silent() {
     gm_cmd(&mut world, "openall");
     gm_cmd(&mut world, "closeall");
     commons::assert_empty!(texts(&drain(&mut gm)));
-    gm_cmd(&mut world, "open");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Incorrect target.".to_string()]
+        gm_answer(&mut world, &mut gm, "open"),
+        ["Incorrect target."]
     );
 }
 
@@ -278,10 +275,9 @@ fn movement_debug_refuses_while_moving() {
             .has_component::<data::model::components::space::Movement>(&GM)
     );
     drain(&mut gm);
-    gm_cmd(&mut world, "debug movement on");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Cannot start debugging while moving.".to_string()]
+        gm_answer(&mut world, &mut gm, "debug movement on"),
+        ["Cannot start debugging while moving."]
     );
     assert!(!crate::game_loop::admin::debug_draw::flags(&world, GM).2);
 }
@@ -322,10 +318,9 @@ fn buy_and_multisell_failures() {
         pkts.iter()
             .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
     );
-    gm_cmd(&mut world, "multisell");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec!["Please specify multisell list ID.".to_string()]
+        gm_answer(&mut world, &mut gm, "multisell"),
+        ["Please specify multisell list ID."]
     );
 }
 
@@ -386,13 +381,9 @@ fn pforge_bare_forms_and_bad_values() {
     gm_cmd(&mut world, "forge_values");
     gm_cmd(&mut world, "forge_send");
     commons::assert_empty!(drain(&mut gm));
-    gm_cmd(&mut world, "forge_send sc 0x2F d nope");
     assert_eq!(
-        texts(&drain(&mut gm)),
-        vec![
-            "Usage: //forge_send sc|sb|cs opcode1[;opcode2[;opcode3]][ format value1 ... valueN] "
-                .to_string()
-        ]
+        gm_answer(&mut world, &mut gm, "forge_send sc 0x2F d nope"),
+        ["Usage: //forge_send sc|sb|cs opcode1[;opcode2[;opcode3]][ format value1 ... valueN] "]
     );
 }
 
@@ -471,10 +462,7 @@ fn quest_info_lists_the_timers() {
         &mut world, quest, "CHECK", 60_000, 0, GM, false,
     );
     gm_cmd(&mut world, &format!("quest_info {quest}"));
-    let page = drain(&mut gm)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("the page");
+    let page = served_html(&mut gm).expect("the page");
     assert!(
         page.contains("Timers:</font> <font color=00FF00></font>"),
         "{page}"

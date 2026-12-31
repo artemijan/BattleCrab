@@ -217,9 +217,9 @@ fn buff_needs_a_target_and_reports_like_java() {
         texts(&drain(&mut gm)),
         vec!["Skill with id: 99999999, level: 1 not found."]
     );
-    gm_cmd(&mut world, "buff 1068 1");
+    let lines = gm_answer(&mut world, &mut gm, "buff 1068 1");
     assert!(
-        texts(&drain(&mut gm))
+        lines
             .iter()
             .any(|t| t.starts_with("Admin buffing ") && t.ends_with(" (1068,1)"))
     );
@@ -274,10 +274,7 @@ fn stopallbuffs_takes_an_object_id() {
 fn viewblockedeffects_serves_the_page() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     gm_cmd(&mut world, "viewblockedeffects 7002");
-    let html = drain(&mut gm)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("page");
+    let html = served_html(&mut gm).expect("page");
     assert!(html.contains("Blocked effects of P7002"));
     assert!(html.contains("bypass admin_getbuffs P7002"));
 
@@ -328,8 +325,7 @@ fn ave_abnormal_reports_java_line() {
         ["P7001 affected by BIG_HEAD abnormal visual effect."]
     );
     // `valueOf` is exact: a lower-case name is silently refused.
-    gm_cmd(&mut world, "ave_abnormal big_head");
-    commons::assert_empty!(texts(&drain(&mut gm)));
+    commons::assert_empty!(gm_answer(&mut world, &mut gm, "ave_abnormal big_head"));
 }
 
 // --- AdminPremium ----------------------------------------------------------------

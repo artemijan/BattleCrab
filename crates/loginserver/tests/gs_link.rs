@@ -9,8 +9,8 @@ use commons::number::ToNumber;
 use std::time::Duration;
 
 use common::{
-    Client, HEXID, SessionInts, SimGameServer, TestServer, assert_login_fail, connect_with_key,
-    game_server_auth, link_with_key, login, login_ok, open_link, report_in_game, send_registration,
+    Client, HEXID, SessionInts, SimGameServer, TestServer, connect_with_key, game_server_auth,
+    link_with_key, logged_in, login, login_in_use, open_link, report_in_game, send_registration,
     session_ints, start_server, start_server_with, test_config, wait_until, with_login_key,
 };
 use commons::network::{PacketReader, PacketWriter};
@@ -90,8 +90,7 @@ async fn full_end_to_end_login_through_gs() {
     let (server, mut gs) = with_open_game_server().await;
 
     // Client logs in, in mixed case, and requests the server list.
-    let (mut client, reply) = login(server.addr, "TestUser", "pw").await;
-    let login_key = login_ok(&reply);
+    let (mut client, login_key) = logged_in(server.addr, "TestUser").await;
 
     // The LS asks the GS for character counts on login — drain it.
     let req = gs.recv().await.expect("no RequestCharacters");
@@ -128,9 +127,8 @@ async fn account_on_gs_gets_kicked_on_relogin() {
     report_in_game(&server, &mut gs, "dualgs").await;
 
     // Account exists (create via first login on another name path): create directly.
-    let (_c, reply) = login(server.addr, "dualgs", "pw").await;
     // ALREADY_ON_GS → ACCOUNT_IN_USE for the client...
-    assert_login_fail(&reply, 0x07, "REASON_ACCOUNT_IN_USE");
+    let _client = login_in_use(server.addr, "dualgs").await;
 
     // ...and a KickPlayer command for the game server.
     let kick = gs.recv().await.expect("no KickPlayer");
@@ -255,8 +253,7 @@ async fn a_known_server_needs_no_accept_new_game_server() {
 #[tokio::test]
 async fn a_logout_does_not_undo_a_login_under_way() {
     let (server, mut gs) = with_open_game_server().await;
-    let (mut client, reply) = login(server.addr, "owner", "pw").await;
-    let login_key = login_ok(&reply);
+    let (mut client, login_key) = logged_in(server.addr, "owner").await;
     let _ = gs.recv().await; // drain RequestCharacters
     let _ = client.server_list(login_key).await;
     let [play_ok1, play_ok2] = select_server(&mut client, login_key).await;
@@ -277,9 +274,8 @@ async fn a_logout_does_not_undo_a_login_under_way() {
 /// either step of the handshake. A registered server may be silent.
 #[tokio::test]
 async fn a_link_that_does_not_register_is_closed() {
-    let limit = Duration::from_secs(1);
     let timeouts = Timeouts {
-        game_server_auth: limit,
+        game_server_auth: Duration::from_secs(1),
         ..Timeouts::default()
     };
     let server = start_server_with(test_config(), timeouts).await;

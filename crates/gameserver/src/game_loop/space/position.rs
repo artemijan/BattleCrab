@@ -423,6 +423,11 @@ pub(crate) fn maybe_position(world: &World, object_id: i32) -> Option<Position> 
     world.comp_opt::<Position>(object_id).copied()
 }
 
+/// Where both objects stand; `None` when either is gone.
+pub(crate) fn positions_of(world: &World, a: i32, b: i32) -> Option<(Position, Position)> {
+    Some((maybe_position(world, a)?, maybe_position(world, b)?))
+}
+
 /// Where an object is: its region, position and instance.
 pub(crate) fn place_of(world: &World, object_id: i32) -> Option<(RegionKey, Position, i32)> {
     let region = region_cell_of(world, object_id)?;

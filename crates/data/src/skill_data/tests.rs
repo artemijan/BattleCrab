@@ -387,27 +387,15 @@ fn skill_duration_list_overrides_abnormal_time() {
     let list = FxHashMap::from_iter([(1078, 7200), (9999, 7200), (9998, 7200)]);
     sd.apply_skill_duration_list(&list);
 
-    assert_eq!(
-        sd.get(1078, 1).unwrap().abnormal_time,
-        7200,
-        "active buff time replaced"
-    );
-    assert_eq!(
-        sd.get(9999, 1).unwrap().abnormal_time,
-        1200,
-        "toggle is exempt"
-    );
-    // Java exempts `SkillOperateType.T` alone; a `TG` toggle takes the list.
-    assert_eq!(
-        sd.get(9998, 1).unwrap().abnormal_time,
-        7200,
-        "only T is exempt"
-    );
-    assert_eq!(
-        sd.get(5555, 1).unwrap().abnormal_time,
-        1200,
-        "skill not in list is untouched"
-    );
+    for (id, time, why) in [
+        (1078, 7200, "active buff time replaced"),
+        (9999, 1200, "toggle is exempt"),
+        // Java exempts `SkillOperateType.T` alone; a `TG` toggle takes the list.
+        (9998, 7200, "only T is exempt"),
+        (5555, 1200, "skill not in list is untouched"),
+    ] {
+        assert_eq!(sd.get(id, 1).unwrap().abnormal_time, time, "{why}");
+    }
 
     // Enchanted levels (100..=140) add rather than replace.
     let enchanted = Skill {

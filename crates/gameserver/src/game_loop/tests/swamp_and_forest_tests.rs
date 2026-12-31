@@ -4,7 +4,9 @@
 
 use super::forsaken_plains_tests::first_of;
 use super::*;
-use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
+use crate::game_loop::testutils::story::{
+    PLAYER, assert_letter_is_for_the_class, kill, letter, npc_here, stand_at, ti_world,
+};
 
 const Q10408: &str = "Q10408_KekropusLetterTheSwampOfScreams";
 const Q10409: &str = "Q10409_ASuspiciousVagabondInTheSwamp";
@@ -147,14 +149,7 @@ fn queen_letter(
     tracker: i32,
 ) -> i32 {
     set_level_race_class(world, PLAYER, 65, ERTHEIA, class);
-    letter(world, other.0);
-    assert_eq!(
-        quest_cond(world, PLAYER, other.1),
-        None,
-        "the other class's letter"
-    );
-    letter(world, id);
-    assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
+    assert_letter_is_for_the_class(world, (id, quest), other);
     let innocentin = npc_here(world, INNOCENTIN);
     stand_at(world, innocentin);
     let tracker_oid = npc_here(world, tracker);

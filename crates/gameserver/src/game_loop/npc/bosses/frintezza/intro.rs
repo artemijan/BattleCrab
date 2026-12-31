@@ -2,6 +2,7 @@
 //! until the fight starts.
 
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use commons::number::ToNumber;
 
 use super::fight::{hold_weapon, play_song, schedule_demons, schedule_song};
@@ -79,48 +80,20 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
         // INTRO_3/_4: the long push down the hall onto Frintezza's dais.
         3 => {
             let d = var_oid(world, instance_id, "frintezzaDummy");
-            camera(
-                world,
-                instance_id,
-                d,
-                1800,
-                90,
-                8,
-                6500,
-                7000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, d, 1800, 90, 8, 6500, 7000);
             schedule_intro(world, instance_id, 4, 900);
         }
         4 => {
             let d = var_oid(world, instance_id, "frintezzaDummy");
-            camera(
-                world,
-                instance_id,
-                d,
-                140,
-                90,
-                10,
-                2500,
-                4500,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, d, 140, 90, 10, 2500, 4500);
             schedule_intro(world, instance_id, 5, 4_000);
         }
         // INTRO_5: cut to Frintezza himself. Java sends the same framing twice,
         // a 1 s shot and a 12 s one — the first snaps, the second holds.
         5 => {
             let f = frintezza();
-            camera(world, instance_id, f, 40, 75, 10, 0, 1000, 0, 0, 1, 0, 0);
-            camera(world, instance_id, f, 40, 75, 10, 0, 12000, 0, 0, 1, 0, 0);
+            camera(world, instance_id, f, 40, 75, 10, 0, 1000);
+            camera(world, instance_id, f, 40, 75, 10, 0, 12000);
             schedule_intro(world, instance_id, 6, 1_350);
         }
         // INTRO_6: Frintezza stirs, and the dummy that framed the approach goes.
@@ -163,117 +136,33 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
         9 => intro_baton(world, instance_id),
         // INTRO_10/_11: the same over-the-shoulder framing held twice.
         10 => {
-            camera(
-                world,
-                instance_id,
-                frintezza(),
-                100,
-                195,
-                35,
-                0,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, frintezza(), 100, 195, 35, 0, 10000);
             schedule_intro(world, instance_id, 11, 700);
         }
         11 => {
-            camera(
-                world,
-                instance_id,
-                frintezza(),
-                100,
-                195,
-                35,
-                0,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, frintezza(), 100, 195, 35, 0, 10000);
             schedule_intro(world, instance_id, 12, 1_300);
         }
         12 => intro_prelude(world, instance_id),
         13 => {
-            camera(
-                world,
-                instance_id,
-                frintezza(),
-                520,
-                135,
-                45,
-                8000,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, frintezza(), 520, 135, 45, 8000, 10000);
             schedule_intro(world, instance_id, 14, 7_500);
         }
         14 => {
-            camera(
-                world,
-                instance_id,
-                frintezza(),
-                1500,
-                110,
-                25,
-                10000,
-                13000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, frintezza(), 1500, 110, 25, 10000, 13000);
             schedule_intro(world, instance_id, 15, 9_500);
         }
         15 => intro_floor_breaks(world, instance_id),
         16 => intro_scarlet_enters(world, instance_id),
         17 => {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
-            camera(
-                world,
-                instance_id,
-                scarlet,
-                300,
-                60,
-                8,
-                0,
-                10000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, scarlet, 300, 60, 8, 0, 10000);
             schedule_intro(world, instance_id, 18, 2_000);
         }
         // INTRO_18: the last shot, and the song starts under it.
         18 => {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
-            camera(
-                world,
-                instance_id,
-                scarlet,
-                500,
-                90,
-                10,
-                3000,
-                5000,
-                0,
-                0,
-                1,
-                0,
-                0,
-            );
+            camera(world, instance_id, scarlet, 500, 90, 10, 3000, 5000);
             play_song(world, instance_id);
             schedule_intro(world, instance_id, 19, 3_000);
         }
@@ -330,36 +219,8 @@ fn intro_rise(world: &mut World, instance_id: i32) {
         }
     }
     set_players_frozen(world, instance_id, true);
-    camera(
-        world,
-        instance_id,
-        overhead,
-        0,
-        75,
-        89,
-        0,
-        100,
-        0,
-        0,
-        1,
-        0,
-        0,
-    );
-    camera(
-        world,
-        instance_id,
-        overhead,
-        300,
-        90,
-        10,
-        6500,
-        7000,
-        0,
-        0,
-        1,
-        0,
-        0,
-    );
+    camera(world, instance_id, overhead, 0, 75, 89, 0, 100);
+    camera(world, instance_id, overhead, 300, 90, 10, 6500, 7000);
 
     if let Some(f) = spawn_frozen(
         world,
@@ -398,22 +259,8 @@ fn intro_rise(world: &mut World, instance_id: i32) {
 /// have played their part.
 fn intro_baton(world: &mut World, instance_id: i32) {
     let f = var_oid(world, instance_id, "frintezza");
-    camera(world, instance_id, f, 240, 90, 0, 0, 1000, 0, 0, 1, 0, 0);
-    camera(
-        world,
-        instance_id,
-        f,
-        240,
-        90,
-        25,
-        5500,
-        10000,
-        0,
-        0,
-        1,
-        0,
-        0,
-    );
+    camera(world, instance_id, f, 240, 90, 0, 0, 1000);
+    camera(world, instance_id, f, 240, 90, 25, 5500, 10000);
     social(world, instance_id, f, 3);
     delete_dummy(world, instance_id, "portraitDummy1");
     delete_dummy(world, instance_id, "portraitDummy3");
@@ -429,21 +276,7 @@ fn intro_prelude(world: &mut World, instance_id: i32) {
         instance_id,
         &server_packets::ex_show_screen_message_npc_string(MOURNFUL_CHORALE_PRELUDE, 2, 5000, &[]),
     );
-    camera(
-        world,
-        instance_id,
-        f,
-        120,
-        180,
-        45,
-        1500,
-        10000,
-        0,
-        0,
-        1,
-        0,
-        0,
-    );
+    camera(world, instance_id, f, 120, 180, 45, 1500, 10000);
     if f != 0
         && let Some(p) = maybe_position(world, f)
     {
@@ -462,42 +295,11 @@ fn intro_prelude(world: &mut World, instance_id: i32) {
 fn intro_floor_breaks(world: &mut World, instance_id: i32) {
     let overhead = var_oid(world, instance_id, "overheadDummy");
     let scarlet_dummy = var_oid(world, instance_id, "scarletDummy");
-    camera(
-        world,
-        instance_id,
-        overhead,
-        930,
-        160,
-        10,
-        0,
-        1000,
-        0,
-        0,
-        1,
-        0,
-        0,
-    );
-    camera(
-        world,
-        instance_id,
-        overhead,
-        1000,
-        180,
-        0,
-        0,
-        10000,
-        0,
-        0,
-        1,
-        0,
-        0,
-    );
+    camera(world, instance_id, overhead, 930, 160, 10, 0, 1000);
+    camera(world, instance_id, overhead, 1000, 180, 0, 0, 10000);
     if overhead != 0
         && scarlet_dummy != 0
-        && let (Some(sp), Some(tp)) = (
-            maybe_position(world, scarlet_dummy),
-            maybe_position(world, overhead),
-        )
+        && let Some((sp, tp)) = positions_of(world, scarlet_dummy, overhead)
     {
         instances::broadcast_to_instance(
             world,
@@ -535,21 +337,7 @@ fn intro_scarlet_enters(world: &mut World, instance_id: i32) {
         social(world, instance_id, scarlet, 3);
     }
     let d = var_oid(world, instance_id, "scarletDummy");
-    camera(
-        world,
-        instance_id,
-        d,
-        800,
-        180,
-        10,
-        1000,
-        10000,
-        0,
-        0,
-        1,
-        0,
-        0,
-    );
+    camera(world, instance_id, d, 800, 180, 10, 1000, 10000);
     schedule_intro(world, instance_id, 17, 2_100);
 }
 

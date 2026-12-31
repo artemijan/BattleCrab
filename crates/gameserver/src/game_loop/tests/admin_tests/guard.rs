@@ -7,9 +7,7 @@ use super::*;
 /// A non-GM issuing an admin command is silently ignored (Java `isGM` gate).
 #[test]
 fn admin_command_ignored_for_non_gm() {
-    let (mut world, ..) = admin_world();
-    let mut user_rx = ingame_player_access(&mut world, 1, 5002, 0);
-    drain(&mut user_rx);
+    let (mut world, [mut user_rx]) = admin_world_with([(5002, 0)]);
 
     gm(&mut world, 1, "serverinfo");
     assert!(
@@ -319,12 +317,17 @@ fn admin_add_exp_sp_to_character_opens_menu() {
     set_progress(&mut world, 7301, 20, 123_456, 789);
 
     let html = window_of(&mut world, &mut gm_rx, "add_exp_sp_to_character");
-    assert!(
-        html.contains("admin_add_exp_sp"),
-        "the Add/Remove button bypasses are present"
+    assert_shows(
+        &html,
+        &[
+            (
+                "admin_add_exp_sp",
+                "the Add/Remove button bypasses are present",
+            ),
+            ("123456", "the player's xp is filled in"),
+            ("789", "the player's sp is filled in"),
+        ],
     );
-    assert!(html.contains("123456"), "the player's xp is filled in");
-    assert!(html.contains("789"), "the player's sp is filled in");
     assert!(
         !html.contains("%xp%") && !html.contains("%sp%"),
         "placeholders substituted"
@@ -347,13 +350,7 @@ fn admin_changelvl_sets_access_and_persists() {
     assert!(p.is_gm(&world.data), "now a GM");
     assert_eq!(p.name_color, 0x0F_F000, "tier color applied");
     assert!(
-        drain_db(&mut db_rx).iter().any(|c| matches!(
-            c,
-            db::DbCommand::SetAccessLevel {
-                char_id: 7402,
-                level: 70
-            }
-        )),
+        saved_access_levels(&mut db_rx).contains(&(7402, 70)),
         "access-level UPDATE queued"
     );
 }

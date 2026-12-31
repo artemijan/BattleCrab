@@ -289,12 +289,17 @@ impl TestDb {
         self.create(data)
     }
 
-    /// The characters of `account` as they are read back.
-    fn load(&self, account: &str) -> Vec<CharData> {
+    /// Asks for the characters of `account`; the answer is still to come.
+    fn ask_to_load(&self, account: &str) {
         self.send(DbCommand::LoadCharacters {
             client_id: 1,
             account: account.into(),
         });
+    }
+
+    /// The characters of `account` as they are read back.
+    fn load(&self, account: &str) -> Vec<CharData> {
+        self.ask_to_load(account);
         self.recv_characters()
     }
 
@@ -303,12 +308,19 @@ impl TestDb {
         self.load("acc")
     }
 
-    /// Stores `save`, then reads the account's characters back.
-    fn store(&self, save: db::PlayerSaveData) -> Vec<CharData> {
+    /// Asks to store `save` and to read the account's characters back; the
+    /// answer is still to come.
+    fn ask_to_store(&self, save: db::PlayerSaveData) {
         self.send(DbCommand::StorePlayer {
             save: Box::new(save),
         });
-        self.reload()
+        self.ask_to_load("acc");
+    }
+
+    /// Stores `save`, then reads the account's characters back.
+    fn store(&self, save: db::PlayerSaveData) -> Vec<CharData> {
+        self.ask_to_store(save);
+        self.recv_characters()
     }
 
     /// Stamps `char_id`'s deletion as long expired, straight into the table:
@@ -1190,13 +1202,7 @@ async fn pets_persist() {
     save.summon_effects
         .pets
         .insert(collar_oid, vec![buff(1068, 600), buff(1040, 200)]);
-    test_db.send(DbCommand::StorePlayer {
-        save: Box::new(save),
-    });
-    test_db.send(DbCommand::LoadCharacters {
-        client_id: 1,
-        account: "acc".into(),
-    });
+    test_db.ask_to_store(save);
     let reloaded = match test_db.recv() {
         DbEvent::CharactersLoaded { chars, .. } => {
             let c = &chars[0];
@@ -1811,13 +1817,7 @@ async fn a_save_waits_for_a_database_that_takes_no_writes() {
     let other = test_db.connect().await;
     other.execute_unprepared("BEGIN IMMEDIATE").await.unwrap();
     save.base.fame = 1500;
-    test_db.send(DbCommand::StorePlayer {
-        save: Box::new(save),
-    });
-    test_db.send(DbCommand::LoadCharacters {
-        client_id: 1,
-        account: "acc".into(),
-    });
+    test_db.ask_to_store(save);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while retries.get() == before {
         assert!(

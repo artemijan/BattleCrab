@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created, Meets, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills::each_within_reach_at;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -128,15 +129,7 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
         // height is not counted. The proofs stop at ten thousand, and the
         // step moves on only from level 103: who fell below it with every
         // proof moves on at the first kill after levelling up again.
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.check_if_in_range(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(1) {
-                continue;
-            }
+        each_within_reach_at(ctx, 1, |ctx| {
             let given = !proofs_full(ctx) && ctx.roll(100) < 90;
             if given {
                 ctx.give_items(PROOF_OF_QUALIFICATION, 1);
@@ -147,6 +140,6 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
             if proofs_full(ctx) && ctx.player_level() >= MIN_LEVEL {
                 ctx.set_cond(2, true);
             }
-        }
+        });
     }
 }

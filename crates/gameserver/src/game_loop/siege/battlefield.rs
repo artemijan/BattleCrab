@@ -59,10 +59,7 @@ pub(crate) fn killed_control_tower(world: &mut World, npc_oid: i32) {
     if !is_ct {
         return;
     }
-    let Some(pos) = maybe_position(world, npc_oid) else {
-        return;
-    };
-    let Some(castle_id) = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z) else {
+    let Some(castle_id) = super::doors::castle_grounds_at(world, npc_oid) else {
         return;
     };
     if let Some(siege) = world.sieges.get_mut(&castle_id)

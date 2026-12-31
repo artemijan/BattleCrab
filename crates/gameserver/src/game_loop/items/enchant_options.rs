@@ -25,7 +25,6 @@ use rustc_hash::FxHashMap;
 use bevy_ecs::component::Component;
 
 use crate::game_loop::world::World;
-use data::model::inventory::Inventory;
 
 /// The option ids each worn item applied, by item object id.
 #[derive(Component, Debug, Clone, Default)]
@@ -33,12 +32,8 @@ pub struct AppliedEnchantOptions(pub FxHashMap<i32, Vec<i32>>);
 
 /// Java `Item.applyEnchantStats`: a worn item's options at its enchant level.
 pub(crate) fn apply(world: &mut World, player_oid: i32, item_oid: i32) {
-    let Some((item_id, level)) = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .filter(|inv| inv.paperdoll_slot_of(item_oid).is_some())
-        .and_then(|inv| inv.by_object_id(item_oid))
-        .map(|it| (it.item_id, it.enchant_level))
+    let Some((item_id, level)) =
+        inventory::worn_item(world, player_oid, item_oid).map(|it| (it.item_id, it.enchant_level))
     else {
         return;
     };

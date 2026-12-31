@@ -54,27 +54,12 @@ impl NewCrypt {
         if (size & 3) != 0 || size <= 4 {
             return false;
         }
-        let mut checksum: i32 = 0;
-        let count = size - 4;
-        let mut i = 0;
-        while i < count {
-            checksum ^= read_i32_le(data, i);
-            i += 4;
-        }
-        read_i32_le(data, i) == checksum
+        read_i32_le(data, size - 4) == checksum(data)
     }
 
     /// `NewCrypt.appendChecksum` — writes the XOR checksum into the last word.
     pub fn append_checksum(data: &mut [u8]) {
-        let size = data.len();
-        let mut checksum: i32 = 0;
-        let count = size - 4;
-        let mut i = 0;
-        while i < count {
-            checksum ^= read_i32_le(data, i);
-            i += 4;
-        }
-        write_i32_le(data, i, checksum);
+        write_i32_le(data, data.len() - 4, checksum(data));
     }
 }
 
@@ -84,6 +69,13 @@ fn blocks(data: &mut [u8]) -> &mut [Block<BlowfishLe>] {
     let (blocks, rest) = Block::<BlowfishLe>::slice_as_chunks_mut(data);
     assert!(rest.is_empty(), "Data length must be a multiple of 8 bytes");
     blocks
+}
+
+/// XOR of all LE i32 words of `data` except the last.
+fn checksum(data: &[u8]) -> i32 {
+    (0..data.len() - 4)
+        .step_by(4)
+        .fold(0, |sum, at| sum ^ read_i32_le(data, at))
 }
 
 fn read_i32_le(data: &[u8], index: usize) -> i32 {

@@ -12,7 +12,7 @@ use super::register;
 use super::remove_registration;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
-use crate::game_loop::helpers::player_and_fields;
+use crate::game_loop::helpers::player_and_ints;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm_to;
 use crate::game_loop::helpers::send_sm_to_client;
 use crate::game_loop::helpers::send_to_client;
@@ -112,8 +112,8 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
 /// attacker/defender (`isJoining==1`) or cancels (`isJoining==0`) for a castle
 /// siege, then gets the refreshed `SiegeInfo` window (Java `listRegisterClan`).
 pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (castle_id, is_attacker, is_joining))) =
-        player_and_fields::<(i32, i32, i32)>(world, client_id, body)
+    let Some((player, [castle_id, is_attacker, is_joining])) =
+        player_and_ints(world, client_id, body)
     else {
         return;
     };
@@ -245,19 +245,14 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
     client_id: u32,
     body: &[u8],
 ) {
-    let Some((player, (castle_id, clan_id, approved))) =
-        player_and_fields::<(i32, i32, i32)>(world, client_id, body)
+    let Some((player, [castle_id, clan_id, approved])) = player_and_ints(world, client_id, body)
     else {
         return;
     };
 
-    let Some(p) = world.objects.get_component::<Player>(&player) else {
+    let Some(my_clan) = clans::clan_of(world, player) else {
         return;
     };
-    let my_clan = p.clan_id;
-    if my_clan == 0 {
-        return;
-    }
     if !world.castles.iter().any(|c| c.id == castle_id) {
         return;
     }
@@ -313,9 +308,7 @@ fn siege_hour_options(world: &World, siege_date: i64) -> Vec<i64> {
 /// picks the siege hour from `SIEGE_HOUR_LIST`, closing the time-registration
 /// window. Announces it to everyone and refreshes the viewer's `SiegeInfo`.
 pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (castle_id, time_secs))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [castle_id, time_secs])) = player_and_ints(world, client_id, body) else {
         return;
     };
     let chosen_millis = i64::from(time_secs) * 1000;

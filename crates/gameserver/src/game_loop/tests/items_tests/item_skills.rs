@@ -139,9 +139,8 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
 
     // 20 s later (200 ticks) + the finish floor: now it teleports.
     advance_ticks(&mut world, 210);
-    let pos = world.position(3001);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 3001),
         (5000, 6000, -25),
         "escaped once the cast landed"
     );

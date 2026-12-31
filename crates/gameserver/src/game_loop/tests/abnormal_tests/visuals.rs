@@ -14,6 +14,16 @@ fn npc_info_sent_to_newcomer(world: &mut World, observer: i32) -> Vec<u8> {
     packet_of(&drain(&mut rx), server_packets::opcodes::NPC_INFO).to_vec()
 }
 
+/// Stun `id`, which draws the swirl, `STUN`(7).
+fn stun_with_swirl(id: i32) -> Skill {
+    let block = SkillEffect::BlockActions {
+        allowed_skills: vec![],
+    };
+    let mut stun = cc_skill(id, block, "STUN_VIS");
+    stun.abnormal_visuals = vec![7];
+    stun
+}
+
 /// The visual set is a fold over live buffs, de-duplicated, and clears with
 /// them. Two poisons draw one tint.
 #[test]
@@ -22,14 +32,7 @@ fn visual_effects_fold_over_buffs_and_clear() {
 
     let (mut world, _db, _l) = cc_world();
     // STUN(7) and DOT_POISON(2); a second poison must not duplicate the tint.
-    let mut stun_vis = cc_skill(
-        9320,
-        SkillEffect::BlockActions {
-            allowed_skills: vec![],
-        },
-        "STUN_VIS",
-    );
-    stun_vis.abnormal_visuals = vec![7];
+    let stun_vis = stun_with_swirl(9320);
     let mut poison_a = cc_skill(9321, SkillEffect::Root, "POISON_A");
     poison_a.abnormal_visuals = vec![2];
     let mut poison_b = cc_skill(9322, SkillEffect::Root, "POISON_B");
@@ -78,15 +81,7 @@ fn visual_effects_fold_over_buffs_and_clear() {
 #[test]
 fn char_info_carries_the_visual_list() {
     let (mut world, _db, _l) = cc_world();
-    let mut stun_vis = cc_skill(
-        9323,
-        SkillEffect::BlockActions {
-            allowed_skills: vec![],
-        },
-        "STUN_VIS",
-    );
-    stun_vis.abnormal_visuals = vec![7];
-    world.data.skill_data.insert_for_test(stun_vis);
+    world.data.skill_data.insert_for_test(stun_with_swirl(9323));
     let _rx = caster_and_victim(&mut world);
 
     let visuals_of = |world: &World| {

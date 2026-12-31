@@ -122,11 +122,7 @@ fn an_npc_teleport_lifts_z_and_keeps_a_zero_heading() {
 fn the_chase_resend_runs_from_the_last_announcement() {
     let (mut world, mut rx) = world_with_mob();
     let speed = world.comp::<Speeds>(MOB).move_speed();
-    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&MOB) {
-        ai.intention = NpcIntention::Attack;
-        ai.target = PLAYER;
-        ai.pawn_offset = 40;
-    }
+    set_npc_attacking(&mut world, MOB, PLAYER, 40);
     world.tick = 100;
     world.objects.add_components(
         &MOB,

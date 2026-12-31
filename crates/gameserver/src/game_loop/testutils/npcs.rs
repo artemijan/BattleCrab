@@ -420,6 +420,28 @@ pub(crate) fn spawn_monster_at(world: &mut World, oid: i32, (x, y, z): (i32, i32
     v.cur_hp = f64::from(hp);
 }
 
+/// `npc` is after `target`, whom it chases to `pawn_offset` away.
+pub(crate) fn set_npc_attacking(world: &mut World, npc: i32, target: i32, pawn_offset: i32) {
+    let ai = world.comp_mut::<NpcAi>(npc);
+    ai.intention = NpcIntention::Attack;
+    ai.target = target;
+    ai.pawn_offset = pawn_offset;
+}
+
+/// The player 3001 on client 1, who has clicked [`NPC_OID`], an `npc_id` of
+/// type `kind` standing 100 away.
+pub(crate) fn player_at_clicked_npc(
+    world: &mut World,
+    npc_id: i32,
+    kind: &str,
+    level: i32,
+) -> UnboundedReceiver<bytes::Bytes> {
+    add_test_npc(world, NPC_OID, npc_id, kind, level, 100, 0, 0);
+    let rx = ingame_player(world, 1, 3001, 0, 0, 0);
+    handle_action(world, 1, &action_body(NPC_OID, 0));
+    rx
+}
+
 /// A spawn line of the data for one `npc_id` at `(x, y, 0)`. Nothing spawns yet.
 pub(crate) fn add_spawn_point(
     world: &mut World,

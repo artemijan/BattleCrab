@@ -18,6 +18,7 @@ use crate::game_loop::npc::is_creature;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::distance::within_2d_xy;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::Position;
@@ -120,22 +121,14 @@ fn creatures_in_range(world: &World, center: &Position, radius: i32, exclude: i3
             if oid == exclude {
                 continue;
             }
-            if world
-                .objects
-                .get_component::<Position>(&oid)
-                .is_some_and(|p| center.distance_2d(p) <= r)
-            {
+            if within_2d_xy(world, oid, center.x, center.y, r) {
                 out.push(oid);
             }
         }
     }
     let region = data::model::region::region_of(center.x, center.y, center.z);
     for oid in world.npcs_visible_from(region) {
-        if world
-            .objects
-            .get_component::<Position>(&oid)
-            .is_some_and(|p| center.distance_2d(p) <= r)
-        {
+        if within_2d_xy(world, oid, center.x, center.y, r) {
             out.push(oid);
         }
     }
@@ -162,10 +155,7 @@ pub(super) fn admin_effect(world: &mut World, client_id: u32, object_id: i32, ar
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     }
-    let (Some(src_pos), Some(gm_pos)) = (
-        maybe_position(world, source),
-        maybe_position(world, object_id),
-    ) else {
+    let Some((src_pos, gm_pos)) = positions_of(world, source, object_id) else {
         return;
     };
     let packet = server_packets::magic_skill_use_raw(

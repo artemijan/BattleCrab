@@ -136,6 +136,14 @@ fn resist_multiplier_lowers_the_landing_rate() {
 // BlockAbnormalSlot
 // ---------------------------------------------------------------------------
 
+/// A buff of type `abnormal` that raises P. Atk. by `percent`.
+fn p_atk_buff(id: i32, abnormal: &str, percent: f64) -> Skill {
+    let raise = stat_modifier(Stat::PhysicalAttack, StatModifierType::Per, percent);
+    let mut buff = base_skill(id, vec![SkillEffect::StatModifier(raise)]);
+    buff.abnormal_type = abnormal.into();
+    buff
+}
+
 /// A live `BlockAbnormalSlot` refuses any buff of a blocked abnormal type —
 /// the mechanic behind the Prophecies being mutually exclusive — while leaving
 /// everything else alone.
@@ -153,26 +161,10 @@ fn blocked_abnormal_types_cannot_land() {
     world.data.skill_data.insert_for_test(blocker);
 
     // A buff of the blocked type, and one of a different type.
-    let stat = |id: i32, abnormal: &str| {
-        let mut s = base_skill(
-            id,
-            vec![SkillEffect::StatModifier(stat_modifier(
-                Stat::PhysicalAttack,
-                StatModifierType::Per,
-                10.0,
-            ))],
-        );
-        s.abnormal_type = abnormal.into();
-        s
-    };
-    world
-        .data
-        .skill_data
-        .insert_for_test(stat(9411, "BUFF_SPECIAL_ATTACK"));
-    world
-        .data
-        .skill_data
-        .insert_for_test(stat(9412, "SOMETHING_ELSE"));
+    for (id, abnormal) in [(9411, "BUFF_SPECIAL_ATTACK"), (9412, "SOMETHING_ELSE")] {
+        let buff = p_atk_buff(id, abnormal, 10.0);
+        world.data.skill_data.insert_for_test(buff);
+    }
 
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
@@ -215,16 +207,8 @@ fn seed_dispel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
         (9422, "IMPROVE_SPEED_AVOID_UP"),
         (9423, "UNRELATED"),
     ] {
-        let mut s = base_skill(
-            id,
-            vec![SkillEffect::StatModifier(stat_modifier(
-                Stat::PhysicalAttack,
-                StatModifierType::Per,
-                5.0,
-            ))],
-        );
-        s.abnormal_type = abnormal.into();
-        world.data.skill_data.insert_for_test(s);
+        let buff = p_atk_buff(id, abnormal, 5.0);
+        world.data.skill_data.insert_for_test(buff);
     }
     (world, db, l)
 }

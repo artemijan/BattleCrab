@@ -9,13 +9,12 @@
 //! the way worked at any step, back to front too; and Hadel had nothing to
 //! say while 580 was under way.
 
-use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::q00580_beyond_the_memories;
 use data::enums::Faction;
 
 pub const QUEST_NAME: &str = "Q00561_BasicMissionHarnakUndergroundRuins";
-const PENNY: i32 = 34413;
 const ELISA: i32 = 30848;
 const MILIA: i32 = 30006;
 const HADEL: i32 = 33344;
@@ -86,9 +85,7 @@ impl QuestScript for Q00561BasicMissionHarnakUndergroundRuins {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.npc_id == PENNY
-            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
-        {
+        if let Some(page) = penny::done_today(ctx) {
             return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {

@@ -3,6 +3,7 @@ use super::at_war_between;
 use super::broadcast_to_clan;
 use super::by_name;
 use super::clan_leader_of;
+use super::clan_membership;
 use super::clan_skills::sync_members;
 use super::in_siege_zone;
 use super::invited_player;
@@ -192,11 +193,9 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
 
 /// `Clan.dissolveAlly` (the `dissolve_ally` bypass and `RequestDismissAlly`).
 pub(crate) fn handle_dissolve_ally(world: &mut World, client_id: u32, player_oid: i32) {
-    let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
+    let Some((clan_id, _, is_leader)) = clan_membership(world, player_oid) else {
         return;
     };
-    let clan_id = p.clan_id;
-    let is_leader = p.clan_leader;
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
@@ -687,12 +686,10 @@ pub(crate) fn handle_request_dismiss_ally(world: &mut World, client_id: u32) {
 
 /// `RequestAllyInfo` (0x2E): the ally window (`AllianceInfo`) + the SM cascade.
 pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some(p) = helpers::client_player(world, client_id) else {
         return;
     };
-    let Some(p) = world.objects.get_component::<Player>(&player) else {
-        return;
-    };
+    let player = p.object_id;
     let ally_id = world.clans.get(&p.clan_id).map_or(0, |c| c.ally_id);
     if ally_id == 0 {
         send_sm_with(

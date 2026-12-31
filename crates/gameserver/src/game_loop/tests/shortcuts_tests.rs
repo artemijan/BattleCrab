@@ -37,11 +37,7 @@ fn register_and_delete_shortcut_round_trip() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     let packets = register_shortcut(&mut world, &mut rx, &shortcut_reg_body(2, 13, 1177, 1));
-    assert_eq!(
-        i32::from_le_bytes([packets[0][1], packets[0][2], packets[0][3], packets[0][4]]),
-        2,
-        "SKILL type"
-    );
+    assert_eq!(i32_at(&packets[0], 1), 2, "SKILL type");
     assert_eq!(packets[1][0], 0x5F, "SkillList re-send");
     // `sendSkillList()`: the `AcquireSkillList` after the `SkillList`.
     assert_eq!(packets[2][0], server_packets::opcodes::ACQUIRE_SKILL_LIST);
@@ -66,11 +62,7 @@ fn register_and_delete_shortcut_round_trip() {
     let packets = drain(&mut rx);
     assert_eq!(packets.len(), 1);
     assert_eq!(packets[0][0], server_packets::opcodes::SHORT_CUT_INIT);
-    assert_eq!(
-        i32::from_le_bytes([packets[0][1], packets[0][2], packets[0][3], packets[0][4]]),
-        0,
-        "panel now empty"
-    );
+    assert_eq!(i32_at(&packets[0], 1), 0, "panel now empty");
     commons::assert_empty!(player_shortcuts(&world, 3001));
     assert!(
         drain_db(&mut db_rx).is_empty(),

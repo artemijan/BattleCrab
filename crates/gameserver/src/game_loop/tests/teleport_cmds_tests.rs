@@ -210,9 +210,8 @@ fn unstuck_casts_escape_and_teleports_to_town() {
 
     // 30 s (300 ticks) to launch + the 500 ms finish floor.
     advance_ticks(&mut world, 310);
-    let pos = world.position(3001);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 3001),
         (5000, 6000, -25),
         "escaped to the town respawn (z lifted by 5)"
     );

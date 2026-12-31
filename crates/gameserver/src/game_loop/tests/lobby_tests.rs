@@ -662,6 +662,16 @@ fn selecting_a_character_still_in_the_world_takes_it_over() {
     ));
 }
 
+/// Client 1 selects `chr`, its only character, and enters the world. Only what
+/// `EnterWorld` sent waits in the receiver.
+fn enters_from_lobby(world: &mut World, chr: CharData) -> UnboundedReceiver<bytes::Bytes> {
+    let mut out_rx = at_lobby(world, 1, vec![chr]);
+    select_unchanged(world, 1, 0);
+    drain(&mut out_rx);
+    handle_enter_world(world, 1);
+    out_rx
+}
+
 /// `ShowIntroVideo`: a new character is marked, and its first `EnterWorld`
 /// plays the Ertheia intro for other races (148), once.
 #[test]
@@ -670,11 +680,7 @@ fn the_first_enter_world_plays_the_intro_video() {
     world.cfg.character.show_intro_video = true;
     let mut chr = dummy_char(555, "Hero");
     chr.variables = vec![("INTRO_VIDEO".into(), "true".into())];
-    let mut out_rx = at_lobby(&mut world, 1, vec![chr]);
-    select_unchanged(&mut world, 1, 0);
-    drain(&mut out_rx);
-
-    handle_enter_world(&mut world, 1);
+    let mut out_rx = enters_from_lobby(&mut world, chr);
     let usm =
         find_ex_opcode(&mut out_rx, server_packets::opcodes::EX_SHOW_USM).expect("the intro plays");
     assert_eq!(i32::from_le_bytes([usm[3], usm[4], usm[5], usm[6]]), 148);
@@ -713,11 +719,7 @@ fn enter_world_login_notices() {
             log: vec![line.clone()],
         },
     );
-    let mut out_rx = at_lobby(&mut world, 1, vec![chr]);
-    select_unchanged(&mut world, 1, 0);
-    drain(&mut out_rx);
-
-    handle_enter_world(&mut world, 1);
+    let mut out_rx = enters_from_lobby(&mut world, chr);
     let pkts = drain(&mut out_rx);
     let sms: Vec<&Vec<u8>> = pkts
         .iter()

@@ -114,18 +114,18 @@ fn negative_heal_over_time_drains_but_never_kills() {
 // ManaDamOverTime
 // ---------------------------------------------------------------------------
 
+/// A toggle that costs `power` MP a tick.
+fn mp_upkeep_toggle(id: i32, power: f64) -> Skill {
+    let upkeep = SkillEffect::ManaDamOverTime { power, ticks: 5 };
+    periodic_skill(id, vec![upkeep], true)
+}
+
 /// A toggle's MP upkeep drains MP each tick.
 #[test]
 fn mana_dam_over_time_drains_mp() {
     let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(periodic_skill(
-        9510,
-        vec![SkillEffect::ManaDamOverTime {
-            power: 3.0,
-            ticks: 5,
-        }],
-        true,
-    ));
+    let toggle = mp_upkeep_toggle(9510, 3.0);
+    world.data.skill_data.insert_for_test(toggle);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     let before = mp_of(&world, CASTER);
@@ -140,14 +140,8 @@ fn mana_dam_over_time_drains_mp() {
 #[test]
 fn toggle_deactivates_when_mp_runs_out() {
     let (mut world, _db, _l) = cast_test_world();
-    world.data.skill_data.insert_for_test(periodic_skill(
-        9511,
-        vec![SkillEffect::ManaDamOverTime {
-            power: 50.0,
-            ticks: 5,
-        }],
-        true,
-    ));
+    let toggle = mp_upkeep_toggle(9511, 50.0);
+    world.data.skill_data.insert_for_test(toggle);
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     // Not enough MP to pay even one tick.

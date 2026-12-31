@@ -7,7 +7,6 @@
 //! state.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00787_TheRoleOfAWatcher";
 
@@ -102,11 +101,8 @@ impl QuestScript for Q00787TheRoleOfAWatcher {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("33973-10.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some("33973-10.html".to_string());
         }
         let page = if ctx.is_created() {
             if let Some(page) = self.start_condition_html(ctx) {

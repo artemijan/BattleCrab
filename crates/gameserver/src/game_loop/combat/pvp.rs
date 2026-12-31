@@ -17,7 +17,9 @@ use data::model::region::regions_adjacent;
 use network::server_packets;
 
 use crate::game_loop::character::{good_evil, player_info};
-use crate::game_loop::helpers::{client_for_player, send_sm_to_player, send_to_client};
+use crate::game_loop::helpers::{
+    are_two_players, client_for_player, send_sm_to_player, send_to_client,
+};
 use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::party::command_channel;
@@ -905,10 +907,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
             None => return,
         }
     };
-    if killer_oid == killed_player
-        || !world.objects.has_component::<Player>(&killer_oid)
-        || !world.objects.has_component::<Player>(&killed_player)
-    {
+    if !are_two_players(world, killer_oid, killed_player) {
         return;
     }
     // Java `onPlayerKill`'s **first** branch, ahead of the olympiad, duel,

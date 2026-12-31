@@ -26,11 +26,7 @@ impl XmlTable for CategoryData {
             match event {
                 Event::Start(e) => match e.name().as_ref() {
                     "category" => {
-                        current = e
-                            .attributes()
-                            .flatten()
-                            .find(|a| a.key.as_ref() == "name")
-                            .map(|a| a.value.into_owned());
+                        current = xml::attr_str(&e, "name");
                     }
                     "id" => in_id = true,
                     _ => {}

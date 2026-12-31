@@ -51,10 +51,7 @@ pub(crate) fn set_player_idle_intention(world: &mut World, object_id: i32) {
 /// asks `canMoveToTarget` from where it stands to the target; standing,
 /// `canSeeTarget`.
 pub(crate) fn cast_target_reachable(world: &World, object_id: i32, target_object_id: i32) -> bool {
-    let (Some(from), Some(to)) = (
-        maybe_position(world, object_id),
-        maybe_position(world, target_object_id),
-    ) else {
+    let Some((from, to)) = position::positions_of(world, object_id, target_object_id) else {
         return true;
     };
     if position::is_moving(world, object_id) {

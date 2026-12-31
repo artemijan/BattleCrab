@@ -13,6 +13,7 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::keys_of;
 use network::server_packets::quest_sounds;
 
 const MYSTERIOUS_NECROMANCER: i32 = 31518;
@@ -39,15 +40,7 @@ const MONSTERS: [(i32, i32); 14] = [
     (21540, 875), // Wailing of Splendor
     (21658, 791), // Punishment of Splendor
 ];
-const MONSTER_IDS: [i32; 14] = {
-    let mut ids = [0; 14];
-    let mut i = 0;
-    while i < 14 {
-        ids[i] = MONSTERS[i].0;
-        i += 1;
-    }
-    ids
-};
+const MONSTER_IDS: [i32; 14] = keys_of(&MONSTERS);
 const MIN_LEVEL: i32 = 60;
 const BEADS_REQUIRED: i64 = 300;
 

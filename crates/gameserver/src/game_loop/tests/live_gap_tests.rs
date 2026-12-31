@@ -273,20 +273,10 @@ fn op_skill_matches_an_exact_level_on_the_casters_own_book() {
     // Not known at all → "not at level 4" → the book may be used.
     assert!(!refuses(&world, CASTER, &book, CASTER));
     // Known at 3 → still not level 4 → still usable.
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(1405, 3);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(1405, 3);
     assert!(!refuses(&world, CASTER, &book, CASTER));
     // Known at exactly 4 → the book is spent, and refuses.
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&CASTER)
-        .unwrap()
-        .0
-        .insert(1405, 4);
+    world.comp_mut::<SkillBook>(CASTER).0.insert(1405, 4);
     assert!(refuses(&world, CASTER, &book, CASTER));
 }
 

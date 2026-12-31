@@ -536,3 +536,19 @@ pub(crate) fn buff_of(
 pub(crate) fn casting_skill(world: &World, oid: i32) -> Option<i32> {
     world.comp_opt::<Casting>(oid).map(|c| c.0.skill_id)
 }
+
+/// Client 1 asks for `skill_id`, forced with `ctrl`, and 3001 is casting;
+/// `what` says why they should.
+#[track_caller]
+pub(crate) fn assert_cast_starts(world: &mut World, skill_id: i32, ctrl: bool, what: &str) {
+    handle_request_magic_skill_use(world, 1, &magic_skill_use_body(skill_id, ctrl));
+    assert!(world.objects.has_component::<Casting>(&3001), "{what}");
+}
+
+/// Registers the datapack's skills of `list`, `(skill id, level)`.
+pub(crate) fn insert_dist_skills(world: &mut World, list: &[(i32, i32)]) {
+    for &(id, level) in list {
+        let skill = dist::skills().get(id, level).unwrap().clone();
+        world.data.skill_data.insert_for_test(skill);
+    }
+}

@@ -8,6 +8,7 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use commons::number::ToNumber;
 use data::model::components::combat::TargetRef;
 use data::model::{components, npc};
@@ -460,14 +461,8 @@ pub(crate) fn on_action(
         if !is_targeting(world, object_id, target) {
             set_target(world, client_id, object_id, Some(target));
         } else if !shift {
-            let near = matches!(
-                (
-                    maybe_position(world, object_id),
-                    maybe_position(world, target),
-                ),
-                (Some(a), Some(b)) if f64::from(a.x - b.x).hypot(f64::from(a.y - b.y))
-                    <= INTERACTION_DISTANCE
-            );
+            let near = positions_of(world, object_id, target)
+                .is_some_and(|(a, b)| a.distance_2d(&b) <= INTERACTION_DISTANCE);
             if near {
                 read_static_object(world, client_id, target);
             } else {
@@ -481,13 +476,8 @@ pub(crate) fn on_action(
         // z-difference Java checks before `AI_INTENTION_ATTACK`; any other
         // door goes to the clan-hall / fortress owner's open-close confirm.
         let already_targeted = is_targeting(world, object_id, target);
-        let z_ok = matches!(
-            (
-                world.objects.get_component::<components::space::Position>(&object_id),
-                world.objects.get_component::<components::space::Position>(&target),
-            ),
-            (Some(a), Some(d)) if (a.z - d.z).abs() < 400
-        );
+        let z_ok = positions_of(world, object_id, target)
+            .is_some_and(|(player_at, door_at)| (player_at.z - door_at.z).abs() < 400);
         if !already_targeted {
             set_target(world, client_id, object_id, Some(target));
         } else if !shift {

@@ -7,12 +7,12 @@
 
 use super::char_name_by_id;
 use super::delete_message;
+use super::mail_request;
 use super::owns_message;
 use super::persist_attachments;
 use super::persist_flags;
 use super::persist_message;
 use super::refuse_attachments_outside_peace_zone;
-use super::requested_message;
 use super::schedule_expiry;
 use super::send_unread_count;
 use crate::game_loop::character::inventory;
@@ -149,7 +149,7 @@ fn attachment_request(world: &mut World, client_id: u32, body: &[u8]) -> Option<
     if !world.cfg.general.allow_attachments {
         return None;
     }
-    let request = requested_message(world, client_id, body)?;
+    let request = mail_request(world, client_id, body)?;
     crate::game_loop::client::flood::gate(
         world,
         client_id,

@@ -6,14 +6,11 @@ use super::*;
 /// `TeleportToLocation`.
 #[test]
 fn admin_teleport_moves_gm_to_coords() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7104, 100);
-    drain(&mut gm_rx);
+    let (mut world, [mut gm_rx]) = admin_world_with([(7104, 100)]);
 
     gm(&mut world, 1, "teleport 100 200 300");
-    let pos = *world.position(7104);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 7104),
         (100, 200, 305),
         "moved to coords (z lifted by 5)"
     );
@@ -33,9 +30,8 @@ fn admin_recall_brings_player_to_gm() {
 
     set_position(&mut world, 7105, (500, 600, 700));
     gm(&mut world, 1, "recall P7106");
-    let pos = *world.position(7106);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 7106),
         (500, 600, 705),
         "recalled to GM position + 5 collision adjustment"
     );
@@ -60,9 +56,8 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
         "GM has no target selected"
     );
     gm(&mut world, 1, "goto_char_menu P7306");
-    let pos = *world.position(7305);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 7305),
         (1500, 1600, 1705),
         "GM teleported to the named character (+5 collision adjustment)"
     );
@@ -71,9 +66,8 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     set_position(&mut world, 7306, (2500, 2600, 2700));
     world.objects.add_components(&7305, TargetRef(Some(7305)));
     gm(&mut world, 1, "goto_char_menu P7306");
-    let pos = *world.position(7305);
     assert_eq!(
-        (pos.x, pos.y, pos.z),
+        at(&world, 7305),
         (2500, 2600, 2705),
         "the name argument beats the GM's own selection"
     );

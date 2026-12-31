@@ -35,7 +35,10 @@ const LIMIT_TESTS: usize = 0;
 
 /// Shorter pieces than this are how the language is written, not copies.
 const MIN_LINES: usize = 5;
-const MIN_TOKENS: usize = 45;
+const MIN_TOKENS: usize = 40;
+/// What stands in this many places is a copy when it is shorter too.
+const MANY: usize = 5;
+const MIN_TOKENS_OF_MANY: usize = 30;
 /// The longest run of statements looked at in one piece.
 const MAX_RUN: usize = 8;
 
@@ -160,10 +163,13 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn add(&mut self, words: &[String], first: usize, last: usize) {
-        if last + 1 - first < MIN_LINES || words.len() < MIN_TOKENS {
+        if last + 1 - first < MIN_LINES {
             return;
         }
         let (names, modules) = without_modules(with_variables_numbered(words));
+        if names.len() < MIN_TOKENS_OF_MANY {
+            return;
+        }
         let place = Place {
             file: self.file.clone(),
             first,
@@ -223,7 +229,8 @@ fn read(file: &str, source: &syn::File, copies: &mut Copies) {
 fn groups(copies: Copies) -> Vec<Vec<Place>> {
     let mut found: Vec<(Vec<String>, Vec<Place>)> = Vec::new();
     for (words, alike) in copies {
-        for places in alike.into_iter().filter(|places| places.len() > 1) {
+        let enough = if words.len() < MIN_TOKENS { MANY } else { 2 };
+        for places in alike.into_iter().filter(|places| places.len() >= enough) {
             let places = places.into_iter().map(|(place, _)| place).collect();
             found.push((words.clone(), places));
         }
@@ -406,4 +413,20 @@ fn a_written_out_path_is_the_imported_name() {
     let elsewhere = guard(["data::combat::Intent", "crate::olympiad::is_observing"]);
     assert_eq!(shared_by(&imported, &written_out), both(2, 8));
     assert_eq!(shared_by(&written_out, &elsewhere), [[]; 0]);
+}
+
+/// A short piece may stand in four places; the fifth makes it a copy.
+#[test]
+fn a_short_piece_is_a_copy_from_the_fifth_place_on() {
+    let both_places = "let (Some(owner), Some(me)) = (
+            maybe_position(world, owner_oid),
+            maybe_position(world, summon_oid),
+        ) else {
+            return;
+        };";
+    let copies_in = |places: usize| {
+        let functions = (0..places).map(|i| format!("fn f{i}() {{\n{both_places}\n}}\n"));
+        shared_by(&functions.collect::<String>(), "").len()
+    };
+    assert_eq!([copies_in(MANY - 1), copies_in(MANY)], [0, 1]);
 }

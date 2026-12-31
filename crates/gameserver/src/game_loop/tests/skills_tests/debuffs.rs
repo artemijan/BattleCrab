@@ -2,6 +2,7 @@
 //! burst, and the damage block.
 
 use super::*;
+use crate::game_loop::tests::npc_tests::select;
 use commons::number::ToNumber;
 
 /// A single-target debuff (Decrease Speed 1160) rolls once to land. Against the
@@ -192,10 +193,7 @@ fn an_attack_trait_buff_installs_and_removes_its_trait() {
 #[test]
 fn damage_block_refuses_incoming_hp_damage_except_a_dot() {
     let (mut world, mut rx) = mystic_knowing(5801, 1418);
-    drain(&mut rx);
-
-    handle_action(&mut world, 1, &action_body(5801, 0)); // self-target
-    drain(&mut rx);
+    select(&mut world, &mut rx, 5801); // self-target
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1418, false));
     advance_world(&mut world, 60); // hitTime 4000 ms
 

@@ -103,11 +103,7 @@ impl QuestScript for Q00139ShadowFoxPart1 {
                 ctx.set_var("talk", "1");
             }
             "30896-19.html" if ctx.is_cond(2) && talked => {
-                ctx.give_adena(14050, true);
-                if ctx.player_level() <= MAX_REWARD_LEVEL {
-                    ctx.add_exp_and_sp(30000, 2000);
-                }
-                ctx.exit_quest(false, true);
+                ctx.finish_paying(14050, (30000, 2000), MAX_REWARD_LEVEL);
             }
             "30896-06.html" | "30896-07.html" | "30896-08.html" | "30896-09.html"
             | "30896-10.html" | "30896-12.html" | "30896-18.html" => {}

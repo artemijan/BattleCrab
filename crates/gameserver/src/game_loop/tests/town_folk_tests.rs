@@ -51,10 +51,7 @@ fn a_town_gatekeeper_is_busy_while_its_nearest_castle_is_besieged() {
     world.sieges.insert(castle, siege);
 
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
-    let page = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("the busy page");
+    let page = served_html(&mut rx).expect("the busy page");
     assert!(page.contains("Our castle is being attacked"), "{page}");
     let pos = world.position(3001);
     assert_eq!((pos.x, pos.y), (0, 0), "nobody moved");

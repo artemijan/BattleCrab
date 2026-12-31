@@ -15,13 +15,7 @@ const MOB: i32 = NPC_OID;
 
 fn world() -> World {
     let (mut world, ..) = cast_test_world();
-    let skills = dist::skills();
-    for id in [922, 933] {
-        world
-            .data
-            .skill_data
-            .insert_for_test(skills.get(id, 1).unwrap().clone());
-    }
+    insert_dist_skills(&mut world, &[(922, 1), (933, 1)]);
     let _ = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let _ = ingame_caster(&mut world, 2, OTHER, 50, 0);
     world

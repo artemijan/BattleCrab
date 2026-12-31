@@ -4,6 +4,7 @@
 //! the data is loaded regardless so it works the moment an operator enables it.
 
 use crate::xml::attr_i32_trimmed as attr_i32;
+use crate::xml::attr_str;
 use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
@@ -143,13 +144,7 @@ fn parse(content: &str) -> FxHashMap<i32, Vec<Seed>> {
             Ok(Event::Start(e) | Event::Empty(e)) if e.name().as_ref() == "crop" => {
                 if let (Some(crop_id), Some(seed_id)) = (attr_i32(&e, "id"), attr_i32(&e, "seedId"))
                 {
-                    let alternative = e
-                        .attributes()
-                        .flatten()
-                        .find(|a| a.key.as_ref() == "alternative")
-                        .map(|a| a.value.into_owned())
-                        .as_deref()
-                        == Some("true");
+                    let alternative = attr_str(&e, "alternative").as_deref() == Some("true");
                     out.entry(castle_id).or_default().push(Seed {
                         castle_id,
                         seed_id,

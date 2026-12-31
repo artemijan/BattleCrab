@@ -348,16 +348,9 @@ pub(crate) fn spawn_next_wave(world: &mut World, sepulcher: i32) {
         .spawns
         .iter()
         .filter(|r| r.sepulcher == sepulcher && r.wave == wave)
-        .copied()
+        .map(|r| (r.npc_id, (r.x, r.y, r.z), r.heading))
         .collect();
-    let mut spawned = Vec::new();
-    for r in rows {
-        if let Some(oid) =
-            crate::game_loop::npc::spawn::spawn_npc_at(world, r.npc_id, r.x, r.y, r.z, r.heading)
-        {
-            spawned.push(oid);
-        }
-    }
+    let spawned = crate::game_loop::npc::spawn::spawn_npcs_at(world, &rows);
     // Wave 4 re-arms the room's trap zones.
     if wave == 4 {
         set_room4_effect_zones(world, sepulcher, true);

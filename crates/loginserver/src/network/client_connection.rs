@@ -228,11 +228,9 @@ async fn dispatch(
         }
         // REQUEST_SERVER_LIST(0x05, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x05) => {
-            if r.remaining() < 8 {
+            let (Some(skey1), Some(skey2)) = (r.read_i32(), r.read_i32()) else {
                 return Ok(false);
-            }
-            let skey1 = r.read_i32().unwrap();
-            let skey2 = r.read_i32().unwrap();
+            };
             let key = session.session_key.expect("authed implies session key");
             if key.login_ok1 == skey1 && key.login_ok2 == skey2 {
                 let servers = ctx
@@ -276,12 +274,12 @@ async fn dispatch(
         }
         // REQUEST_SERVER_LOGIN(0x02, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x02) => {
-            if r.remaining() < 9 {
+            let (Some(skey1), Some(skey2), Some(server_id)) =
+                (r.read_i32(), r.read_i32(), r.read_u8())
+            else {
                 return Ok(false);
-            }
-            let skey1 = r.read_i32().unwrap();
-            let skey2 = r.read_i32().unwrap();
-            let server_id = i32::from(r.read_u8().unwrap());
+            };
+            let server_id = i32::from(server_id);
             let key = session.session_key.expect("authed implies session key");
             // If the license screen was skipped, the client never got the
             // loginOk pair, so it can't be checked.

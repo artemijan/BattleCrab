@@ -3,7 +3,7 @@
 //! door of `DoorData.xml` and the doorway the client draws, and a route to
 //! the other landing from each.
 
-use crate::xml::{self, attr_str};
+use crate::xml;
 use quick_xml::events::Event;
 use tracing::info;
 
@@ -41,11 +41,7 @@ impl ShuttleData {
                 let (Event::Start(e) | Event::Empty(e)) = event else {
                     continue;
                 };
-                let int = |key: &str| {
-                    attr_str(&e, key)
-                        .and_then(|v| v.parse::<i32>().ok())
-                        .unwrap_or(0)
-                };
+                let int = |key: &str| xml::attr_i32(&e, key).unwrap_or(0);
                 let point = || (int("x"), int("y"), int("z"));
                 if e.name().as_ref() == "shuttle" {
                     shuttles.push(ShuttleTemplate {

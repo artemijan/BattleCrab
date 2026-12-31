@@ -27,8 +27,8 @@ use data::model::Player;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
-    client_for_player, player_and_fields, player_of, send_message, send_sm_bare_to_client,
-    send_sm_to_client, send_to_client,
+    client_for_player, player_and_fields, player_and_ints, player_of, send_message,
+    send_sm_bare_to_client, send_sm_to_client, send_to_client,
 };
 use crate::game_loop::items;
 use crate::game_loop::items::item_is_equipped;
@@ -314,9 +314,7 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
 /// `RequestExTryToPutShapeShiftingEnchantSupportItem` (Ex 0xC5): the item
 /// whose look a NORMAL or BLESSED stone copies.
 pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (target_oid, extract_oid))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [target_oid, extract_oid])) = player_and_ints(world, client_id, body) else {
         return;
     };
     if busy(world, player) {

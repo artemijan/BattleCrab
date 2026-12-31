@@ -6,6 +6,7 @@ use super::state::is_player;
 use super::{Refusal, RefusalLine};
 use crate::game_loop::skills::abnormal::flags_of;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use crate::game_loop::{clans, helpers, siege};
 use commons::number::ToNumber;
@@ -324,12 +325,10 @@ pub(super) fn far_enough_and_visible(
     target: i32,
     distance: i32,
 ) -> bool {
-    let (Some(from), Some(to)) = (maybe_position(world, caster), maybe_position(world, target))
-    else {
+    let Some((from, to)) = positions_of(world, caster, target) else {
         return false;
     };
-    crate::game_loop::space::distance::dist3d_xyz(from.x, from.y, from.z, to.x, to.y, to.z)
-        >= f64::from(distance)
+    from.distance_3d(&to) >= f64::from(distance)
         && crate::game_loop::space::position::can_see_object(world, caster, &from, target, &to)
 }
 
@@ -392,9 +391,7 @@ pub(super) fn possess_holything(
     }
     // `castle.getArtefacts().contains(target)`.
     let on_this_castle = crate::game_loop::skills::cast::is_artefact(world, target)
-        && maybe_position(world, target)
-            .and_then(|t| world.data.zone_data.siege_castle_at(t.x, t.y, t.z))
-            == castle_id;
+        && siege::doors::castle_grounds_at(world, target) == castle_id;
     if !on_this_castle {
         return Err(Refusal(Some(RefusalLine::Sm(sm_ids::INVALID_TARGET))));
     }

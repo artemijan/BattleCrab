@@ -8,7 +8,7 @@
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc, skills};
 use data::model::Player;
@@ -1291,10 +1291,7 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
     let Some(skill) = skills::skill_by_id(world, skill_id, 1) else {
         return;
     };
-    let (Some(caster_pos), Some(gm_pos)) = (
-        maybe_position(world, caster_oid),
-        maybe_position(world, object_id),
-    ) else {
+    let Some((caster_pos, gm_pos)) = positions_of(world, caster_oid, object_id) else {
         return;
     };
     // `caster.setTarget(activeChar)` before the broadcast: the animation's

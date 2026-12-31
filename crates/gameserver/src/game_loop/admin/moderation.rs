@@ -446,13 +446,8 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
         );
         return;
     };
-    let key = if affect == PunishmentAffect::Character {
-        let Some(key) = character_key(world, client_id, name) else {
-            return;
-        };
-        key
-    } else {
-        name.to_string()
+    let Some(key) = punished_key(world, client_id, affect, name) else {
+        return;
     };
     // The key can be a client's hardware id.
     let name = super::helpers::html_text(name);
@@ -483,6 +478,36 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
             ("affect_type", affect.into_str().to_string()),
         ],
     );
+}
+
+/// The key a punishment of `name` is kept under: a character's id, anything
+/// else as typed. `None`, with the GM told, for an unknown character.
+fn punished_key(
+    world: &World,
+    client_id: u32,
+    affect: PunishmentAffect,
+    name: &str,
+) -> Option<String> {
+    if affect == PunishmentAffect::Character {
+        return character_key(world, client_id, name);
+    }
+    Some(name.to_string())
+}
+
+/// Tells the GM what was `done` to the punishment of `name`, then shows what
+/// `name` still carries.
+fn report_punishment(
+    world: &mut World,
+    client_id: u32,
+    done: &str,
+    name: &str,
+    affect: PunishmentAffect,
+    ptype: PunishmentType,
+) {
+    let (af, ty) = (affect.into_str(), ptype.into_str());
+    let text = format!("Punishment {ty} have been {done} to: {af} {name}!");
+    send_message(world, client_id, &text);
+    punishment_info(world, client_id, Some(name), Some(af));
 }
 
 /// The `<affect> <type>` tokens of a punishment command; the GM is told when
@@ -542,22 +567,15 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
     let Some((affect, ptype)) = affect_and_type(world, client_id, af, ty) else {
         return;
     };
-    let key = match affect {
-        PunishmentAffect::Character => {
-            let Some(key) = character_key(world, client_id, name) else {
-                return;
-            };
-            key
-        }
-        PunishmentAffect::Ip => {
-            if let Err(reason) = check_ban_ip(&world.cfg.game_server_hosts, name) {
-                send_message(world, client_id, "You've entered an incorrect IP address!");
-                send_message(world, client_id, &reason);
-                return;
-            }
-            name.to_string()
-        }
-        _ => name.to_string(),
+    if affect == PunishmentAffect::Ip
+        && let Err(reason) = check_ban_ip(&world.cfg.game_server_hosts, name)
+    {
+        send_message(world, client_id, "You've entered an incorrect IP address!");
+        send_message(world, client_id, &reason);
+        return;
+    }
+    let Some(key) = punished_key(world, client_id, affect, name) else {
+        return;
     };
     if world.punishments.has_punishment(&key, affect, ptype) {
         send_message(
@@ -577,16 +595,7 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
         reason,
         by,
     );
-    send_message(
-        world,
-        client_id,
-        &format!(
-            "Punishment {} have been applied to: {} {name}!",
-            ptype.into_str(),
-            affect.into_str()
-        ),
-    );
-    punishment_info(world, client_id, Some(name), Some(affect.into_str()));
+    report_punishment(world, client_id, "applied", name, affect, ptype);
 }
 
 /// Java's IP-affect guard: the key must parse as an address, and may be
@@ -632,13 +641,8 @@ pub(super) fn admin_punishment_remove(
     let Some((affect, ptype)) = affect_and_type(world, client_id, af, ty) else {
         return;
     };
-    let key = if affect == PunishmentAffect::Character {
-        let Some(key) = character_key(world, client_id, name) else {
-            return;
-        };
-        key
-    } else {
-        name.to_string()
+    let Some(key) = punished_key(world, client_id, affect, name) else {
+        return;
     };
     if !world.punishments.has_punishment(&key, affect, ptype) {
         send_message(
@@ -650,16 +654,16 @@ pub(super) fn admin_punishment_remove(
     }
     let by = gm_name(world, object_id);
     engine::lift_punishment(world, &key, affect, ptype, &by);
-    send_message(
-        world,
-        client_id,
-        &format!(
-            "Punishment {} have been stopped to: {} {name}!",
-            ptype.into_str(),
-            affect.into_str()
-        ),
-    );
-    punishment_info(world, client_id, Some(name), Some(affect.into_str()));
+    report_punishment(world, client_id, "stopped", name, affect, ptype);
+}
+
+/// The `<key> <affect> <type>` a one-word shortcut hands to the console; `None`
+/// when it names nobody.
+fn shortcut_args(full: &str, affect: PunishmentAffect, ptype: PunishmentType) -> Option<String> {
+    let tokens = space_tokens(full);
+    let key = tokens.get(1)?;
+    let (af, ty) = (affect.into_str(), ptype.into_str());
+    Some(format!("{key} {af} {ty}"))
 }
 
 /// The one-word shortcuts (`//ban_char`, `//ban_acc`, `//ban_hwid`,
@@ -675,14 +679,10 @@ pub(super) fn admin_punish_shortcut(
     ptype: PunishmentType,
     reason: &str,
 ) {
-    let Some(&key) = space_tokens(full).get(1) else {
+    let Some(args) = shortcut_args(full, affect, ptype) else {
         return;
     };
-    let cmd = format!(
-        "admin_punishment_add {key} {} {} 0 {reason}",
-        affect.into_str(),
-        ptype.into_str()
-    );
+    let cmd = format!("admin_punishment_add {args} 0 {reason}");
     admin_punishment_add(world, client_id, object_id, &cmd);
 }
 
@@ -696,14 +696,10 @@ pub(super) fn admin_unpunish_shortcut(
     affect: PunishmentAffect,
     ptype: PunishmentType,
 ) {
-    let Some(&key) = space_tokens(full).get(1) else {
+    let Some(args) = shortcut_args(full, affect, ptype) else {
         return;
     };
-    let cmd = format!(
-        "admin_punishment_remove {key} {} {}",
-        affect.into_str(),
-        ptype.into_str()
-    );
+    let cmd = format!("admin_punishment_remove {args}");
     admin_punishment_remove(world, client_id, object_id, &cmd);
 }
 

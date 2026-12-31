@@ -214,16 +214,8 @@ pub fn ex_acquire_skill_info(
     w.write_i64(sp_cost);
     w.write_short(min_level);
     w.write_short(dual_class_level);
-    w.write_i32(items.len().to_i32());
-    for &(item_id, count) in items {
-        w.write_i32(item_id);
-        w.write_i64(count);
-    }
-    w.write_i32(removed.len().to_i32());
-    for &(id, level) in removed {
-        w.write_i32(id);
-        w.write_i32(level);
-    }
+    w.write_rows(items, |&(item_id, count)| [I32(item_id), I64(count)]);
+    w.write_rows(removed, |&(id, level)| [I32(id), I32(level)]);
     w.into_bytes()
 }
 
@@ -259,11 +251,7 @@ pub fn ex_acquire_ap_skill_list(
     w.write_i64(reset_sp);
     w.write_i32(points);
     w.write_i32(used);
-    w.write_i32(skills.len().to_i32());
-    for &(id, level) in skills {
-        w.write_i32(id);
-        w.write_i32(level);
-    }
+    w.write_rows(skills, |&(id, level)| [I32(id), I32(level)]);
     w.into_bytes()
 }
 

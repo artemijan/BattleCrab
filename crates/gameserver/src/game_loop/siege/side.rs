@@ -6,7 +6,7 @@
 //! castle has neither.
 
 use crate::game_loop::helpers::send_to_player;
-use crate::game_loop::npc::{death::despawn_npc_by_oid, spawn::spawn_npc_at};
+use crate::game_loop::npc::{death::despawn_npc_by_oid, spawn::spawn_npcs_at};
 use crate::game_loop::world::World;
 use data::model::castle::CastleSide;
 use db::DbCommand;
@@ -47,14 +47,9 @@ pub(crate) fn spawn_side_npcs(world: &mut World, castle_id: i32) {
         .data
         .castle_siege_guards
         .spawns_for_side(castle_id, side)
-        .copied()
+        .map(|s| (s.npc_id, (s.x, s.y, s.z), s.heading))
         .collect();
-    let mut npcs = Vec::with_capacity(spawns.len());
-    for s in spawns {
-        if let Some(oid) = spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading) {
-            npcs.push(oid);
-        }
-    }
+    let npcs = spawn_npcs_at(world, &spawns);
     if !npcs.is_empty() {
         world.castle_side_npcs.insert(castle_id, npcs);
     }

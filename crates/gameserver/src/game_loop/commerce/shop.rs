@@ -19,6 +19,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::stats::weight::slots_needed;
 use crate::game_loop::world::World;
 use data::buy_list_data::Product;
 use data::item_data::ADENA_ID;
@@ -887,15 +888,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
         };
         weight = weight.saturating_add(inst.count.saturating_mul(i64::from(t.weight)));
         adena_cost = adena_cost.saturating_add(inst.count.saturating_mul(t.sell_price()));
-        if !t.is_stackable {
-            slots += inst.count;
-        } else if world
-            .objects
-            .get_component::<Inventory>(&player)
-            .is_none_or(|inv| inv.count_of(inst.item_id) == 0)
-        {
-            slots += 1;
-        }
+        slots += slots_needed(world, player, inst.item_id, inst.count);
     }
     if weight > i64::from(i32::MAX)
         || weight < 0

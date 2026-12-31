@@ -620,16 +620,13 @@ pub(crate) fn send_about_clan(
 /// `CLAN_REGISTRATION=2`, UNKNOWN=3, WAITING=4 (a clanless player with a
 /// pending application to any clan).
 pub(crate) fn handle_request_pledge_recruit_apply_info(world: &World, client_id: u32) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(p) = world.objects.get_component::<Player>(&player) else {
+    let Some(p) = helpers::client_player(world, client_id) else {
         return;
     };
     let status = if p.clan_id != 0 && p.clan_leader && world.recruit_clans.contains_key(&p.clan_id)
     {
         1 // ORDERED
-    } else if p.clan_id == 0 && world.recruit_waiting.contains_key(&player) {
+    } else if p.clan_id == 0 && world.recruit_waiting.contains_key(&p.object_id) {
         4 // WAITING
     } else {
         0 // DEFAULT
@@ -943,7 +940,7 @@ pub(crate) fn refuse_if_clanless(world: &World, player_oid: i32, clan_id: i32) -
 /// The player behind `client_id`, who must be in a clan: a clanless one is
 /// refused as in [`refuse_if_clanless`].
 fn player_in_clan(world: &World, client_id: u32) -> Option<&Player> {
-    let player = world.comp_opt::<Player>(world.player_oid(client_id)?)?;
+    let player = helpers::client_player(world, client_id)?;
     (!refuse_if_clanless(world, player.object_id, player.clan_id)).then_some(player)
 }
 

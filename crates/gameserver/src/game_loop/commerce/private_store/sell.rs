@@ -11,6 +11,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::items::item_lock;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::stats::weight::slots_needed;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
@@ -417,15 +418,7 @@ fn private_store_buy(
         }
         // F129: Java sums the weight and slots into `int`s, which wrap.
         weight = weight.saturating_add(count.saturating_mul(i64::from(t.weight)));
-        if !t.is_stackable {
-            slots += *count;
-        } else if world
-            .objects
-            .get_component::<Inventory>(&buyer)
-            .is_none_or(|inv| inv.count_of(old.item_id) == 0)
-        {
-            slots += 1;
-        }
+        slots += slots_needed(world, buyer, old.item_id, *count);
     }
     if total_price > inventory::adena(world, buyer) {
         crate::game_loop::helpers::send_sm_bare_to_player(

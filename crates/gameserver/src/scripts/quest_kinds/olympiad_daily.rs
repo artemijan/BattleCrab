@@ -3,7 +3,6 @@
 //! of them already worth something, and all three paid as he is spoken to.
 
 use crate::game_loop::quests::{QuestCtx, QuestType};
-use data::model::quest::state;
 
 const OLY_CHEST: i32 = 17169;
 const MEDAL_OF_GLORY: i32 = 21874;
@@ -64,11 +63,8 @@ pub(in crate::scripts) fn talk(
     if !qualifies(ctx) {
         return "31688-00.htm".to_string();
     }
-    if ctx.is_completed() {
-        if !ctx.is_now_available() {
-            return "31688-05.html".to_string();
-        }
-        ctx.set_state(state::CREATED);
+    if ctx.waits_for_reset() {
+        return "31688-05.html".to_string();
     }
     if ctx.is_created() {
         return "31688-01.htm".to_string();

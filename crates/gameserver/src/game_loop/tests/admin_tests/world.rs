@@ -56,17 +56,19 @@ fn admin_instance_detail_lists_live_instances() {
         !content.contains("My text is missing"),
         "the real detail htm was served"
     );
-    assert!(
-        content.contains("Test Arena (900)"),
-        "template name + id shown"
-    );
-    assert!(
-        content.contains(&format!("admin_instanceteleport {iid}")),
-        "a Teleport button targets the live instance"
-    );
-    assert!(
-        content.contains(&format!("admin_instancedestroy {iid}")),
-        "a Destroy button targets the live instance"
+    assert_shows(
+        &content,
+        &[
+            ("Test Arena (900)", "template name + id shown"),
+            (
+                &format!("admin_instanceteleport {iid}"),
+                "a Teleport button targets the live instance",
+            ),
+            (
+                &format!("admin_instancedestroy {iid}"),
+                "a Destroy button targets the live instance",
+            ),
+        ],
     );
 }
 
@@ -321,14 +323,19 @@ fn debug_menu_renders_and_packet_toggle_works() {
 
     gm(&mut world, 1, "debug");
     let html = served_html(&mut gm_rx).expect("the Debug panel is served");
-    assert!(html.contains("Debug Menu"), "debug.htm served, got: {html}");
+    assert_shows(
+        &html,
+        &[
+            ("Debug Menu", "debug.htm served"),
+            (
+                "admin_debug packets on menu",
+                "packets button offers enabling",
+            ),
+        ],
+    );
     assert!(
         !html.contains('%'),
         "every %token% substituted, got: {html}"
-    );
-    assert!(
-        html.contains("admin_debug packets on menu"),
-        "packets button offers enabling"
     );
 
     gm(&mut world, 1, "debug packets on menu");
@@ -526,6 +533,33 @@ fn debug_panel_geodata_toggle_draws_grid() {
     );
 }
 
+/// The length of each `ExServerPrimitive` waiting on `rx`. Drains the queue.
+fn primitive_lengths(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<usize> {
+    drain(rx)
+        .iter()
+        .filter(|p| is_ex(p, 0x11))
+        .map(std::vec::Vec::len)
+        .collect()
+}
+
+/// The [`primitive_lengths`] of the grid `command` sends: the 41×41 cells, 40
+/// to a packet, make 43 of them.
+#[track_caller]
+fn grid_after(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    command: &str,
+) -> Vec<usize> {
+    gm(world, 1, command);
+    let grid = primitive_lengths(rx);
+    assert!(
+        grid.len() >= 42,
+        "//{command}: a frame per grid packet, got {}",
+        grid.len()
+    );
+    grid
+}
+
 /// **`//geogrid` draws the NSWE grid, `//geogrid off` erases it.** Java's
 /// `AdminGeodata.admin_geogrid` is one-shot (`GeoUtils.debugGrid` /
 /// `hideDebugGrid`): it arms no redraw beat and leaves the Debug panel's
@@ -538,20 +572,7 @@ fn admin_geogrid_draws_and_erases_grid() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7955, 100);
     drain(&mut gm_rx);
 
-    let prims = |pkts: &[Vec<u8>]| -> Vec<usize> {
-        pkts.iter()
-            .filter(|p| is_ex(p, 0x11))
-            .map(std::vec::Vec::len)
-            .collect()
-    };
-
-    gm(&mut world, 1, "geogrid");
-    let drawn = prims(&drain(&mut gm_rx));
-    assert!(
-        drawn.len() >= 42,
-        "41×41 cells / 40 per packet → 43 ExServerPrimitive frames, got {}",
-        drawn.len()
-    );
+    let drawn = grid_after(&mut world, &mut gm_rx, "geogrid");
     assert!(
         drawn.iter().take(drawn.len() - 1).all(|&n| n > 1000),
         "full grid frames carry 640 arrow lines: {drawn:?}"
@@ -565,17 +586,11 @@ fn admin_geogrid_draws_and_erases_grid() {
     world.position_mut(7955).x += 500;
     advance_ticks(&mut world, 20);
     assert!(
-        prims(&drain(&mut gm_rx)).is_empty(),
+        primitive_lengths(&mut gm_rx).is_empty(),
         "//geogrid arms no redraw task (Java's is one-shot)"
     );
 
-    gm(&mut world, 1, "geogrid off");
-    let erased = prims(&drain(&mut gm_rx));
-    assert!(
-        erased.len() >= 42,
-        "erase frame per grid packet, got {}",
-        erased.len()
-    );
+    let erased = grid_after(&mut world, &mut gm_rx, "geogrid off");
     assert!(
         erased.iter().all(|&n| n < 200),
         "erase frames are a single zero-length black line: {erased:?}"
@@ -689,20 +704,15 @@ fn geomap_missing_htmls_is_scoped_to_the_tile() {
 /// GM's object id rather than the literal token.
 #[test]
 fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = gm_enters(&mut world, 5001);
-
     // opcode 0x2F, one dword operand: the GM's own object id.
-    gm(&mut world, 1, "forge_send sc 0x2F d $oid");
-
-    let pkts = drain(&mut gm_rx);
+    let pkts = gm_told("forge_send sc 0x2F d $oid");
     let forged = pkts
         .iter()
         .find(|p| p.len() == 5 && p[0] == 0x2F)
         .expect("the forged packet reached the GM");
     assert_eq!(
         i32::from_le_bytes(forged[1..5].try_into().unwrap()),
-        5001,
+        7005,
         "$oid was substituted, not written literally"
     );
 }
@@ -712,12 +722,7 @@ fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
 /// the send usage and re-opens the main page.
 #[test]
 fn forge_send_cs_refuses_like_java() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = gm_enters(&mut world, 5001);
-
-    gm(&mut world, 1, "forge_send cs 0x2F");
-
-    let pkts = drain(&mut gm_rx);
+    let pkts = gm_told("forge_send cs 0x2F");
     assert!(
         count_system_messages(&pkts) > 0,
         "the refusal is reported to the GM"

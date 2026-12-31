@@ -3,6 +3,7 @@
 //! the manor is config-disabled (`AllowManor=False`) but fully wired so an
 //! operator can enable it.
 
+use super::npc_tests::assert_shows;
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::manor::advance_manor_mode;
@@ -1076,14 +1077,13 @@ fn the_manor_admin_page_reports_the_period_and_the_costs() {
     world.manor.set_mode(ManorMode::Approved);
 
     let page = manor_page(&mut world, &mut gm_rx);
-    assert!(
-        page.contains("APPROVED"),
-        "the bare enum name, as Java sends"
-    );
-    assert!(page.contains("30 Adena"), "the current period's cost");
-    assert!(
-        page.contains("70 Adena"),
-        "and the next period's, separately"
+    assert_shows(
+        &page,
+        &[
+            ("APPROVED", "the bare enum name, as Java sends"),
+            ("30 Adena", "the current period's cost"),
+            ("70 Adena", "and the next period's, separately"),
+        ],
     );
     assert!(page.contains("Gludio") && page.contains("Aden"));
     assert!(

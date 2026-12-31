@@ -20,6 +20,16 @@ fn spot() -> SiegeSpawn {
     }
 }
 
+/// After its 60 s delay the decayed `oid` is back under its own id, and no new
+/// id was drawn.
+#[track_caller]
+fn assert_returns_under_its_id(world: &mut World, oid: i32) {
+    let next_before = world.next_npc_object_id;
+    advance_ticks(world, 601);
+    assert!(world.objects.contains_id(&oid), "back under its own id");
+    assert_eq!(world.next_npc_object_id, next_before, "no new id drawn");
+}
+
 /// `Spawn.respawnNpc(oldNpc)`: the decayed NPC comes back as the same object,
 /// under its old id, so a selection kept out of view points at it again.
 #[test]
@@ -90,11 +100,7 @@ fn a_fortress_respawn_keeps_the_object_id() {
 
     game_loop::npc::death::on_decay(&mut world, oid);
     assert!(!world.objects.contains_id(&oid));
-    let next_before = world.next_npc_object_id;
-    advance_ticks(&mut world, 601);
-
-    assert!(world.objects.contains_id(&oid), "back under its own id");
-    assert_eq!(world.next_npc_object_id, next_before, "no new id drawn");
+    assert_returns_under_its_id(&mut world, oid);
     assert_eq!(
         world.forts[&FORT].standing(|r| r == FortRole::Resident),
         vec![oid]
@@ -139,11 +145,7 @@ fn a_siege_guard_respawn_keeps_the_object_id() {
             _ => None,
         });
     assert_eq!(armed, Some(oid));
-    let next_before = world.next_npc_object_id;
-    advance_ticks(&mut world, 601);
-
-    assert!(world.objects.contains_id(&oid), "back under its own id");
-    assert_eq!(world.next_npc_object_id, next_before, "no new id drawn");
+    assert_returns_under_its_id(&mut world, oid);
     assert_eq!(world.sieges[&CASTLE].guards[0].oid, oid);
     assert!(world.sieges[&CASTLE].spawned_npcs.contains(&oid));
 }

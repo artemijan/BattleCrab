@@ -907,7 +907,5 @@ fn busy_casting(world: &World, player_oid: i32) -> bool {
 }
 
 fn distance_3d(world: &World, a: i32, b: i32) -> Option<f64> {
-    let p = crate::game_loop::space::position::maybe_position(world, a)?;
-    let q = crate::game_loop::space::position::maybe_position(world, b)?;
-    Some(p.distance_3d(&q))
+    crate::game_loop::space::position::positions_of(world, a, b).map(|(p, q)| p.distance_3d(&q))
 }

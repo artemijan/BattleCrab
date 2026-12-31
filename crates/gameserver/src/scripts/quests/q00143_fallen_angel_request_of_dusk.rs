@@ -148,11 +148,7 @@ impl QuestScript for Q00143FallenAngelRequestOfDusk {
                 }
             }
             (TOBIAS, 5) if ctx.is_started() => {
-                ctx.give_adena(89_046, true);
-                if ctx.player_level() <= MAX_REWARD_LEVEL {
-                    ctx.add_exp_and_sp(223_036, 13_901);
-                }
-                ctx.exit_quest(false, true);
+                ctx.finish_paying(89_046, (223_036, 13_901), MAX_REWARD_LEVEL);
                 "30297-07.html"
             }
             (TOBIAS, _) if ctx.is_started() => "30297-06.html",

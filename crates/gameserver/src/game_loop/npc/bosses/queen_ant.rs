@@ -174,11 +174,9 @@ pub(crate) fn on_aggro_range_enter(
     if !crate::game_loop::skills::abnormal::has_abnormal_type(world, player_oid, &abnormal)
         && world.roll(4) == 0
     {
-        use crate::game_loop::space::position::maybe_position;
-        if let (Some(n), Some(p)) = (
-            maybe_position(world, npc_oid),
-            maybe_position(world, player_oid),
-        ) {
+        if let Some((n, p)) =
+            crate::game_loop::space::position::positions_of(world, npc_oid, player_oid)
+        {
             let pkt = network::server_packets::magic_skill_use_raw(
                 (npc_oid, n.x, n.y, n.z),
                 (player_oid, p.x, p.y, p.z),

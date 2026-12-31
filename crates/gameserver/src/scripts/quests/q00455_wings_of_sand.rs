@@ -11,7 +11,6 @@
 //! `checkIfInRange(.., false)`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00455_WingsOfSand";
@@ -106,11 +105,8 @@ impl QuestScript for Q00455WingsOfSand {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("32864-08.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some("32864-08.html".to_string());
         }
         let page = if ctx.is_created() {
             (ctx.player_level() >= MIN_LEVEL).then_some("32864-01.htm")

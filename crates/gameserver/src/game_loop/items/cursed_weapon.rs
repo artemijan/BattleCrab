@@ -419,6 +419,28 @@ pub(crate) fn on_wielder_death(world: &mut World, victim_oid: i32, _killer_oid: 
     drop_from_wielder(world, idx, victim_oid);
 }
 
+/// Frees the player of the weapon: the saved reputation and pk-kills come back,
+/// the cursed flag, the weapon's skill and its transform go.
+///
+/// The skill is a passive, so Java's `removeSkill` unmerges its stat pumps
+/// through `EffectList.stopSkillEffects`: taking the book entry alone leaves
+/// the freed player with the curse's `MaxCp`/`PAtk`/defence bonuses.
+pub(crate) fn lift_curse(
+    world: &mut World,
+    wielder: i32,
+    skill_id: i32,
+    (saved_rep, saved_pk): (i32, i32),
+) {
+    if let Some(p) = world.objects.get_component_mut::<Player>(&wielder) {
+        p.reputation = saved_rep;
+        p.pk_kills = saved_pk;
+        p.cursed_weapon_equipped_id = 0;
+    }
+    crate::game_loop::skills::remove_player_skill(world, wielder, skill_id);
+    crate::game_loop::admin::transforms::remove_transform(world, wielder);
+    crate::game_loop::admin::refresh_skill_list(world, wielder);
+}
+
 /// `CursedWeapon.dropIt(null, null, killer, false)` plus the restore tail of
 /// `dropIt(Creature)`: unequip and drop the weapon where the wielder fell, put
 /// their saved reputation/pk-kills back, lift the curse, and announce.
@@ -436,17 +458,7 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32) {
     // through the destroy protocol rather than a bare `remove_item`.
     crate::game_loop::items::destroy_item_by_id(world, victim_oid, item_id, 1);
     // Reset the wielder (Java does this in both `dropIt` and its caller).
-    if let Some(p) = world.objects.get_component_mut::<Player>(&victim_oid) {
-        p.reputation = saved_rep;
-        p.pk_kills = saved_pk;
-        p.cursed_weapon_equipped_id = 0;
-    }
-    // `removeSkill()` — drop the weapon skill (with the passive stat pumps it
-    // landed: taking only the book entry leaves the wielder with the cursed CP
-    // bar) and revert the transform.
-    crate::game_loop::skills::remove_player_skill(world, victim_oid, skill_id);
-    crate::game_loop::admin::transforms::remove_transform(world, victim_oid);
-    crate::game_loop::admin::refresh_skill_list(world, victim_oid);
+    lift_curse(world, victim_oid, skill_id, (saved_rep, saved_pk));
     if let Some(cid) = crate::game_loop::helpers::client_for_player(world, victim_oid) {
         inventory::send_inventory_item_list(world, victim_oid);
         // The bag list alone leaves the *model* holding the sword: the client

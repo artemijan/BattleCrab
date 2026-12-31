@@ -71,13 +71,11 @@ impl QuestScript for Q10371GraspThyPower {
         }
         match event {
             "33648-02.htm" | "33648-03.htm" | "33648-07.html" => {}
-            "33648-04.htm" => {
-                if !ctx.is_created()
-                    || self.start_condition_html(ctx).is_some()
-                    || !ctx.is_in_category("FOURTH_CLASS_GROUP")
-                {
-                    return None;
-                }
+            "33648-04.htm"
+                if ctx.is_created()
+                    && self.start_condition_html(ctx).is_none()
+                    && ctx.is_in_category("FOURTH_CLASS_GROUP") =>
+            {
                 ctx.start_quest();
             }
             "33648-08.html" if ctx.is_started() && ctx.is_cond(2) => {

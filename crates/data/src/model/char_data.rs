@@ -2,6 +2,8 @@
 //! (`CharSelectInfoPackage`) and cached by the `InLobby` session for slot →
 //! object-id mapping.
 
+use rustc_hash::FxHashMap;
+
 /// One row of the `items` table (`Item`/`ItemInfo` as stored). Owner-scoped —
 /// `owner_id` isn't kept here since rows always arrive already grouped by
 /// character.
@@ -218,6 +220,16 @@ pub struct CharData {
 }
 
 impl CharData {
+    /// The sub-level of every enchanted skill, by skill id.
+    #[must_use]
+    pub fn skill_enchants(&self) -> FxHashMap<i32, i32> {
+        self.skills
+            .iter()
+            .filter(|&&(_, _, sub)| sub > 0)
+            .map(|&(id, _, sub)| (id, sub))
+            .collect()
+    }
+
     /// A fresh level-1 character at `(x, y, z)`, for tests and benchmarks.
     #[doc(hidden)]
     #[cfg(any(test, feature = "test-support", feature = "bench-api"))]

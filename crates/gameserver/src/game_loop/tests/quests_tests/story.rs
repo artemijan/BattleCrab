@@ -643,9 +643,7 @@ fn quest_q00036_make_a_sewing_kit() {
     register_npc_hp(&mut world, IRON_GOLEM, "Monster", 60, 100.0);
     let q = "Q00036_MakeASewingKit";
     // No prerequisite: Make Formal Wear need not be started.
-    talk(&mut world, ferris, q);
-    event(&mut world, ferris, q, "30847-03.htm");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1), "started");
+    accept_quest(&mut world, ferris, q, "30847-03.htm");
     let mut mob = NPC_OID + 20;
     for _ in 0..5 {
         mob += 1;
@@ -1123,9 +1121,7 @@ fn quest_q00032_an_obvious_lie() {
     let cond = |w: &World| quest_cond(w, 3001, q);
 
     // Accept → Gentler's map → Miki takes it (cond 3).
-    talk(&mut world, maximilian, q);
-    event(&mut world, maximilian, q, "30120-02.html");
-    assert_eq!(cond(&world), Some(1), "started");
+    accept_quest(&mut world, maximilian, q, "30120-02.html");
     event(&mut world, gentler, q, "30094-02.html");
     assert_eq!(cond(&world), Some(2));
     assert_eq!(item_count(&world, 3001, MAP_OF_GENTLER), 1, "map given");

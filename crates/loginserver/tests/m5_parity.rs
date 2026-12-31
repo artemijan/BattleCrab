@@ -5,8 +5,8 @@
 mod common;
 
 use common::{
-    Client, HEXID, SimGameServer, TestServer, assert_login_fail, game_server_auth, login, login_ok,
-    request_server_list, send_registration, start_server, test_config,
+    Client, HEXID, SimGameServer, TestServer, assert_login_fail, game_server_auth, logged_in,
+    login, request_server_list, send_registration, start_server, test_config,
 };
 use commons::crypt::verify_password;
 use commons::network::{PacketReader, PacketWriter};
@@ -84,8 +84,7 @@ async fn reply_characters_lands_in_server_list() {
     let mut gs = register_game_server(server.gs_addr).await;
 
     // Typed in mixed case: everything after the login goes by the lowercase name.
-    let (mut client, reply) = login(server.addr, "CharUser", "pw").await;
-    let login_key = login_ok(&reply);
+    let (mut client, login_key) = logged_in(server.addr, "CharUser").await;
 
     // The LS should have asked us for characters on login (RequestCharacters).
     let req = gs.recv().await.expect("no RequestCharacters");
@@ -123,8 +122,7 @@ async fn server_list_waits_for_all_connected_gameservers() {
     let mut gs1 = register_game_server_as(server.gs_addr, 1, HEXID).await;
     let mut gs2 = register_game_server_as(server.gs_addr, 2, HEXID2).await;
 
-    let (mut client, reply) = login(server.addr, "twogs", "pw").await;
-    let login_key = login_ok(&reply);
+    let (mut client, login_key) = logged_in(server.addr, "twogs").await;
 
     // Both servers are asked for the account's characters.
     let req1 = gs1.recv().await.expect("no RequestCharacters on gs1");

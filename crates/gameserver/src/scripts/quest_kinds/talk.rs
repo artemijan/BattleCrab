@@ -3,7 +3,6 @@
 //! Each quest passes its own pages (they resolve in its own `html_dir`).
 
 use crate::game_loop::quests::QuestCtx;
-use data::model::quest::state;
 
 /// CREATED → `first`; STARTED at cond 1 → `ongoing`, at a later cond →
 /// `ready`; any other state → "already completed".
@@ -64,6 +63,34 @@ pub(in crate::scripts) fn by_cond_else_no_quest(
     Some(page.to_string())
 }
 
+/// The page of a one-time quest that is not under way: `offer` before it,
+/// "already completed" after it.
+///
+/// Callers: Best Choice (10566), Facing Sadness (10812).
+pub(in crate::scripts) fn offer_or_completed(ctx: &mut QuestCtx, offer: &str) -> Option<String> {
+    ctx.ensure_qs();
+    if ctx.is_completed() {
+        return Some(ctx.already_completed_html());
+    }
+    ctx.is_created().then(|| offer.to_string())
+}
+
+/// [`offer_or_completed`] of a quest with several npcs: only `giver` offers it,
+/// the others answer the no-quest page.
+///
+/// Callers: the Hierarch's altar rounds, Seven Signs 194 to 197.
+pub(in crate::scripts) fn givers_offer_or_completed(
+    ctx: &mut QuestCtx,
+    giver: i32,
+    offer: &str,
+) -> Option<String> {
+    let answer = offer_or_completed(ctx, offer)?;
+    if ctx.is_created() && ctx.npc_id != giver {
+        return Some(ctx.no_quest_html());
+    }
+    Some(answer)
+}
+
 /// The offer, for a player of `min_level`, else the page that tells them to
 /// grow.
 ///
@@ -87,11 +114,8 @@ pub(in crate::scripts) fn daily_offer_from(
     min_level: i32,
     [done, offer, too_low]: [&str; 3],
 ) -> Option<String> {
-    if ctx.is_completed() {
-        if !ctx.is_now_available() {
-            return Some(done.to_string());
-        }
-        ctx.set_state(state::CREATED);
+    if ctx.waits_for_reset() {
+        return Some(done.to_string());
     }
     let anew = ctx.is_created();
     anew.then(|| offer_from(ctx, min_level, offer, too_low))

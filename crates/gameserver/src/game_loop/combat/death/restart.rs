@@ -448,8 +448,7 @@ fn restore_castle_exp(world: &mut World, player_oid: i32) {
 /// Whether the player's clan attacks the castle they stand at.
 fn attacks_castle_here(world: &World, player_oid: i32) -> bool {
     let clan_id = clan_of(world, player_oid).unwrap_or(0);
-    maybe_position(world, player_oid)
-        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+    crate::game_loop::siege::doors::castle_grounds_at(world, player_oid)
         .is_some_and(|id| crate::game_loop::siege::is_attacking(world, id, clan_id))
 }
 
@@ -464,8 +463,7 @@ pub(crate) fn castle_restart(world: &mut World, player_oid: i32) -> Option<(i32,
     let castle_id = if owned > 0 {
         owned
     } else {
-        let p = maybe_position(world, player_oid)?;
-        let id = world.data.zone_data.siege_castle_at(p.x, p.y, p.z)?;
+        let id = crate::game_loop::siege::doors::castle_grounds_at(world, player_oid)?;
         let siege = world.sieges.get(&id)?;
         (siege.in_progress && siege.is_defender(clan_id)).then_some(id)?
     };

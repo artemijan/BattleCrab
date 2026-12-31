@@ -2,7 +2,6 @@
 //! each mentee level, how many Mentee's Marks the mentor is mailed.
 
 use crate::xml;
-use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
 use tracing::info;
 
@@ -18,19 +17,8 @@ impl MentorCoins {
             return Self::default();
         };
         let mut out = FxHashMap::default();
-        for event in xml::events(&content) {
-            let (Event::Start(e) | Event::Empty(e)) = event else {
-                continue;
-            };
-            if e.name().as_ref() != "mentee" {
-                continue;
-            }
-            let attr = |key: &str| {
-                e.attributes()
-                    .flatten()
-                    .find(|a| a.key.as_ref() == key)
-                    .and_then(|a| a.value.to_string().parse::<i32>().ok())
-            };
+        for e in xml::elements(&content, "mentee") {
+            let attr = |key: &str| xml::attr_i32(&e, key);
             if let (Some(level), Some(coins)) = (attr("level"), attr("coins")) {
                 out.insert(level, coins);
             }

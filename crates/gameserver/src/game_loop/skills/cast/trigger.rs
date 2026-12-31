@@ -7,6 +7,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::conditions;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use data::model::skill::Skill;
@@ -119,10 +120,7 @@ fn run(
     );
     if !skill.not_broadcastable
         && !is_channeling(world, caster_oid)
-        && let (Some(from), Some(to)) = (
-            maybe_position(world, caster_oid),
-            maybe_position(world, current_target),
-        )
+        && let Some((from, to)) = positions_of(world, caster_oid, current_target)
     {
         // `new MagicSkillUse(creature, currentTarget, displayId, level, 0, 0)`
         // through `broadcastSkillPacket`, which is a plain `broadcastPacket`.

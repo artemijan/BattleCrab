@@ -165,11 +165,7 @@ fn action_selects_switches_and_cancels_target() {
 
     // Re-click the same target: no-op besides the ActionFailed terminator.
     handle_action(&mut world, 1, &action_body(3002, 0));
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(a_rx.try_recv().is_err());
+    assert_only_action_failed(&mut a_rx);
     assert!(
         b_rx.try_recv().is_err(),
         "no TargetSelected rebroadcast on re-click"
@@ -323,11 +319,7 @@ fn action_on_npc_selects_then_second_click_opens_chat_window() {
         rx.try_recv().unwrap()[0],
         server_packets::opcodes::NPC_HTML_MESSAGE
     );
-    assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(rx.try_recv().is_err());
+    assert_only_action_failed(&mut rx);
 }
 
 /// A player of `access` shift-clicks the monster [`NPC_OID`] beside them: it
@@ -757,11 +749,7 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     // (log-drop): the `ActionFailed` terminator still arrives — Java sends it
     // from the `npc_` branch regardless of the outcome.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_NoSuchVerb"));
-    assert_eq!(
-        rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(rx.try_recv().is_err());
+    assert_only_action_failed(&mut rx);
 
     // A handled verb answers before that terminator: `Chat 0` sends the NPC's
     // dialog page (here the "text is missing" stub — this world has no html
@@ -833,11 +821,8 @@ fn chat_bypass_walks_merchant_dialog_pages() {
         .unwrap();
     }
     world.data.root = format!("{}/", root.display());
-    add_test_npc(&mut world, NPC_OID, 81020, "Merchant", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-
-    // Landing page (`Npc.showChatWindow(player, 0)`), via the NPC click.
-    handle_action(&mut world, 1, &action_body(NPC_OID, 0));
+    // Landing page (`Npc.showChatWindow(player, 0)`), via the second NPC click.
+    let mut rx = player_at_clicked_npc(&mut world, 81020, "Merchant", 70);
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     let landing = served_html(&mut rx);
     // The trade button: the page it names.
@@ -994,13 +979,7 @@ fn shift_click_via_action_packet_is_not_an_attack_at_all() {
 
     // A plain click on the already-selected target does engage and chase.
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
-    assert!(
-        matches!(
-            world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { .. }))
-        ),
-        "a non-shift click engages (and will chase)"
-    );
+    assert_attacking(&world, 3001, "a non-shift click engages (and will chase)");
 }
 
 /// `EnableRandomEnchantEffect` (True on this dist): every NPC instance rolls

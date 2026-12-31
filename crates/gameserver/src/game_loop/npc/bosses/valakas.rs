@@ -761,13 +761,18 @@ pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static
     // during WAITING must not re-arm it (Java only arms on `status == 0`).
     if crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) == Some(DORMANT) {
         crate::game_loop::npc::bosses::grand_boss::set_status(world, VALAKAS, WAITING);
-        let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1).to_u64() * 60;
-        world.scheduler.schedule(
-            world.tick + wait_secs * TICKS_PER_SECOND,
-            ScheduledTask::ValakasBeginning,
-        );
+        schedule_beginning(world);
     }
     None
+}
+
+/// Arms the fight's beginning for the end of the entry window.
+fn schedule_beginning(world: &mut World) {
+    let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1).to_u64() * 60;
+    world.scheduler.schedule(
+        world.tick + wait_secs * TICKS_PER_SECOND,
+        ScheduledTask::ValakasBeginning,
+    );
 }
 
 /// Brought back from the table (`spawn_from_record`). A fresh respawn
@@ -793,11 +798,7 @@ pub(crate) fn on_spawned_from_record(
         world.valakas_entry_count = 0;
     }
     if !fresh && status == WAITING {
-        let wait_secs = world.cfg.grand_boss.valakas_wait_minutes.max(1).to_u64() * 60;
-        world.scheduler.schedule(
-            world.tick + wait_secs * TICKS_PER_SECOND,
-            ScheduledTask::ValakasBeginning,
-        );
+        schedule_beginning(world);
     }
 }
 

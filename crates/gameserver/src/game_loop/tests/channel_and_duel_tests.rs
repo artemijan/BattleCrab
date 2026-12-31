@@ -1,5 +1,6 @@
 //! Command channels, duel requests and the duel panel, the Alchemy Cube.
 
+use super::command_channel_tests::parties_of_two;
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::duel;
@@ -12,25 +13,7 @@ const CLAN_IMPERIUM: i32 = 391;
 /// Three two-man parties: A = 3001 + 3002, B = 3003 + 3004, C = 3005 + 3006,
 /// leaders first. Returns the six receivers in that order.
 fn three_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
-    world.id_pool = 0x2000_0000..0x2000_1000;
-    let mut rxs = Vec::new();
-    for (cid, oid) in [
-        (1u32, 3001),
-        (2, 3002),
-        (3, 3003),
-        (4, 3004),
-        (5, 3005),
-        (6, 3006),
-    ] {
-        rxs.push(ingame_player(world, cid, oid, 0, 0, 0));
-    }
-    make_party(world, &[3001, 3002], LootRule::FindersKeepers);
-    make_party(world, &[3003, 3004], LootRule::FindersKeepers);
-    make_party(world, &[3005, 3006], LootRule::FindersKeepers);
-    for rx in &mut rxs {
-        drain(rx);
-    }
-    rxs
+    parties_of_two(world, &[3001, 3003, 3005])
 }
 
 /// 3001 invites the party of `name`; the client `answer_cid` accepts.

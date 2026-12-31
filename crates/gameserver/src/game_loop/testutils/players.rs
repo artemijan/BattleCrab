@@ -690,6 +690,14 @@ pub(crate) fn assert_still_playing(world: &World, oid: i32) {
     assert!(matches!(session, Some(ClientSession::InGame(_))));
 }
 
+/// `oid` means to attack; `what` says why they should.
+#[track_caller]
+pub(crate) fn assert_attacking(world: &World, oid: i32, what: &str) {
+    let intent = world.comp_opt::<Intent>(oid).map(|i| &i.0);
+    let attacking = matches!(intent, Some(model::PlayerIntent::Attack { .. }));
+    assert!(attacking, "{what}");
+}
+
 /// An [`ingame_player`] on client 1 who runs at 100.
 pub(crate) fn ingame_runner(
     world: &mut World,

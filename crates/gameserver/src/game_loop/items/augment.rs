@@ -22,7 +22,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests::is_processing_transaction;
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::helpers::{
-    is_dead, player_and_fields, player_of, send_sm_bare_to_client, send_to_client,
+    is_dead, player_and_fields, player_and_ints, player_of, send_sm_bare_to_client, send_to_client,
 };
 use crate::game_loop::items::{item_mana, unequip_recording};
 use crate::game_loop::skills::abnormal::{has_abnormal_type, is_blocked_from_actions};
@@ -203,9 +203,7 @@ pub(crate) fn handle_confirm_target_item(world: &mut World, client_id: u32, body
 /// `RequestConfirmRefinerItem` (Ex 0x27): the life stone, answered with the
 /// gemstone fee it calls for.
 pub(crate) fn handle_confirm_refiner(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((player, (target_obj, refiner_obj))) =
-        player_and_fields::<(i32, i32)>(world, client_id, body)
-    else {
+    let Some((player, [target_obj, refiner_obj])) = player_and_ints(world, client_id, body) else {
         return;
     };
     let (Some(target), Some(refiner)) = (

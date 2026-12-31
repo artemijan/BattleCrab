@@ -14,7 +14,6 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::mercenary_daily::{self, MIN_LEVEL};
-use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00761_AssistingTheGoldenRamArmy";
 
@@ -93,11 +92,8 @@ impl QuestScript for Q00761AssistingTheGoldenRamArmy {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some(ctx.already_completed_daily_html());
         }
         Some(
             if ctx.is_created() {

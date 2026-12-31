@@ -106,11 +106,7 @@ impl QuestScript for Q00140ShadowFoxPart2 {
                 ctx.take_items(DARK_CRYSTAL, 5);
             }
             "30895-11.html" if ctx.is_cond(4) && ctx.get_var("talk").is_some() => {
-                ctx.give_adena(18775, true);
-                if ctx.player_level() <= MAX_REWARD_LEVEL {
-                    ctx.add_exp_and_sp(30000, 2000);
-                }
-                ctx.exit_quest(false, true);
+                ctx.finish_paying(18775, (30000, 2000), MAX_REWARD_LEVEL);
             }
             _ => return None,
         }

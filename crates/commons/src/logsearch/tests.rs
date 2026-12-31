@@ -116,6 +116,14 @@ fn two_days(root: &Root) {
     );
 }
 
+/// What the diagnostic log of [`two_days`] holds between `from` and `to`.
+fn two_days_between(from: &str, to: &str) -> Outcome {
+    let root = Root::new();
+    two_days(&root);
+    let q = query(Stream::Diagnostic, from, to);
+    search(&root.source(), &q, &wide())
+}
+
 #[test]
 fn files_are_enumerated_newest_first_without_the_latest_symlink() {
     let root = Root::new();
@@ -160,17 +168,7 @@ fn an_undated_real_file_is_what_rotation_never_writes_and_is_searched() {
 
 #[test]
 fn results_come_newest_first_across_files_within_the_range() {
-    let root = Root::new();
-    two_days(&root);
-    let o = search(
-        &root.source(),
-        &query(
-            Stream::Diagnostic,
-            "2026-08-13T12:00:00Z",
-            "2026-08-14T08:30:00Z",
-        ),
-        &wide(),
-    );
+    let o = two_days_between("2026-08-13T12:00:00Z", "2026-08-14T08:30:00Z");
     assert_eq!(
         messages(&o),
         vec!["d2 Kaboom", "d2 first", "d1 late warning"]
@@ -188,17 +186,7 @@ fn results_come_newest_first_across_files_within_the_range() {
 
 #[test]
 fn a_range_wholly_inside_today_never_opens_yesterday() {
-    let root = Root::new();
-    two_days(&root);
-    let o = search(
-        &root.source(),
-        &query(
-            Stream::Diagnostic,
-            "2026-08-14T07:00:00Z",
-            "2026-08-14T23:00:00Z",
-        ),
-        &wide(),
-    );
+    let o = two_days_between("2026-08-14T07:00:00Z", "2026-08-14T23:00:00Z");
     assert_eq!(o.files_scanned, vec!["game_server.2026-08-14.json"]);
 }
 

@@ -18,7 +18,7 @@ use crate::game_loop::space::position::maybe_position;
 
 use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
-use data::model::components::summons::ServitorOf;
+use data::model::components::summons::{PetOf, ServitorOf};
 use network::server_packets;
 /// The object id of the collar that summoned the player's currently-out pet.
 ///
@@ -92,11 +92,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         return;
     };
-    let Some(pet) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .copied()
-    else {
+    let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
     let (cur_hp, cur_mana) = world
@@ -161,7 +157,6 @@ pub(crate) fn mark_pet_for_restore(world: &mut World, owner_oid: i32) {
 /// same relationship whether it came from a skill or a collar. Its own state
 /// (collar, food bar) lives in `PetOf`.
 pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
-    use data::model::components::summons::PetOf;
     use network::server_packets::sm_ids;
 
     world
@@ -410,8 +405,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
     // `CastleManager.getCastle(item)` + `getSiegeGuardByItem(castle, item)` —
     // a mercenary posting ticket lying on castle ground stays where it was
     // dropped, pet or no pet.
-    let on_castle_ticket = maybe_position(world, item_oid)
-        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+    let on_castle_ticket = crate::game_loop::siege::doors::castle_grounds_at(world, item_oid)
         .is_some_and(|castle_id| {
             world
                 .data
@@ -479,16 +473,11 @@ pub(crate) fn pet_pickup_think(world: &mut World, pet_oid: i32) -> bool {
         end_pickup(world, pet_oid);
         return false;
     }
-    let (Some(item_pos), Some(pet_pos)) = (
-        maybe_position(world, item_oid),
-        maybe_position(world, pet_oid),
-    ) else {
+    let Some((item_pos, pet_pos)) = position::positions_of(world, item_oid, pet_oid) else {
         end_pickup(world, pet_oid);
         return false;
     };
-    let dx = f64::from(item_pos.x - pet_pos.x);
-    let dy = f64::from(item_pos.y - pet_pos.y);
-    if (dx * dx + dy * dy).sqrt() > PET_PICKUP_RANGE {
+    if item_pos.distance_2d(&pet_pos) > PET_PICKUP_RANGE {
         crate::game_loop::ai::move_npc_to(world, pet_oid, item_pos.x, item_pos.y, item_pos.z);
         return true;
     }

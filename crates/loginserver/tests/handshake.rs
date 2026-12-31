@@ -80,9 +80,8 @@ async fn a_client_that_sends_too_many_packets_is_closed() {
 /// think about the server list for longer.
 #[tokio::test]
 async fn a_client_that_does_not_log_in_is_closed() {
-    let limit = Duration::from_secs(1);
     let timeouts = Timeouts {
-        client_login: limit,
+        client_login: Duration::from_secs(1),
         ..Timeouts::default()
     };
     let server = start_server_with(test_config(), timeouts).await;

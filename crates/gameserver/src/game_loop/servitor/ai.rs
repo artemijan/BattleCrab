@@ -11,7 +11,7 @@ use super::unsummon;
 use crate::game_loop::combat::target;
 use crate::game_loop::npc::ai::force_attack_target;
 use crate::game_loop::space::distance::collision_radius;
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, skills};
 use commons::number::ToNumber;
@@ -324,15 +324,11 @@ pub(crate) fn summon_attack_order(
     else {
         return false;
     };
-    let reachable = match (
-        maybe_position(world, geo_from),
-        maybe_position(world, target_oid),
-    ) {
-        (Some(f), Some(t)) => world
+    let reachable = positions_of(world, geo_from, target_oid).is_some_and(|(f, t)| {
+        world
             .geo_of(geo_from)
-            .can_move_to_target(f.x, f.y, f.z, t.x, t.y, t.z),
-        _ => false,
-    };
+            .can_move_to_target(f.x, f.y, f.z, t.x, t.y, t.z)
+    });
     if distance > 3000.0 || !reachable {
         // Too far — Java falls back to following rather than obeying.
         set_follow_intention(world, summon_oid);
@@ -1184,10 +1180,7 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
     if owner_oid == attacker_oid {
         return;
     }
-    let (Some(owner), Some(me)) = (
-        world.objects.get_component::<Position>(&owner_oid).copied(),
-        maybe_position(world, summon_oid),
-    ) else {
+    let Some((owner, me)) = positions_of(world, owner_oid, summon_oid) else {
         return;
     };
     // `owner.isInsideRadius3D(_actor, 2 * AVOID_RADIUS)`.
@@ -1253,10 +1246,7 @@ pub(crate) fn summon_avoid_run(world: &mut World, summon_oid: i32) {
     let Some(owner_oid) = super::owner_of(world, summon_oid) else {
         return;
     };
-    let (Some(owner), Some(me)) = (
-        world.objects.get_component::<Position>(&owner_oid).copied(),
-        maybe_position(world, summon_oid),
-    ) else {
+    let Some((owner, me)) = positions_of(world, owner_oid, summon_oid) else {
         return;
     };
     let (dx, dy) = (f64::from(owner.x - me.x), f64::from(owner.y - me.y));

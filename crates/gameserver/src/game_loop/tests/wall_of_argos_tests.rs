@@ -6,7 +6,7 @@
 use super::quest_kills_tests::{generous_champions, kill_as_champion};
 use super::*;
 use crate::game_loop::testutils::story::{
-    PLAYER, kill, kill_until, letter, npc_here, stand_at, ti_world,
+    PLAYER, assert_letter_is_for_the_class, kill, kill_until, letter, npc_here, stand_at, ti_world,
 };
 
 const Q10414: &str = "Q10414_KekropusLetterWithCourage";
@@ -32,14 +32,7 @@ fn sp(world: &World) -> i64 {
 /// Kekropus's letter for one class and not the other, from Andrei to Janitt.
 fn kekropus_letter(world: &mut World, class: i32, (id, quest): (i32, &str), other: (i32, &str)) {
     set_level_race_class(world, PLAYER, 70, 0, class);
-    letter(world, other.0);
-    assert_eq!(
-        quest_cond(world, PLAYER, other.1),
-        None,
-        "the other class's letter"
-    );
-    letter(world, id);
-    assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
+    assert_letter_is_for_the_class(world, (id, quest), other);
     let andrei = npc_here(world, ANDREI);
     stand_at(world, andrei);
     let janitt = npc_here(world, JANITT);

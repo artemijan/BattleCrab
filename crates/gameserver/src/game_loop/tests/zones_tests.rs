@@ -1,3 +1,4 @@
+use super::npc_tests::select;
 use super::skills_tests::assert_a_nuke_cannot_see;
 use super::*;
 use crate::game_loop::character::player_info;
@@ -105,8 +106,7 @@ fn peace_zone_blocks_hostile_casts_between_players() {
         };
         assert_eq!(compass, [code], "{what}");
 
-        handle_action(&mut world, 1, &action_body(3002, 0));
-        drain(&mut a_rx);
+        select(&mut world, &mut a_rx, 3002);
         drain(&mut b_rx);
 
         // Force-use nuke on the player target.
@@ -135,11 +135,8 @@ fn peace_zone_blocks_hostile_casts_between_players() {
         );
 
         // A friendly skill (Battle Heal, TARGET type) is not gated.
-        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
-        assert!(
-            world.objects.has_component::<Casting>(&3001),
-            "{what}: heal must start casting"
-        );
+        let heals = format!("{what}: heal must start casting");
+        assert_cast_starts(&mut world, 1015, false, &heals);
     }
 }
 

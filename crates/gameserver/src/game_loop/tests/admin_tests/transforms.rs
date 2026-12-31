@@ -7,9 +7,7 @@ use super::*;
 /// broadcast); `//unride` clears it.
 #[test]
 fn admin_ride_and_unride() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
-    drain(&mut gm_rx);
+    let (mut world, [mut gm_rx]) = admin_world_with([(8920, 100)]);
 
     gm(&mut world, 1, "ride_strider");
     let p = world.player(8920);

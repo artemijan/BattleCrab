@@ -243,16 +243,28 @@ impl QuestCtx<'_> {
         answers.then_some(())
     }
 
+    /// Whether the quest is finished and its daily reset is still to come.
+    /// Finished before the last reset, it is CREATED anew.
+    pub fn waits_for_reset(&mut self) -> bool {
+        if !self.is_completed() {
+            return false;
+        }
+        if !self.is_now_available() {
+            return true;
+        }
+        self.set_state(state::CREATED);
+        false
+    }
+
     /// A finished daily quest, spoken of again: `page` until the daily reset.
     /// After it the quest is CREATED anew, and only a refusal is answered.
     pub fn done_today(&mut self, page: &str) -> Option<String> {
         if !self.is_completed() {
             return None;
         }
-        if !self.is_now_available() {
+        if self.waits_for_reset() {
             return Some(self.page(page));
         }
-        self.set_state(state::CREATED);
         self.script.clone().start_condition_html(self)
     }
 

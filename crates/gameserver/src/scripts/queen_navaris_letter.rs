@@ -6,7 +6,7 @@
 //!
 //! Each quest is a `const` of [`QueenNavarisLetter`] in its own file.
 
-use super::quests::letter_quest::{Letter, Mark, talk_on_the_way};
+use super::quests::letter_quest::{Letter, Mark, is_page_of, talk_on_the_way};
 use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -75,12 +75,11 @@ impl QuestScript for QueenNavarisLetter {
             return None;
         }
         let [gregory, second] = self.npcs;
-        let is = |npc: i32, page: &str| event == format!("{npc}-{page}");
-        if is(gregory, "02.htm") {
-        } else if is(gregory, "03.htm") && ctx.is_cond(2) {
+        if is_page_of(event, gregory, "02.htm") {
+        } else if is_page_of(event, gregory, "03.htm") && ctx.is_cond(2) {
             ctx.set_cond(3, true);
             ctx.give_items(self.scrolls[1], 1);
-        } else if is(second, "02.htm") && ctx.is_cond(3) {
+        } else if is_page_of(event, second, "02.htm") && ctx.is_cond(3) {
             if ctx.player_level() < MIN_LEVEL {
                 return Some(ctx.no_quest_level_reward_html());
             }

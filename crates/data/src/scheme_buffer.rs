@@ -10,8 +10,6 @@
 use crate::xml::{self, XmlTable, attr_i32_trimmed as attr};
 use rustc_hash::FxHashMap;
 
-use quick_xml::events::Event;
-
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SchemeBufferData {
     /// `_availableBuffs`: skill id → the level to cast at.
@@ -24,13 +22,7 @@ impl XmlTable for SchemeBufferData {
     const ENTRIES: &'static str = "available buffs";
 
     fn parse(&mut self, content: &str) {
-        for event in xml::events(content) {
-            let (Event::Start(e) | Event::Empty(e)) = event else {
-                continue;
-            };
-            if e.name().as_ref() != "buff" {
-                continue;
-            }
+        for e in xml::elements(content, "buff") {
             // Java skips a row missing any of `id`, `level`, `price`, and
             // keeps the highest level a skill is listed at across the
             // categories (`holder.getLevel() > existing.getLevel()`).

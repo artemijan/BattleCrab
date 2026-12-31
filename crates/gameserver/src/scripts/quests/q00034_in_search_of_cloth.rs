@@ -13,6 +13,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills::{self, PartyDrop};
+use commons::util::lookup;
 
 // NPCs
 const RADIA: i32 = 30088;
@@ -45,6 +46,14 @@ const DROPS: &[PartyDrop] = &[PartyDrop {
 const MATERIALS: [(i32, i64); 2] = [
     (ARMOR_FRAGMENT, ARMOR_FRAGMENT_COUNT),
     (ACCESSORY_GEM, ACCESSORY_GEM_COUNT),
+];
+
+/// Ralford's page at each cond.
+const RALFORD_PAGES: [(i32, &str); 4] = [
+    (3, "30165-01.html"),
+    (4, "30165-03.html"),
+    (5, "30165-04.html"),
+    (6, "30165-06.html"),
 ];
 
 pub struct Q00034InSearchOfCloth;
@@ -101,13 +110,9 @@ impl QuestScript for Q00034InSearchOfCloth {
                 2 => "30294-03.html".to_string(),
                 _ => ctx.no_quest_html(),
             },
-            RALFORD if ctx.is_started() => match cond {
-                3 => "30165-01.html".to_string(),
-                4 => "30165-03.html".to_string(),
-                5 => "30165-04.html".to_string(),
-                6 => "30165-06.html".to_string(),
-                _ => ctx.no_quest_html(),
-            },
+            RALFORD if ctx.is_started() => {
+                lookup(&RALFORD_PAGES, cond).map_or_else(|| ctx.no_quest_html(), str::to_string)
+            }
             _ => ctx.no_quest_html(),
         };
         Some(html)

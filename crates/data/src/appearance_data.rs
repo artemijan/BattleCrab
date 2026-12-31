@@ -459,17 +459,9 @@ fn new_holder(e: &quick_xml::events::BytesStart) -> AppearanceHolder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::item_data::template::ItemTemplate;
 
     fn parse(content: &str) -> AppearanceData {
-        let items = ItemData::from_templates(
-            (1..=4)
-                .map(|item_id| ItemTemplate {
-                    item_id,
-                    ..ItemTemplate::for_test()
-                })
-                .collect(),
-        );
+        let items = ItemData::with_plain_items(1..=4);
         let mut data = AppearanceData::default();
         data.parse(content, &items);
         data

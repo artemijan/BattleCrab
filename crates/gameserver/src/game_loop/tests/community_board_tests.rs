@@ -926,6 +926,17 @@ fn karma_shuts_the_board_while_its_key_is_on() {
     assert_eq!(open(&mut world, -1), (true, vec![]));
 }
 
+/// The lines client 1 is told for the board's `command`.
+fn board_lines(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    command: &str,
+) -> Vec<String> {
+    texts(&seen_after(world, rx, |w| {
+        handle_parse_command(w, 1, command);
+    }))
+}
+
 /// `_bbsbuff;<id,level>;…;<page>` lands the whitelisted buffs only, and
 /// charges for every one asked for, as Java's `price * buffCount` does.
 #[test]
@@ -946,11 +957,12 @@ fn board_buffs_are_whitelisted_and_paid_for() {
     });
     let mut rx = ingame_player(&mut world, 1, 7110, 0, 0, 0);
     inventory::add_inventory_item(&mut world, 7110, ADENA_ID, 19);
-    drain(&mut rx);
     let command = format!("_bbsbuff;{MIGHT},1;{UNLISTED},1;");
 
-    handle_parse_command(&mut world, 1, &command);
-    assert_eq!(texts(&drain(&mut rx)), ["Not enough currency!"]);
+    assert_eq!(
+        board_lines(&mut world, &mut rx, &command),
+        ["Not enough currency!"]
+    );
     assert!(live_buffs(&world, 7110).is_empty(), "one adena short");
     assert_eq!(item_count(&world, 7110, ADENA_ID), 19);
 
@@ -971,11 +983,12 @@ fn board_buffs_past_the_price_limit_are_refused() {
     world.cfg.community_board.available_buffs = [MIGHT].into_iter().collect();
     world.cfg.community_board.buff_price = i64::MAX;
     let mut rx = ingame_player(&mut world, 1, 7112, 0, 0, 0);
-    drain(&mut rx);
 
     let command = format!("_bbsbuff;{MIGHT},1;{MIGHT},1;");
-    handle_parse_command(&mut world, 1, &command);
-    assert_eq!(texts(&drain(&mut rx)), ["Not enough currency!"]);
+    assert_eq!(
+        board_lines(&mut world, &mut rx, &command),
+        ["Not enough currency!"]
+    );
     commons::assert_empty!(live_buffs(&world, 7112));
 }
 

@@ -2,6 +2,7 @@
 //! a door, a ground item, a static object, a player or a summon opens that
 //! kind's admin window. A non-GM's shift-click is a plain select.
 
+use super::npc_tests::assert_shows;
 use super::*;
 use data::door_data::DoorOpenMethod;
 use data::model::components::commerce::GroundItem;
@@ -88,16 +89,18 @@ fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
         "a GM may aim at an untargetable door"
     );
     let html = html_among(&out).expect("doorinfo.htm");
-    assert!(html.contains("GM Door Info"), "doorinfo.htm served");
-    assert!(html.contains("test_door"), "door name");
-    assert!(html.contains(">9001<"), "door id");
-    assert!(html.contains("98, -50, -100"), "node 1 at the floor");
-    assert!(html.contains("102, 50, 100"), "node 3 at the top");
-    assert!(
-        html.contains("1000</td>"),
-        "the HP gauge reads the door's HP"
+    assert_shows(
+        &html,
+        &[
+            ("GM Door Info", "doorinfo.htm served"),
+            ("test_door", "door name"),
+            (">9001<", "door id"),
+            ("98, -50, -100", "node 1 at the floor"),
+            ("102, 50, 100", "node 3 at the top"),
+            ("1000</td>", "the HP gauge reads the door's HP"),
+            ("None", "no residence"),
+        ],
     );
-    assert!(html.contains("None"), "no residence");
     assert!(
         leftover_tokens(&html).is_empty(),
         "unsubstituted: {:?}",
@@ -211,10 +214,12 @@ fn gm_shift_click_on_a_summon_opens_summon_info() {
     assert_eq!(target_of(&world, GM), Some(summon));
     let html = html_among(&out).expect("petinfo.htm");
     assert!(!html.contains("My text is missing"), "petinfo.htm found");
-    assert!(html.contains("Panther"), "the summon's name");
-    assert!(
-        html.contains(&format!("admin_character_info P{OTHER}")),
-        "its owner"
+    assert_shows(
+        &html,
+        &[
+            ("Panther", "the summon's name"),
+            (&format!("admin_character_info P{OTHER}"), "its owner"),
+        ],
     );
     assert!(
         !html.contains("NPC Info"),

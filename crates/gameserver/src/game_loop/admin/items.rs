@@ -7,6 +7,7 @@ use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use data::item_data::template::ItemTemplate;
 use data::model::inventory::{Inventory, ItemChange};
 
 use super::send_message;
@@ -33,6 +34,24 @@ pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i3
     super::menu::show_admin_html(world, client_id, "itemcreation.htm");
 }
 
+/// The item a GM may create `num` of; the GM is told when it does not exist, or
+/// when there would be too many that do not stack.
+fn creatable_item(world: &World, gm_client: u32, id: i32, num: i64) -> Option<&ItemTemplate> {
+    let Some(template) = world.data.item_data.get(id) else {
+        send_message(world, gm_client, "This item doesn't exist.");
+        return None;
+    };
+    if num > 10 && !template.is_stackable {
+        send_message(
+            world,
+            gm_client,
+            "This item does not stack - Creation aborted.",
+        );
+        return None;
+    }
+    Some(template)
+}
+
 /// Java `AdminCreateItem.createItem` — give `num` of `id` to `target`, message
 /// the GM (and the target if it isn't the GM), and refresh the target's item
 /// list + adena counter. With an `enchant` (the five-argument overload) the
@@ -47,20 +66,11 @@ fn create_item(
     num: i64,
     enchant: Option<i32>,
 ) {
-    let Some(template) = world.data.item_data.get(id) else {
-        send_message(world, gm_client, "This item doesn't exist.");
+    let Some(template) = creatable_item(world, gm_client, id, num) else {
         return;
     };
     let name = template.name.clone();
     let (enchantable, type2) = (template.is_enchantable(), template.type2);
-    if num > 10 && !template.is_stackable {
-        send_message(
-            world,
-            gm_client,
-            "This item does not stack - Creation aborted.",
-        );
-        return;
-    }
     let Some(added) = inventory::add_inventory_item(world, target, id, num) else {
         return;
     };
@@ -168,19 +178,10 @@ pub(super) fn admin_give_item_to_all(world: &mut World, client_id: u32, args: &[
     } else {
         (0, 0)
     };
-    let Some(template) = world.data.item_data.get(id) else {
-        send_message(world, client_id, "This item doesn't exist.");
+    let Some(template) = creatable_item(world, client_id, id, num) else {
         return;
     };
     let name = template.name.clone();
-    if num > 10 && !template.is_stackable {
-        send_message(
-            world,
-            client_id,
-            "This item does not stack - Creation aborted.",
-        );
-        return;
-    }
     let gm = world.player_oid(client_id);
     let recipients: Vec<(u32, i32)> = world
         .in_game_clients()

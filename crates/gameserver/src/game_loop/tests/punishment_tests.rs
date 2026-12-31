@@ -468,13 +468,7 @@ fn illegal_action_kickban_drops_access_bans_and_disconnects() {
     // The access-level drop is immediate (Java does it in the constructor):
     // character to −1 (persisted) and the account relayed to the login server.
     assert_eq!(world.player(3001).access_level, -1);
-    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
-        c,
-        DbCommand::SetAccessLevel {
-            char_id: 3001,
-            level: -1
-        }
-    )));
+    assert!(saved_access_levels(&mut db_rx).contains(&(3001, -1)));
     let mut link_rx = link_rx;
     assert!(matches!(
         link_rx.try_recv(),

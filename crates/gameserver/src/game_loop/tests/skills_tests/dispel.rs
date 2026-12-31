@@ -124,6 +124,19 @@ mod dispel_by_category {
         }
     }
 
+    /// Cancellation, taking up to `max` buffs. Its magic level is higher than
+    /// the buffs' 20, so at rate 100 no `calcCancelSuccess` roll is needed.
+    fn cancellation(max: i32) -> Skill {
+        let mut cancel = base_skill(1056, "Cancellation");
+        cancel.magic_level = 40;
+        cancel.effects = vec![SkillEffect::DispelByCategory {
+            slot: DispelSlot::Buff,
+            rate: 100,
+            max,
+        }];
+        cancel
+    }
+
     /// Lands `buffs` on the monster and casts `dispel` at it: the buffs left.
     #[track_caller]
     fn left_by(world: &mut World, npc_oid: i32, buffs: &[&Skill], dispel: &Skill) -> Vec<i32> {
@@ -154,17 +167,9 @@ mod dispel_by_category {
         dance.magic_type = 3; // isMagic==3 -> Dance slot
         dance.effects = vec![stat_buff(Stat::MaxCp, 100.0)];
 
-        let mut cancel = base_skill(1056, "Cancellation");
-        cancel.magic_level = 40; // higher than the buffs' 20 so calcCancelSuccess isn't needed at rate=100
-        cancel.effects = vec![SkillEffect::DispelByCategory {
-            slot: DispelSlot::Buff,
-            rate: 100,
-            max: 1,
-        }];
-
         let landed = [&buff, &undispellable, &dance];
         assert_eq!(
-            left_by(&mut world, npc_oid, &landed, &cancel),
+            left_by(&mut world, npc_oid, &landed, &cancellation(1)),
             vec![9001, 9002],
             "the dance (9003) is stolen first, max=1 stops there"
         );
@@ -314,14 +319,8 @@ mod dispel_by_category {
         medicine.magic_type = 2;
         medicine.abnormal_type = "MEDICINE".into();
         medicine.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
-        let mut cancel = base_skill(1056, "Cancellation");
-        cancel.magic_level = 40;
-        cancel.effects = vec![SkillEffect::DispelByCategory {
-            slot: DispelSlot::Buff,
-            rate: 100,
-            max: 5,
-        }];
-        let left = left_by(&mut world, npc_oid, &[&scroll, &medicine], &cancel);
+        let landed = [&scroll, &medicine];
+        let left = left_by(&mut world, npc_oid, &landed, &cancellation(5));
         assert_eq!(left, vec![9004]);
     }
 }

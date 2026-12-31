@@ -8,7 +8,7 @@ use crate::game_loop::skills::{abnormal, effects};
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
 use commons::number::ToNumber;
-use data::model::components::stats::Vitals;
+use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::door::Door;
 use data::model::formulas;
 use data::model::skill::Skill;
@@ -96,21 +96,12 @@ pub(in crate::game_loop::skills) fn cp_heal(world: &mut World, ctx: &CastCtx, po
 /// A potion or elixir adds `ADDITIONAL_POTION_CP` to the amount before the
 /// clamp.
 fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) {
-    use data::model::components::stats::PlayerVitals;
     let CastCtx {
         caster_oid,
         target_oid,
         ..
     } = *ctx;
-    if heal_refused(world, target_oid) {
-        return;
-    }
-    let Some(cp) = world
-        .objects
-        .get_component::<PlayerVitals>(&target_oid)
-        .copied()
-    else {
-        // NPCs have no CP pool at all.
+    let Some(cp) = healable_cp(world, target_oid) else {
         return;
     };
     let max_cp = f64::from(cp.max_cp);
@@ -359,7 +350,6 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
     skill: &Skill,
     power: f64,
 ) {
-    use data::model::components::stats::PlayerVitals;
     use data::model::stats::Stat;
     let CastCtx {
         caster_oid,
@@ -664,8 +654,17 @@ fn hp_effect_refused(world: &World, target_oid: i32) -> bool {
 /// The opening gate of `Heal`, `HpCpHeal`, `CpHeal`, `CpHealPercent` and `Cp`:
 /// `effected.isDead() || effected.isDoor() || effected.isHpBlocked()` (the CP
 /// effects read the *HP* block too).
-pub(crate) fn heal_refused(world: &World, target_oid: i32) -> bool {
+fn heal_refused(world: &World, target_oid: i32) -> bool {
     is_dead_or_door(world, target_oid) || abnormal::is_hp_blocked(world, target_oid)
+}
+
+/// The CP pool a CP effect works on; `None` behind [`heal_refused`], and for
+/// an NPC, which has no CP at all.
+pub(crate) fn healable_cp(world: &World, target_oid: i32) -> Option<PlayerVitals> {
+    if heal_refused(world, target_oid) {
+        return None;
+    }
+    world.comp_opt::<PlayerVitals>(target_oid).copied()
 }
 
 pub(crate) fn is_dead_or_door(world: &World, target_oid: i32) -> bool {

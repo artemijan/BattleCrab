@@ -56,10 +56,9 @@ pub(in crate::game_loop::skills::effects) fn call_skill(
         if crate::game_loop::skills::cast::is_skill_disabled(world, effector, &called) {
             return;
         }
-        if let (Some(from), Some(to)) = (
-            crate::game_loop::space::position::maybe_position(world, effector),
-            crate::game_loop::space::position::maybe_position(world, effected),
-        ) {
+        if let Some((from, to)) =
+            crate::game_loop::space::position::positions_of(world, effector, effected)
+        {
             // `new MagicSkillUse(effector, effected, displayId, level,
             // hitTime, 0)`.
             let pkt = network::server_packets::magic_skill_use_raw(

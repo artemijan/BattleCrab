@@ -148,10 +148,7 @@ fn an_empty_bag_is_reported_every_tick() {
     for _ in 0..2 {
         potions::tick(&mut world);
         assert!(
-            drain(&mut rx)
-                .iter()
-                .filter_map(|p| sysmsg_text(p))
-                .any(|t| t.contains("out of potions")),
+            told(&mut rx, "out of potions"),
             "told again, at full health, once per tick"
         );
     }

@@ -417,13 +417,9 @@ fn the_potion_page_is_one_slot() {
     let mut t = world.data.item_data.get(POTION).unwrap().clone();
     t.item_id = POTION_2;
     world.data.item_data.insert_for_test(t);
-    world.data.skill_data.insert_for_test(Skill {
-        id: 9202,
-        level: 1,
-        name: "Effect 9202".into(),
-        abnormal_type: "HP_RECOVER".into(),
-        ..Default::default()
-    });
+    let mut healing = skill_by_id(&world, 9202, 1).expect("the potion's skill");
+    healing.abnormal_type = "HP_RECOVER".into();
+    world.data.skill_data.insert_for_test(healing);
     give_item(&mut world, PLAYER, 0x4D00_0040, POTION, 1);
     give_item(&mut world, PLAYER, 0x4D00_0041, SHOT, 1);
     give_item(&mut world, PLAYER, 0x4D00_0042, POTION_2, 1);

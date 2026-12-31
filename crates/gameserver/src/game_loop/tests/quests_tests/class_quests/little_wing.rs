@@ -72,11 +72,8 @@ fn quest_q00420_little_wing() {
     let cond = |w: &World| quest_cond(w, 3001, q);
 
     // Accept → Cronos → pick the plain Fairy Stone (cond 2).
-    talk(&mut world, cooper, q);
-    event(&mut world, cooper, q, "30829-02.htm");
-    assert_eq!(cond(&world), Some(1));
-    event(&mut world, cronos, q, "30610-05.html");
-    assert_eq!(cond(&world), Some(2), "plain stone chosen");
+    accept_quest(&mut world, cooper, q, "30829-02.htm");
+    walk_dialog(&mut world, q, &[(cronos, "30610-05.html", 2)]);
     assert_eq!(
         item_count(&world, 3001, FAIRY_STONE_LIST),
         1,

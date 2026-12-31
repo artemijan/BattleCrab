@@ -15,9 +15,8 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::ai;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use commons::number::ToNumber;
-use data::model::components::space::Position;
 use data::model::npc::AggroList;
 
 const EGG: i32 = 18344;
@@ -335,21 +334,11 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
         ctx.npc_cast(npc, npc, BERSERK, 1);
     }
 
-    let far = {
-        let a = maybe_position(ctx.world, npc);
-        let b = ctx
-            .world
-            .objects
-            .get_component::<Position>(&ctx.player)
-            .copied();
-        match (a, b) {
-            // `calculateDistance(npc, attacker, true, false)`: with z.
-            (Some(a), Some(b)) => {
-                crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) > 100.0
-            }
-            _ => return,
-        }
+    let Some((from, to)) = positions_of(ctx.world, npc, ctx.player) else {
+        return;
     };
+    // `calculateDistance(npc, attacker, true, false)`: with z.
+    let far = from.distance_3d(&to) > 100.0;
     // `!npc.isSkillDisabled(skill) && getRandom(100) <= …`: a skill on reuse
     // costs no roll.
     let ready = |ctx: &QuestCtx, (id, lv): (i32, i32)| !ctx.npc_skill_disabled(npc, id, lv);
@@ -395,11 +384,7 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
         ctx.npc_set_running(npc);
         // `calculateHeadingFrom(creature, npc)` — the direction from the
         // player *to* the dino, extended 3000 units: straight away.
-        let (from, at) = (
-            maybe_position(ctx.world, creature),
-            maybe_position(ctx.world, npc),
-        );
-        let (Some(from), Some(at)) = (from, at) else {
+        let Some((from, at)) = positions_of(ctx.world, creature, npc) else {
             return;
         };
         let (dx, dy) = (f64::from(at.x - from.x), f64::from(at.y - from.y));
@@ -602,17 +587,9 @@ pub(crate) fn handle_trex_attack(
     {
         n.script_value = 0;
     }
-    let close = {
-        let a = maybe_position(world, trex_oid);
-        let b = maybe_position(world, player_oid);
-        match (a, b) {
-            // `isInsideRadius3D(npc, 800)`.
-            (Some(a), Some(b)) => {
-                crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= 800.0
-            }
-            _ => false,
-        }
-    };
+    // `isInsideRadius3D(npc, 800)`.
+    let close = positions_of(world, trex_oid, player_oid)
+        .is_some_and(|(trex, player)| trex.distance_3d(&player) <= 800.0);
     if !close {
         return;
     }

@@ -212,11 +212,7 @@ fn a_move_to_in_attack_announces_move_to_pawn_at_offset_zero() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_runner(&mut world, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB, 99_364, "Monster", 20, 100, 0, 0);
-    if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&MOB) {
-        ai.intention = NpcIntention::Attack;
-        ai.target = PLAYER;
-        ai.pawn_offset = 40;
-    }
+    set_npc_attacking(&mut world, MOB, PLAYER, 40);
     drain(&mut rx);
 
     ai::move_npc_to(&mut world, MOB, 400, 0, 0);

@@ -86,6 +86,17 @@ const QUEST_ITEMS: &[i32] = &[
     PRACTICE_ELROKIAN_TRAP,
 ];
 
+/// The page of a button that moves the memo state on from `memo` and shows
+/// `cond`; nothing at any other memo state.
+fn next_step(ctx: &mut QuestCtx, event: &str, memo: i32, cond: i32) -> Option<String> {
+    if ctx.memo_state() != memo {
+        return None;
+    }
+    ctx.set_memo_state(memo + 1);
+    ctx.set_cond(cond, true);
+    Some(event.to_string())
+}
+
 pub struct Q00111ElrokianHuntersProof;
 
 impl QuestScript for Q00111ElrokianHuntersProof {
@@ -229,34 +240,13 @@ impl QuestScript for Q00111ElrokianHuntersProof {
                 }
                 Some(event.to_string())
             }
-            "32113-15.html" => {
-                if ctx.memo_state() == 3 {
-                    ctx.set_memo_state(4);
-                    ctx.set_cond(4, true);
-                    Some(event.to_string())
-                } else {
-                    None
-                }
-            }
+            "32113-15.html" => next_step(ctx, event, 3, 4),
             "32113-25.html" => {
-                if ctx.memo_state() == 5 {
-                    ctx.set_memo_state(6);
-                    ctx.set_cond(6, true);
-                    ctx.give_items(EXPEDITION_MEMBERS_LETTER, 1);
-                    Some(event.to_string())
-                } else {
-                    None
-                }
+                let page = next_step(ctx, event, 5, 6)?;
+                ctx.give_items(EXPEDITION_MEMBERS_LETTER, 1);
+                Some(page)
             }
-            "32115-03.html" => {
-                if ctx.memo_state() == 2 {
-                    ctx.set_memo_state(3);
-                    ctx.set_cond(3, true);
-                    Some(event.to_string())
-                } else {
-                    None
-                }
-            }
+            "32115-03.html" => next_step(ctx, event, 2, 3),
             "32115-06.html" => {
                 if ctx.memo_state() == 9 {
                     ctx.set_memo_state(10);
@@ -267,15 +257,7 @@ impl QuestScript for Q00111ElrokianHuntersProof {
                     None
                 }
             }
-            "32115-09.html" => {
-                if ctx.memo_state() == 10 {
-                    ctx.set_memo_state(11);
-                    ctx.set_cond(10, true);
-                    Some(event.to_string())
-                } else {
-                    None
-                }
-            }
+            "32115-09.html" => next_step(ctx, event, 10, 10),
             "32116-04.html" => {
                 if ctx.memo_state() == 7 {
                     ctx.set_memo_state(8);
@@ -285,15 +267,7 @@ impl QuestScript for Q00111ElrokianHuntersProof {
                     None
                 }
             }
-            "32116-07.html" => {
-                if ctx.memo_state() == 8 {
-                    ctx.set_memo_state(9);
-                    ctx.set_cond(8, true);
-                    Some(event.to_string())
-                } else {
-                    None
-                }
-            }
+            "32116-07.html" => next_step(ctx, event, 8, 8),
             "32116-10.html" => {
                 if ctx.memo_state() == 12 && ctx.quest_items_count(PRACTICE_ELROKIAN_TRAP) > 0 {
                     if ctx.player_level() >= MIN_LEVEL {

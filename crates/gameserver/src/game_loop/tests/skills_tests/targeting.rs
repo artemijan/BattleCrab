@@ -30,11 +30,7 @@ fn shift_cast_out_of_range_cancelled_without_moving() {
         sm_id(&a_rx.try_recv().unwrap()),
         server_packets::sm_ids::THE_DISTANCE_IS_TOO_FAR_AND_SO_THE_CASTING_HAS_BEEN_STOPPED
     );
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
-    assert!(a_rx.try_recv().is_err());
+    assert_only_action_failed(&mut a_rx);
     assert!(b_rx.try_recv().is_err());
     assert!(!world.objects.has_component::<Casting>(&3001));
     assert!(
@@ -150,11 +146,7 @@ fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
 
     // Start a nuke on the first monster.
     handle_action(&mut world, 1, &action_body(cast_target, 0));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "nuke is casting"
-    );
+    assert_cast_starts(&mut world, 1177, false, "nuke is casting");
     drain(&mut a_rx);
 
     // A single Ctrl-click on the second monster mid-cast: `AttackRequest` on
@@ -342,11 +334,7 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
     let mut wind_strike = skill_by_id(&world, 1177, 1).expect("fixture");
     wind_strike.reuse_delay = 1200;
     world.data.skill_data.insert_for_test(wind_strike);
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "first cast running"
-    );
+    assert_cast_starts(&mut world, 1177, false, "first cast running");
 
     // Mid-cast, with the reuse over: select the far monster and click the same
     // skill again.
@@ -412,11 +400,7 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
 fn far_retarget_after_target_cancel_walks_into_range() {
     let (mut world, mut a_rx, _near, far) = near_target_and_far_monster();
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "first cast running"
-    );
+    assert_cast_starts(&mut world, 1177, false, "first cast running");
 
     // Client target switch: TargetCanceld (aborts the cast) + Action(far).
     advance_world(&mut world, 15);

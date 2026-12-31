@@ -7,7 +7,6 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::talk;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00450_GraveRobberRescue";
@@ -81,11 +80,8 @@ impl QuestScript for Q00450GraveRobberRescue {
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
         if ctx.npc_id == KANEMIKA {
-            if ctx.is_completed() {
-                if !ctx.is_now_available() {
-                    return Some("32650-03.html".to_string());
-                }
-                ctx.set_state(state::CREATED);
+            if ctx.waits_for_reset() {
+                return Some("32650-03.html".to_string());
             }
             if ctx.is_created() {
                 return Some(first_page(ctx));

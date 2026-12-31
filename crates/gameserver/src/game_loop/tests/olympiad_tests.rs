@@ -145,10 +145,7 @@ fn oly_manager_dialog_registers_via_bypass() {
 
     // The join page substitutes the round / week / participant placeholders.
     bypass(&mut world, 1, "npc_700_Script OlyManager joinMatch");
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("join page served");
+    let html = served_html(&mut rx).expect("join page served");
     assert!(
         !html.contains("%olympiad_participant%"),
         "placeholders were substituted"
@@ -198,10 +195,7 @@ fn oly_manager_rejects_subclass() {
         !world.olympiad.is_registered(100),
         "subclass character not registered"
     );
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("a page was served");
+    let html = served_html(&mut rx).expect("a page was served");
     assert!(
         html.contains("While you have a subclass"),
         "the subclass page was served"
@@ -1090,10 +1084,7 @@ fn hero_diary_window_renders_with_the_deed_list() {
     world.olympiad.hero_info.get_mut(&100).unwrap().message =
         r#"<a action="bypass admin_heal">Gondor</a> %list%"#.into();
     olympiad::show_hero_diary(&mut world, 1, "?class=88&page=1");
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("the diary page");
+    let html = served_html(&mut rx).expect("the diary page");
     assert!(
         html.contains("&lt;a action=&quot;bypass admin_heal&quot;&gt;Gondor&lt;/a&gt; %list%"),
         "{html}"

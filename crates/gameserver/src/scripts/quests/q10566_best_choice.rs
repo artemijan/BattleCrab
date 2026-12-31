@@ -14,6 +14,7 @@ use crate::game_loop::quests::tables::{
     Step::{Finish, Give},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::best_choice_missions::{Q10575, Q10576, Q10577, Q10578, Q10579};
 use crate::scripts::quests::q10560_way_of_wandering_knight::HERPHAH;
 
@@ -78,12 +79,8 @@ impl QuestScript for Q10566BestChoice {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        if ctx.is_created() {
-            return Some("34362-01.htm".to_string());
+        if let Some(page) = talk::offer_or_completed(ctx, "34362-01.htm") {
+            return Some(page);
         }
         let all_done = [Q10575, Q10576, Q10577, Q10578, Q10579]
             .iter()

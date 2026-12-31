@@ -10,7 +10,6 @@
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
-    DONE_FOR_TODAY,
     Press::{Accept, Do, Show},
     StartRule,
     Step::{Adena, ExpSp, FinishDaily},
@@ -19,6 +18,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::penny::{self, PENNY};
 use data::enums::Faction;
 
 const GEORGIO: i32 = 33515;
@@ -123,7 +123,6 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
     }
 }
 
-const PENNY: i32 = 34413;
 const SCROLL_OF_ESCAPE_SEAL_OF_SHILEN: i32 = 39504;
 const SCROLL_OF_ESCAPE_TOWN_OF_ADEN: i32 = 48413;
 
@@ -180,9 +179,7 @@ impl QuestScript for Q00569BasicMissionSealOfShilen {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.npc_id == PENNY
-            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
-        {
+        if let Some(page) = penny::done_today(ctx) {
             return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {

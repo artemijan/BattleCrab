@@ -15,6 +15,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::seven_signs;
+use crate::scripts::quest_kinds::talk::givers_offer_or_completed;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00194_SevenSignsMammonsContract";
@@ -282,15 +283,10 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
+        if let Some(answer) = givers_offer_or_completed(ctx, SIR_GUSTAV_ATHEBALDT, "30760-01.htm") {
+            return Some(answer);
         }
         let npc = ctx.npc_id;
-        if ctx.is_created() {
-            let page = (npc == SIR_GUSTAV_ATHEBALDT).then_some("30760-01.htm");
-            return Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string));
-        }
         let cond = ctx.cond();
         let form = ctx.transform_id();
         let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;

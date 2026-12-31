@@ -11,6 +11,7 @@
 //! the port checks Klein's level 60.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::{keys_of, lookup};
 use network::server_packets::quest_sounds;
 
 const KLEIN: i32 = 31540;
@@ -26,15 +27,14 @@ const MONSTERS: [(i32, i32); 8] = [
     (21291, 710),
     (21292, 710),
 ];
-const MONSTER_IDS: [i32; 8] = {
-    let mut ids = [0; 8];
-    let mut i = 0;
-    while i < 8 {
-        ids[i] = MONSTERS[i].0;
-        i += 1;
-    }
-    ids
-};
+const MONSTER_IDS: [i32; 8] = keys_of(&MONSTERS);
+/// Hilda's page at each cond.
+const HILDA_PAGES: [(i32, &str); 4] = [
+    (1, "31271-01.html"),
+    (2, "31271-03.html"),
+    (3, "31271-04.html"),
+    (4, "31271-06.html"),
+];
 const VACUALITE_ORE: i32 = 7265;
 const VACUALITE: i32 = 7266;
 const VACUALITE_FLOATING_STONE: i32 = 7267;
@@ -152,13 +152,7 @@ impl QuestScript for Q00618IntoTheFlame {
         } else if !ctx.is_started() {
             None
         } else {
-            match ctx.cond() {
-                1 => Some("31271-01.html"),
-                2 => Some("31271-03.html"),
-                3 => Some("31271-04.html"),
-                4 => Some("31271-06.html"),
-                _ => None,
-            }
+            lookup(&HILDA_PAGES, ctx.cond())
         };
         Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
     }

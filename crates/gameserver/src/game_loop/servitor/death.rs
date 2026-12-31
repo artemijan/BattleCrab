@@ -11,6 +11,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model;
+use data::model::components::summons::PetOf;
 use data::model::inventory::Inventory;
 /// Java `Pet.doDie` — the pet-specific half, called from the NPC death path
 /// once a dying NPC turns out to be a pet.
@@ -53,11 +54,7 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
 /// *current* level band — so the loss is a share of one level's worth of exp,
 /// and it shrinks as the pet levels.
 fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
-    let Some(pet) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .copied()
-    else {
+    let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
     let Some(npc_id) = npc_template_id(world, pet_oid) else {
@@ -89,11 +86,7 @@ fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
 /// Java `Pet.restoreExp(restorePercent)` — hand back a share of what the death
 /// penalty took. Called from the resurrection path with the skill's power.
 pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: f64) {
-    let Some(pet) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .copied()
-    else {
+    let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
     if pet.exp_before_death <= 0 {
@@ -138,11 +131,7 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     let Some(owner) = super::owner_of(world, pet_oid) else {
         return;
     };
-    let Some(pet) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .copied()
-    else {
+    let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
 

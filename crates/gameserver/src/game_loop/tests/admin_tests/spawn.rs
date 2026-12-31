@@ -400,9 +400,7 @@ fn show_quests_lists_the_target_npcs_scripts() {
 /// the table at 50 rows and counts the rest as skipped.
 #[test]
 fn admin_instance_spawns_lists_the_instances_npcs() {
-    let (mut world, ..) = admin_world();
-    let mut rx = ingame_player_access(&mut world, 1, 7402, 100);
-    drain(&mut rx);
+    let (mut world, [mut rx]) = admin_world_with([(7402, 100)]);
 
     // Not an instance id at all → Java's "Invalid instance number."
     gm(&mut world, 1, "instance_spawns 0");
@@ -424,13 +422,15 @@ fn admin_instance_spawns_lists_the_instances_npcs() {
     world.instances.record_npc(instance_id, NPC_OID);
     gm(&mut world, 1, &format!("instance_spawns {instance_id}"));
     let page = last_admin_html(&drain(&mut rx)).expect("spawn page");
-    assert!(page.contains(&format!("Spawns for {instance_id}")));
-    assert!(page.contains("Imperial Guard"), "the live NPC is listed");
-    assert!(
-        page.contains("bypass -h admin_move_to"),
-        "with a Go link to its position"
+    assert_shows(
+        &page,
+        &[
+            (&format!("Spawns for {instance_id}"), "the instance"),
+            ("Imperial Guard", "the live NPC is listed"),
+            ("bypass -h admin_move_to", "with a Go link to its position"),
+            ("Skipped:</td><td>0", "nothing was skipped"),
+        ],
     );
-    assert!(page.contains("Skipped:</td><td>0"), "nothing was skipped");
 
     // An id with no instance behind it.
     drain(&mut rx);

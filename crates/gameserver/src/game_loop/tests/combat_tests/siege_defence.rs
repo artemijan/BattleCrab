@@ -410,13 +410,7 @@ fn siege_guard_attackable_by_attacker_not_defender() {
     // Clicking the already-targeted guard attacks it (not a menu).
     set_target(&mut world, 1, 3001, Some(guard));
     interact_with_npc(&mut world, 1, 3001, guard);
-    assert!(
-        matches!(
-            world.objects.get_component::<Intent>(&3001),
-            Some(Intent(model::PlayerIntent::Attack { .. }))
-        ),
-        "click starts an attack on the guard"
-    );
+    assert_attacking(&world, 3001, "click starts an attack on the guard");
 }
 
 /// `DoorAI.onActionAttacked`: a struck gate calls the siege guards standing
@@ -509,11 +503,7 @@ fn an_advanced_headquarters_takes_half_damage_and_reports_it_whole() {
         let (mut world, ..) = test_world();
         let flag = NPC_OID;
         add_test_npc(&mut world, flag, 35062, "Monster", 60, 100, 100, 0);
-        {
-            let v = world.vitals_mut(flag);
-            v.max_hp = 1000;
-            v.cur_hp = 1000.0;
-        }
+        set_hp_pool(&mut world, flag, 1000.0, 1000);
         if advanced {
             world.objects.add_components(&flag, AdvancedHeadquarter);
         }

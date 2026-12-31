@@ -88,15 +88,8 @@ pub fn ex_air_ship_info(
     (fuel, max_fuel): (i32, i32),
 ) -> Vec<u8> {
     let mut w = 0x61_i16.writer();
-    w.write_i32(object_id);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(heading);
-    w.write_i32(captain);
-    w.write_i32(move_speed);
-    w.write_i32(rotation_speed);
-    w.write_i32(helm);
+    w.write_i32s(&[object_id, x, y, z, heading, captain]);
+    w.write_i32s(&[move_speed, rotation_speed, helm]);
     let seats = if helm != 0 {
         [0x16e, 0, 0x6b, 0x15c, 0, 0x69]
     } else {

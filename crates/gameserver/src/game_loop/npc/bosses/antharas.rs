@@ -1198,15 +1198,17 @@ pub(crate) fn heart_enter(
             // `if (getStatus() != WAITING)`).
             if crate::game_loop::npc::bosses::grand_boss::status(world, ANTHARAS) != Some(WAITING) {
                 crate::game_loop::npc::bosses::grand_boss::set_status(world, ANTHARAS, WAITING);
-                let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1).to_u64() * 60;
-                world.scheduler.schedule(
-                    world.tick + wait_secs * TICKS_PER_SECOND,
-                    ScheduledTask::AntharasSpawn,
-                );
+                arm_entry_clock(world);
             }
             None
         }
     }
+}
+
+/// Starts the entry window: `SPAWN_ANTHARAS` comes when it is over.
+fn arm_entry_clock(world: &mut World) {
+    let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1).to_u64() * 60;
+    world.schedule_in(wait_secs * TICKS_PER_SECOND, ScheduledTask::AntharasSpawn);
 }
 
 /// `SPAWN_ANTHARAS`: the window elapsed — Antharas takes the platform, the
@@ -1346,13 +1348,7 @@ pub(crate) fn on_spawned_from_record(
         return;
     }
     match status {
-        WAITING => {
-            let wait_secs = world.cfg.grand_boss.antharas_wait_minutes.max(1).to_u64() * 60;
-            world.scheduler.schedule(
-                world.tick + wait_secs * TICKS_PER_SECOND,
-                ScheduledTask::AntharasSpawn,
-            );
-        }
+        WAITING => arm_entry_clock(world),
         IN_FIGHT => {
             world.objects.add_components(
                 &antharas_oid,

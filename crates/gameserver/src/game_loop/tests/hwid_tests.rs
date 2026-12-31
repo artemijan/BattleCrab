@@ -159,10 +159,7 @@ fn reported_hardware_names_are_text_on_the_gm_page() {
     );
     drain(&mut gm);
     on_packet(&mut world, 1, &build_admin("hwid"));
-    let html = drain(&mut gm)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("the hardware page");
+    let html = served_html(&mut gm).expect("the hardware page");
     assert!(html.contains("AA:BB"));
     assert!(!html.contains(&link), "{html}");
     assert_eq!(html.matches("&gt;GPU&lt;/a&gt;").count(), 3);

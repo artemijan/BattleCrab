@@ -20,15 +20,7 @@ const MARK: i32 = 47385;
 /// as the dist's Hot Springs CP Potion does.
 fn potions(world: &mut World) {
     for (item_id, skill_id) in [(POTION, 9201), (POTION_MATE, 9202)] {
-        let mut t = ItemTemplate::default();
-        t.item_id = item_id;
-        t.name = format!("Potion {item_id}");
-        t.kind = ItemKind::Etc;
-        t.is_stackable = true;
-        t.handler = ItemHandler::ItemSkills;
-        t.item_skills = vec![(skill_id, 1)];
-        t.default_action = ActionType::SkillReduce;
-        t.immediate_effect = true;
+        let mut t = spent_skill_item(item_id, skill_id);
         t.reuse_delay = 300_000;
         t.shared_reuse_group = 11;
         world.data.item_data.insert_for_test(t);

@@ -10,7 +10,6 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00452_FindingtheLostSoldiers";
 
@@ -87,11 +86,8 @@ impl QuestScript for Q00452FindingTheLostSoldiers {
                 ctx.no_quest_html()
             });
         }
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("32773-6.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
+        if ctx.waits_for_reset() {
+            return Some("32773-6.html".to_string());
         }
         let page = if ctx.is_created() {
             return self

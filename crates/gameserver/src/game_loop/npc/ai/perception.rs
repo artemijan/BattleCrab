@@ -9,6 +9,7 @@ use crate::game_loop::npc::is_raid_npc;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::space::position::can_see_object;
 use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -37,10 +38,7 @@ pub(super) fn check_target(world: &World, npc_oid: i32, target_oid: i32) -> bool
         if dx * dx + dy * dy > reach * reach {
             return false;
         }
-        let (Some(from), Some(to)) = (
-            crate::game_loop::space::position::maybe_position(world, npc_oid),
-            crate::game_loop::space::position::maybe_position(world, target_oid),
-        ) else {
+        let Some((from, to)) = positions_of(world, npc_oid, target_oid) else {
             return false;
         };
         if !crate::game_loop::space::position::can_see_object(

@@ -62,12 +62,7 @@ fn option_skill(data: &GameData, option_id: i32) -> Option<(i32, i32)> {
 /// (`getSkillLevel(id) != level`). Stats follow on the caller's next passive
 /// pump.
 pub(crate) fn apply_item(world: &mut World, player_oid: i32, item_oid: i32) {
-    let options = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .filter(|inv| inv.paperdoll_slot_of(item_oid).is_some())
-        .and_then(|inv| inv.by_object_id(item_oid))
-        .map_or_default(option_ids);
+    let options = inventory::worn_item(world, player_oid, item_oid).map_or_default(option_ids);
     let skills: Vec<(i32, i32)> = options
         .iter()
         .filter_map(|&id| option_skill(&world.data, id))
@@ -613,12 +608,7 @@ pub(crate) fn handle_request_try_ensoul_extraction(world: &mut World, client_id:
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
-    let Some(item) = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .and_then(|inv| inv.by_object_id(item_oid))
-        .copied()
-    else {
+    let Some(item) = inventory::item_copy(world, player_oid, item_oid) else {
         return;
     };
     let (option, position) = match (slot_type, position) {

@@ -3,7 +3,6 @@
 
 use crate::xml::XmlTable;
 use crate::xml::{self, attr_str};
-use quick_xml::events::Event;
 
 /// `FenceState`, in Java's order (`//setfencestate` takes the number).
 #[derive(
@@ -71,18 +70,8 @@ impl XmlTable for FenceData {
     const ENTRIES: &'static str = "fences";
 
     fn parse(&mut self, content: &str) {
-        for event in xml::events(content) {
-            let (Event::Start(e) | Event::Empty(e)) = event else {
-                continue;
-            };
-            if e.name().as_ref() != "fence" {
-                continue;
-            }
-            let int = |key: &str| {
-                attr_str(&e, key)
-                    .and_then(|v| v.parse::<i32>().ok())
-                    .unwrap_or(0)
-            };
+        for e in xml::elements(content, "fence") {
+            let int = |key: &str| xml::attr_i32(&e, key).unwrap_or(0);
             self.fences.push(FenceTemplate {
                 name: attr_str(&e, "name").unwrap_or_default(),
                 x: int("x"),

@@ -9,6 +9,7 @@
 //! its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::nikola_chain::finish;
 use crate::scripts::{
     quests::q00184_art_of_persuasion as q184, quests::q00185_nikolas_cooperation as q185,
 };
@@ -61,11 +62,7 @@ impl QuestScript for Q00183RelicExploration {
             }
             "30512-02.htm" => Some(event.to_string()),
             "30621-02.html" if memo == 2 && ctx.is_started() => {
-                ctx.give_adena(18100, true);
-                if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(60000, 3000);
-                }
-                ctx.exit_quest(false, true);
+                finish(ctx, 18100, MAX_LEVEL_FOR_EXP_SP, (60000, 3000));
                 Some(event.to_string())
             }
             "30673-02.html" | "30673-03.html" if memo == 1 => Some(event.to_string()),

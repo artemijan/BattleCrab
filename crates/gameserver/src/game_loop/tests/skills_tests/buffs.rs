@@ -201,11 +201,7 @@ fn buff_on_monster_needs_ctrl() {
         vec![server_packets::sm_ids::INVALID_TARGET]
     );
 
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, true));
-    assert!(
-        world.objects.has_component::<Casting>(&3001),
-        "forced, the cast starts on the mob"
-    );
+    assert_cast_starts(&mut world, 1068, true, "forced, the cast starts on the mob");
 }
 
 /// Might forced onto a monster raises its P. Atk. until it expires, as on a
@@ -623,6 +619,16 @@ fn soul_guard_switched_on_and_off_leaves_mp_alone() {
     }
 }
 
+/// `restoreEffects` ends with the stored buff rows of 3001's `class_index`
+/// being deleted.
+#[track_caller]
+fn assert_buff_rows_deleted(db_rx: &mut db::CmdRx, class_index: i32) {
+    let deleted = drain_db(db_rx).into_iter().any(|c| {
+        matches!(c, db::DbCommand::DeleteSkillSave { char_id: 3001, class_index: i } if i == class_index)
+    });
+    assert!(deleted, "the rows of class index {class_index} are deleted");
+}
+
 /// Java `setActiveClass` stores the outgoing class with
 /// `store(SUBCLASS_STORE_SKILL_COOLTIME)`: with the option off (the default)
 /// only the reuses are written, and a logout's buff rows are deleted by the
@@ -664,16 +670,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
         !has_buff(&world, 3001, 9500),
         "the stale row's buff is not applied"
     );
-    assert!(
-        drain_db(&mut db).iter().any(|c| matches!(
-            c,
-            db::DbCommand::DeleteSkillSave {
-                char_id: 3001,
-                class_index: 1
-            }
-        )),
-        "restoreEffects deletes the incoming index's rows"
-    );
+    assert_buff_rows_deleted(&mut db, 1);
 }
 
 /// With `SubclassStoreSkillCooltime` the outgoing class's buffs are stored
@@ -706,16 +703,7 @@ fn a_class_switch_stores_and_restores_buffs_when_configured() {
 
     let restored = buff_of(&world, 3001, 9500).expect("the buff is back with the base class");
     assert_eq!(restored.expires_at_tick - world.tick, 700);
-    assert!(
-        drain_db(&mut db).iter().any(|c| matches!(
-            c,
-            db::DbCommand::DeleteSkillSave {
-                char_id: 3001,
-                class_index: 0
-            }
-        )),
-        "the restored rows are deleted"
-    );
+    assert_buff_rows_deleted(&mut db, 0);
     assert!(
         !world
             .objects

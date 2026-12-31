@@ -13,6 +13,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills::each_within_reach_at;
 use network::server_packets::quest_sounds;
 
 const PARAJAN: i32 = 33842;
@@ -100,15 +101,7 @@ impl QuestScript for Q10444TheOriginOfMonsters {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.check_if_in_range(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(1) {
-                continue;
-            }
+        each_within_reach_at(ctx, 1, |ctx| {
             ctx.give_items(CHUNK_OF_A_CROPSE, 1);
             // Java plays the item sound for every one, and the step's on top
             // at the last.
@@ -116,6 +109,6 @@ impl QuestScript for Q10444TheOriginOfMonsters {
             if ctx.quest_items_count(CHUNK_OF_A_CROPSE) >= 2 {
                 ctx.set_cond(2, true);
             }
-        }
+        });
     }
 }

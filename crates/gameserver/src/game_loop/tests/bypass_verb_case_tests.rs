@@ -140,18 +140,20 @@ fn an_npc_scoped_link_refuses_a_page_outside_the_whitelist() {
 // `player_help` and `TerritoryStatus` (measured-gaps rows 7 and 8)
 // ---------------------------------------------------------------------------
 
+/// What `player_help` with `page` is answered with.
+fn help_answer(page: &str) -> Vec<Vec<u8>> {
+    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
+    world.data.root = DIST.to_string();
+    let command = format!("player_help {page}");
+    seen_after(&mut world, &mut rx, |w| bypass(w, 1, &command))
+}
+
 /// `bypasshandlers/PlayerHelp` — the help book's pages link to each other
 /// through this bypass, and 92 files under `data/html/help/` use it. It was
 /// unhandled, so every "Next Page" button in the book was dead.
 #[test]
 fn player_help_opens_a_help_page() {
-    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    world.data.root = DIST.to_string();
-    drain(&mut rx);
-
-    bypass(&mut world, 1, "player_help 7100.htm");
-
-    let html = served_html(&mut rx).expect("the page opens");
+    let html = html_among(&help_answer("7100.htm")).expect("the page opens");
     assert!(!html.is_empty(), "and carries the file's text");
 }
 
@@ -160,16 +162,8 @@ fn player_help_opens_a_help_page() {
 /// That is what lets the book page through its own links.
 #[test]
 fn player_help_marks_the_dialog_item_bound() {
-    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    world.data.root = DIST.to_string();
-    drain(&mut rx);
-
-    bypass(&mut world, 1, "player_help classchange/7096-2.htm#7096");
-
-    let pkt = drain(&mut rx)
-        .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
-        .expect("the page opens");
+    let pkts = help_answer("classchange/7096-2.htm#7096");
+    let pkt = packet_of(&pkts, server_packets::opcodes::NPC_HTML_MESSAGE);
     // …objectId, html string, then the item id.
     let mut r = commons::network::PacketReader::new(&pkt[1..]);
     let _object_id = r.read_i32().unwrap();
@@ -184,14 +178,8 @@ fn player_help_marks_the_dialog_item_bound() {
 /// Java's traversal guard: a path with `..` is refused outright.
 #[test]
 fn player_help_refuses_a_traversal_path() {
-    let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
-    world.data.root = DIST.to_string();
-    drain(&mut rx);
-
-    bypass(&mut world, 1, "player_help ../../config/Server.ini");
-
     assert!(
-        served_html(&mut rx).is_none(),
+        html_among(&help_answer("../../config/Server.ini")).is_none(),
         "nothing is served for a traversal attempt"
     );
 }

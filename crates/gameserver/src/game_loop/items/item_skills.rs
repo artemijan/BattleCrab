@@ -54,6 +54,7 @@ use data::model::Player;
 use std::collections::BTreeMap;
 
 use crate::game_loop::admin::refresh_skill_list;
+use crate::game_loop::character::inventory::item_and_template;
 use crate::game_loop::skills::cast::{add_time_stamp, disable_skill, has_skill_reuse};
 use crate::game_loop::world::World;
 use data::item_data::template::{ItemSkill, ItemSkillType, ItemTemplate};
@@ -616,11 +617,7 @@ pub(crate) fn run_paperdoll_events(world: &mut World, player_oid: i32) {
             // `setItemLocation(PAPERDOLL)` runs `giveSkillsToOwner` before the
             // listeners: the passives go on whatever the grade.
             let granted = give_skills_to_owner(world, player_oid, &item);
-            if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-                for (id, level, sub) in granted {
-                    o.grant(id, level, sub);
-                }
-            }
+            grant_each(world, player_oid, granted);
             notify_equiped(world, player_oid, slot, &item, &doll, expertise, entered);
         } else {
             doll[slot] = None;
@@ -701,11 +698,7 @@ pub(crate) fn apply_at_enter_world(world: &mut World, player_oid: i32) {
     for item in worn(&doll) {
         granted.extend(give_skills_to_owner(world, player_oid, &item));
     }
-    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        for (id, level, sub) in granted {
-            o.grant(id, level, sub);
-        }
-    }
+    grant_each(world, player_oid, granted);
     // …and every rune in the bag.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
         inv.take_bag_changed();
@@ -778,11 +771,7 @@ pub(crate) fn sync_rune_skills(world: &mut World, player_oid: i32) {
         for item in &worn_items {
             back.extend(give_skills_to_owner(world, player_oid, item));
         }
-        if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-            for (id, level, sub) in back {
-                o.grant(id, level, sub);
-            }
-        }
+        grant_each(world, player_oid, back);
     }
     let grants: Vec<(i32, i32)> = want
         .iter()
@@ -825,6 +814,16 @@ pub(crate) fn sync_rune_skills_sweep(world: &mut World) {
     }
 }
 
+/// Adds `skills`, `(id, level, subLevel)`, to the player's [`OptionSkills`].
+/// The skill list is not sent.
+fn grant_each(world: &mut World, player_oid: i32, skills: Vec<(i32, i32, i32)>) {
+    world.comp_edit(player_oid, |known: &mut OptionSkills| {
+        for (id, level, sub) in skills {
+            known.grant(id, level, sub);
+        }
+    });
+}
+
 /// `Item.giveSkillsToOwner` for a worn item: its passive `NORMAL` skills the
 /// player does not know at that level, and its passive `ON_ENCHANT` skills at
 /// the item's enchant, whatever the grade. The grants, `(id, level,
@@ -864,15 +863,7 @@ fn give_skills_to_owner(
 /// ("Add skills bestowed from +4 armor"). A weapon gains its `ON_ENCHANT`
 /// skills only on its next equip.
 pub(crate) fn on_armor_enchanted(world: &mut World, player_oid: i32, item_oid: i32) {
-    let Some(item) = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .and_then(|inv| inv.by_object_id(item_oid))
-        .copied()
-    else {
-        return;
-    };
-    let Some(template) = world.data.item_data.get(item.item_id) else {
+    let Some((item, template)) = item_and_template(world, player_oid, item_oid) else {
         return;
     };
     if template.kind != data::item_data::kinds::ItemKind::Armor {
@@ -886,10 +877,6 @@ pub(crate) fn on_armor_enchanted(world: &mut World, player_oid: i32, item_oid: i
     if granted.is_empty() {
         return;
     }
-    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        for (id, level, sub) in granted {
-            o.grant(id, level, sub);
-        }
-    }
+    grant_each(world, player_oid, granted);
     refresh_skill_list(world, player_oid);
 }

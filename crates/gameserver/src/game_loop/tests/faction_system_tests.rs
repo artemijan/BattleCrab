@@ -323,10 +323,7 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
         cfg.faction_good_base_location = (1_200, 3_400, 0);
     }
     crate::game_loop::quests::notify_first_talk(&mut world, 1, GOOD, MANAGER_OID, 500);
-    let page = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("manager page");
+    let page = served_html(&mut rx).expect("manager page");
     assert!(page.contains("What will your destiny be P4601?"), "{page}");
     assert!(page.contains("I choose Dawn!") && page.contains("I choose Dusk!"));
 
@@ -375,10 +372,7 @@ fn the_faction_manager_turns_away_from_the_crowded_side() {
         "FactionSystem",
         "selectGoodFaction",
     );
-    let page = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("refusal page");
+    let page = served_html(&mut rx).expect("refusal page");
     assert!(
         page.contains("more Good than Evil players online"),
         "{page}"

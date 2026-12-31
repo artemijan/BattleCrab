@@ -27,14 +27,8 @@ fn panel(world: &World) -> (i32, i32) {
 fn resonant_halo_swaps_the_skills_while_it_lasts() {
     let (mut world, ..) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    let skills = dist::skills();
-    for id in [11509, 11513] {
-        world
-            .data
-            .skill_data
-            .insert_for_test(skills.get(id, 3).unwrap().clone());
-    }
-    let halo = skills.get(19430, 1).unwrap().clone();
+    insert_dist_skills(&mut world, &[(11509, 3), (11513, 3)]);
+    let halo = dist::skills().get(19430, 1).unwrap().clone();
     world.data.skill_data.insert_for_test(halo.clone());
     teach_with_shortcuts(&mut world, PLAYER, &[(11509, 3)]);
     drain(&mut rx);

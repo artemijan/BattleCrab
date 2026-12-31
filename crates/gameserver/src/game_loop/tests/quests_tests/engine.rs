@@ -234,10 +234,7 @@ fn teleport_with_charm_consumes_token() {
 
     // No token: the explain page.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script"));
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .expect("no-token page");
+    let html = served_html(&mut rx).expect("no-token page");
     assert!(
         html.contains("Token") || html.contains("token"),
         "got: {html}"

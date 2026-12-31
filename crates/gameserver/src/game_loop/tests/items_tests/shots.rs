@@ -149,12 +149,7 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     // casts, so the spread is switched off rather than averaged out.
     zero_random_damage(&mut world, 3001);
     let npc_oid = spawn_dummy(&mut world);
-    let skill = world
-        .data
-        .skill_data
-        .get(1177, 1)
-        .expect("Wind Strike")
-        .clone();
+    let skill = skill_by_id(&world, 1177, 1).expect("Wind Strike");
     assert_eq!(skill.magic_type, 1, "test skill must be magic");
     drain(&mut a_rx);
 
@@ -186,12 +181,7 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = spawn_dummy(&mut world);
-    let skill = world
-        .data
-        .skill_data
-        .get(3, 1)
-        .expect("Power Strike")
-        .clone();
+    let skill = skill_by_id(&world, 3, 1).expect("Power Strike");
     assert_eq!(skill.magic_type, 0, "test skill must be physical");
     // Zero the weapon random-damage spread so only the crit roll is consumed
     // and the damage is deterministic.

@@ -5,7 +5,7 @@ use super::online_members;
 use super::refuse_if_unauthorized;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
+use crate::game_loop::helpers::{player_and_fields, player_and_ints, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::number::ToNumber;
@@ -135,6 +135,19 @@ fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
     }
 }
 
+/// The bitmap sent and the player's clan; `None` when the bitmap is not whole
+/// or the player has no clan.
+fn crest_and_clan(
+    world: &World,
+    player: i32,
+    r: &mut PacketReader,
+    length: i32,
+) -> Option<(Vec<u8>, i32)> {
+    let data = read_crest_data(r, length)?;
+    let (clan_id, ..) = clan_membership(world, player)?;
+    Some((data, clan_id))
+}
+
 /// The gate `RequestSetPledgeCrest` and `RequestExSetPledgeCrestLarge` open
 /// with, in Java's order: a clan scheduled for dissolution may not touch its
 /// crest at all, and the actor needs `CL_REGISTER_CREST`. `false` means the
@@ -172,11 +185,7 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
         );
         return;
     }
-    let Some(data) = read_crest_data(&mut r, length) else {
-        return;
-    };
-
-    let Some((clan_id, ..)) = clan_membership(world, player) else {
+    let Some((data, clan_id)) = crest_and_clan(world, player, &mut r, length) else {
         return;
     };
     if !may_edit_crest(world, player, clan_id) {
@@ -266,11 +275,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
     if length > 2176 {
         return;
     }
-    let Some(data) = read_crest_data(&mut r, length) else {
-        return;
-    };
-
-    let Some((clan_id, ..)) = clan_membership(world, player) else {
+    let Some((data, clan_id)) = crest_and_clan(world, player, &mut r, length) else {
         return;
     };
     if !(0..=2176).contains(&length) {
@@ -349,8 +354,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
 pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32, ex_body: &[u8]) {
     const CHUNK: usize = 14_336;
 
-    let Some((_, (crest_id, clan_id))) = player_and_fields::<(i32, i32)>(world, client_id, ex_body)
-    else {
+    let Some((_, [crest_id, clan_id])) = player_and_ints(world, client_id, ex_body) else {
         return;
     };
     let Some(data) = world.crests.get(&crest_id).map(|c| c.data.clone()) else {

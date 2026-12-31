@@ -439,6 +439,16 @@ impl<'w> QuestCtx<'w> {
         }
     }
 
+    /// Ends a one-time quest that pays `adena` (at the server's rate) to
+    /// everyone, and the experience and SP up to `last_level` only.
+    pub fn finish_paying(&mut self, adena: i64, (exp, sp): (i64, i64), last_level: i32) {
+        self.give_adena(adena, true);
+        if self.player_level() <= last_level {
+            self.add_exp_and_sp(exp, sp);
+        }
+        self.exit_quest(false, true);
+    }
+
     /// `QuestState.exitQuest(QuestType, playExitQuest)`. `DAILY` exits as a
     /// non-repeatable quest and stamps the restart time. Every kind then
     /// raises `ON_PLAYER_QUEST_COMPLETE`, which only the quest daily mission

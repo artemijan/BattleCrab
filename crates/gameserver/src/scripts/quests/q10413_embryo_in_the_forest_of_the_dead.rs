@@ -12,7 +12,7 @@ use crate::game_loop::quests::tables::{
     Step::{ExpSpFrom, Finish, StoryReward},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::embryo_avengers::EmbryoHunt;
+use crate::scripts::quest_kinds::embryo_avengers::{EmbryoHunt, kill_list};
 use crate::scripts::quest_kinds::talk;
 
 pub const QUEST_NAME: &str = "Q10413_EmbryoInTheForestOfTheDead";
@@ -29,15 +29,7 @@ const MAX_LEVEL: i32 = 70;
 const ERTHEIA: i32 = 6;
 const HUNT: EmbryoHunt = EmbryoHunt { embryo: EMBRYO };
 /// The kill list: the zone's monsters and the embryo.
-const KILL_NPCS: [i32; 39] = {
-    let mut ids = [EMBRYO; 39];
-    let mut i = 0;
-    while i < 38 {
-        ids[i] = MONSTERS[i];
-        i += 1;
-    }
-    ids
-};
+const KILL_NPCS: [i32; 39] = kill_list(&MONSTERS, EMBRYO);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

@@ -23,7 +23,7 @@ use crate::game_loop::character::player_info;
 use crate::game_loop::combat::pvp::flag_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
-use crate::game_loop::space::position::maybe_position;
+use crate::game_loop::space::position::positions_of;
 use crate::game_loop::world::World;
 use crate::game_loop::{combat, helpers, party};
 use commons::number::ToNumber;
@@ -1436,11 +1436,7 @@ fn duel_user_info(world: &World, oid: i32) -> Option<Vec<u8>> {
 }
 
 fn distance(world: &World, a: i32, b: i32) -> f64 {
-    let (Some(pa), Some(pb)) = (maybe_position(world, a), maybe_position(world, b)) else {
-        return f64::MAX;
-    };
-    let (dx, dy) = (f64::from(pa.x - pb.x), f64::from(pa.y - pb.y));
-    (dx * dx + dy * dy).sqrt()
+    positions_of(world, a, b).map_or(f64::MAX, |(from, to)| from.distance_2d(&to))
 }
 
 /// Java `PlayerCondition.restoreCondition` — put a duellist's HP, MP and CP

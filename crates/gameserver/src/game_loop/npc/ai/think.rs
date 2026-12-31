@@ -550,14 +550,10 @@ fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
     } else {
         super::set_walking(world, npc_oid);
     }
-    let (Some(me), Some(lead)) = (
-        maybe_position(world, npc_oid),
-        maybe_position(world, leader),
-    ) else {
+    let Some((me, lead)) = position::positions_of(world, npc_oid, leader) else {
         return;
     };
-    let dist_sq = f64::from(lead.x - me.x).powi(2) + f64::from(lead.y - me.y).powi(2);
-    if dist_sq > f64::from(offset * offset) {
+    if me.distance_2d(&lead) > f64::from(offset) {
         // `Rnd.get(min, max)` is inclusive of `max`.
         let x1 = MIN_RADIUS * 2 + world.roll(offset * 2 - MIN_RADIUS * 2 + 1);
         let y1 = x1 + world.roll(offset * 2 - x1 + 1);
@@ -644,17 +640,10 @@ fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
         return;
     };
     let range = f64::from(attacker.atk_range) + victim.collision_radius;
-    let (Some(npos), Some(tpos)) = (
-        maybe_position(world, npc_oid),
-        maybe_position(world, forced),
-    ) else {
+    let Some((npos, tpos)) = position::positions_of(world, npc_oid, forced) else {
         return;
     };
-    let dist = (f64::from(tpos.x - npos.x).powi(2)
-        + f64::from(tpos.y - npos.y).powi(2)
-        + f64::from(tpos.z - npos.z).powi(2))
-    .sqrt();
-    if dist > range {
+    if npos.distance_3d(&tpos) > range {
         chase(world, npc_oid, forced, range);
         return;
     }
@@ -823,21 +812,15 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
     // route), then returns. Without this gate a mob whose hated target
     // climbed to another level engages straight through the geometry.
     {
-        let (Some(npos), Some(tpos)) = (
-            maybe_position(world, npc_oid),
-            maybe_position(world, target_oid),
-        ) else {
+        let Some((npos, tpos)) = position::positions_of(world, npc_oid, target_oid) else {
             return;
         };
         if !crate::game_loop::space::position::can_see_object(
             world, npc_oid, &npos, target_oid, &tpos,
         ) {
             // `if (_actor.calculateDistance3D(target) < 6000) moveTo(target);`
-            let dist_sq = f64::from(tpos.x - npos.x).powi(2)
-                + f64::from(tpos.y - npos.y).powi(2)
-                + f64::from(tpos.z - npos.z).powi(2);
             let can_move = npc::npc_template(world, npc_oid).is_some_and(|t| t.can_move);
-            if can_move && dist_sq < CHASE_UNSEEN_RANGE * CHASE_UNSEEN_RANGE {
+            if can_move && npos.distance_3d(&tpos) < CHASE_UNSEEN_RANGE {
                 move_npc_to(world, npc_oid, tpos.x, tpos.y, tpos.z);
             }
             return;

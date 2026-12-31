@@ -45,6 +45,21 @@ impl EmbryoHunt {
     }
 }
 
+/// The kill list of an [`EmbryoHunt`]: the zone's `monsters`, then the embryo.
+/// `M` is one more than `N`.
+pub(in crate::scripts) const fn kill_list<const N: usize, const M: usize>(
+    monsters: &[i32; N],
+    embryo: i32,
+) -> [i32; M] {
+    let mut ids = [embryo; M];
+    let mut i = 0;
+    while i < N {
+        ids[i] = monsters[i];
+        i += 1;
+    }
+    ids
+}
+
 /// How many of each backup [`DarkSecret`] wants.
 const BACKUPS_NEEDED: i32 = 100;
 

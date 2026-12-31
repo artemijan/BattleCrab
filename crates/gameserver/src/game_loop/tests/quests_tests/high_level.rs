@@ -3,6 +3,15 @@
 use super::*;
 use crate::game_loop::testutils::story::give_quest;
 
+/// `button` of `npc` pays the player `adena`.
+#[track_caller]
+fn assert_button_pays(world: &mut World, npc: i32, quest: &str, button: &str, adena: i64) {
+    let before = item_count(world, 3001, 57);
+    event(world, npc, quest, button);
+    let paid = item_count(world, 3001, 57) - before;
+    assert_eq!(paid, adena, "{quest} after {button}");
+}
+
 #[test]
 fn quest_q00623_the_finest_food() {
     let (mut world, _rx) = quest_world(
@@ -36,11 +45,9 @@ fn quest_q00623_the_finest_food() {
         "antelope tops horn to 100, all three ingredients → cond 2",
     );
     // Turn in: force reward roll 0 (< 120) → Ring of Aurakyra + 25000 adena, exit.
-    let a = item_count(&world, 3001, 57);
     world.force_roll(0);
-    event(&mut world, NPC_OID, q, "31521-06.html");
+    assert_button_pays(&mut world, NPC_OID, q, "31521-06.html", 25000);
     assert_eq!(item_count(&world, 3001, 6849), 1, "ring reward");
-    assert_eq!(item_count(&world, 3001, 57), a + 25000, "25000 adena");
     assert_eq!(
         quest_cond(&world, 3001, q),
         None,
@@ -119,24 +126,12 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
     );
     // Per-necklace turn-in: 10 necklaces → 30000 adena.
     give_item(&mut world, 3001, 0x0688_0000, 8785, 9);
-    let a = item_count(&world, 3001, 57);
-    event(&mut world, NPC_OID, q, "32105-06.html");
-    assert_eq!(
-        item_count(&world, 3001, 57),
-        a + 30000,
-        "10 necklaces → 30000 adena"
-    );
+    assert_button_pays(&mut world, NPC_OID, q, "32105-06.html", 30000);
     assert_eq!(item_count(&world, 3001, 8785), 0, "necklaces consumed");
     // Donation: 100 necklaces, roll(1000)=0 < 500 → 450000 adena.
     give_item(&mut world, 3001, 0x0688_0001, 8785, 100);
-    let b = item_count(&world, 3001, 57);
     world.force_roll(0);
-    event(&mut world, NPC_OID, q, "donation");
-    assert_eq!(
-        item_count(&world, 3001, 57),
-        b + 450_000,
-        "donation jackpot → 450000 adena"
-    );
+    assert_button_pays(&mut world, NPC_OID, q, "donation", 450_000);
     assert_eq!(item_count(&world, 3001, 8785), 0, "100 necklaces consumed");
 }
 
@@ -179,21 +174,18 @@ fn quest_q00622_specialty_liquor_delivery() {
             (pulin, "31543-02.html", 6),
         ],
     );
-    assert_eq!(item_count(&world, 3001, 7197), 0, "all drinks delivered");
     assert_eq!(
-        item_count(&world, 3001, 7198),
-        5,
-        "five payment slips collected"
+        [7197, 7198].map(|item| item_count(&world, 3001, item)),
+        [0, 5],
+        "all drinks delivered, five payment slips collected"
     );
     // Jeremy takes the five slips → cond 7.
     walk_dialog(&mut world, q, &[(jeremy, "31521-06.html", 7)]);
     assert_eq!(item_count(&world, 3001, 7198), 0, "slips consumed");
     // Lietta: roll(1000)=0 < 800 → Quick Step Potion + 18800 adena, exit.
-    let a = item_count(&world, 3001, 57);
     world.force_roll(0);
-    event(&mut world, lietta, q, "31267-02.html");
+    assert_button_pays(&mut world, lietta, q, "31267-02.html", 18800);
     assert_eq!(item_count(&world, 3001, 734), 1, "Quick Step Potion reward");
-    assert_eq!(item_count(&world, 3001, 57), a + 18800, "18800 adena");
     assert_eq!(
         quest_cond(&world, 3001, q),
         None,
@@ -454,9 +446,7 @@ fn quest_q00620_four_goblets() {
     let q = "Q00620_FourGoblets";
 
     // Accept (level 74-80) → Entrance Pass, cond 1.
-    talk(&mut world, nameless, q);
-    event(&mut world, nameless, q, "accept");
-    assert_eq!(quest_cond(&world, 3001, q), Some(1), "started");
+    accept_quest(&mut world, nameless, q, "accept");
     assert_eq!(item_count(&world, 3001, ENTRANCE_PASS), 1, "Entrance Pass");
 
     // Kill a tomb undead: Relic + Grave Pass, and (forced 15% roll) a Sealed Box.

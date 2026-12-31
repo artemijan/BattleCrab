@@ -492,8 +492,8 @@ pub(crate) fn handle_request_mentor_cancel(world: &mut World, client_id: u32, bo
 /// `RequestMenteeWaitingList` (ex 0xB8): players in a level range who could
 /// take a mentor, one page of them (F107).
 pub(crate) fn handle_request_mentee_waiting_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((oid, (page, min_level, max_level))) =
-        helpers::player_and_fields::<(i32, i32, i32)>(world, client_id, body)
+    let Some((oid, [page, min_level, max_level])) =
+        helpers::player_and_ints(world, client_id, body)
     else {
         return;
     };

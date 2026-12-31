@@ -82,6 +82,15 @@ fn recharge_level_penalty_matches_javas_ladder() {
     }
 }
 
+/// The MP that `skill`, `(id, magic level)`, brings the target: a recharge of
+/// 100 into an empty pool.
+fn recharged_by(world: &mut World, skill: (i32, i32)) -> f64 {
+    roomy_mp(world, TARGET);
+    let recharge = vec![SkillEffect::ManaHealByLevel { power: 100.0 }];
+    land_effects(world, CASTER, skill, recharge, TargetType::Target, TARGET);
+    mp_of(world, TARGET)
+}
+
 /// End to end: the same skill on the same target restores less once the target
 /// outlevels it far enough, and nothing at all past the cliff.
 #[test]
@@ -91,46 +100,19 @@ fn a_high_level_target_is_recharged_less() {
     let _t = ingame_caster(&mut world, TCID, TARGET, 0, 0);
 
     // Target level 5 (the `ingame_caster` default); skill magicLevel 5 → no gap.
-    roomy_mp(&mut world, TARGET);
-    land_effects(
-        &mut world,
-        CASTER,
-        (9700, 5),
-        vec![SkillEffect::ManaHealByLevel { power: 100.0 }],
-        TargetType::Target,
-        TARGET,
-    );
-    let unpenalised = mp_of(&world, TARGET);
+    let unpenalised = recharged_by(&mut world, (9700, 5));
     assert!(unpenalised > 0.0, "sanity: the recharge lands");
 
     // Same skill, magicLevel 5 lower than the target by 10 → ×0.5.
-    roomy_mp(&mut world, TARGET);
-    land_effects(
-        &mut world,
-        CASTER,
-        (9701, 5 - 10),
-        vec![SkillEffect::ManaHealByLevel { power: 100.0 }],
-        TargetType::Target,
-        TARGET,
-    );
-    let penalised = mp_of(&world, TARGET);
+    let penalised = recharged_by(&mut world, (9701, 5 - 10));
     assert!(
         (penalised - unpenalised * 0.5).abs() < 1e-6,
         "a 10-level gap halves it: {unpenalised} -> {penalised}"
     );
 
     // And past the cliff, nothing.
-    roomy_mp(&mut world, TARGET);
-    land_effects(
-        &mut world,
-        CASTER,
-        (9702, 5 - 20),
-        vec![SkillEffect::ManaHealByLevel { power: 100.0 }],
-        TargetType::Target,
-        TARGET,
-    );
     assert_eq!(
-        mp_of(&world, TARGET),
+        recharged_by(&mut world, (9702, 5 - 20)),
         0.0,
         "a 20-level gap restores nothing"
     );

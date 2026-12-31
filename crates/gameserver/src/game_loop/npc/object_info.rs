@@ -10,6 +10,7 @@ use crate::game_loop::skills::trap;
 use crate::game_loop::world::World;
 use data::model::components::space::Collision;
 use data::model::components::stats::Speeds;
+use data::npc_data::NpcTemplate;
 use network::server_packets;
 
 /// Java's `getRunSpeed() == 0` test. `NpcData` floors a template's run speed at
@@ -19,16 +20,20 @@ pub(crate) fn shown_as_server_object(world: &World, npc_oid: i32) -> bool {
     world.comp_is::<Speeds>(npc_oid, |s| s.run_spd == 0.0)
 }
 
+/// The radius and height the NPC is shown with: its own, else its template's.
+pub(super) fn shown_collision(world: &World, npc_oid: i32, template: &NpcTemplate) -> (f64, f64) {
+    let own = world.comp_opt::<Collision>(npc_oid);
+    own.map_or(
+        (template.collision_radius, template.collision_height),
+        |c| (c.radius, c.height),
+    )
+}
+
 /// `new ServerObjectInfo(npc, viewer)`.
 pub(crate) fn server_object_info_for(world: &World, npc_oid: i32, viewer: i32) -> Option<Vec<u8>> {
     let v = data::model::npc::NpcView::of(&world.objects, npc_oid)?;
     let t = v.npc.template(&world.data)?;
-    let collision = world
-        .objects
-        .get_component::<Collision>(&npc_oid)
-        .map_or((t.collision_radius, t.collision_height), |c| {
-            (c.radius, c.height)
-        });
+    let collision = shown_collision(world, npc_oid, t);
     let attackable =
         crate::game_loop::combat::target::attackable::is_auto_attackable(world, viewer, npc_oid);
     Some(server_packets::server_object_info(

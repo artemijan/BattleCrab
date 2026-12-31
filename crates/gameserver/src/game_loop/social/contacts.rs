@@ -3,17 +3,13 @@
 //! address mail to, stored in `character_contacts`.
 
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
-use crate::game_loop::mail;
+use crate::game_loop::mail::{self, mail_request};
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::social::Contacts;
 use network::server_packets::{self, SmParam, sm_ids};
 
 const MAX_CONTACTS: usize = 100;
-
-fn read_name(body: &[u8]) -> Option<String> {
-    commons::network::PacketReader::new(body).read_string()
-}
 
 fn contacts(world: &World, player: i32) -> Vec<String> {
     world.comp_or(player, Vec::new(), |c: &Contacts| c.0.clone())
@@ -33,10 +29,7 @@ pub(crate) fn handle_request_ex_show_contact_list(world: &mut World, client_id: 
 
 /// `RequestExAddContactToContactList`: [`add`], then `ExConfirmAddingContact`.
 pub(crate) fn handle_request_ex_add_contact(world: &mut World, client_id: u32, body: &[u8]) {
-    if !world.cfg.general.allow_mail {
-        return;
-    }
-    let (Some(name), Some(player)) = (read_name(body), world.player_oid(client_id)) else {
+    let Some((player, name)) = mail_request::<String>(world, client_id, body) else {
         return;
     };
     let added = add(world, player, &name);
@@ -49,10 +42,7 @@ pub(crate) fn handle_request_ex_add_contact(world: &mut World, client_id: u32, b
 
 /// `RequestExDeleteContactFromContactList`.
 pub(crate) fn handle_request_ex_delete_contact(world: &mut World, client_id: u32, body: &[u8]) {
-    if !world.cfg.general.allow_mail {
-        return;
-    }
-    let (Some(name), Some(player)) = (read_name(body), world.player_oid(client_id)) else {
+    let Some((player, name)) = mail_request::<String>(world, client_id, body) else {
         return;
     };
     remove(world, player, &name);

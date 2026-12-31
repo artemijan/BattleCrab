@@ -2,6 +2,7 @@
 //! well as players.
 
 use super::admin_player_commands_tests::{GM, PL, aim, gm_and_player, gm_cmd};
+use super::npc_tests::assert_shows;
 use super::*;
 
 use crate::game_loop::space::visibility::hidden_from;
@@ -127,14 +128,19 @@ fn fight_calculator_takes_a_door() {
     let (mut world, mut gm, _door) = gm_at_door();
     gm_cmd(&mut world, "fight_calculator_show");
     let html = served_any_html(&mut gm).expect("the report");
-    assert!(
-        html.contains("</td><td>1000</td></tr><tr><td>die</td>"),
-        "{html}"
-    );
-    assert!(html.contains("<tr><td>got regen</td><td>"), "{html}");
-    assert!(
-        html.contains("</td><td>0</td></tr><tr><td>had HP</td>"),
-        "{html}"
+    assert_shows(
+        &html,
+        &[
+            (
+                "</td><td>1000</td></tr><tr><td>die</td>",
+                "the row above `die`",
+            ),
+            ("<tr><td>got regen</td><td>", "the `got regen` row"),
+            (
+                "</td><td>0</td></tr><tr><td>had HP</td>",
+                "the row above `had HP`",
+            ),
+        ],
     );
 }
 

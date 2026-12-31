@@ -890,10 +890,7 @@ pub(crate) fn knock_back(
     {
         return;
     }
-    let (Some(from), Some(at)) = (
-        maybe_position(world, effector_oid),
-        maybe_position(world, effected_oid),
-    ) else {
+    let Some((from, at)) = position::positions_of(world, effector_oid, effected_oid) else {
         return;
     };
     // `Util.calculateAngleFrom(effector, effected)` — the bearing the victim
@@ -939,14 +936,11 @@ pub(crate) fn knock_back(
 /// `(int) NaN` is 0, so it is thrown toward (0, 0) as far as geodata lets it.
 /// The port leaves it where it stands.
 pub(crate) fn fly_away(world: &mut World, effector_oid: i32, effected_oid: i32, radius: i32) {
-    let (Some(from), Some(at)) = (
-        maybe_position(world, effector_oid),
-        maybe_position(world, effected_oid),
-    ) else {
+    let Some((from, at)) = position::positions_of(world, effector_oid, effected_oid) else {
         return;
     };
     let (dx, dy) = (f64::from(from.x - at.x), f64::from(from.y - at.y));
-    let distance = (dx * dx + dy * dy).sqrt();
+    let distance = from.distance_2d(&at);
     if distance == 0.0 {
         return;
     }
@@ -995,10 +989,7 @@ pub(crate) fn pull_back(
     {
         return;
     }
-    let (Some(to), Some(at)) = (
-        maybe_position(world, effector_oid),
-        maybe_position(world, effected_oid),
-    ) else {
+    let Some((to, at)) = position::positions_of(world, effector_oid, effected_oid) else {
         return;
     };
     if !world
@@ -1176,10 +1167,7 @@ pub(crate) fn compelling_start(world: &mut World, caster_oid: i32, target_oid: i
     {
         return;
     }
-    let (Some(_), Some(dest)) = (
-        maybe_position(world, target_oid),
-        maybe_position(world, caster_oid),
-    ) else {
+    let Some((_, dest)) = position::positions_of(world, target_oid, caster_oid) else {
         return;
     };
     if let Some(client_id) = helpers::client_for_player(world, target_oid) {

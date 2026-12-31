@@ -13,6 +13,15 @@ const CLAYTON: i32 = 30464;
 const REVA: i32 = 30867;
 const PATRIN: i32 = 30929;
 
+/// `kills` of `npc_id` bring quest 136 to `cond`.
+#[track_caller]
+fn assert_kills_bring_q136_to(world: &mut World, kills: usize, npc_id: i32, cond: i32) {
+    for _ in 0..kills {
+        kill(world, npc_id);
+    }
+    assert_eq!(quest_cond(world, PLAYER, Q136), Some(cond));
+}
+
 /// F183: the last button pays nothing before the last step; the whole
 /// chain through Errickin's ectoplasm, Clayton's crystals and the seal.
 #[test]
@@ -34,10 +43,7 @@ fn q136_more_than_meets_the_eye() {
     event(&mut world, hardin, Q136, "30832-07.html");
     event(&mut world, errickin, Q136, "30701-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q136), Some(3));
-    for _ in 0..40 {
-        kill(&mut world, 20636);
-    }
-    assert_eq!(quest_cond(&world, PLAYER, Q136), Some(4));
+    assert_kills_bring_q136_to(&mut world, 40, 20636, 4);
     talk(&mut world, errickin, Q136);
     talk(&mut world, errickin, Q136);
     assert_eq!(quest_cond(&world, PLAYER, Q136), Some(5));
@@ -46,10 +52,7 @@ fn q136_more_than_meets_the_eye() {
     event(&mut world, hardin, Q136, "30832-14.html");
     assert_eq!(quest_cond(&world, PLAYER, Q136), Some(6));
     event(&mut world, clayton, Q136, "30464-03.html");
-    for _ in 0..5 {
-        kill(&mut world, 20250);
-    }
-    assert_eq!(quest_cond(&world, PLAYER, Q136), Some(8));
+    assert_kills_bring_q136_to(&mut world, 5, 20250, 8);
     talk(&mut world, clayton, Q136);
     assert_eq!(quest_cond(&world, PLAYER, Q136), Some(9));
     talk(&mut world, hardin, Q136);

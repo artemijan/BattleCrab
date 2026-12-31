@@ -328,6 +328,26 @@ pub(in crate::scripts) fn each_near(ctx: &mut QuestCtx, mut step: impl FnMut(&mu
     }
 }
 
+/// Runs `step` for every member of the killer's party whose quest stands at
+/// `cond` and who is within Java's `checkIfInRange` of the npc (`AltPartyRange`
+/// plus both collision radii, 2D, same instance), the context turned to them.
+pub(in crate::scripts) fn each_within_reach_at(
+    ctx: &mut QuestCtx,
+    cond: i32,
+    mut step: impl FnMut(&mut QuestCtx),
+) {
+    let range = ctx.world.cfg.character.alt_party_range;
+    for member in ctx.players_for_each(true, false) {
+        if !ctx.check_if_in_range(member, range, false) {
+            continue;
+        }
+        ctx.retarget(member);
+        if ctx.is_cond(cond) {
+            step(ctx);
+        }
+    }
+}
+
 /// The kill a quest at `cond` waits for: it moves on.
 pub(in crate::scripts) fn advance(ctx: &mut QuestCtx, cond: i32) {
     if ctx.is_cond(cond) {

@@ -23,6 +23,13 @@ fn known_buffs(buffs: &Buffs) -> Vec<(i32, i32)> {
         .map(|a| (a.skill_id, a.skill_level))
         .collect()
 }
+
+/// Whether a trigger of `chance` percent does not fire this time. A certain one
+/// spends no roll.
+fn chance_misses(world: &World, chance: i32) -> bool {
+    chance < 100 && world.roll(100) > chance
+}
+
 /// Java's `CommonSkill` enum — the ids `TriggerSkillByMagicType` refuses to
 /// react to: system casts (curses, grade penalties, crafting, transforms…)
 /// that are not the bearer *acting*.
@@ -81,7 +88,7 @@ pub(crate) fn fire_magic_type_triggers(
         if !magic_types.contains(&cast_skill.magic_type) {
             continue;
         }
-        if chance < 100 && world.roll(100) > chance {
+        if chance_misses(world, chance) {
             continue;
         }
         let Some((base, resolved)) =
@@ -165,7 +172,7 @@ fn fire_by_skill(
     if crate::game_loop::skills::cast::target_state(world, target).is_none() {
         return;
     }
-    if chance < 100 && world.roll(100) > chance {
+    if chance_misses(world, chance) {
         return;
     }
     let Some(base) = skill_by_id(world, skill_id, skill_level) else {
@@ -327,7 +334,7 @@ pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32)
         if chance == 0 || skill_id == 0 || skill_level == 0 {
             continue;
         }
-        if chance < 100 && world.roll(100) > chance {
+        if chance_misses(world, chance) {
             continue;
         }
         let Some((base, resolved)) = skill_and_target(
@@ -605,7 +612,7 @@ fn fire_by_skill_damage(
         return;
     }
     if damage < f64::from(trigger.min_damage)
-        || (trigger.chance < 100 && world.roll(100) > trigger.chance)
+        || chance_misses(world, trigger.chance)
         || !attacker_type_matches(world, attacker, trigger.attacker_type)
     {
         return;
@@ -676,7 +683,7 @@ pub(crate) fn fire_damage_received_triggers(
             continue;
         }
         // Unlike the dealt side, a certain trigger spends no roll.
-        if trigger.chance < 100 && world.roll(100) > trigger.chance {
+        if chance_misses(world, trigger.chance) {
             continue;
         }
         // `hpPercent` is an *upper* bound: the bearer must be at or below it.
@@ -735,7 +742,7 @@ pub(crate) fn fire_death_blow_triggers(world: &mut World, victim: i32, attacker:
         if attacker == victim || !attacker_level_fits(world, attacker, &trigger) {
             continue;
         }
-        if (trigger.chance < 100 && world.roll(100) > trigger.chance)
+        if chance_misses(world, trigger.chance)
             || !attacker_type_matches(world, attacker, trigger.attacker_type)
         {
             continue;

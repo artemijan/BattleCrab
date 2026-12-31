@@ -13,14 +13,13 @@
 //! reward's. The fairies' pages describe the way to the Altar of Evil (they
 //! are 562's), so the host takes a player who has skipped the rest of it.
 
-use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::kartia_missions::guild_refusal;
 use crate::scripts::{quests::fairy_settlement_dailies, quests::swampland_dailies};
 use data::enums::Faction;
 
 pub const ALTAR_OF_EVIL: &str = "Q00562_BasicMissionAltarOfEvil";
-const PENNY: i32 = 34413;
 const ELISA: i32 = 30848;
 const DE_VILLAGE_TELEPORT_DEVICE: i32 = 30134;
 const SCROLL_OF_ESCAPE_TOWN_OF_ADEN: i32 = 48413;
@@ -178,9 +177,7 @@ impl QuestScript for GuidedMission {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.npc_id == PENNY
-            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
-        {
+        if let Some(page) = penny::done_today(ctx) {
             return Some(page);
         }
         let [_, host, _, guide, _] = self.npcs;

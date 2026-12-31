@@ -18,6 +18,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use crate::scripts::quest_kinds::seven_signs;
+use crate::scripts::quest_kinds::talk::givers_offer_or_completed;
 
 pub const QUEST_NAME: &str = "Q00197_SevenSignsTheSacredBookOfSeal";
 
@@ -85,15 +86,16 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
             return None;
         }
         let cond = ctx.cond();
-        let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;
-        let sculpture = has(ctx, SCULPTURE_OF_DOUBT);
+        let sculpture = ctx.quest_items_count(SCULPTURE_OF_DOUBT) > 0;
         let shown = match event {
             "32593-02.htm" | "32593-03.htm" => true,
             "32593-04.html" => {
                 ctx.accept_quest()?;
                 true
             }
-            "32593-08.html" => cond == 6 && sculpture && has(ctx, MYSTERIOUS_HAND_WRITTEN_TEXT),
+            "32593-08.html" => {
+                cond == 6 && sculpture && ctx.quest_items_count(MYSTERIOUS_HAND_WRITTEN_TEXT) > 0
+            }
             "32593-09.html" if cond == 6 => {
                 return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, event));
             }
@@ -148,15 +150,10 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
+        if let Some(answer) = givers_offer_or_completed(ctx, WOOD, "32593-01.htm") {
+            return Some(answer);
         }
         let npc = ctx.npc_id;
-        if ctx.is_created() {
-            let page = (npc == WOOD).then_some("32593-01.htm");
-            return Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string));
-        }
         let cond = ctx.cond();
         let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;
         let sculpture = has(ctx, SCULPTURE_OF_DOUBT);

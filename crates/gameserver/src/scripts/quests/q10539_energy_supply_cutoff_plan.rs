@@ -101,22 +101,14 @@ impl QuestScript for Q10539EnergySupplyCutoffPlan {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.check_if_in_range(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(1) {
-                continue;
-            }
+        kills::each_within_reach_at(ctx, 1, |ctx| {
             let key = ctx.npc_id.to_string();
             ctx.set_var(&key, "1");
             ctx.send_npc_log_list();
             if KEEPERS.iter().all(|id| ctx.get_int(&id.to_string()) > 0) {
                 ctx.set_cond(2, true);
             }
-        }
+        });
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

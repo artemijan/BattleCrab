@@ -1260,22 +1260,17 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
     }
     let mut weapons = 0;
     for &oid in &unequipped {
-        let Some((item_id, enchant)) = world
-            .objects
-            .get_component::<Inventory>(&target)
-            .and_then(|inv| inv.by_object_id(oid))
-            .map(|i| (i.item_id, i.enchant_level))
-        else {
+        let Some(item) = inventory::item_copy(world, target, oid) else {
             continue;
         };
         if world
             .data
             .item_data
-            .get(item_id)
+            .get(item.item_id)
             .is_some_and(|t| t.kind == ItemKind::Weapon)
         {
             weapons += 1;
-            send_equip_line(world, client_id, item_id, enchant, false);
+            send_equip_line(world, client_id, item.item_id, item.enchant_level, false);
         }
     }
     if weapons == 0 {

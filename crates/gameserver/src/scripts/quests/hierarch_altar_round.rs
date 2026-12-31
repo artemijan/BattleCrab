@@ -12,6 +12,7 @@
 //! here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::talk::givers_offer_or_completed;
 use commons::number::ToNumber;
 
 pub(in crate::scripts) const HIERARCH: i32 = 31517;
@@ -109,18 +110,10 @@ impl QuestScript for HierarchAltarRound {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
+        if let Some(answer) = givers_offer_or_completed(ctx, HIERARCH, "31517-01.html") {
+            return Some(answer);
         }
         let npc = ctx.npc_id;
-        if ctx.is_created() {
-            return Some(if npc == HIERARCH {
-                "31517-01.html".to_string()
-            } else {
-                ctx.no_quest_html()
-            });
-        }
         let cond = ctx.cond();
         let page = if npc == HIERARCH {
             if (1..=self.altar_count()).contains(&cond) {

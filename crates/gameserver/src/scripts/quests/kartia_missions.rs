@@ -9,12 +9,11 @@
 //! set the quest back at any step; Penny's reminder after the start was the
 //! reward's page; and the first click on the next day said "no quest".
 
-use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::kartia_incarnations as incarnations;
 use data::enums::Faction;
 
-const PENNY: i32 = 34413;
 const KARTIA_RESEARCHER: i32 = 33647;
 const SCROLL_OF_ESCAPE_KARTIAS_LABYRINTH: i32 = 39497;
 
@@ -146,9 +145,7 @@ impl QuestScript for KartiaMission {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.npc_id == PENNY
-            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
-        {
+        if let Some(page) = penny::done_today(ctx) {
             return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {

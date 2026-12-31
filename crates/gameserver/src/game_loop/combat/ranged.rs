@@ -283,11 +283,7 @@ pub(crate) fn equip_picked_up_ammunition(world: &mut World, object_id: i32, item
     let Some(equipped) = equip_ammunition(world, object_id, kind) else {
         return;
     };
-    let Some(item) = world
-        .objects
-        .get_component::<Inventory>(&object_id)
-        .and_then(|inv| inv.by_object_id(equipped).copied())
-    else {
+    let Some(item) = inventory::item_copy(world, object_id, equipped) else {
         return;
     };
     inventory::send_inventory_update(

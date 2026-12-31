@@ -49,6 +49,16 @@ pub(crate) fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
         .any(|p| p[0] == server_packets::opcodes::ATTACK)
 }
 
+/// The next think of the player swings; the rolls make it a hit.
+#[track_caller]
+pub(super) fn assert_think_swings(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
+    for _ in 0..4 {
+        world.force_rolls([0, 0, 0, 99, 10]);
+    }
+    combat::player_combat_tick(world);
+    assert!(swung(rx));
+}
+
 /// A gremlin at `x`, targeted and attacked by a fresh player at the origin.
 fn attack_gremlin_at(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     attack_gremlin_on_tick(x, 0)
@@ -150,11 +160,7 @@ fn an_ended_walk_engages_inside_the_100_unit_slack() {
     let (mut world, mut rx, _npc_oid) = attack_gremlin_at(100);
     drain(&mut rx);
     crate::game_loop::space::position::stop_movement(&mut world, 3001);
-    for _ in 0..4 {
-        world.force_rolls([0, 0, 0, 99, 10]);
-    }
-    combat::player_combat_tick(&mut world);
-    assert!(swung(&mut rx));
+    assert_think_swings(&mut world, &mut rx);
     assert!(
         world.objects.get_component::<Following>(&3001).is_none(),
         "engaging calls stopFollow, so the next think starts from the strict gate again"

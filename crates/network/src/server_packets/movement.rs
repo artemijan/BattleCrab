@@ -305,12 +305,7 @@ pub fn ex_server_primitive_with_points(
         w.write_string(""); // per-line name (unused)
         rgb_of(&mut w, rgb);
         w.write_i32(0); // name colored
-        w.write_i32(x1);
-        w.write_i32(y1);
-        w.write_i32(z1);
-        w.write_i32(x2);
-        w.write_i32(y2);
-        w.write_i32(z2);
+        w.write_i32s(&[x1, y1, z1, x2, y2, z2]);
     }
     w.into_bytes()
 }

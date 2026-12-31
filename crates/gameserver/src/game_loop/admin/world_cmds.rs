@@ -443,10 +443,7 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
         send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
         return;
     };
-    let (Some(a), Some(b)) = (
-        maybe_position(world, object_id),
-        maybe_position(world, target),
-    ) else {
+    let Some((a, b)) = position::positions_of(world, object_id, target) else {
         return;
     };
     let visible =
@@ -512,10 +509,7 @@ pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32)
         send_message(world, client_id, "No Target!");
         return;
     };
-    let (Some(from), Some(to)) = (
-        maybe_position(world, object_id),
-        maybe_position(world, target),
-    ) else {
+    let Some((from, to)) = position::positions_of(world, object_id, target) else {
         return;
     };
     let path = geo::path::find_path(

@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::game_loop::quests;
+use crate::game_loop::testutils::story::page_after;
 
 pub(super) const PLAYER: i32 = 7304;
 pub(super) const Q10338: &str = "Q10338_SeizeYourDestiny";
@@ -77,6 +78,15 @@ fn page(file: &str, npc: i32) -> String {
 
 fn master_page(file: &str, npc: i32) -> String {
     script_page("ai/areas/TalkingIsland/AwakeningMaster", file, npc)
+}
+
+/// The page `master` answers `awakening` with, empty when there is none.
+fn awakening_page(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    master: i32,
+) -> String {
+    page_after(world, rx, |w| event_beside(w, master, MASTER, "awakening"))
 }
 
 pub(super) fn cond(world: &World) -> Option<i32> {
@@ -322,16 +332,14 @@ fn the_masters_answer_by_scroll_and_category() {
     let tyrr = spawn(&mut world, TYRR_MASTER);
     let sigel = spawn(&mut world, SIGEL_MASTER);
     drain(&mut rx);
-    event_beside(&mut world, tyrr, MASTER, "awakening");
     assert_eq!(
-        served_html(&mut rx).unwrap_or_default(),
+        awakening_page(&mut world, &mut rx, tyrr),
         master_page("33398-no.htm", tyrr)
     );
 
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
-    event_beside(&mut world, sigel, MASTER, "awakening");
     assert_eq!(
-        served_html(&mut rx).unwrap_or_default(),
+        awakening_page(&mut world, &mut rx, sigel),
         master_page("33397-no_class.htm", sigel)
     );
 
@@ -442,9 +450,8 @@ fn an_earth_lord_awakens_as_feoh() {
     let iss = spawn(&mut world, 33402);
     let feoh = spawn(&mut world, 33401);
     drain(&mut rx);
-    event_beside(&mut world, iss, MASTER, "awakening");
     assert_eq!(
-        served_html(&mut rx).unwrap_or_default(),
+        awakening_page(&mut world, &mut rx, iss),
         master_page("33402-no_class.htm", iss)
     );
     event_beside(&mut world, feoh, MASTER, "awakening");
@@ -475,8 +482,7 @@ fn assert_turned_away(
     class: i32,
 ) {
     drain(rx);
-    event_beside(world, master, MASTER, "awakening");
-    let shown = served_html(rx).unwrap_or_default();
+    let shown = awakening_page(world, rx, master);
     assert_eq!(shown, master_page(page, master));
     quests::dispatch::handle_request_change_to_awakened_class(world, 1, &1i32.to_le_bytes());
     assert_eq!(class_id(world, PLAYER), class);

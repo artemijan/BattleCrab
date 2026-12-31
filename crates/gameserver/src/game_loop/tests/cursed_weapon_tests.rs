@@ -31,6 +31,16 @@ fn cw_idx(world: &World, item_id: i32) -> usize {
     admin::cursed_weapons::idx_by_item(world, item_id).unwrap()
 }
 
+/// The cursed weapon `idx` is out of the world and not on the ground.
+#[track_caller]
+fn assert_weapon_vanished(world: &World, idx: usize) {
+    assert!(
+        !world.cursed_weapons[idx].is_active(),
+        "the weapon is gone from the world"
+    );
+    assert_eq!(ground_item_count(world), 0, "and not on the ground");
+}
+
 /// The killer's monster drops Zariche; returns the ground item, free for all.
 fn drop_zariche(world: &mut World) -> i32 {
     add_test_npc(world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
@@ -234,11 +244,7 @@ fn already_cursed_picker_consumes_the_weapon() {
     ground_items::pickup_ground_item(&mut world, 2, PICKER_OID, ground_oid);
 
     // Zariche vanished; the picker still wields only their original weapon.
-    assert!(
-        !world.cursed_weapons[idx].is_active(),
-        "the picked weapon is consumed"
-    );
-    assert_eq!(ground_item_count(&world), 0, "gone from the ground");
+    assert_weapon_vanished(&world, idx);
     assert_eq!(
         world.player(PICKER_OID).cursed_weapon_equipped_id,
         8689,
@@ -799,11 +805,7 @@ fn wielder_death_can_destroy_the_weapon() {
     world.force_roll(0); // 0 <= disapearChance → destroyed
     cursed_weapon::on_wielder_death(&mut world, PICKER_OID, KILLER_OID);
 
-    assert!(
-        !world.cursed_weapons[idx].is_active(),
-        "the weapon is gone from the world"
-    );
-    assert_eq!(ground_item_count(&world), 0, "and not on the ground");
+    assert_weapon_vanished(&world, idx);
     assert_eq!(
         world.player(PICKER_OID).cursed_weapon_equipped_id,
         0,

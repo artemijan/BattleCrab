@@ -40,14 +40,17 @@ pub(crate) fn handle_talk_beat(world: &mut World, pet_oid: i32) {
         return;
     }
     if world.roll(100) < 30 {
-        let line = match world.roll(100) {
-            0..=19 => 42243,
-            20..=39 => 42244,
-            40..=59 => 42245,
-            60..=79 => 42246,
-            _ => 42247,
-        };
-        say(world, pet_oid, line);
+        say_by_chance(
+            world,
+            pet_oid,
+            &[
+                (20, 42243),
+                (40, 42244),
+                (60, 42245),
+                (80, 42246),
+                (100, 42247),
+            ],
+        );
     }
     world.scheduler.schedule(
         world.tick + TALK_BEAT_TICKS,
@@ -60,12 +63,7 @@ pub(crate) fn on_attacked(world: &mut World, pet_oid: i32) {
     if !is_sin_eater(world, pet_oid) || world.roll(100) >= 30 {
         return;
     }
-    let line = match world.roll(100) {
-        0..=34 => 42233,
-        35..=69 => 42234,
-        _ => 42235,
-    };
-    say(world, pet_oid, line);
+    say_by_chance(world, pet_oid, &[(35, 42233), (70, 42234), (100, 42235)]);
 }
 
 /// `ON_CREATURE_DEATH` — always one of three parting shots.
@@ -73,12 +71,7 @@ pub(crate) fn on_death(world: &mut World, pet_oid: i32) {
     if !is_sin_eater(world, pet_oid) {
         return;
     }
-    let line = match world.roll(100) {
-        0..=29 => 42236,
-        30..=69 => 42237,
-        _ => 42238,
-    };
-    say(world, pet_oid, line);
+    say_by_chance(world, pet_oid, &[(30, 42236), (70, 42237), (100, 42238)]);
 }
 
 /// Java's `onSummonTalk` — the owner interacting with their own Sin Eater
@@ -92,17 +85,24 @@ pub(crate) fn on_summon_talk(world: &mut World, pet_oid: i32) {
     if world.roll(100) >= 10 {
         return;
     }
-    let line = match world.roll(100) {
-        0..=24 => 42239,
-        25..=49 => 42240,
-        50..=74 => 42241,
-        _ => 42242,
-    };
-    say(world, pet_oid, line);
+    say_by_chance(
+        world,
+        pet_oid,
+        &[(25, 42239), (50, 42240), (75, 42241), (100, 42242)],
+    );
 }
 
 pub(crate) fn is_sin_eater(world: &World, pet_oid: i32) -> bool {
     world.comp_is(pet_oid, |n: &Npc| n.npc_id == SIN_EATER)
+}
+
+/// Rolls a hundred once and says the first of `lines` whose bound is above the
+/// roll; the last bound is a hundred.
+fn say_by_chance(world: &World, pet_oid: i32, lines: &[(i32, i32)]) {
+    let roll = world.roll(100);
+    if let Some(&(_, line)) = lines.iter().find(|&&(below, _)| roll < below) {
+        say(world, pet_oid, line);
+    }
 }
 
 /// `summon.broadcastPacket(new NpcSay(objectId, NPC_GENERAL, id, string))`.

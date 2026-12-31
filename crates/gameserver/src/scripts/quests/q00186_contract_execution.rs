@@ -9,6 +9,7 @@
 //! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::nikola_chain::finish;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00186_ContractExecution";
@@ -97,11 +98,7 @@ impl QuestScript for Q00186ContractExecution {
             "31437-03.html" if memo == 2 && accessory => {}
             "31437-04.html" if memo == 2 && accessory => ctx.set_memo_state(3),
             "31437-06.html" if memo == 3 => {
-                ctx.give_adena(105_083, true);
-                if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(285_935, 18711);
-                }
-                ctx.exit_quest(false, true);
+                finish(ctx, 105_083, MAX_LEVEL_FOR_EXP_SP, (285_935, 18711));
             }
             _ => return None,
         }

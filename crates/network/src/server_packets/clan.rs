@@ -556,11 +556,7 @@ pub fn pledge_receive_war_list(tab: i32, wars: &[(String, i32, i32, i32, i32, i3
     w.write_i32(wars.len().to_i32());
     for (name, state, remaining, score, progress, to_start) in wars {
         w.write_string(name);
-        w.write_i32(*state);
-        w.write_i32(*remaining);
-        w.write_i32(*score);
-        w.write_i32(*progress);
-        w.write_i32(*to_start);
+        w.write_i32s(&[*state, *remaining, *score, *progress, *to_start]);
     }
     w.into_bytes()
 }

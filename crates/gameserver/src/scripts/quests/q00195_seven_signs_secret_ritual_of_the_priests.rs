@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::seven_signs;
+use crate::scripts::quest_kinds::talk::givers_offer_or_completed;
 
 pub const QUEST_NAME: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
 
@@ -149,15 +150,10 @@ impl QuestScript for Q00195SevenSignsSecretRitualOfThePriests {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
+        if let Some(answer) = givers_offer_or_completed(ctx, CLAUDIA_ATHEBALDT, "31001-01.htm") {
+            return Some(answer);
         }
         let npc = ctx.npc_id;
-        if ctx.is_created() {
-            let page = (npc == CLAUDIA_ATHEBALDT).then_some("31001-01.htm");
-            return Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string));
-        }
         let cond = ctx.cond();
         let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;
         let page = match npc {

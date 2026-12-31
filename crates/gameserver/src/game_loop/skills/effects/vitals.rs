@@ -6,7 +6,7 @@ use super::caster_display_name;
 use super::player_or_npc_level;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
-use crate::game_loop::skills::instant::heal::is_dead_or_door;
+use crate::game_loop::skills::instant::heal::{healable_cp, is_dead_or_door};
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::stats::StatModifiers;
@@ -395,15 +395,8 @@ pub(crate) fn hp_by_level(world: &mut World, caster_oid: i32, power: f64) {
 /// a loss (Touch of Death 342's `-90 PER`) is silent.
 pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64, percent: bool) {
     use server_packets::{SmParam, sm_ids};
-    if crate::game_loop::skills::instant::heal::heal_refused(world, target_oid) {
+    let Some(pv) = healable_cp(world, target_oid) else {
         return;
-    }
-    let Some(pv) = world
-        .objects
-        .get_component::<data::model::components::stats::PlayerVitals>(&target_oid)
-        .copied()
-    else {
-        return; // NPCs have no CP pool
     };
     // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_CP`.
     let basic_amount = (amount

@@ -134,9 +134,7 @@ impl QuestScript for Q00931MemoriesOfTheWind {
         if !ctx.has_qs() {
             return;
         }
-        if ctx.cond() < 2
-            || !ctx.in_range_of_npc(ctx.player, ctx.world.cfg.character.alt_party_range, true)
-        {
+        if ctx.cond() < 2 || !ctx.player_in_party_range() {
             return;
         }
         let called = match ctx.npc_id {
