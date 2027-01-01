@@ -461,6 +461,25 @@ impl SkillTreeData {
         self.parents.get(&class_id).copied()
     }
 
+    /// Skill id -> (occupation, character level) at which it is first learned:
+    /// the starting class is 0, the common tree comes after the last occupation.
+    #[must_use]
+    pub fn learn_order(&self, class_id: i32) -> FxHashMap<i32, (usize, i32)> {
+        let lineage = self.class_lineage(class_id);
+        let trees = lineage.iter().rev().map(|c| self.trees.get(c));
+        let mut order = FxHashMap::default();
+        for (occupation, tree) in trees.chain([Some(&self.common)]).enumerate() {
+            for s in tree.into_iter().flatten() {
+                let first = (occupation, s.get_level);
+                order
+                    .entry(s.skill_id)
+                    .and_modify(|o| *o = first.min(*o))
+                    .or_insert(first);
+            }
+        }
+        order
+    }
+
     #[must_use]
     pub fn class_lineage(&self, class_id: i32) -> Vec<i32> {
         let mut out = vec![class_id];
@@ -1606,6 +1625,27 @@ mod tests {
         );
 
         assert_eq!(all_ids(&data, 1, true, true), vec![10, 20, 999]);
+    }
+
+    #[test]
+    fn learn_order_goes_by_occupation_then_level() {
+        let mut data = tree([
+            (0, learn(50, 1, 15, 0)),
+            (0, learn(40, 1, 5, 0)),
+            (1, learn(30, 1, 40, 0)),
+            (1, learn(20, 1, 20, 0)),
+            (1, learn(40, 2, 20, 0)),
+        ]);
+        data.set_parent_for_test(1, 0);
+        data.common.push(learn(10, 1, 1, 0));
+        let order = data.learn_order(1);
+        let mut ids: Vec<i32> = order.keys().copied().collect();
+        ids.sort_by_key(|id| order[id]);
+        assert_eq!(
+            ids,
+            [40, 50, 20, 30, 10],
+            "40 stays where it was first learned"
+        );
     }
 
     #[test]

@@ -39,6 +39,51 @@ fn enchant_routes_follow_java_hash_set_order() {
 }
 
 #[test]
+fn the_skill_list_goes_in_learn_order() {
+    const FIRST_CLASS: i32 = 9001;
+    const SECOND_CLASS: i32 = 9002;
+    let (mut world, _db, _l) = cast_test_world();
+    let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
+    let mut book = data::model::components::skills::SkillBook::default();
+    for (class_id, id, get_level) in [
+        (Some(SECOND_CLASS), 9501, 44),
+        (Some(SECOND_CLASS), 9502, 40),
+        (Some(FIRST_CLASS), 9503, 25),
+        (Some(FIRST_CLASS), 9504, 20),
+        (None, 9500, 0),
+    ] {
+        if let Some(class_id) = class_id {
+            world.data.skill_trees.insert_for_test(
+                class_id,
+                data::skill_tree::SkillLearn {
+                    skill_id: id,
+                    skill_level: 1,
+                    get_level,
+                    ..Default::default()
+                },
+            );
+        }
+        book.0.insert(id, 1);
+    }
+    world
+        .data
+        .skill_trees
+        .set_parent_for_test(SECOND_CLASS, FIRST_CLASS);
+    world.objects.add_components(&CASTER, book);
+    world
+        .objects
+        .get_component_mut::<Player>(&CASTER)
+        .unwrap()
+        .class_id = SECOND_CLASS;
+    let ids: Vec<i32> = crate::game_loop::helpers::skill_list_rows(&world, CASTER)
+        .unwrap()
+        .iter()
+        .map(|r| r.id)
+        .collect();
+    assert_eq!(ids, [9504, 9503, 9502, 9501, 9500]);
+}
+
+#[test]
 fn grade_penalty_skills_are_listed() {
     let (mut world, _db, _l) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);

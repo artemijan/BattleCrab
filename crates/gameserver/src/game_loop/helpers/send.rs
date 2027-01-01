@@ -93,7 +93,21 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
     skill_list_rows(world, object_id).map(|rows| network::enter_world::skill_list_from_rows(&rows))
 }
 
+/// The client shows the skills in this order: as the class learns them, then
+/// those of no class tree (clan, item, certification).
 pub(crate) fn skill_list_rows(
+    world: &World,
+    object_id: i32,
+) -> Option<Vec<network::enter_world::SkillListRow>> {
+    let mut rows = unordered_skill_list_rows(world, object_id)?;
+    if let Some(player) = world.objects.get_component::<Player>(&object_id) {
+        let order = world.data.skill_trees.learn_order(player.class_id);
+        rows.sort_by_key(|r| order.get(&r.id).copied().unwrap_or((usize::MAX, 0)));
+    }
+    Some(rows)
+}
+
+fn unordered_skill_list_rows(
     world: &World,
     object_id: i32,
 ) -> Option<Vec<network::enter_world::SkillListRow>> {
