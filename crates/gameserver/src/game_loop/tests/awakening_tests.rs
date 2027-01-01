@@ -386,7 +386,7 @@ fn an_earth_lord_awakens_as_feoh() {
     const EARTH_LORD: i32 = 115;
     const FEOH_EARTH_LORD: i32 = 174;
     const FEOH_POWER: i32 = 32268;
-    const EARTHQUAKE: i32 = 1774;
+    const CRYSTAL_STRIKE: i32 = 1774;
     const EMPOWER: i32 = 1059;
     const COUNTER_CRITICAL: i32 = 1542;
     let (mut world, mut rx) = destiny_world();
@@ -394,7 +394,7 @@ fn an_earth_lord_awakens_as_feoh() {
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
     let book = world.comp_mut::<SkillBook>(PLAYER);
     book.0
-        .extend([(EARTHQUAKE, 28), (EMPOWER, 3), (COUNTER_CRITICAL, 1)]);
+        .extend([(CRYSTAL_STRIKE, 28), (EMPOWER, 3), (COUNTER_CRITICAL, 1)]);
     let iss = npc_near(&mut world, SPOT, 33402);
     let feoh = npc_near(&mut world, SPOT, 33401);
     drain(&mut rx);
@@ -414,7 +414,7 @@ fn an_earth_lord_awakens_as_feoh() {
     quests::dispatch::handle_request_change_to_awakened_class(&mut world, 1, &1i32.to_le_bytes());
     assert_eq!(class_id(&world, PLAYER), FEOH_EARTH_LORD);
     assert_eq!(item_count(&world, PLAYER, FEOH_POWER), 1);
-    assert!(!knows(&world, EARTHQUAKE, PLAYER));
+    assert!(!knows(&world, CRYSTAL_STRIKE, PLAYER));
     assert!(knows(&world, EMPOWER, PLAYER));
     assert!(knows(&world, COUNTER_CRITICAL, PLAYER));
 }

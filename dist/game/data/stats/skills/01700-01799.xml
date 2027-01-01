@@ -1792,8 +1792,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="1774" toLevel="28" name="Earthquake">
-		<!-- Shakes the ground under the enemy, inflicting Earth damage. -->
+	<skill id="1774" toLevel="28" name="Crystal Strike">
+		<!-- Drives crystals into the enemy, inflicting Earth damage. -->
 		<icon>icon.skill1774</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -2088,8 +2088,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="1778" toLevel="1" name="Crystal Strike">
-		<!-- Drives crystals into the enemy, inflicting Earth damage with 150 Power added to M. Atk., and decreases HP by 60 per second for 15 seconds. -->
+	<skill id="1778" toLevel="1" name="Earthquake">
+		<!-- Shakes the ground under the enemy, inflicting Earth damage with 150 Power added to M. Atk., and decreases HP by 60 per second for 15 seconds. -->
 		<icon>icon.skill1778</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>

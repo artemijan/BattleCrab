@@ -13,8 +13,8 @@
 		<skill skillName="Weapon Mastery" skillId="249" skillLevel="12" getLevel="40" levelUpSp="30" />
 		<skill skillName="Decrease Speed" skillId="1160" skillLevel="2" getLevel="40" levelUpSp="30" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="1" getLevel="40" levelUpSp="30" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="1" getLevel="40" levelUpSp="30" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="2" getLevel="40" levelUpSp="30" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="1" getLevel="40" levelUpSp="30" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="2" getLevel="40" levelUpSp="30" />
 		<skill skillName="Earth Skin" skillId="1775" skillLevel="1" getLevel="40" levelUpSp="30" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="1" getLevel="40" levelUpSp="30" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="2" getLevel="40" levelUpSp="30" />
@@ -49,8 +49,8 @@
 		<skill skillName="Decrease Speed" skillId="1160" skillLevel="3" getLevel="44" levelUpSp="37" />
 		<skill skillName="Concentration" skillId="1078" skillLevel="3" getLevel="44" levelUpSp="37" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="2" getLevel="44" levelUpSp="37" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="3" getLevel="44" levelUpSp="37" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="4" getLevel="44" levelUpSp="37" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="3" getLevel="44" levelUpSp="37" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="4" getLevel="44" levelUpSp="37" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="3" getLevel="44" levelUpSp="37" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="4" getLevel="44" levelUpSp="37" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="3" getLevel="44" levelUpSp="37" />
@@ -87,8 +87,8 @@
 		<skill skillName="Decrease Speed" skillId="1160" skillLevel="4" getLevel="48" levelUpSp="67" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="1" getLevel="48" levelUpSp="67" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="3" getLevel="48" levelUpSp="67" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="5" getLevel="48" levelUpSp="67" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="6" getLevel="48" levelUpSp="67" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="5" getLevel="48" levelUpSp="67" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="6" getLevel="48" levelUpSp="67" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="5" getLevel="48" levelUpSp="67" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="6" getLevel="48" levelUpSp="67" />
 		<skill skillName="Decay" skillId="1233" skillLevel="1" getLevel="48" levelUpSp="67" />
@@ -129,8 +129,8 @@
 		<skill skillName="Concentration" skillId="1078" skillLevel="4" getLevel="52" levelUpSp="96" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="2" getLevel="52" levelUpSp="96" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="4" getLevel="52" levelUpSp="96" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="7" getLevel="52" levelUpSp="96" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="8" getLevel="52" levelUpSp="96" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="7" getLevel="52" levelUpSp="96" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="8" getLevel="52" levelUpSp="96" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="7" getLevel="52" levelUpSp="96" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="8" getLevel="52" levelUpSp="96" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="7" getLevel="52" levelUpSp="96" />
@@ -165,8 +165,8 @@
 		<skill skillName="Decrease Speed" skillId="1160" skillLevel="6" getLevel="56" levelUpSp="105" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="3" getLevel="56" levelUpSp="105" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="5" getLevel="56" levelUpSp="105" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="9" getLevel="56" levelUpSp="105" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="10" getLevel="56" levelUpSp="105" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="9" getLevel="56" levelUpSp="105" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="10" getLevel="56" levelUpSp="105" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="9" getLevel="56" levelUpSp="105" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="10" getLevel="56" levelUpSp="105" />
 		<skill skillName="Decay" skillId="1233" skillLevel="2" getLevel="56" levelUpSp="105" />
@@ -202,8 +202,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="1" getLevel="58" levelUpSp="121" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="4" getLevel="58" levelUpSp="121" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="6" getLevel="58" levelUpSp="121" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="11" getLevel="58" levelUpSp="121" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="12" getLevel="58" levelUpSp="121" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="11" getLevel="58" levelUpSp="121" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="12" getLevel="58" levelUpSp="121" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="11" getLevel="58" levelUpSp="121" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="11" getLevel="58" levelUpSp="121" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="12" getLevel="58" levelUpSp="121" />
@@ -227,8 +227,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="2" getLevel="60" levelUpSp="151" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="5" getLevel="60" levelUpSp="151" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="7" getLevel="60" levelUpSp="151" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="13" getLevel="60" levelUpSp="151" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="14" getLevel="60" levelUpSp="151" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="13" getLevel="60" levelUpSp="151" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="14" getLevel="60" levelUpSp="151" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="12" getLevel="60" levelUpSp="151" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="13" getLevel="60" levelUpSp="151" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="14" getLevel="60" levelUpSp="151" />
@@ -253,8 +253,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="3" getLevel="62" levelUpSp="200" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="6" getLevel="62" levelUpSp="200" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="8" getLevel="62" levelUpSp="200" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="15" getLevel="62" levelUpSp="200" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="16" getLevel="62" levelUpSp="200" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="15" getLevel="62" levelUpSp="200" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="16" getLevel="62" levelUpSp="200" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="13" getLevel="62" levelUpSp="200" />
 		<skill skillName="Clear Mind" skillId="1297" skillLevel="4" getLevel="62" levelUpSp="200" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="15" getLevel="62" levelUpSp="200" />
@@ -281,8 +281,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="4" getLevel="64" levelUpSp="210" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="7" getLevel="64" levelUpSp="210" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="9" getLevel="64" levelUpSp="210" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="17" getLevel="64" levelUpSp="210" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="18" getLevel="64" levelUpSp="210" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="17" getLevel="64" levelUpSp="210" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="18" getLevel="64" levelUpSp="210" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="14" getLevel="64" levelUpSp="210" />
 		<skill skillName="Decay" skillId="1233" skillLevel="3" getLevel="64" levelUpSp="210" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="17" getLevel="64" levelUpSp="210" />
@@ -307,8 +307,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="5" getLevel="66" levelUpSp="310" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="8" getLevel="66" levelUpSp="310" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="10" getLevel="66" levelUpSp="310" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="19" getLevel="66" levelUpSp="310" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="20" getLevel="66" levelUpSp="310" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="19" getLevel="66" levelUpSp="310" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="20" getLevel="66" levelUpSp="310" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="15" getLevel="66" levelUpSp="310" />
 		<skill skillName="Seed of Earth" skillId="1777" skillLevel="1" getLevel="66" levelUpSp="310" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="19" getLevel="66" levelUpSp="310" />
@@ -336,8 +336,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="6" getLevel="68" levelUpSp="478" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="9" getLevel="68" levelUpSp="478" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="11" getLevel="68" levelUpSp="478" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="21" getLevel="68" levelUpSp="478" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="22" getLevel="68" levelUpSp="478" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="21" getLevel="68" levelUpSp="478" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="22" getLevel="68" levelUpSp="478" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="16" getLevel="68" levelUpSp="478" />
 		<skill skillName="Clear Mind" skillId="1297" skillLevel="5" getLevel="68" levelUpSp="478" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="21" getLevel="68" levelUpSp="478" />
@@ -358,12 +358,12 @@
 		<skill skillName="Weapon Mastery" skillId="249" skillLevel="38" getLevel="70" levelUpSp="711" />
 		<skill skillName="Aura Flash" skillId="1417" skillLevel="4" getLevel="70" levelUpSp="711" />
 		<skill skillName="Decrease Speed" skillId="1160" skillLevel="13" getLevel="70" levelUpSp="711" />
-		<skill skillName="Crystal Strike" skillId="1778" skillLevel="1" getLevel="70" levelUpSp="711" />
+		<skill skillName="Earthquake" skillId="1778" skillLevel="1" getLevel="70" levelUpSp="711" />
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="7" getLevel="70" levelUpSp="711" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="10" getLevel="70" levelUpSp="711" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="12" getLevel="70" levelUpSp="711" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="23" getLevel="70" levelUpSp="711" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="24" getLevel="70" levelUpSp="711" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="23" getLevel="70" levelUpSp="711" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="24" getLevel="70" levelUpSp="711" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="17" getLevel="70" levelUpSp="711" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="23" getLevel="70" levelUpSp="711" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="24" getLevel="70" levelUpSp="711" />
@@ -390,8 +390,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="8" getLevel="72" levelUpSp="748" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="11" getLevel="72" levelUpSp="748" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="13" getLevel="72" levelUpSp="748" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="25" getLevel="72" levelUpSp="748" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="26" getLevel="72" levelUpSp="748" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="25" getLevel="72" levelUpSp="748" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="26" getLevel="72" levelUpSp="748" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="18" getLevel="72" levelUpSp="748" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="25" getLevel="72" levelUpSp="748" />
 		<skill skillName="Aura Flare" skillId="1231" skillLevel="26" getLevel="72" levelUpSp="748" />
@@ -418,8 +418,8 @@
 		<skill skillName="Rain of Rocks" skillId="1776" skillLevel="9" getLevel="74" levelUpSp="1000" />
 		<skill skillName="Cancellation" skillId="1056" skillLevel="12" getLevel="74" levelUpSp="1000" />
 		<skill skillName="Curse Fear" skillId="1169" skillLevel="14" getLevel="74" levelUpSp="1000" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="27" getLevel="74" levelUpSp="1000" />
-		<skill skillName="Earthquake" skillId="1774" skillLevel="28" getLevel="74" levelUpSp="1000" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="27" getLevel="74" levelUpSp="1000" />
+		<skill skillName="Crystal Strike" skillId="1774" skillLevel="28" getLevel="74" levelUpSp="1000" />
 		<skill skillName="Earth Wave" skillId="1790" skillLevel="19" getLevel="74" levelUpSp="1000" />
 		<skill skillName="Decay" skillId="1233" skillLevel="4" getLevel="74" levelUpSp="1000" />
 		<skill skillName="Clear Mind" skillId="1297" skillLevel="6" getLevel="74" levelUpSp="1000" />
