@@ -341,6 +341,12 @@ pub(crate) fn handle_dlg_answer(
     }
 }
 
+/// `default` when the argument is missing, `None` when it is not a number.
+fn arg_or(args: &[&str], index: usize, default: i32) -> Option<i32> {
+    args.get(index)
+        .map_or(Some(default), |arg| arg.parse().ok())
+}
+
 fn petition_id(full: &str) -> i32 {
     match full.split(' ').nth(1).map(str::parse) {
         Some(Ok(id)) => id,

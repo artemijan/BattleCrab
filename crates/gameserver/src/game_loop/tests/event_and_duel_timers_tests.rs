@@ -22,19 +22,9 @@ fn cancel_where_drops_only_the_picked_tasks() {
     assert!(matches!(left[0], ScheduledTask::DuelTick { duel_id: 9 }));
 }
 
+/// By name, so a new timer missing from the cancel list is noticed.
 fn is_tvt_task(t: &ScheduledTask) -> bool {
-    matches!(
-        t,
-        ScheduledTask::TvtTeleportToArena
-            | ScheduledTask::TvtStartFight
-            | ScheduledTask::TvtEndFight
-            | ScheduledTask::TvtResurrect { .. }
-            | ScheduledTask::TvtInactivity { .. }
-            | ScheduledTask::TvtCountdown { .. }
-            | ScheduledTask::TvtRegistrationWarn { .. }
-            | ScheduledTask::TvtScoreBoard
-            | ScheduledTask::TvtTeleportOut
-    )
+    format!("{t:?}").starts_with("Tvt")
 }
 
 #[test]

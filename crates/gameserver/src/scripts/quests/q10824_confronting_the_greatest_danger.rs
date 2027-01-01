@@ -1,13 +1,9 @@
 use crate::game_loop::quests::QuestScript;
-use crate::game_loop::quests::tables::{
-    ALREADY_COMPLETED, ANY, Button,
-    Cond::{Begun, MinLevel},
-    Press::{Accept, DoWhen, Show},
-    StartRule, Step,
-    Step::{Finish, Give, NeedLevel, ShowIf, Take},
-    TalkPage,
-    When::{Completed, Created, Holding, HoldingAt, Started},
-};
+use crate::game_loop::quests::tables::Cond::{Begun, MinLevel};
+use crate::game_loop::quests::tables::Press::{Accept, DoWhen, Show};
+use crate::game_loop::quests::tables::Step::{Finish, Give, NeedLevel, ShowIf, Take};
+use crate::game_loop::quests::tables::When::{Completed, Created, Holding, HoldingAt, Started};
+use crate::game_loop::quests::tables::{ALREADY_COMPLETED, ANY, Button, StartRule, Step, TalkPage};
 
 const MERLOT: i32 = 34019;
 const MARK_OF_ADVANCE: i32 = 46058;

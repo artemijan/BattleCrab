@@ -1,3 +1,4 @@
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::swampland_dailies;
@@ -8,6 +9,8 @@ const VOLLODOS: i32 = 30137;
 const SCROLL_OF_ESCAPE_BLOODY_SWAMPLAND: i32 = 39494;
 const MIN_LEVEL: i32 = 86;
 const MAX_LEVEL: i32 = 90;
+
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "nolevel.html")];
 
 pub struct Q00563BasicMissionBloodySwampland;
 
@@ -35,8 +38,8 @@ impl QuestScript for Q00563BasicMissionBloodySwampland {
         &[PENNY, VOLLODOS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!(MIN_LEVEL..=MAX_LEVEL).contains(&ctx.player_level())).then(|| "nolevel.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

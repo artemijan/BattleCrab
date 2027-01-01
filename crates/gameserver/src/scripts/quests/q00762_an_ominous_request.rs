@@ -14,11 +14,6 @@ use crate::scripts::quest_kinds::mercenary_daily::{self, MIN_LEVEL};
 pub const QUEST_NAME: &str = "Q00762_AnOminousRequest";
 
 const MYSTERIOUS_WIZARD: i32 = 31522;
-const MONSTERS: [i32; 38] = [
-    21547, 21551, 21553, 21557, 21559, 21561, 21563, 21565, 21567, 21570, 21572, 21574, 21578,
-    21580, 21581, 21583, 21587, 21590, 21593, 21596, 21599, 21549, 21555, 21560, 21562, 21564,
-    21566, 21568, 21571, 21573, 21576, 21579, 21582, 21585, 21586, 21588, 21591, 21595,
-];
 const BONE: i32 = 36670;
 const BLOOD: i32 = 36671;
 const MAX_LEVEL: i32 = 70;
@@ -69,7 +64,7 @@ impl QuestScript for Q00762AnOminousRequest {
         &[MYSTERIOUS_WIZARD]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &MONSTERS
+        &super::q10413_embryo_in_the_forest_of_the_dead::MONSTERS
     }
     fn quest_items(&self) -> &[i32] {
         &[BONE, BLOOD]

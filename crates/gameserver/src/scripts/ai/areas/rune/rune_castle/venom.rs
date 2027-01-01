@@ -1,5 +1,5 @@
 use crate::game_loop::combat::death::teleport_to_town;
-use crate::game_loop::helpers::is_dead;
+use crate::game_loop::helpers::{is_dead, restore_hp_mp};
 use crate::game_loop::npc::{introduce_npc, relocate_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::effective_siege_millis;
@@ -7,7 +7,6 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
-use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc};
 
 const NAME: &str = "Venom";
@@ -108,10 +107,7 @@ pub(crate) fn on_siege_start(world: &mut World, castle_id: i32) {
     let Some(venom) = venom(world) else {
         return;
     };
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&venom) {
-        v.cur_hp = f64::from(v.max_hp);
-        v.cur_mp = f64::from(v.max_mp);
-    }
+    restore_hp_mp(world, venom);
     lock_teleports(world, venom, false);
     timers::add(world, NAME, "tower_check", 30_000, venom, 0, true);
 }
@@ -141,16 +137,7 @@ fn restore_keepers(world: &mut World) {
     if !world.npcs_with_id(GATEKEEPER).is_empty() {
         return;
     }
-    let mut lines = Vec::new();
-    for (s, spawn) in world.data.spawn_data.spawns.iter().enumerate() {
-        for (g, group) in spawn.groups.iter().enumerate() {
-            for (n, def) in group.npcs.iter().enumerate() {
-                if def.npc_id == GATEKEEPER {
-                    lines.push((s, g, n));
-                }
-            }
-        }
-    }
+    let lines = world.data.spawn_data.lines_of(GATEKEEPER);
     for (s, g, n) in lines {
         if let Some(oid) = crate::game_loop::npc::spawn::spawn_one(world, s, g, n) {
             introduce_npc(world, oid);

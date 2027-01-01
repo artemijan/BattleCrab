@@ -1,12 +1,8 @@
-use crate::game_loop::quests::tables::{
-    ALREADY_COMPLETED, ANY, Button,
-    Cond::{Category, Levels, Race},
-    Press::{Accept, Do, Show},
-    StartRule,
-    Step::{ExpSp, Finish, NeedLevel},
-    TalkPage,
-    When::{At, Completed, Created},
-};
+use crate::game_loop::quests::tables::Cond::{Category, Levels, Race};
+use crate::game_loop::quests::tables::Press::{Accept, Do, Show};
+use crate::game_loop::quests::tables::Step::{ExpSp, Finish, NeedLevel};
+use crate::game_loop::quests::tables::When::{At, Completed, Created};
+use crate::game_loop::quests::tables::{ALREADY_COMPLETED, ANY, Button, StartRule, TalkPage};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::embryo_avengers::DarkSecret;
 

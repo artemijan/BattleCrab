@@ -274,6 +274,22 @@ pub struct SpawnData {
 }
 
 impl SpawnData {
+    /// `(template, group, line)` of every spawn line for the npc.
+    #[must_use]
+    pub fn lines_of(&self, npc_id: i32) -> Vec<(usize, usize, usize)> {
+        let mut lines = Vec::new();
+        for (t, template) in self.spawns.iter().enumerate() {
+            for (g, group) in template.groups.iter().enumerate() {
+                for (n, npc) in group.npcs.iter().enumerate() {
+                    if npc.npc_id == npc_id {
+                        lines.push((t, g, n));
+                    }
+                }
+            }
+        }
+        lines
+    }
+
     #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
@@ -561,20 +577,18 @@ fn finish_territory(
     let Some((banned, territory)) = cur.take().and_then(PendingTerritory::finish) else {
         return;
     };
-    if in_group {
-        if let Some(g) = group.as_mut() {
-            if banned {
-                g.banned_territories.push(territory);
-            } else {
-                g.territories.push(territory);
-            }
-        }
-    } else if let Some(s) = spawn.as_mut() {
-        if banned {
-            s.banned_territories.push(territory);
-        } else {
-            s.territories.push(territory);
-        }
+    let lists = if in_group {
+        group
+            .as_mut()
+            .map(|g| (&mut g.territories, &mut g.banned_territories))
+    } else {
+        spawn
+            .as_mut()
+            .map(|s| (&mut s.territories, &mut s.banned_territories))
+    };
+    if let Some((allowed, forbidden)) = lists {
+        let list = if banned { forbidden } else { allowed };
+        list.push(territory);
     }
 }
 

@@ -506,9 +506,9 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
     // The `sweepable` dword sits after the opcode, object id and the four
     // village/hall/castle/outpost flags.
     let sweepable_of = |pkts: &[Vec<u8>]| -> Option<i32> {
-        pkts.iter()
-            .find(|p| p[0] == server_packets::opcodes::DIE)
-            .map(|p| i32::from_le_bytes(p[21..25].try_into().unwrap()))
+        i32s_at(pkts, server_packets::opcodes::DIE, 21)
+            .first()
+            .copied()
     };
 
     let die_flag = |spoiled: bool, loot: Option<Vec<(i32, i64)>>| {

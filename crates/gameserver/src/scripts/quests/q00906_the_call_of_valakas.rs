@@ -8,7 +8,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Created, DoneToday, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quests::q00180_infernal_flames_burning_in_crystal_prison::proof_for_the_party;
 
 const KLEIN: i32 = 31540;
 const LAVASAURUS_ALPHA: i32 = 29029;
@@ -83,17 +83,6 @@ impl QuestScript for Q00906TheCallOfValakas {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.check_if_in_range(player, range, false) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(1) {
-                ctx.give_items(LAVASAURUS_ALPHA_FRAGMENT, 1);
-                ctx.play_sound(quest_sounds::ITEMGET);
-                ctx.set_cond(2, true);
-            }
-        }
+        proof_for_the_party(ctx, LAVASAURUS_ALPHA_FRAGMENT);
     }
 }

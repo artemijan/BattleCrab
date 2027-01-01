@@ -429,6 +429,18 @@ pub(crate) fn html_among(pkts: &[Vec<u8>]) -> Option<String> {
     pkts.iter().find_map(|p| decode_npc_html(p))
 }
 
+/// `width="100%"` is literal in the files, so only `%` before a letter counts.
+pub(crate) fn leftover_tokens(html: &str) -> Vec<&str> {
+    html.match_indices('%')
+        .filter(|(i, _)| html[i + 1..].starts_with(|c: char| c.is_ascii_alphabetic()))
+        .map(|(i, _)| &html[i..(i + 20).min(html.len())])
+        .collect()
+}
+
+pub(crate) fn opcodes_of(pkts: &[Vec<u8>]) -> Vec<u8> {
+    pkts.iter().map(|p| p[0]).collect()
+}
+
 pub(crate) fn count_for(pkts: &[Vec<u8>], opcode: u8, object_id: i32) -> usize {
     pkts.iter().filter(|p| is_for(p, opcode, object_id)).count()
 }

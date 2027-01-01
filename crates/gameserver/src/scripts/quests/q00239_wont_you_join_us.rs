@@ -1,14 +1,13 @@
-use crate::game_loop::quests::tables::{
-    ANY, Button,
-    Cond::{Finished, Holds, MinLevel, NotFinished},
-    Press::{Accept, DoWhen, Show},
-    StartRule,
-    Step::{Adena, ExpSp, Finish, SetCond, Take},
-    TalkPage, TalkSteps,
-    When::{At, Completed, Created, HoldingAt},
-};
+use crate::game_loop::quests::tables::Cond::{Finished, Holds, MinLevel, NotFinished};
+use crate::game_loop::quests::tables::Press::{Accept, DoWhen, Show};
+use crate::game_loop::quests::tables::Step::{Adena, ExpSp, Finish, SetCond, Take};
+use crate::game_loop::quests::tables::When::{At, Completed, Created, HoldingAt};
+use crate::game_loop::quests::tables::{ANY, Button, StartRule, TalkPage, TalkSteps};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills::{self, PartyDrop};
+use crate::scripts::quests::q00238_success_failure_of_business::{
+    FRAGMENTS_NEEDED, PIECES_NEEDED, pieces_then_fragments,
+};
 
 pub const QUEST_NAME: &str = "Q00239_WontYouJoinUs";
 
@@ -18,9 +17,6 @@ const SUPPRESSOR: i32 = 22656;
 const EXTERMINATOR: i32 = 22657;
 const DESTROYED_MACHINE_PIECE: i32 = 14869;
 const ENCHANTED_GOLEM_FRAGMENT: i32 = 14870;
-const PIECES_NEEDED: i64 = 10;
-const FRAGMENTS_NEEDED: i64 = 20;
-const CHANCE_FOR_FRAGMENT: i32 = 80;
 const MIN_LEVEL: i32 = 82;
 
 const START: &[StartRule] = &[
@@ -88,22 +84,12 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-const DROPS: &[PartyDrop] = &[
-    PartyDrop {
-        from: &[WASTE_LANDFILL_MACHINE],
-        cond: 1,
-        item: DESTROYED_MACHINE_PIECE,
-        needed: PIECES_NEEDED,
-        odds: None,
-    },
-    PartyDrop {
-        from: &[SUPPRESSOR, EXTERMINATOR],
-        cond: 3,
-        item: ENCHANTED_GOLEM_FRAGMENT,
-        needed: FRAGMENTS_NEEDED,
-        odds: Some((CHANCE_FOR_FRAGMENT, 100)),
-    },
-];
+const DROPS: &[PartyDrop] = &pieces_then_fragments(
+    &[WASTE_LANDFILL_MACHINE],
+    DESTROYED_MACHINE_PIECE,
+    &[SUPPRESSOR, EXTERMINATOR],
+    ENCHANTED_GOLEM_FRAGMENT,
+);
 
 pub struct Q00239WontYouJoinUs;
 
@@ -135,7 +121,7 @@ impl QuestScript for Q00239WontYouJoinUs {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        (ctx.npc_id == ATHENIA).then(|| ctx.press(BUTTONS, event))?
+        ctx.press_at(ATHENIA, BUTTONS, event)
     }
 
     fn talk_pages(&self) -> &[TalkPage] {

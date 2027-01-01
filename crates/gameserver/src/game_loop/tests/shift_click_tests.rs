@@ -40,13 +40,6 @@ pub(crate) fn place_static_object(world: &mut World, object_id: i32, mesh: i32) 
     world.objects.spawn(object_id, (object, position));
 }
 
-fn leftover_tokens(html: &str) -> Vec<&str> {
-    html.match_indices('%')
-        .filter(|(i, _)| html[i + 1..].starts_with(|c: char| c.is_ascii_alphabetic()))
-        .map(|(i, _)| &html[i..(i + 20).min(html.len())])
-        .collect()
-}
-
 #[test]
 fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
     let click_as = |access_level| {

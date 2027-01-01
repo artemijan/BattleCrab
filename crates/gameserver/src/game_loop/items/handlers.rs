@@ -517,21 +517,9 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // No audit call here: `remove_by_object_id` already noted the loss, and
     // recording it again would double-count.
     inventory::send_inventory_update(world, object_id, &[change]);
-    if count > 1 {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S2_S1_S_DISAPPEARED,
-            &[SmParam::ItemName(item_id), SmParam::Long(count)],
-        );
-    } else {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_HAS_DISAPPEARED,
-            &[SmParam::ItemName(item_id)],
-        );
-    }
+    let (one, many) = (sm_ids::S1_HAS_DISAPPEARED, sm_ids::S2_S1_S_DISAPPEARED);
+    let line = inventory::item_count_line(one, many, item_id, count);
+    send_to_client(world, client_id, line);
 }
 
 pub(crate) fn send_item_message(world: &World, client_id: u32, text: &str) {

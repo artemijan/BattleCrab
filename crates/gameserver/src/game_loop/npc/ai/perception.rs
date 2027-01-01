@@ -4,6 +4,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::is_raid_npc;
 use crate::game_loop::npc::npc_template;
+use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::can_see_object;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::positions_of;
@@ -142,7 +143,6 @@ pub(super) fn players_in_range_los(
     nz: i32,
     range: f64,
 ) -> Vec<i32> {
-    let range_sq = range * range;
     let from = Position {
         x: nx,
         y: ny,
@@ -157,10 +157,7 @@ pub(super) fn players_in_range_los(
         let Some(pos) = player.get::<Position>() else {
             continue;
         };
-        if f64::from(pos.x - nx).powi(2)
-            + f64::from(pos.y - ny).powi(2)
-            + f64::from(pos.z - nz).powi(2)
-            <= range_sq
+        if from.distance_3d(pos) <= range
             && player.get::<Vitals>().is_some_and(|v| !v.dead)
             && can_see_object(world, npc_oid, &from, pid, pos)
         {
@@ -177,7 +174,6 @@ pub(super) fn summons_in_range_los(
     (nx, ny, nz): (i32, i32, i32),
     range: i32,
 ) -> Vec<i32> {
-    let range_sq = f64::from(range) * f64::from(range);
     let from = Position {
         x: nx,
         y: ny,
@@ -194,10 +190,7 @@ pub(super) fn summons_in_range_los(
                 return false;
             };
             !is_dead(world, summon)
-                && f64::from(pos.x - nx).powi(2)
-                    + f64::from(pos.y - ny).powi(2)
-                    + f64::from(pos.z - nz).powi(2)
-                    <= range_sq
+                && from.distance_3d(pos) <= f64::from(range)
                 && can_see_object(world, npc_oid, &from, summon, pos)
                 && notices_target(world, npc_oid, summon)
                 && !world
@@ -358,12 +351,7 @@ pub(crate) fn guards_in_range(
                 && world
                     .objects
                     .get_component::<Position>(&other)
-                    .is_some_and(|p| {
-                        f64::from(p.x - nx).powi(2)
-                            + f64::from(p.y - ny).powi(2)
-                            + f64::from(p.z - nz).powi(2)
-                            <= GUARD_AGGRO_RANGE * GUARD_AGGRO_RANGE
-                    })
+                    .is_some_and(|p| dist3d_xyz(p.x, p.y, p.z, nx, ny, nz) <= GUARD_AGGRO_RANGE)
         })
         .collect()
 }

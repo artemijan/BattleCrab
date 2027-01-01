@@ -413,13 +413,7 @@ fn gm_shift_click_npc_opens_admin_npc_info_window() {
             (NPC_OID.to_string().as_str(), "object id substituted"),
         ],
     );
-    // `width="100%"` is literal in the file, so only `%` followed by a letter
-    // is a leftover token.
-    let leftover: Vec<&str> = html
-        .match_indices('%')
-        .filter(|(i, _)| html[i + 1..].starts_with(|c: char| c.is_ascii_alphabetic()))
-        .map(|(i, _)| &html[i..(i + 20).min(html.len())])
-        .collect();
+    let leftover = leftover_tokens(&html);
     assert!(
         leftover.is_empty(),
         "unsubstituted placeholders: {leftover:?}"
@@ -754,7 +748,7 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         to_watcher.len(),
         2,
         "TargetUnselected then DeleteObject after the move; got opcodes {:02x?}",
-        to_watcher.iter().map(|p| p[0]).collect::<Vec<_>>()
+        opcodes_of(&to_watcher)
     );
     assert_eq!(
         to_watcher[0][0],
@@ -1080,7 +1074,7 @@ fn action_refuses_bad_ids_and_other_instances() {
     handle_action(&mut world, 1, &action_body(3002, 2));
     assert_eq!(target(&world), None, "action id 2 selects nothing");
     assert_eq!(
-        drain(&mut a_rx).iter().map(|p| p[0]).collect::<Vec<_>>(),
+        opcodes_of(&drain(&mut a_rx)),
         vec![server_packets::opcodes::ACTION_FAIL]
     );
 

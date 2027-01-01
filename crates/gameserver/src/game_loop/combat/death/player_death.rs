@@ -184,11 +184,9 @@ fn battleground_death_syndrome(world: &mut World, player_oid: i32) {
         .filter(|&id| side == id || (81..=89).contains(&side))
         .collect();
     for _ in fields {
-        let level = world
-            .objects
-            .get_component::<data::model::components::skills::Buffs>(&player_oid)
-            .and_then(|b| b.0.iter().find(|e| e.skill_id == SYNDROME))
-            .map_or(1, |e| (1 + e.skill_level).min(5));
+        let level =
+            crate::game_loop::skills::effects::maybe_buff_level(world, player_oid, SYNDROME)
+                .map_or(1, |level| (1 + level).min(5));
         if let Some(skill) = world.data.skill_data.get(SYNDROME, level).cloned() {
             crate::game_loop::skills::effects::apply_skill_effects(
                 world, player_oid, player_oid, &skill,

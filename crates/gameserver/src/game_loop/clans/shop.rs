@@ -83,21 +83,12 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
         crate::game_loop::siege::set_fame_clamped(world, oid, |f| f - fame_cost);
         broadcast_user_info(world, oid);
     }
-    if total > 1 {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
-            &[SmParam::ItemName(item_id), SmParam::Long(total)],
-        );
-    } else {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::YOU_HAVE_OBTAINED_S1,
-            &[SmParam::ItemName(item_id)],
-        );
-    }
+    let (one, many) = (
+        sm_ids::YOU_HAVE_OBTAINED_S1,
+        sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+    );
+    let line = inventory::item_count_line(one, many, item_id, total);
+    send_to_client(world, client_id, line);
     if let Some(changes) = inventory::add_inventory_item_changes(world, oid, item_id, total) {
         inventory::send_inventory_update(world, oid, &changes);
     }

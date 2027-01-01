@@ -1,6 +1,7 @@
 use super::capture;
 use super::teleport_all_to_town;
 use crate::game_loop::clans::clan_of_or_zero;
+use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::Player;
@@ -131,13 +132,11 @@ pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32
                 return false;
             };
             let range = f64::from(t.clan_help_range);
-            let dist_sq = f64::from(g.x - door.x).powi(2)
-                + f64::from(g.y - door.y).powi(2)
-                + f64::from(g.z - door.z).powi(2);
+            let distance = dist3d_xyz(g.x, g.y, g.z, door.x, door.y, door.z);
             npc.is_defender(&world.data)
                 && crate::game_loop::helpers::instance_of(world, guard) == instance
                 && !crate::game_loop::helpers::is_dead(world, guard)
-                && dist_sq < range * range
+                && distance < range
         })
         .collect();
     for guard in guards {

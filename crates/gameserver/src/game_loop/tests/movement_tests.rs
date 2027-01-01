@@ -129,7 +129,7 @@ fn a_move_click_onto_the_origin_stops_the_walk_for_everyone() {
         1,
         &move_body((100, 100, 100), (100, 100, 100), 1),
     );
-    let opcodes: Vec<u8> = drain(&mut rx).iter().map(|p| p[0]).collect();
+    let opcodes = opcodes_of(&drain(&mut rx));
     assert_eq!(
         opcodes,
         [

@@ -191,7 +191,7 @@ fn the_owner_re_sees_a_pet_with_its_bag_and_nothing_else() {
 
     crate::game_loop::servitor::send_info_to_owner(&world, OWNER, pet);
     let pkts = drain(&mut rx);
-    let opcodes: Vec<u8> = pkts.iter().map(|p| p[0]).collect();
+    let opcodes = opcodes_of(&pkts);
     assert_eq!(opcodes, vec![server_packets::opcodes::PET_INFO, 0xB3]);
 
     let alive_value = value_byte(&pkts[0]);

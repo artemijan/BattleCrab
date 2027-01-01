@@ -147,10 +147,8 @@ fn faction_recruits(
         }
         // 3D range around the caller, plus ±600 z against the target: a helper
         // on another floor never answers.
-        let dist_sq = f64::from(opos.x - pos.x).powi(2)
-            + f64::from(opos.y - pos.y).powi(2)
-            + f64::from(opos.z - pos.z).powi(2);
-        if dist_sq > range * range || (opos.z - target_z).abs() > 600 {
+        let distance = opos.distance_3d(&pos);
+        if distance > range || (opos.z - target_z).abs() > 600 {
             continue;
         }
         if world

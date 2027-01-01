@@ -22,15 +22,9 @@ if echo "$staged" | grep -q '\.rs$'; then
     cargo clippy --workspace --all-targets --all-features -- -D warnings \
         || fail "clippy found lint errors" "cargo clippy --workspace --all-targets --all-features  (then fix or #[allow] with a reason)"
 
-    if command -v cargo-dupes >/dev/null 2>&1; then
-        cargo dupes check >/dev/null 2>&1 \
-            || fail "cargo dupes found duplicated code" "cargo dupes report  (merge the copies)"
-
-        # Four-line functions, which dupes.toml skips. They need a higher node
-        # limit: small ones with the same shape are mostly unrelated.
-        cargo dupes --min-lines 4 --min-nodes 30 check >/dev/null 2>&1 \
-            || fail "cargo dupes found small duplicated functions" \
-                "cargo dupes --min-lines 4 --min-nodes 30 report  (merge the copies)"
+    if command -v cargo-dry >/dev/null 2>&1; then
+        cargo dry \
+            || fail "cargo dry found duplicated code" "give the copies listed above one owner"
     fi
 fi
 

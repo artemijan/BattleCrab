@@ -11,7 +11,7 @@ use crate::game_loop::community_board::send_cb_html;
 use crate::game_loop::world::World;
 use network::server_packets;
 
-use super::send_message;
+use super::{arg_or, send_message};
 
 /// 0 = north, 1 = east, 2 = south, 3 = west.
 fn player_direction(heading: i32) -> u8 {
@@ -153,13 +153,9 @@ pub(super) fn admin_geo_nswe(
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    let coord = |i: usize, own: i32| match args.get(i) {
-        None => Some(own),
-        Some(t) => t.parse::<i32>().ok(),
-    };
     let (Some(gx), Some(gy)) = (
-        coord(0, world.geo.get_geo_x(pos.x)),
-        coord(1, world.geo.get_geo_y(pos.y)),
+        arg_or(args, 0, world.geo.get_geo_x(pos.x)),
+        arg_or(args, 1, world.geo.get_geo_y(pos.y)),
     ) else {
         return;
     };

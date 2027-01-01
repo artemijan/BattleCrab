@@ -50,6 +50,13 @@ const KILL_NPCS: &[i32] = &[
 
 pub struct Q00142FallenAngelRequestOfDawn;
 
+pub(super) fn summon_angel(ctx: &mut QuestCtx, npc_id: i32, (x, y, z): (i32, i32, i32)) {
+    let beside = (x + 100, y + 100, z, 0);
+    if let Some(angel) = ctx.add_spawn(npc_id, beside, false, 120_000, 0) {
+        ctx.set_npc_summoner(angel, ctx.npc);
+    }
+}
+
 impl QuestScript for Q00142FallenAngelRequestOfDawn {
     fn id(&self) -> i32 {
         142
@@ -117,12 +124,7 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
                     return Some("32368-03.html".to_string());
                 }
                 let (x, y, z, _) = ctx.npc_location(ctx.npc)?;
-                if let Some(angel) =
-                    ctx.add_spawn(FALLEN_ANGEL, (x + 100, y + 100, z, 0), false, 120_000, 0)
-                {
-                    let rock = ctx.npc;
-                    ctx.set_npc_summoner(angel, rock);
-                }
+                summon_angel(ctx, FALLEN_ANGEL, (x, y, z));
             }
             _ => return None,
         }

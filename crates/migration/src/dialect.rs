@@ -61,6 +61,18 @@ pub(crate) fn postgres_type(declared: &str) -> String {
     }
 }
 
+/// In reverse, so that a table goes before the one it refers to.
+pub(crate) async fn drop_tables(manager: &SchemaManager<'_>, tables: &[&str]) -> Result<(), DbErr> {
+    for table in tables.iter().rev() {
+        let drop = Table::drop()
+            .table(Alias::new(*table))
+            .if_exists()
+            .to_owned();
+        manager.drop_table(drop).await?;
+    }
+    Ok(())
+}
+
 pub(crate) fn dflt(manager: &SchemaManager<'_>, raw: &'static str) -> Expr {
     if !is_postgres(manager) {
         return Expr::cust(raw);

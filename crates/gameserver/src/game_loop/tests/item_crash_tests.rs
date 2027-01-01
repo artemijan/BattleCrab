@@ -6,7 +6,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::items::{ground_items, item_auction};
 use crate::game_loop::net::{save_all_players, store_player_now};
 use commons::number::ToNumber;
-use data::model::components::commerce::{GroundItem, PrivateStore, StoreItem};
+use data::model::components::commerce::GroundItem;
 use data::model::components::player::LastFolkNpc;
 use db::DbCommand;
 use network::client_packets::{ex_opcodes as exop, opcodes as cop};
@@ -254,22 +254,7 @@ fn a_shutdown_saves_traders_together() {
 fn a_private_store_sale_is_saved_on_both_sides() {
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
     let crystal = item_oid(&world, A, CRYSTAL);
-    world.objects.add_components(
-        &A,
-        PrivateStore {
-            items: vec![StoreItem {
-                object_id: crystal,
-                item_id: CRYSTAL,
-                count: 10,
-                price: 100,
-                enchant: 0,
-            }],
-            title: String::new(),
-            packaged: false,
-            locked: false,
-        },
-    );
-    world.player_mut(A).store_type = 1;
+    open_sell_store(&mut world, A, crystal, 10, 100);
     let mut w = PacketWriter::new();
     w.write_u8(cop::REQUEST_PRIVATE_STORE_BUY);
     w.write_i32(A);

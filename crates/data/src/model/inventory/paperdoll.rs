@@ -184,21 +184,15 @@ impl Inventory {
                 }
                 changed.extend(self.put(P::Legs, object_id));
             }
-            item_data::SLOT_HAIR => {
-                if body_part_in(self, P::Hair) == Some(item_data::SLOT_HAIRALL) {
-                    changed.extend(self.clear(P::Hair2));
+            item_data::SLOT_HAIR | item_data::SLOT_HAIR2 => {
+                let (own, other) = if body_part == item_data::SLOT_HAIR {
+                    (P::Hair, P::Hair2)
                 } else {
-                    changed.extend(self.clear(P::Hair));
-                }
-                changed.extend(self.put(P::Hair, object_id));
-            }
-            item_data::SLOT_HAIR2 => {
-                if body_part_in(self, P::Hair) == Some(item_data::SLOT_HAIRALL) {
-                    changed.extend(self.clear(P::Hair));
-                } else {
-                    changed.extend(self.clear(P::Hair2));
-                }
-                changed.extend(self.put(P::Hair2, object_id));
+                    (P::Hair2, P::Hair)
+                };
+                let whole_head = body_part_in(self, P::Hair) == Some(item_data::SLOT_HAIRALL);
+                changed.extend(self.clear(if whole_head { other } else { own }));
+                changed.extend(self.put(own, object_id));
             }
             item_data::SLOT_HAIRALL => {
                 changed.extend(self.clear(P::Hair2));

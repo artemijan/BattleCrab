@@ -1310,21 +1310,21 @@ fn a_servitor_enters_and_leaves_combat_stance_with_its_owner() {
     drain(&mut rx);
 
     combat::refresh_attack_stance(&mut world, OWNER);
-    let starts: Vec<i32> = drain(&mut rx)
-        .iter()
-        .filter(|p| p[0] == server_packets::opcodes::AUTO_ATTACK_START)
-        .map(|p| i32::from_le_bytes([p[1], p[2], p[3], p[4]]))
-        .collect();
+    let starts = i32s_at(
+        &drain(&mut rx),
+        server_packets::opcodes::AUTO_ATTACK_START,
+        1,
+    );
     assert!(starts.contains(&oid), "the servitor draws");
     assert!(starts.contains(&OWNER), "with its owner");
 
     world.tick += combat::COMBAT_STANCE_TICKS;
     combat::stance_tick(&mut world);
-    let stops: Vec<i32> = drain(&mut rx)
-        .iter()
-        .filter(|p| p[0] == server_packets::opcodes::AUTO_ATTACK_STOP)
-        .map(|p| i32::from_le_bytes([p[1], p[2], p[3], p[4]]))
-        .collect();
+    let stops = i32s_at(
+        &drain(&mut rx),
+        server_packets::opcodes::AUTO_ATTACK_STOP,
+        1,
+    );
     assert!(stops.contains(&oid), "the servitor stands down");
     assert!(stops.contains(&OWNER), "with its owner");
 }

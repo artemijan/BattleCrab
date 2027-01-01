@@ -77,11 +77,7 @@ fn run(case: Case) -> Cost {
         drop_packets: false,
         drop_packet_threshold: 0,
     });
-    let net_tx = NetEventTx(Arc::new(move |event| {
-        net_tx
-            .send(event)
-            .map_err(|_| std::sync::mpsc::SendError(()))
-    }));
+    let net_tx = NetEventTx::from(net_tx);
     let listener = runtime
         .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
         .expect("bind");

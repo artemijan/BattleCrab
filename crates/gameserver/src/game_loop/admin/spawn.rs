@@ -1,6 +1,7 @@
 //! A permanent runtime spawn is written to the `Others` spawn file; `//delete`
 //! takes the spawn's line out of its file.
 
+use super::arg_or;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::space::position;
@@ -172,11 +173,7 @@ pub(super) fn admin_spawn(
         super::menu::show_admin_html(world, client_id, "spawns.htm");
         return;
     };
-    let parse = |i: usize, default: i32| match rest.get(i) {
-        None => Some(default),
-        Some(t) => t.parse::<i32>().ok(),
-    };
-    let (Some(count), Some(respawn)) = (parse(0, 1), parse(1, 60)) else {
+    let (Some(count), Some(respawn)) = (arg_or(rest, 0, 1), arg_or(rest, 1, 60)) else {
         super::menu::show_admin_html(world, client_id, "spawns.htm");
         return;
     };

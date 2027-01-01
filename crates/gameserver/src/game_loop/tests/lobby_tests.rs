@@ -273,7 +273,7 @@ fn nobody_leaves_while_in_combat_stance() {
         );
         assert!(db_rx.try_recv().is_err(), "nothing stored or read: {way}");
         let out = drain(&mut out_rx);
-        let opcodes: Vec<u8> = out.iter().map(|p| p[0]).collect();
+        let opcodes = opcodes_of(&out);
         assert_eq!(opcodes, refusal, "{way}");
         if way == "restart" {
             assert_eq!(out[0][1], 0, "RestartResponse.FALSE");

@@ -480,6 +480,33 @@ pub(crate) fn finish_teleport(world: &mut World, player: i32) {
     crate::game_loop::death::handle_appearing(world, client);
 }
 
+pub(crate) fn open_sell_store(
+    world: &mut World,
+    oid: i32,
+    item_object_id: i32,
+    count: i64,
+    price: i64,
+) {
+    world.objects.add_components(
+        &oid,
+        data::model::components::commerce::PrivateStore {
+            items: vec![data::model::components::commerce::StoreItem {
+                object_id: item_object_id,
+                item_id: 1458,
+                count,
+                price,
+                enchant: 0,
+            }],
+            title: "cheap crystals".into(),
+            packaged: false,
+            locked: false,
+        },
+    );
+    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
+        p.store_type = 1;
+    }
+}
+
 pub(crate) fn set_hp_fraction(world: &mut World, oid: i32, fraction: f64) {
     let v = world.vitals_mut(oid);
     v.cur_hp = f64::from(v.max_hp) * fraction;

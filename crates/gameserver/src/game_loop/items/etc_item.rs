@@ -880,22 +880,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             .get_component::<Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(oid))
             .map_or(0, |it| it.enchant_level);
-        let sm = if count > 1 {
-            server_packets::system_message_with(
-                sm_ids::YOU_HAVE_OBTAINED_S2_S1,
-                &[SmParam::ItemName(product_id), SmParam::Long(count)],
-            )
-        } else if enchant > 0 {
-            server_packets::system_message_with(
-                sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
-                &[SmParam::Int(enchant), SmParam::ItemName(product_id)],
-            )
-        } else {
-            server_packets::system_message_with(
-                sm_ids::YOU_HAVE_OBTAINED_S1,
-                &[SmParam::ItemName(product_id)],
-            )
-        };
+        let sm = crate::game_loop::items::ground_items::obtained_line(product_id, enchant, count);
         helpers::send_to_client(world, client_id, sm);
     }
     true

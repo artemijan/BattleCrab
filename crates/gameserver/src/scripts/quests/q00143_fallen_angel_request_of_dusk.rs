@@ -97,12 +97,7 @@ impl QuestScript for Q00143FallenAngelRequestOfDusk {
                     return Some("32368-03.html".to_string());
                 }
                 let (x, y, z, _) = ctx.npc_location(ctx.npc)?;
-                if let Some(angel) =
-                    ctx.add_spawn(ANGEL, (x + 100, y + 100, z, 0), false, 120_000, 0)
-                {
-                    let rock = ctx.npc;
-                    ctx.set_npc_summoner(angel, rock);
-                }
+                super::q00142_fallen_angel_request_of_dawn::summon_angel(ctx, ANGEL, (x, y, z));
             }
             "32369-03.html" if ctx.is_cond(4) => {
                 ctx.take_items(ANGEL_MEDICINE, -1);

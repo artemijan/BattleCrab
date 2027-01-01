@@ -1,12 +1,8 @@
-use crate::game_loop::quests::tables::{
-    ANY, Button,
-    Cond::{Holds, MinLevel},
-    Press::{AcceptWith, Show},
-    StartRule,
-    Step::{Adena, ExpSp, Finish, Give},
-    TalkPage, TalkSteps,
-    When::{At, Completed, Created, HoldingAt},
-};
+use crate::game_loop::quests::tables::Cond::{Holds, MinLevel};
+use crate::game_loop::quests::tables::Press::{AcceptWith, Show};
+use crate::game_loop::quests::tables::Step::{Adena, ExpSp, Finish, Give};
+use crate::game_loop::quests::tables::When::{At, Completed, Created, HoldingAt};
+use crate::game_loop::quests::tables::{ANY, Button, StartRule, TalkPage, TalkSteps};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::dragon_slayer;
 

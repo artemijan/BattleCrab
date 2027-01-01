@@ -18,18 +18,7 @@ fn blessed_bonus(blessed: bool) -> f64 {
     if blessed { 1.5 } else { 1.0 }
 }
 
-/// `IStatFunction.calcEnchantMatkBonus`:
-///
-/// ```java
-/// case R: return ((5 * blessedBonus * enchant) + (10 * blessedBonus * Math.max(0, enchant - 3)));
-/// case S: return (4 * enchant) + (8 * Math.max(0, enchant - 3));
-/// case A: case B: case C: return (3 * enchant) + (6 * Math.max(0, enchant - 3));
-/// default: return (2 * enchant) + (4 * Math.max(0, enchant - 3));
-/// ```
-///
-/// Unlike the defence table this one *is* graded — and note that `default`
-/// catches both D-grade and no-grade, so a gradeless staff still gains 2 per
-/// level.
+/// The last row covers D grade and no grade alike.
 #[must_use]
 pub fn enchant_m_atk_bonus(crystal: CrystalType, blessed: bool, enchant: i32) -> f64 {
     let over = f64::from(0.max(enchant - 3));
@@ -62,60 +51,20 @@ pub fn enchant_p_atk_bonus(
         weapon_type,
         WeaponType::Bow | WeaponType::Crossbow | WeaponType::TwoHandCrossbow
     );
-    match crystal.plus() {
-        CrystalType::R => {
-            let b = blessed_bonus(blessed);
-            if two_hand {
-                if ranged {
-                    12.0 * b * e + 24.0 * b * over
-                } else {
-                    7.0 * b * e + 14.0 * b * over
-                }
-            } else {
-                6.0 * b * e + 12.0 * b * over
-            }
-        }
-        CrystalType::S => {
-            if two_hand {
-                if ranged {
-                    10.0 * e + 20.0 * over
-                } else {
-                    6.0 * e + 12.0 * over
-                }
-            } else {
-                5.0 * e + 10.0 * over
-            }
-        }
-        CrystalType::A => {
-            if two_hand {
-                if ranged {
-                    8.0 * e + 16.0 * over
-                } else {
-                    5.0 * e + 10.0 * over
-                }
-            } else {
-                4.0 * e + 8.0 * over
-            }
-        }
-        CrystalType::B | CrystalType::C => {
-            if two_hand {
-                if ranged {
-                    6.0 * e + 12.0 * over
-                } else {
-                    4.0 * e + 8.0 * over
-                }
-            } else {
-                3.0 * e + 6.0 * over
-            }
-        }
-        _ => {
-            if ranged {
-                4.0 * e + 8.0 * over
-            } else {
-                2.0 * e + 4.0 * over
-            }
-        }
-    }
+    let [two_hand_ranged, two_hand_melee, one_hand]: [f64; 3] = match crystal.plus() {
+        CrystalType::R => [12.0, 7.0, 6.0].map(|rate| rate * blessed_bonus(blessed)),
+        CrystalType::S => [10.0, 6.0, 5.0],
+        CrystalType::A => [8.0, 5.0, 4.0],
+        CrystalType::B | CrystalType::C => [6.0, 4.0, 3.0],
+        _ if ranged => [4.0; 3],
+        _ => [2.0; 3],
+    };
+    let per_level = match (two_hand, ranged) {
+        (true, true) => two_hand_ranged,
+        (true, false) => two_hand_melee,
+        (false, _) => one_hand,
+    };
+    per_level * (e + 2.0 * over)
 }
 
 /// A hair accessory counts for both defences even if it declares neither;

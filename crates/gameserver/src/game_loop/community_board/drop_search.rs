@@ -195,17 +195,7 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     let Some(npc_id) = params.get(1).and_then(|s| s.parse::<i32>().ok()) else {
         return;
     };
-    // (template, group, line) of every spawn line for the NPC.
-    let mut lines: Vec<(usize, usize, usize)> = Vec::new();
-    for (t, template) in world.data.spawn_data.spawns.iter().enumerate() {
-        for (g, group) in template.groups.iter().enumerate() {
-            for (n, npc) in group.npcs.iter().enumerate() {
-                if npc.npc_id == npc_id {
-                    lines.push((t, g, n));
-                }
-            }
-        }
-    }
+    let lines = world.data.spawn_data.lines_of(npc_id);
     if lines.is_empty() {
         send_message(
             world,

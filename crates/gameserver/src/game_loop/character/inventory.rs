@@ -528,16 +528,17 @@ pub(crate) fn give_item_with_earned_message_carrying(
 }
 
 pub(crate) fn earned_line(item_id: i32, count: i64) -> Vec<u8> {
+    let (one, many) = (sm_ids::YOU_HAVE_EARNED_S1, sm_ids::YOU_HAVE_EARNED_S2_S1_S);
+    item_count_line(one, many, item_id, count)
+}
+
+/// The message `many` names the count too.
+pub(crate) fn item_count_line(one: i16, many: i16, item_id: i32, count: i64) -> Vec<u8> {
+    let item = SmParam::ItemName(item_id);
     if count > 1 {
-        server_packets::system_message_with(
-            sm_ids::YOU_HAVE_EARNED_S2_S1_S,
-            &[SmParam::ItemName(item_id), SmParam::Long(count)],
-        )
+        server_packets::system_message_with(many, &[item, SmParam::Long(count)])
     } else {
-        server_packets::system_message_with(
-            sm_ids::YOU_HAVE_EARNED_S1,
-            &[SmParam::ItemName(item_id)],
-        )
+        server_packets::system_message_with(one, &[item])
     }
 }
 
@@ -616,21 +617,9 @@ pub(crate) fn take_items(
 }
 
 pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
-    if count > 1 {
-        crate::game_loop::helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S2_S1_S_DISAPPEARED,
-            &[SmParam::ItemName(item_id), SmParam::Long(count)],
-        );
-    } else {
-        crate::game_loop::helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_DISAPPEARED,
-            &[SmParam::ItemName(item_id)],
-        );
-    }
+    let (one, many) = (sm_ids::S1_DISAPPEARED, sm_ids::S2_S1_S_DISAPPEARED);
+    let line = item_count_line(one, many, item_id, count);
+    crate::game_loop::helpers::send_to_client(world, client_id, line);
 }
 
 /// A negative `count` takes all there is. Several of a non-stackable are taken

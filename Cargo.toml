@@ -114,6 +114,12 @@ opt-level = 3
 [profile.dev.package.rsa]
 opt-level = 3
 
+# No `exclude` and no `max-groups`: a duplicate is merged. The size limit leaves
+# out only the 3 MB of generated system messages.
+[workspace.metadata.dry]
+tests = true
+max-file-bytes = 500_000
+
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 too_many_arguments = "allow"

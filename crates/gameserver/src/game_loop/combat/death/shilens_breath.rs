@@ -9,11 +9,8 @@ use network::server_packets::{self, SmParam, sm_ids};
 pub(crate) const SHILENS_BREATH: i32 = 14571;
 
 pub(crate) fn level(world: &World, player_oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::components::skills::Buffs>(&player_oid)
-        .and_then(|b| b.0.iter().find(|e| e.skill_id == SHILENS_BREATH))
-        .map_or(0, |e| e.skill_level)
+    crate::game_loop::skills::effects::maybe_buff_level(world, player_oid, SHILENS_BREATH)
+        .unwrap_or(0)
 }
 
 /// Must run just before the death lands, because a dead player takes no buff.

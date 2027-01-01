@@ -3,7 +3,6 @@ use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::lobby::delete::handle_character_delete;
 use crate::game_loop::items::delivery::{self, Container};
-use data::model::components::commerce::{PrivateStore, StoreItem};
 use network::client_packets::opcodes as cop;
 use network::server_packets::opcodes;
 
@@ -124,22 +123,7 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
         cfg.store_in_realtime = true;
         cfg.disconnect_same_account = same_account;
         let crystal = item_oid(&world, OWNER, CRYSTAL);
-        world.objects.add_components(
-            &OWNER,
-            PrivateStore {
-                items: vec![StoreItem {
-                    object_id: crystal,
-                    item_id: CRYSTAL,
-                    count: 10,
-                    price: 100,
-                    enchant: 0,
-                }],
-                title: String::new(),
-                packaged: false,
-                locked: false,
-            },
-        );
-        world.player_mut(OWNER).store_type = 1;
+        open_sell_store(&mut world, OWNER, crystal, 10, 100);
         handle_logout(&mut world, 1);
         assert!(world.offline_traders.contains_key(&OWNER));
 

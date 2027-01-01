@@ -721,10 +721,7 @@ fn the_manufacture_back_button_resends_the_targets_list() {
         drain(&mut c_rx);
         on_packet(world, 2, &[cop::REQUEST_RECIPE_SHOP_MANAGE_PREV]);
         let out = drain(&mut c_rx);
-        let list = out
-            .iter()
-            .find(|p| p[0] == server_packets::opcodes::RECIPE_SHOP_SELL_LIST)
-            .map(|p| i32::from_le_bytes(p[21..25].try_into().unwrap()));
+        let list = i32s_at(&out, server_packets::opcodes::RECIPE_SHOP_SELL_LIST, 21).pop();
         assert_eq!(
             has_opcode(&out, server_packets::opcodes::ACTION_FAIL),
             list.is_none(),

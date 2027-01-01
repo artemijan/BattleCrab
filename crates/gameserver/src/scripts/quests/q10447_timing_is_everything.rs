@@ -75,12 +75,12 @@ impl QuestScript for Q10447TimingIsEverything {
         START
     }
 
-    fn buttons(&self) -> &[Button] {
-        BUTTONS
-    }
-
     fn talk_pages(&self) -> &[TalkPage] {
         TALK
+    }
+
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

@@ -3,7 +3,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::offline_trade;
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::social::chat;
-use data::model::components::commerce::{PrivateStore, StoreItem};
+use data::model::components::commerce::PrivateStore;
 
 fn enable_offline(world: &mut World) {
     let cfg = &mut world.cfg.offline_trade;
@@ -22,27 +22,6 @@ fn enable_offline(world: &mut World) {
 
 fn crystal_row() -> data::model::char_data::ItemRow {
     item_row_at(4242, 1458, 5, "INVENTORY", 0)
-}
-
-fn open_sell_store(world: &mut World, oid: i32, item_object_id: i32, count: i64, price: i64) {
-    world.objects.add_components(
-        &oid,
-        PrivateStore {
-            items: vec![StoreItem {
-                object_id: item_object_id,
-                item_id: 1458,
-                count,
-                price,
-                enchant: 0,
-            }],
-            title: "cheap crystals".into(),
-            packaged: false,
-            locked: false,
-        },
-    );
-    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-        p.store_type = 1;
-    }
 }
 
 fn buy_two(world: &mut World, crystal: i32) {

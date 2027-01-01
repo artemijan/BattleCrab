@@ -1,12 +1,8 @@
-use crate::game_loop::quests::tables::{
-    ANY, Button,
-    Cond::{Finished, Holds, MinLevel, NotFinished},
-    Press::{Accept, DoWhen, Show},
-    StartRule,
-    Step::{Adena, ExpSp, Finish, SetCond, Take},
-    TalkPage, TalkSteps,
-    When::{At, Completed, Created, HoldingAt},
-};
+use crate::game_loop::quests::tables::Cond::{Finished, Holds, MinLevel, NotFinished};
+use crate::game_loop::quests::tables::Press::{Accept, DoWhen, Show};
+use crate::game_loop::quests::tables::Step::{Adena, ExpSp, Finish, SetCond, Take};
+use crate::game_loop::quests::tables::When::{At, Completed, Created, HoldingAt};
+use crate::game_loop::quests::tables::{ANY, Button, StartRule, TalkPage, TalkSteps};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills::{self, PartyDrop};
 
@@ -18,8 +14,8 @@ const EVIL_SPIRITS: i32 = 22658;
 const GUARDIAN_SPIRITS: i32 = 22659;
 const BROKEN_PIECE_OF_MAGIC_FORCE: i32 = 14867;
 const GUARDIAN_SPIRIT_FRAGMENT: i32 = 14868;
-const PIECES_NEEDED: i64 = 10;
-const FRAGMENTS_NEEDED: i64 = 20;
+pub(super) const PIECES_NEEDED: i64 = 10;
+pub(super) const FRAGMENTS_NEEDED: i64 = 20;
 const CHANCE_FOR_FRAGMENT: i32 = 80;
 const MIN_LEVEL: i32 = 82;
 
@@ -78,22 +74,37 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-const DROPS: &[PartyDrop] = &[
-    PartyDrop {
-        from: &[BRAZIER_OF_PURITY],
-        cond: 1,
-        item: BROKEN_PIECE_OF_MAGIC_FORCE,
-        needed: PIECES_NEEDED,
-        odds: None,
-    },
-    PartyDrop {
-        from: &[EVIL_SPIRITS, GUARDIAN_SPIRITS],
-        cond: 3,
-        item: GUARDIAN_SPIRIT_FRAGMENT,
-        needed: FRAGMENTS_NEEDED,
-        odds: Some((CHANCE_FOR_FRAGMENT, 100)),
-    },
-];
+const DROPS: &[PartyDrop] = &pieces_then_fragments(
+    &[BRAZIER_OF_PURITY],
+    BROKEN_PIECE_OF_MAGIC_FORCE,
+    &[EVIL_SPIRITS, GUARDIAN_SPIRITS],
+    GUARDIAN_SPIRIT_FRAGMENT,
+);
+
+/// The kills of this quest and of its alternative, `Q00239_WontYouJoinUs`.
+pub(super) const fn pieces_then_fragments(
+    piece_from: &'static [i32],
+    piece: i32,
+    fragment_from: &'static [i32],
+    fragment: i32,
+) -> [PartyDrop; 2] {
+    [
+        PartyDrop {
+            from: piece_from,
+            cond: 1,
+            item: piece,
+            needed: PIECES_NEEDED,
+            odds: None,
+        },
+        PartyDrop {
+            from: fragment_from,
+            cond: 3,
+            item: fragment,
+            needed: FRAGMENTS_NEEDED,
+            odds: Some((CHANCE_FOR_FRAGMENT, 100)),
+        },
+    ]
+}
 
 pub struct Q00238SuccessFailureOfBusiness;
 
@@ -125,7 +136,7 @@ impl QuestScript for Q00238SuccessFailureOfBusiness {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        (ctx.npc_id == HELVETICA).then(|| ctx.press(BUTTONS, event))?
+        ctx.press_at(HELVETICA, BUTTONS, event)
     }
 
     fn talk_pages(&self) -> &[TalkPage] {

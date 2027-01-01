@@ -638,7 +638,7 @@ pub(crate) fn pickup_ground_item(
                     g.item_id,
                     g.count,
                     &src,
-                    obtained_sm(&src, g.count),
+                    obtained_line(src.item_id, src.enchant_level, g.count),
                 );
                 announce_party_loot(world, party_id, looter, g.item_id, g.count);
             }
@@ -658,7 +658,7 @@ pub(crate) fn pickup_ground_item(
                 g.item_id,
                 g.count,
                 &src,
-                obtained_sm(&src, g.count),
+                obtained_line(src.item_id, src.enchant_level, g.count),
             );
             if !combat_flag {
                 crate::game_loop::combat::ranged::equip_picked_up_ammunition(
@@ -714,27 +714,19 @@ pub(crate) fn announce_party_loot(
     crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(looter));
 }
 
-fn obtained_sm(src: &data::model::inventory::ItemInstance, count: i64) -> Vec<u8> {
+pub(crate) fn obtained_line(item_id: i32, enchant: i32, count: i64) -> Vec<u8> {
     use network::server_packets::{SmParam, sm_ids};
-    if count > 1 {
-        server_packets::system_message_with(
-            sm_ids::YOU_HAVE_OBTAINED_S2_S1,
-            &[SmParam::ItemName(src.item_id), SmParam::Long(count)],
-        )
-    } else if src.enchant_level > 0 {
-        server_packets::system_message_with(
+    if count <= 1 && enchant > 0 {
+        return server_packets::system_message_with(
             sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
-            &[
-                SmParam::Int(src.enchant_level),
-                SmParam::ItemName(src.item_id),
-            ],
-        )
-    } else {
-        server_packets::system_message_with(
-            sm_ids::YOU_HAVE_OBTAINED_S1,
-            &[SmParam::ItemName(src.item_id)],
-        )
+            &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+        );
     }
+    let (one, many) = (
+        sm_ids::YOU_HAVE_OBTAINED_S1,
+        sm_ids::YOU_HAVE_OBTAINED_S2_S1,
+    );
+    crate::game_loop::character::inventory::item_count_line(one, many, item_id, count)
 }
 
 fn pickup_fits(

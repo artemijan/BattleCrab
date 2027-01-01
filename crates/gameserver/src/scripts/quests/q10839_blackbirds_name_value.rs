@@ -1,12 +1,8 @@
-use crate::game_loop::quests::tables::{
-    ALREADY_COMPLETED, ANY, Button,
-    Cond::{Holds, MinLevel},
-    Press::{Accept, Do, Show},
-    StartRule,
-    Step::{ExpSp, Finish, Give, Tell},
-    TalkPage,
-    When::{At, Completed, Created, Started},
-};
+use crate::game_loop::quests::tables::Cond::{Holds, MinLevel};
+use crate::game_loop::quests::tables::Press::{Accept, Do, Show};
+use crate::game_loop::quests::tables::Step::{ExpSp, Finish, Give, Tell};
+use crate::game_loop::quests::tables::When::{At, Completed, Created, Started};
+use crate::game_loop::quests::tables::{ALREADY_COMPLETED, ANY, Button, StartRule, TalkPage};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 

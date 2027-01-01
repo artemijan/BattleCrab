@@ -29,7 +29,7 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     let start = drain(&mut a_rx);
-    let opcodes: Vec<u8> = start.iter().map(|p| p[0]).collect();
+    let opcodes = opcodes_of(&start);
     assert_eq!(
         opcodes,
         [
@@ -85,7 +85,7 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
     );
     let a_out = drain(&mut a_rx);
     let subject_of = |p: &[u8]| i32::from_le_bytes(p[1..5].try_into().unwrap());
-    let opcodes: Vec<u8> = a_out.iter().map(|p| p[0]).collect();
+    let opcodes = opcodes_of(&a_out);
     assert_eq!(
         opcodes,
         [
@@ -101,7 +101,7 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
     assert_eq!(subject_of(&a_out[4]), 3001, "caster's own pvp-flag update");
     assert_eq!(subject_of(&a_out[5]), 3001, "caster's own stance");
     let b_out = drain(&mut b_rx);
-    let opcodes: Vec<u8> = b_out.iter().map(|p| p[0]).collect();
+    let opcodes = opcodes_of(&b_out);
     assert_eq!(
         opcodes,
         [

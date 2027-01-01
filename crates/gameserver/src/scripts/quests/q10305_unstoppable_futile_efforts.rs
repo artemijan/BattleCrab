@@ -70,6 +70,10 @@ impl QuestScript for Q10305UnstoppableFutileEfforts {
         START
     }
 
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
+    }
+
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
             return None;
@@ -85,10 +89,6 @@ impl QuestScript for Q10305UnstoppableFutileEfforts {
             }
         }
         Some(event.to_string())
-    }
-
-    fn talk_pages(&self) -> &[TalkPage] {
-        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

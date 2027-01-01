@@ -4,7 +4,7 @@
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
-use crate::dialect::{dflt, ty};
+use crate::dialect::{dflt, drop_tables, ty};
 
 #[derive(DeriveMigrationName)]
 pub struct Migration;
@@ -54,23 +54,23 @@ fn col(name: &str) -> Alias {
     Alias::new(name)
 }
 
-async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
-    let int_zero = |name: &str, declared: &str| {
-        ColumnDef::new(col(name))
-            .custom(ty(manager, declared))
-            .not_null()
-            .default(dflt(manager, "0"))
-            .to_owned()
-    };
+fn int_zero(manager: &SchemaManager<'_>, name: &str, declared: &str) -> ColumnDef {
+    ColumnDef::new(col(name))
+        .custom(ty(manager, declared))
+        .not_null()
+        .default(dflt(manager, "0"))
+        .to_owned()
+}
 
+async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
             Table::create()
                 .table(col("character_offline_play"))
                 .if_not_exists()
-                .col(int_zero("charId", "INT"))
-                .col(int_zero("type", "TINYINT"))
-                .col(int_zero("id", "INT"))
+                .col(int_zero(manager, "charId", "INT"))
+                .col(int_zero(manager, "type", "TINYINT"))
+                .col(int_zero(manager, "id", "INT"))
                 .to_owned(),
         )
         .await?;
@@ -90,9 +90,9 @@ async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
             Table::create()
                 .table(col("character_offline_play_group"))
                 .if_not_exists()
-                .col(int_zero("leaderId", "INT"))
-                .col(int_zero("charId", "INT"))
-                .col(int_zero("type", "TINYINT"))
+                .col(int_zero(manager, "leaderId", "INT"))
+                .col(int_zero(manager, "charId", "INT"))
+                .col(int_zero(manager, "type", "TINYINT"))
                 .to_owned(),
         )
         .await?;
@@ -117,7 +117,7 @@ async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
                         .custom(ty(manager, "VARCHAR(45)"))
                         .not_null(),
                 )
-                .col(int_zero("itemId", "INT"))
+                .col(int_zero(manager, "itemId", "INT"))
                 .primary_key(Index::create().col(col("owner")).col(col("itemId")))
                 .to_owned(),
         )
@@ -144,7 +144,7 @@ async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
                         .custom(ty(manager, "INT"))
                         .not_null(),
                 )
-                .col(int_zero("position", "TINYINT"))
+                .col(int_zero(manager, "position", "TINYINT"))
                 .primary_key(Index::create().col(col("objectId")).col(col("optionId")))
                 .to_owned(),
         )
@@ -231,7 +231,7 @@ async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
                         .custom(ty(manager, "VARCHAR(16)"))
                         .not_null(),
                 )
-                .col(int_zero("wins", "INT"))
+                .col(int_zero(manager, "wins", "INT"))
                 .primary_key(Index::create().col(col("arenaId")))
                 .to_owned(),
         )
@@ -362,20 +362,13 @@ async fn shortcut_level_not_null(manager: &SchemaManager<'_>) -> Result<(), DbEr
         Some((_, false)) => {}
         _ => return Ok(()),
     }
-    let decimal = |name: &str, declared: &str| {
-        ColumnDef::new(col(name))
-            .custom(ty(manager, declared))
-            .not_null()
-            .default(dflt(manager, "0"))
-            .to_owned()
-    };
     manager
         .create_table(
             Table::create()
                 .table(col("character_shortcuts_new"))
-                .col(decimal("charId", "INT"))
-                .col(decimal("slot", "decimal(3)"))
-                .col(decimal("page", "decimal(3)"))
+                .col(int_zero(manager, "charId", "INT"))
+                .col(int_zero(manager, "slot", "decimal(3)"))
+                .col(int_zero(manager, "page", "decimal(3)"))
                 .col(
                     ColumnDef::new(col("type"))
                         .custom(ty(manager, "decimal(3)"))
@@ -386,7 +379,7 @@ async fn shortcut_level_not_null(manager: &SchemaManager<'_>) -> Result<(), DbEr
                         .custom(ty(manager, "decimal(16)"))
                         .null(),
                 )
-                .col(decimal("level", "MEDIUMINT"))
+                .col(int_zero(manager, "level", "MEDIUMINT"))
                 .col(
                     ColumnDef::new(col("sub_level"))
                         .custom(ty(manager, "INT"))
@@ -485,11 +478,7 @@ impl MigrationTrait for Migration {
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        for table in NEW_TABLES.iter().rev() {
-            manager
-                .drop_table(Table::drop().table(col(table)).if_exists().to_owned())
-                .await?;
-        }
+        drop_tables(manager, NEW_TABLES).await?;
         Ok(())
     }
 }

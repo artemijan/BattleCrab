@@ -399,7 +399,7 @@ fn a_premium_dye_needs_a_second_class() {
     let slots = |world: &World| world.comp::<HennaSlots>(3001).0;
     assert_eq!(slots(&world), [None; 4]);
     assert_eq!(count_of_item(&world, 3001, DYE_ITEM), 5, "no dye is taken");
-    let opcodes: Vec<u8> = drain(&mut rx).iter().map(|p| p[0]).collect();
+    let opcodes = opcodes_of(&drain(&mut rx));
     assert_eq!(opcodes, [server_packets::opcodes::ACTION_FAIL]);
 
     set_class(&mut world, 3001, GLADIATOR);

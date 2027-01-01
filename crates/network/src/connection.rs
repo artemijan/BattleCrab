@@ -576,11 +576,7 @@ mod tests {
         let client = tokio::net::TcpStream::connect(addr).await.expect("connect");
         let (stream, peer) = listener.accept().await.expect("accept");
         let (event_tx, events) = std::sync::mpsc::channel();
-        let net_tx = NetEventTx(Arc::new(move |event| {
-            event_tx
-                .send(event)
-                .map_err(|_| std::sync::mpsc::SendError(()))
-        }));
+        let net_tx = NetEventTx::from(event_tx);
         let cfg = Arc::new(NetworkConfig {
             tls: tls::ServerKey::generate().acceptor(),
             protocol_list: vec![],

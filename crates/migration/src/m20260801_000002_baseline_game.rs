@@ -3,7 +3,7 @@
 
 use sea_orm_migration::prelude::*;
 
-use crate::dialect::{dflt, ty, ty_loose_f64};
+use crate::dialect::{dflt, drop_tables, ty, ty_loose_f64};
 
 #[derive(DeriveMigrationName)]
 pub struct Migration;
@@ -210,16 +210,7 @@ impl MigrationTrait for Migration {
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        for table in TABLES.iter().rev() {
-            manager
-                .drop_table(
-                    Table::drop()
-                        .table(Alias::new(*table))
-                        .if_exists()
-                        .to_owned(),
-                )
-                .await?;
-        }
+        drop_tables(manager, TABLES).await?;
         Ok(())
     }
 }

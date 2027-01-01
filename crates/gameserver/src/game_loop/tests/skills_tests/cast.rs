@@ -393,7 +393,7 @@ fn a_non_combat_transform_refuses_class_skills() {
         "the class skill is refused in a non-combat form"
     );
     assert_eq!(
-        drain(&mut a_rx).iter().map(|p| p[0]).collect::<Vec<_>>(),
+        opcodes_of(&drain(&mut a_rx)),
         vec![server_packets::opcodes::ACTION_FAIL]
     );
 }

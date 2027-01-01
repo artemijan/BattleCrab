@@ -191,6 +191,14 @@ pub struct NetEventTx(
     pub std::sync::Arc<dyn Fn(NetEvent) -> Result<(), std::sync::mpsc::SendError<()>> + Send + Sync>,
 );
 
+impl From<std::sync::mpsc::Sender<NetEvent>> for NetEventTx {
+    fn from(tx: std::sync::mpsc::Sender<NetEvent>) -> Self {
+        Self(std::sync::Arc::new(move |event| {
+            tx.send(event).map_err(|_| std::sync::mpsc::SendError(()))
+        }))
+    }
+}
+
 impl NetEventTx {
     /// # Errors
     ///

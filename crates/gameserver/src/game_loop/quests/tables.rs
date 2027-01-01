@@ -251,6 +251,14 @@ impl QuestCtx<'_> {
         Some(self.no_quest_html())
     }
 
+    /// [`Self::press`], for a dialog that only `npc` shows.
+    pub fn press_at(&mut self, npc: i32, buttons: &[Button], event: &str) -> Option<String> {
+        if self.npc_id != npc {
+            return None;
+        }
+        self.press(buttons, event)
+    }
+
     pub fn press_or_no_quest(&mut self, buttons: &[Button], event: &str) -> Option<String> {
         if !self.has_qs() {
             return Some(self.no_quest_html());

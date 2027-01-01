@@ -62,10 +62,6 @@ fn anchored_ferry(world: &mut World) -> i32 {
     spawn_ferry(world, waypoints, vec![schedule])
 }
 
-fn opcodes_of(packets: &[Vec<u8>]) -> Vec<u8> {
-    packets.iter().map(|p| p[0]).collect()
-}
-
 fn ints(p: &[u8], from: usize, n: usize) -> Vec<i32> {
     (0..n)
         .map(|i| {

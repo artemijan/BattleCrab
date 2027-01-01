@@ -112,9 +112,9 @@ import it from its new home. Do not leave a `pub use` behind.
 
 **No duplicates.** Identical code gets one owner. The same shape with different
 data becomes rows in a table, a parameter or a shared helper, as long as that
-reads at least as well. `cargo dupes check` finds both, for whole functions and
-closures. It does not see a few lines pasted into functions that otherwise
-differ: watch for those in review.
+reads at least as well. Run `cargo dry` after every edit:
+it finds copies inside functions too, also when the variables were renamed. It
+has no exceptions: no `max-groups`, no `exclude`, no `dry:ignore`.
 
 **All of `clippy::pedantic` is on,** from `[workspace.lints.clippy]` in the root
 `Cargo.toml`, so the IDE, the pre-commit hook and CI all check it. Where code is right as it is, put an
@@ -212,7 +212,7 @@ process each.
   needs. A script that needs its real world may use the shipped spawns.
 - **One rule, one test.** Cases of a rule are rows of a table, each with a label
   that the assert prints.
-- **Use the shared helpers** in `game_loop/testutils/`; `cargo dupes`
+- **Use the shared helpers** in `game_loop/testutils/`; `cargo dry`
   checks the tests too. A test file sees them through `use super::*`, and may not
   have a helper of its own with the same name (`test_helpers.rs` checks that).
 
@@ -254,8 +254,7 @@ It checks what you staged. CI runs all of these:
 | `cargo fmt --check` | Formatting |
 | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | Lints and function size |
 | `cargo-zigbuild clippy --workspace --all-targets --all-features --target x86_64-unknown-linux-gnu -- -D warnings` | The same for Linux-only code, which CI lints and a Mac does not see. Run it before a push. |
-| `cargo dupes check` | Duplicate code. There is no list of exceptions: a duplicate is merged. |
-| `cargo dupes --min-lines 4 --min-nodes 30 check` | The same for functions of four lines, which `dupes.toml` skips. |
+| `cargo dry` | Duplicate code, set in `[workspace.metadata.dry]`. Install it with `cargo install cargo-dry`. |
 | `cargo shear` | Unused dependencies |
 | `cargo nextest run` | Tests |
 

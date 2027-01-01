@@ -130,7 +130,7 @@ jobs:
           if-no-files-found: ignore
 
   source-checks:
-    name: Dupes & shear
+    name: Dry & shear
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -144,26 +144,22 @@ jobs:
           tool: cargo-shear@1.14.1
 
       # Bump the version in the cache key and the install together.
-      - name: Cache cargo-dupes
-        id: dupes-cache
+      - name: Cache cargo-dry
+        id: dry-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cargo/bin/cargo-dupes
-          key: cargo-dupes-0.2.1-${{ runner.os }}
+          path: ~/.cargo/bin/cargo-dry
+          key: cargo-dry-0.1.0-${{ runner.os }}
 
-      - name: Install cargo-dupes
-        if: steps.dupes-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-dupes --version 0.2.1 --locked
+      - name: Install cargo-dry
+        if: steps.dry-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-dry --version 0.1.0 --locked
 
       - name: What a deploy prints
         run: ./.github/deploy-output-test.sh
 
       - name: Duplicate code
-        run: cargo dupes check
-
-      # Four-line functions, which dupes.toml skips.
-      - name: Small duplicate functions
-        run: cargo dupes --min-lines 4 --min-nodes 30 check
+        run: cargo dry
 
       - name: Unused dependencies
         run: cargo shear
