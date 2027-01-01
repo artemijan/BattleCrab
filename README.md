@@ -70,7 +70,6 @@ details are in [docs/THREADING_MODEL.md](docs/THREADING_MODEL.md).
 | **[Conventions](docs/CONVENTIONS.md)** | **Start here before changing the game server:** where code goes, the rules, tests and checks |
 | [Running](docs/RUNNING.md) | Running everything locally, ports, config overrides, connecting a client |
 | [Threading model](docs/THREADING_MODEL.md) | The game thread, the tick, and what may not run on it |
-| [Scope](docs/SCOPE.md) | What the server leaves out on purpose, and what cannot be finished |
 | [Database](docs/DATABASE.md) | Migrations, backups, restoring, PostgreSQL |
 | [Security](docs/SECURITY.md) | Flood and abuse protection, and the known gap |
 | [Logging](docs/LOGGING.md) | Diagnostic logs, audit records, metrics |
