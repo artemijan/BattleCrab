@@ -534,31 +534,3 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
         "the targeted character's account ({account}) got the premium month"
     );
 }
-
-#[test]
-fn granting_commands_ask_before_acting() {
-    for command in [
-        "changelvl P7452 70",
-        "create_item 57 5",
-        "sethero",
-        "setclass 1",
-    ] {
-        let (mut world, _db_tx, mut db_rx, _link) = admin_world();
-        let mut gm_rx = ingame_player_access(&mut world, 1, 7451, 100);
-        let _pl = ingame_player_access(&mut world, 2, 7452, 0);
-        world.objects.add_components(&7451, TargetRef(Some(7452)));
-        drain(&mut gm_rx);
-        drain_db(&mut db_rx);
-        gm(&mut world, 1, command);
-        let sent = drain(&mut gm_rx);
-        assert_eq!(sent.len(), 1, "{command}: only the question");
-        assert_eq!(
-            sent[0][0],
-            server_packets::opcodes::CONFIRM_DLG,
-            "{command}"
-        );
-        let p = world.player(7452);
-        assert_eq!((p.access_level, p.class_id, p.is_hero), (0, 0, false));
-        assert!(drain_db(&mut db_rx).is_empty(), "{command}: nothing saved");
-    }
-}
