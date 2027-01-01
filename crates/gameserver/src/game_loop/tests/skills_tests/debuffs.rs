@@ -1,12 +1,11 @@
 use super::*;
 use crate::game_loop::tests::npc_tests::select;
-use commons::number::ToNumber;
 
 #[test]
 fn a_single_target_debuff_lands_or_is_resisted_and_reports_it() {
     use model::components::stats::Speeds;
-    let landed = S1_LANDED_ON_C2_CHANCE_WAS_S3::ID.to_i16();
-    let resisted = C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID.to_i16();
+    let landed = server_packets::sm_ids::S1_LANDED_ON_C2_CHANCE_WAS_S3;
+    let resisted = server_packets::sm_ids::C1_HAS_RESISTED_S2_CHANCE_WAS_S3;
 
     for (roll, run_speed, said) in [(0, 96.0, landed), (90, 120.0, resisted)] {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -40,8 +39,9 @@ fn chances_resisted(
 ) -> Vec<i32> {
     world.force_rolls([95]);
     effects::apply_skill_effects(world, 3001, target, skill);
-    let resisted =
-        |p: &&Vec<u8>| sysmsg_id(p) == Some(C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID.to_i16());
+    let resisted = |p: &&Vec<u8>| {
+        sysmsg_id(p) == Some(server_packets::sm_ids::C1_HAS_RESISTED_S2_CHANCE_WAS_S3)
+    };
     let sent = drain(a_rx);
     let chances = sent.iter().filter(resisted);
     chances.filter_map(|p| sysmsg_int(p)).collect()

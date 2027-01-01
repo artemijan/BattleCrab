@@ -13,6 +13,7 @@ path = "src/lib.rs"
 data = { path = "../data" }
 gameserver = { path = "../gameserver" }
 commons = { path = "../commons" }
+serde_json.workspace = true
 
 [lints]
 workspace = true

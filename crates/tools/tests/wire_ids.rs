@@ -10,7 +10,8 @@ const SYSTEM_MESSAGES: &str = include_str!("../../network/src/server_packets/sys
 
 fn rust_consts(source: &str, types: &[&str]) -> Vec<(String, i64)> {
     let mut out = Vec::new();
-    for line in source.lines() {
+    // rustfmt puts the value of a long name on the next line.
+    for line in source.replace(" =\n", " = ").lines() {
         let Some(rest) = line.trim().strip_prefix("pub const ") else {
             continue;
         };
@@ -23,7 +24,7 @@ fn rust_consts(source: &str, types: &[&str]) -> Vec<(String, i64)> {
         if !types.contains(&ty) {
             continue;
         }
-        let value = value.trim_end_matches(';').replace('_', "");
+        let value = value.trim().trim_end_matches(';').replace('_', "");
         let parsed = match value.strip_prefix("0x") {
             Some(hex) => i64::from_str_radix(hex, 16),
             None => value.parse(),
@@ -161,29 +162,35 @@ const CLIENT_EX_RENAMED: &[(&str, &str)] = &[
 ];
 
 #[test]
-fn system_message_ids_are_javas() {
-    let rust = rust_consts(SYSTEM_MESSAGES, &["i16"]);
-    assert!(rust.len() > 1000, "only {} sm_ids parsed", rust.len());
-    let mut wrong = Vec::new();
-    let mut unknown = Vec::new();
-    for (name, id) in &rust {
-        match commons::system_messages::by_name(name) {
-            Some(java) if i64::from(java.id) == *id => {}
-            Some(java) => wrong.push(format!("{name} is {id}, Java's is {}", java.id)),
-            None => {
-                let at_id = i32::try_from(*id)
-                    .ok()
-                    .and_then(commons::system_messages::by_id)
-                    .map_or("no message has this id", |m| m.name);
-                unknown.push(format!("{id:5} {name}  (Java: {at_id})"));
-            }
-        }
+fn system_message_ids_are_javas_or_our_own() {
+    let mut known: BTreeMap<String, i64> = include_str!("data/java_system_messages.txt")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| {
+            let (name, id) = l.split_once(' ').expect("NAME ID");
+            (name.to_string(), id.parse().expect("decimal id"))
+        })
+        .collect();
+    let custom: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../network/custom_messages.json")).expect("JSON");
+    for message in &custom {
+        let name = message["name"].as_str().expect("a name").to_string();
+        let id = message["id"].as_i64().expect("an id");
+        assert!(id >= 20000, "{name}: our own ids start at 20000, not {id}");
+        assert!(known.insert(name.clone(), id).is_none(), "{name} is taken");
     }
-    assert!(wrong.is_empty(), "wrong ids:\n  {}", wrong.join("\n  "));
-    assert!(
-        unknown.is_empty(),
-        "{} sm_ids names are not Java's. Name a constant as Java does:\n  {}",
-        unknown.len(),
-        unknown.join("\n  ")
-    );
+
+    let rust = rust_consts(SYSTEM_MESSAGES, &["i16"]);
+    let declared = SYSTEM_MESSAGES.matches(": i16 =").count();
+    assert_eq!(rust.len(), declared, "every sm_ids entry is parsed");
+    let wrong: Vec<String> = rust
+        .iter()
+        .filter(|(name, id)| known.get(name) != Some(id))
+        .map(|(name, id)| {
+            let at_id = known.iter().find(|(_, known_id)| *known_id == id);
+            let at_id = at_id.map_or("no message", |(name, _)| name.as_str());
+            format!("{name} is {id}; that id is {at_id}")
+        })
+        .collect();
+    assert!(wrong.is_empty(), "sm_ids:\n  {}", wrong.join("\n  "));
 }

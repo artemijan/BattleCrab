@@ -1,5 +1,4 @@
 use super::*;
-use commons::number::ToNumber;
 
 fn deep_pool(world: &mut World, oid: i32) {
     set_hp_pool(world, oid, 1_000_000.0, 1_000_000);
@@ -529,7 +528,6 @@ fn magic_damage_varies_with_the_casters_random_spread() {
 
 #[test]
 fn a_half_failed_nuke_says_the_attack_failed() {
-    use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
     use model::skill::effects::SkillEffect;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -554,6 +552,6 @@ fn a_half_failed_nuke_says_the_attack_failed() {
     assert!(has_sm(&out, server_packets::sm_ids::YOUR_ATTACK_HAS_FAILED));
     assert!(!has_sm(
         &out,
-        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID.to_i16()
+        server_packets::sm_ids::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC
     ));
 }

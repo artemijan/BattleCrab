@@ -1,5 +1,4 @@
 use super::*;
-use commons::number::ToNumber;
 use data::model::formulas;
 use data::model::formulas::magic::MagicFailure;
 use data::model::skill::effects::SkillEffect;
@@ -52,7 +51,6 @@ fn magic_affected_compares_attack_against_defence() {
 #[test]
 fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
     use crate::game_loop::skills::abnormal::has_buff;
-    use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
     use data::model::skill::Skill;
 
     use data::model::skill::target::OperateType;
@@ -110,7 +108,7 @@ fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
     assert_eq!(world.forced_rolls_len(), 1, "one failure roll, not two");
     assert!(has_sm(
         &drain(&mut a_rx),
-        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID.to_i16()
+        server_packets::sm_ids::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC
     ));
     assert!(!has_buff(&world, mob, 9930), "the drain woke the target");
 }

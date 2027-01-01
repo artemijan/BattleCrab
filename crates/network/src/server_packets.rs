@@ -258,7 +258,7 @@ pub use status::{
 };
 pub use system_message::{
     S1_3_MESSAGE_ID, SmParam, confirm_dlg, confirm_dlg_text, confirm_dlg_with, obtained_item_sm,
-    sm_ids, system_message, system_message_with,
+    sm_ids, system_message_with,
 };
 pub use target::{my_target_selected, target_selected, target_unselected};
 pub use training::{ex_training_zone_admission, ex_training_zone_leaving};

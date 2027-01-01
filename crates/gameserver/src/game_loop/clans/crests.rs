@@ -195,7 +195,7 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
         send_sm_with(
             world,
             player,
-            sm_ids::A_CLAN_CREST_CAN_ONLY_BE_REGISTERED_WHEN_THE_CLAN_S_SKILL_LEVEL_IS_3_OR_ABOVE,
+            sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_REGISTER_A_CLAN_CREST,
             &[],
         );
         return;
@@ -290,7 +290,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
         send_sm_with(
             world,
             player,
-            sm_ids::A_CLAN_CREST_CAN_ONLY_BE_REGISTERED_WHEN_THE_CLAN_S_SKILL_LEVEL_IS_3_OR_ABOVE,
+            sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_REGISTER_A_CLAN_CREST,
             &[],
         );
         return;

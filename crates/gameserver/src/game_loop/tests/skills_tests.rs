@@ -21,9 +21,6 @@ use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::expertise;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::stats::passive_skills;
-use commons::system_messages::generated::{
-    C1_HAS_RESISTED_S2_CHANCE_WAS_S3, S1_LANDED_ON_C2_CHANCE_WAS_S3,
-};
 
 fn spawn_debuff_target(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
     let npc_oid = NPC_OID + 14;

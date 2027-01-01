@@ -21,7 +21,7 @@ fn small_pledge_crest_set_query_delete() {
     clans::handle_request_set_pledge_crest(&mut world, 1, &crest_body(&img));
     assert!(has_sm(
         &drain(&mut a_rx),
-        sm_ids::A_CLAN_CREST_CAN_ONLY_BE_REGISTERED_WHEN_THE_CLAN_S_SKILL_LEVEL_IS_3_OR_ABOVE
+        sm_ids::THE_CLAN_MUST_BE_LEVEL_3_OR_ABOVE_TO_REGISTER_A_CLAN_CREST
     ));
 
     world.clans.get_mut(&5000).unwrap().level = 3;

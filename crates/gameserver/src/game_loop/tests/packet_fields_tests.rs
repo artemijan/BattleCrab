@@ -47,10 +47,7 @@ fn skill_name_param_carries_the_sub_level_or_the_name() {
             sub_level: 1001,
         }
     );
-    let pkt = server_packets::system_message(&commons::system_messages::SystemMessage::new(
-        1,
-        vec![skill.name_param()],
-    ));
+    let pkt = server_packets::system_message_with(1, &[skill.name_param()]);
     let n = pkt.len();
     assert_eq!(i16::from_le_bytes([pkt[n - 4], pkt[n - 3]]), 3, "level");
     assert_eq!(

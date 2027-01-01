@@ -7,7 +7,6 @@
     "**/tests/**",
     "**/*tests.rs",
     "**/benches/**",
-    "**/system_messages/generated.rs",
     "**/migration/src/m2026*"
   ],
   "reporters": ["json"],

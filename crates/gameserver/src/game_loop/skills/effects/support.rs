@@ -299,28 +299,28 @@ pub(crate) fn roll_mana_failure(
     target_oid: i32,
     skill: &Skill,
 ) -> formulas::magic::MagicFailure {
-    use commons::system_messages::generated::{
-        C1_WEAKLY_RESISTED_C2_S_MAGIC, DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC,
-    };
+    use server_packets::{SmParam, sm_ids};
     if !world.cfg.character.magic_failures || magic_succeeds(world, caster_oid, target_oid, skill) {
         return formulas::magic::MagicFailure::None;
     }
     let is_player = |oid: i32| world.objects.has_component::<data::model::Player>(&oid);
     let (caster_is_player, target_is_player) = (is_player(caster_oid), is_player(target_oid));
-    let (target_name, caster_name) = (
-        creature_name(world, target_oid),
-        creature_name(world, caster_oid),
-    );
+    let names = [target_oid, caster_oid].map(|oid| SmParam::Text(creature_name(world, oid)));
     if caster_is_player {
-        let message = DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::new(
-            target_name.clone(),
-            caster_name.clone(),
+        send_sm_with(
+            world,
+            caster_oid,
+            sm_ids::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC,
+            &names,
         );
-        helpers::send_to_player(world, caster_oid, server_packets::system_message(&message));
     }
     if target_is_player {
-        let message = C1_WEAKLY_RESISTED_C2_S_MAGIC::new(target_name, caster_name);
-        helpers::send_to_player(world, target_oid, server_packets::system_message(&message));
+        send_sm_with(
+            world,
+            target_oid,
+            sm_ids::C1_WEAKLY_RESISTED_C2_S_MAGIC,
+            &names,
+        );
     }
     if caster_is_player {
         formulas::magic::MagicFailure::Half

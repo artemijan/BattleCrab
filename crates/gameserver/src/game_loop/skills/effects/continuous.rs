@@ -372,24 +372,21 @@ fn land_roll_resists(world: &mut World, caster_oid: i32, target_oid: i32, skill:
         // Rolled before the message to keep the roll order stable.
         let resisted = rate <= f64::from(world.roll(100));
         if skill.affect_scope == data::model::skill::target::AffectScope::Single {
-            // Messages 9000/9001 are this server's own and need a client whose
-            // SystemMsg table has them.
-            use commons::system_messages::SmValue;
-            use commons::system_messages::generated::{
-                C1_HAS_RESISTED_S2_CHANCE_WAS_S3, S1_LANDED_ON_C2_CHANCE_WAS_S3,
-            };
-            let target_name = creature_name(world, target_oid);
-            let spell = SmValue::Skill {
-                id: skill.id,
-                level: skill.level,
-            };
-            let chance = rate.to_i32();
-            let message = if resisted {
-                C1_HAS_RESISTED_S2_CHANCE_WAS_S3::new(target_name, spell, chance)
+            use network::server_packets::{SmParam, sm_ids};
+            let target_name = SmParam::Text(creature_name(world, target_oid));
+            let chance = SmParam::Int(rate.to_i32());
+            let (message, params) = if resisted {
+                (
+                    sm_ids::C1_HAS_RESISTED_S2_CHANCE_WAS_S3,
+                    [target_name, skill.name_param(), chance],
+                )
             } else {
-                S1_LANDED_ON_C2_CHANCE_WAS_S3::new(spell, target_name, chance)
+                (
+                    sm_ids::S1_LANDED_ON_C2_CHANCE_WAS_S3,
+                    [skill.name_param(), target_name, chance],
+                )
             };
-            helpers::send_to_player(world, caster_oid, server_packets::system_message(&message));
+            helpers::send_sm_to_player(world, caster_oid, message, &params);
         }
         if resisted {
             return true;

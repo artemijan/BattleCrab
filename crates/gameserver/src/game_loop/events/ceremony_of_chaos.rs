@@ -181,19 +181,19 @@ fn refusal(world: &World, player: i32) -> Option<i16> {
     } else if !registered && state.registered.len() >= cfg.max_arenas * cfg.max_players {
         sm_ids::THERE_ARE_TOO_MANY_CHALLENGERS_YOU_CANNOT_PARTICIPATE_NOW
     } else if p.cursed_weapon_equipped_id != 0 || p.reputation < 0 {
-        sm_ids::WAITING_LIST_REGISTRATION_IS_NOT_ALLOWED_WHILE_THE_CURSED_SWORD_IS_BEING_USED
+        sm_ids::WAITING_LIST_REGISTRATION_IS_NOT_ALLOWED_WHILE_THE_CURSED_SWORD_IS_BEING_USED_OR_THE_STATUS_IS_IN_A_CHAOTIC_STATE
     } else if crate::game_loop::combat::duel::is_in_duel(world, player) {
         sm_ids::YOU_CANNOT_REGISTER_IN_THE_WAITING_LIST_DURING_A_DUEL
     } else if crate::game_loop::olympiad::registration::is_registered_in_comp(world, player) {
         sm_ids::YOU_CANNOT_REGISTER_IN_THE_WAITING_LIST_WHILE_PARTICIPATING_IN_OLYMPIAD
     } else if !registered && arena::is_engaged(world, player) {
-        sm_ids::YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_WHILE_PARTICIPATING_IN_ANOTHER_EVENT
+        sm_ids::YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_WHILE_PARTICIPATING_IN_THE_BLOCK_CHECKER_COLISEUM_OLYMPIAD_KRATEI_S_CUBE_CEREMONY_OF_CHAOS
     } else if helpers::instance_of(world, player) != 0 {
         sm_ids::YOU_MAY_NOT_REGISTER_WHILE_USING_THE_INSTANT_ZONE
     } else if crate::game_loop::combat::pvp::is_in_siege(world, player) {
         sm_ids::YOU_CANNOT_REGISTER_FOR_THE_WAITING_LIST_ON_THE_BATTLEFIELD_CASTLE_SIEGE_FORTRESS_SIEGE
     } else if crate::game_loop::clans::in_siege_zone(world, player) {
-        sm_ids::YOU_CANNOT_REGISTER_IN_THE_WAITING_LIST_WHILE_BEING_INSIDE_OF_A_BATTLEGROUND
+        sm_ids::YOU_CANNOT_REGISTER_IN_THE_WAITING_LIST_WHILE_BEING_INSIDE_OF_A_BATTLEGROUND_CASTLE_SIEGE_FORTRESS_SIEGE
     } else if crate::game_loop::activities::fishing::is_fishing(world, player) {
         sm_ids::YOU_CANNOT_PARTICIPATE_IN_THE_CEREMONY_OF_CHAOS_WHILE_FISHING
     } else {
@@ -720,7 +720,7 @@ fn leaves_in(world: &mut World, id: u32, left: i32) {
     tell(
         world,
         id,
-        sm_ids::IN_S1_SEC_YOU_WILL_BE_MOVED_TO_WHERE_YOU_WERE_BEFORE_THE_CEREMONY_OF_CHAOS,
+        sm_ids::IN_S1_SEC_YOU_WILL_BE_MOVED_TO_WHERE_YOU_WERE_BEFORE_PARTICIPATING_IN_THE_CEREMONY_OF_CHAOS,
         &[SmParam::Byte(left)],
     );
     if left > 0 {

@@ -50,7 +50,7 @@ for line in open(sys.argv[1]):
     if m.get("reason") != "compiler-message": continue
     msg = m["message"]; code = (msg.get("code") or {}).get("code")
     spans = [s for s in msg["spans"] if s.get("is_primary")]
-    if code and spans and "generated.rs" not in spans[0]["file_name"]:
+    if code and spans:
         by[code] += 1
 for code, n in by.most_common():
     print(f"  {n:6d}  {code}")
