@@ -1,5 +1,6 @@
 use crate::game_loop::npc::ai;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::space::instances::broadcast_to_instance;
 use crate::scripts::quests::q10286_reunion_with_sirra as q10286;
 use commons::number::ToNumber;
 use data::model::components::combat::Casting;
@@ -144,6 +145,10 @@ const ATTACK_NPCS: &[i32] = &[
 ];
 
 pub struct IceQueensCastleBattle;
+
+fn hall_state(state: i32) -> Vec<u8> {
+    network::server_packets::ex_change_client_effect_info(0, 0, state)
+}
 
 fn controller(ctx: &QuestCtx, world: i32) -> i32 {
     crate::scripts::object_id(ctx.instance_param(world, CONTROLLER))
@@ -683,7 +688,7 @@ impl QuestScript for IceQueensCastleBattle {
                 ctx.add_timer("STAGE_3_START", 21_500, control, 0);
             }
             "STAGE_3_START" => {
-                ctx.instance_zone_state(world, HALL_RUINED);
+                broadcast_to_instance(ctx.world, world, &hall_state(HALL_RUINED));
                 for emitter in EMITTERS {
                     ctx.instance_event_trigger(world, emitter, true);
                 }
@@ -765,7 +770,7 @@ impl QuestScript for IceQueensCastleBattle {
             }
             "FREYA_FALLS" => freya_falls(ctx, world),
             "FINISH_WORLD" => {
-                ctx.instance_zone_state(world, HALL_WHOLE);
+                broadcast_to_instance(ctx.world, world, &hall_state(HALL_WHOLE));
                 ctx.destroy_instance(world);
             }
 
@@ -986,8 +991,7 @@ impl QuestScript for IceQueensCastleBattle {
             return;
         }
         let player = ctx.player;
-        let whole = network::server_packets::ex_change_client_effect_info(0, 0, HALL_WHOLE);
-        crate::game_loop::helpers::send_to_player(ctx.world, player, whole);
+        crate::game_loop::helpers::send_to_player(ctx.world, player, hall_state(HALL_WHOLE));
         for emitter in EMITTERS {
             let off = network::enter_world::event_trigger(emitter, false);
             crate::game_loop::helpers::send_to_player(ctx.world, player, off);

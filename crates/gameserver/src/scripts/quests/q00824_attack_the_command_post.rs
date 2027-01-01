@@ -9,7 +9,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Created, DoneToday},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 
 const DEVIANNE: i32 = 34089;
 const ELIKIA: i32 = 34057;
@@ -83,6 +83,6 @@ impl QuestScript for Q00824AttackTheCommandPost {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, false);
+        kills::advance_party_near(ctx, false, Reach::Centres);
     }
 }

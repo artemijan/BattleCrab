@@ -201,8 +201,7 @@ pub fn read_account(after_opcode: &[u8]) -> Option<String> {
 
 #[must_use]
 pub fn read_change_password_response(after_opcode: &[u8]) -> Option<(String, String)> {
-    let mut r = PacketReader::new(after_opcode);
-    Some((r.read_string()?, r.read_string()?))
+    PacketReader::new(after_opcode).read()
 }
 
 #[must_use]

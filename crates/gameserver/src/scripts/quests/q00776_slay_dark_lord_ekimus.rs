@@ -8,7 +8,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Created, DoneToday, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 
 const TEPIOS: i32 = 32603;
 const EKIMUS: i32 = 29150;
@@ -73,6 +73,6 @@ impl QuestScript for Q00776SlayDarkLordEkimus {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, true);
+        kills::advance_party_near(ctx, true, Reach::Centres);
     }
 }

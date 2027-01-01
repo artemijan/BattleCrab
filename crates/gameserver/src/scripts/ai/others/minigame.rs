@@ -1,4 +1,5 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::space::distance::within_2d;
 use commons::number::ToNumber;
 
 const SUMIEL: i32 = 32758;
@@ -26,23 +27,11 @@ const FAILED: i32 = 60007;
 pub struct Minigame;
 
 fn burners(ctx: &QuestCtx, manager: i32) -> Vec<i32> {
-    use data::model::components::space::Position;
-    let Some(&Position { x, y, .. }) = ctx.world.objects.get_component::<Position>(&manager) else {
-        return Vec::new();
-    };
     ctx.world
         .npcs_with_id(BURNER)
         .iter()
         .copied()
-        .filter(|oid| {
-            ctx.world
-                .objects
-                .get_component::<Position>(oid)
-                .is_some_and(|p| {
-                    let (dx, dy) = (i64::from(p.x - x), i64::from(p.y - y));
-                    dx * dx + dy * dy <= 1000 * 1000
-                })
-        })
+        .filter(|&burner| within_2d(ctx.world, manager, burner, 1000.0))
         .take(POTS)
         .collect()
 }

@@ -264,8 +264,7 @@ impl ControllerHandle {
         answer.await.unwrap_or(gone)
     }
 
-    pub async fn is_banned(&self, ip: &str) -> bool {
-        let ip = ip.to_string();
+    pub async fn is_banned(&self, ip: String) -> bool {
         self.ask(false, |reply| Msg::IsBanned { ip, reply }).await
     }
 
@@ -309,7 +308,7 @@ impl ControllerHandle {
         ip: &str,
         kick: &mpsc::Sender<LoginFailReason>,
     ) -> AuthOutcome {
-        if self.is_banned(ip).await {
+        if self.is_banned(ip.to_string()).await {
             return AuthOutcome::AccessFailed;
         }
         // A new name is one word: the GM pages pass it as a command argument,

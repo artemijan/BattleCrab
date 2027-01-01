@@ -216,9 +216,14 @@ pub(crate) fn combat_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginL
     world.data.npc_data.insert_for_test(t);
     world.id_pool = 0x2000_0000..0x2000_1000;
     world.cfg.character.auto_loot = true;
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
+    set_teleport_scatter(&mut world, 0);
     (world, db_rx, link_rx)
+}
+
+/// Teleports land up to `max_offset` away on each axis; 0 lands them exactly.
+pub(crate) fn set_teleport_scatter(world: &mut World, max_offset: i32) {
+    world.cfg.character.offset_on_teleport_enabled = max_offset > 0;
+    world.cfg.character.max_offset_on_teleport = max_offset;
 }
 
 pub(crate) fn with_town_at(world: &mut World, loc_id: i32, respawn: (i32, i32, i32)) {

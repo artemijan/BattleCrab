@@ -11,12 +11,6 @@ use network::server_packets::opcodes;
 const PLAYER: i32 = 8961;
 const MOB: i32 = 9361;
 
-#[track_caller]
-fn dest(world: &World, oid: i32) -> (i32, i32, i32) {
-    let m = move_of(world, oid);
-    (m.dest_x, m.dest_y, m.dest_z)
-}
-
 fn fenced_world() -> (World, std::sync::mpsc::Receiver<PathRequest>) {
     let (mut world, ..) = test_world();
     install_fence_region(&mut world);
@@ -57,7 +51,8 @@ fn route_to(to: (i32, i32, i32)) -> Vec<(i32, i32, i32)> {
 #[track_caller]
 fn assert_walks_straight(world: &mut World, paths: &std::sync::mpsc::Receiver<PathRequest>) {
     ai::move_npc_to(world, MOB, 400, 16008, 0);
-    assert_eq!(dest(world, MOB), (400, 16008, 0));
+    let m = move_of(world, MOB);
+    assert_eq!((m.dest_x, m.dest_y, m.dest_z), (400, 16008, 0));
     assert!(requests(paths).is_empty());
 }
 
@@ -93,9 +88,10 @@ fn the_player_attack_chase_is_clamped() {
 
     combat::start_attack_intent(&mut world, 1, PLAYER, MOB);
 
-    let (x, y, _) = dest(&world, PLAYER);
+    let chase = move_of(&world, PLAYER);
+    let x = chase.dest_x;
     assert!(x > 8 && x < 160, "stopped short of the fence at {x}");
-    assert_eq!(y, 16008);
+    assert_eq!(chase.dest_y, 16008);
     assert!(requests(&paths).is_empty());
     assert!(!world.objects.has_component::<PathWait>(&PLAYER));
 }
@@ -113,7 +109,7 @@ fn a_pick_up_chase_searches_and_goes_straight_without_a_path() {
     drain(&mut rx);
     answer_path(&mut world, sent.to, None);
 
-    let (x, _, _) = dest(&world, PLAYER);
+    let x = move_of(&world, PLAYER).dest_x;
     assert!(x > 8 && x < 160, "verified short of the fence at {x}");
     let pawn = drain(&mut rx)
         .into_iter()

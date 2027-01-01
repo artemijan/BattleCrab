@@ -131,7 +131,6 @@ impl QuestScript for LastImperialTomb {
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
-        let (npc, npc_id) = (ctx.npc, ctx.npc_id);
-        frintezza::fight::on_scarlet_attack(ctx.world, npc, npc_id);
+        frintezza::fight::on_scarlet_attack(ctx.world, ctx.npc, ctx.npc_id);
     }
 }

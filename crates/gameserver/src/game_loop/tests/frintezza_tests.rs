@@ -269,12 +269,6 @@ pub(super) fn cast_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
         .collect()
 }
 
-fn set_hp_fraction(world: &mut World, oid: i32, frac: f64) {
-    if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
-        v.cur_hp = f64::from(v.max_hp) * frac;
-    }
-}
-
 fn insert_skill(world: &mut World, id: i32, level: i32, cast_range: i32) {
     world.data.skill_data.insert_for_test(Skill {
         id,

@@ -39,7 +39,7 @@ fn tavern() -> (World, Vec<Rx>, i32) {
         stand(&mut world, id, (x, y, z));
         make_invul(&mut world, id);
         give_quest(&mut world, id, Q10297, "1");
-        done(&mut world, id, Q10297);
+        complete_quest(&mut world, id, Q10297);
     }
     make_party(&mut world, &party(), LootRule::FindersKeepers);
     let spawn = |world: &mut World, npc, (x, y, z)| {
@@ -50,11 +50,6 @@ fn tavern() -> (World, Vec<Rx>, i32) {
     spawn(&mut world, 34184, (-49664, -147_952, -14152));
     let crystal = spawn(&mut world, 34200, CRYSTAL);
     (world, all, crystal)
-}
-
-fn done(world: &mut World, player: i32, quest: &str) {
-    let quests = world.comp_mut::<data::model::components::social::Quests>(player);
-    quests.0.get_mut(quest).unwrap().state = model::quest::state::COMPLETED;
 }
 
 fn seat(world: &mut World) {

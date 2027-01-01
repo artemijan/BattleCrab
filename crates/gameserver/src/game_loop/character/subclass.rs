@@ -802,7 +802,12 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
     super::skill_transfer::on_profession_change(world, player_oid);
-    crate::game_loop::social::friends::on_class_change(world, player_oid);
+    crate::game_loop::social::friends::notify_friends(
+        world,
+        player_oid,
+        network::server_packets::friend_status_mode::CLASS,
+        class_id,
+    );
 
     if let Some(pos) = maybe_position(world, player_oid) {
         broadcast::broadcast_from(

@@ -4,6 +4,7 @@ use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE}
 use commons::number::ToNumber;
 #[cfg(test)]
 use data::model::manor::ManorMode;
+use data::model::manor::{CropProcure, SeedProduction};
 #[cfg(test)]
 use schedule::{ModeTimes, boot_mode, next_mode_change_millis};
 
@@ -163,10 +164,10 @@ fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32
                 return;
             }
             let packet = if r.request == 7 {
-                let seeds = setting_entries(world, castle_id);
+                let seeds = setting_entries::<SeedProduction>(world, castle_id);
                 server_packets::ex_show_seed_setting(castle_id, &seeds)
             } else {
-                let crops = setting_entries(world, castle_id);
+                let crops = setting_entries::<CropProcure>(world, castle_id);
                 server_packets::ex_show_crop_setting(castle_id, &crops)
             };
             send_to_client(world, client_id, packet);

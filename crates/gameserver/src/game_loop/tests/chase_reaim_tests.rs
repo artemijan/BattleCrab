@@ -4,17 +4,12 @@
 use super::chase_parity_tests::{assert_think_swings, attack_gremlin_on_tick};
 use super::*;
 use data::model::components::space::{Following, Movement};
+use network::server_packets::opcodes::MOVE_TO_PAWN;
 
 const PLAYER_OID: i32 = 3001;
 
 fn player_move_to_pawns(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
-    drain(rx)
-        .iter()
-        .filter(|p| {
-            p[0] == server_packets::opcodes::MOVE_TO_PAWN
-                && i32::from_le_bytes(p[1..5].try_into().unwrap()) == PLAYER_OID
-        })
-        .count()
+    count_for(&drain(rx), MOVE_TO_PAWN, PLAYER_OID)
 }
 
 fn re_aim_ticks(

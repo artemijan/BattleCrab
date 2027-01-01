@@ -30,9 +30,11 @@ const ELISE: i32 = 33617;
 const ROOM_3: (i32, i32, i32) = (-111_618, 18200, -10319);
 const DOORS: [i32; 3] = [16_180_031, 16_180_032, 16_180_033];
 
-fn flags(world: &World, oid: i32) -> (bool, bool) {
+/// A sleeping monster can be neither targeted nor hurt.
+#[track_caller]
+fn assert_asleep(world: &World, oid: i32, asleep: bool) {
     let f = world.comp::<AdminFlags>(oid);
-    (f.untargetable, f.invul)
+    assert_eq!((f.untargetable, f.invul), (asleep, asleep), "{oid}");
 }
 
 fn clear(world: &mut World, id: i32) {
@@ -60,11 +62,6 @@ fn place(world: &mut World, oid: i32, (x, y, z): (i32, i32, i32)) {
     if let Some(client) = game_loop::helpers::client_for_player(world, oid) {
         game_loop::death::handle_appearing(world, client);
     }
-}
-
-fn set_hp_fraction(world: &mut World, oid: i32, fraction: f64) {
-    let v = world.vitals_mut(oid);
-    v.cur_hp = f64::from(v.max_hp) * fraction;
 }
 
 fn enter_solo(messenger: &str) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
@@ -104,14 +101,16 @@ fn solo_labyrinth() {
     assert!(alive(&world, id, 33613).is_empty(), "Hayuk is off");
     assert_eq!(alive(&world, id, 33618).len(), 0);
     let zellaka = alive(&world, id, ZELLAKA)[0];
-    assert_eq!(flags(&world, zellaka), (true, true));
+    assert_asleep(&world, zellaka, true);
     assert_eq!(alive(&world, id, PRISONER).len(), 10);
     pass_with_sweeps(&mut world, 3);
     assert!(!door_open(&world, id, DOORS[0]));
     assert_eq!(alive(&world, id, 33618).len(), 3, "Eliyah's spirits");
     let guards = alive(&world, id, GUARD);
     assert_eq!(guards.len(), 7);
-    assert!(guards.iter().all(|&g| flags(&world, g) == (true, true)));
+    for guard in guards {
+        assert_asleep(&world, guard, true);
+    }
 
     let killed = clear_room_1(&mut world, id, 2);
     assert_eq!(killed, 7 + 8 + 8 + 10 * 5 + 5);
@@ -151,9 +150,9 @@ fn solo_labyrinth() {
     assert!(monsters(&world, id) <= 16);
     pass_with_sweeps(&mut world, 2);
     assert_eq!(alive(&world, id, TROOP).len().to_i64(), survivors);
-    assert_eq!(flags(&world, zellaka), (true, true));
+    assert_asleep(&world, zellaka, true);
     pass_with_sweeps(&mut world, 75);
-    assert_eq!(flags(&world, zellaka), (false, false), "awake");
+    assert_asleep(&world, zellaka, false);
 
     let adolph = alive(&world, id, ADOLPH)[0];
     let exp = world.player(PLAYER).exp;
@@ -184,13 +183,13 @@ fn monsters_wake_on_sight() {
         walked |= walks(&world, guard);
     }
     assert!(walked, "on its route");
-    assert_eq!(flags(&world, guard), (true, true));
+    assert_asleep(&world, guard, true);
     let at = world.position(guard);
     assert!((at.x + 109_480).abs() < 400, "the route's end: {}", at.x);
     let at = (at.x + 200, at.y, at.z);
     place(&mut world, PLAYER, at);
     pass_with_sweeps(&mut world, 2);
-    assert_eq!(flags(&world, guard), (false, false));
+    assert_asleep(&world, guard, false);
     assert!(!walks(&world, guard));
     let hate = world.comp::<model::npc::AggroList>(guard);
     assert!(hate.0.contains_key(&PLAYER));
@@ -355,7 +354,7 @@ fn party_labyrinth() {
     }
     assert_eq!(stages, [16, 18, 20, 22, 22]);
     let zellaka = alive(&world, id, 25882)[0];
-    assert_eq!(flags(&world, zellaka), (false, false));
+    assert_asleep(&world, zellaka, false);
 
     let near = *world.position(zellaka);
     place(&mut world, PLAYER, (near.x, near.y, near.z));
@@ -616,7 +615,7 @@ fn a_friend_wakes_them_too() {
     let sleeper = instances::spawn_npc(&mut world, id, GUARD, at.x + 150, at.y, at.z, 0).unwrap();
     with_npc(&mut world, sleeper).set_npc_script_value(1);
     pass_with_sweeps(&mut world, 7);
-    assert_eq!(flags(&world, sleeper), (true, true));
+    assert_asleep(&world, sleeper, true);
     for helper in [ADOLPH, 33611, 33618] {
         for oid in alive(&world, id, helper) {
             assert_eq!(prey(&world, oid), None);
@@ -628,7 +627,7 @@ fn a_friend_wakes_them_too() {
     assert!(walks(&world, guard));
     place(&mut world, PLAYER, (-111_550, 22036, -10580));
     quests::dispatch::handle_creature_see_sweep(&mut world);
-    assert_eq!(flags(&world, guard), (false, false));
+    assert_asleep(&world, guard, false);
     assert!(!walks(&world, guard));
     let hate = world.objects.get_component::<model::npc::AggroList>(&guard);
     assert!(

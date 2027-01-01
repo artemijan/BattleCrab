@@ -84,7 +84,8 @@ pub(crate) fn effect_zone_tick(world: &mut World) {
                     }
                     continue;
                 }
-                if already_affected_at_least(world, oid, skill_id, skill_level) {
+                let held = |b: &ActiveBuff| b.skill_id == skill_id && b.skill_level >= skill_level;
+                if crate::game_loop::skills::abnormal::find_buff(world, oid, held).is_some() {
                     continue;
                 }
                 crate::game_loop::skills::effects::apply_skill_effects(world, oid, oid, &skill);
@@ -120,11 +121,6 @@ fn zone_occupants(world: &mut World, kind: ZoneKind) -> Vec<(usize, Vec<i32>)> {
         }
     }
     occupants
-}
-
-fn already_affected_at_least(world: &World, oid: i32, skill_id: i32, level: i32) -> bool {
-    let fits = |b: &ActiveBuff| b.skill_id == skill_id && b.skill_level >= level;
-    crate::game_loop::skills::abnormal::find_buff(world, oid, fits).is_some()
 }
 
 /// The first sight of a zone only schedules `initial_delay` and does not fire.

@@ -83,8 +83,3 @@ fn assert_last_kill_ends_step(
     let cond = quest_cond(world, 3001, quest);
     assert_eq!(cond, Some(step), "{quest}: {label}");
 }
-
-fn complete_quest(world: &mut World, player: i32, quest: &str) {
-    let quests = world.comp_mut::<model::components::social::Quests>(player);
-    quests.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
-}

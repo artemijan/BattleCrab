@@ -54,7 +54,10 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
         return;
     }
 
-    crate::game_loop::quests::dispatch::notify_player_bypass(world, client_id, object_id, &command);
+    let player = (client_id, object_id, 0);
+    crate::game_loop::quests::dispatch::tell_everyone(world, player, |script, ctx| {
+        script.on_player_bypass(ctx, &command);
+    });
 
     let first_word = command.split(' ').next().unwrap_or("").to_owned();
 

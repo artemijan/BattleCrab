@@ -1,14 +1,9 @@
 use super::*;
 use crate::game_loop::client::user_commands;
+use crate::game_loop::testutils::story::page_after;
 
 use data::model::clan::Clan;
 use data::model::party::LootRule;
-
-#[track_caller]
-fn page_of_command(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32) -> String {
-    user_cmd(world, 1, id);
-    served_html(rx).unwrap_or_else(|| panic!("command {id} shows a page"))
-}
 
 fn messages_of_command(
     world: &mut World,
@@ -120,12 +115,12 @@ fn clan_penalty_lists_active_penalties() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    let page = page_of_command(&mut world, &mut rx, 100);
+    let page = page_after(&mut world, &mut rx, |w| user_cmd(w, 1, 100));
     assert!(page.contains("No penalty is imposed."), "{page}");
 
     let expiry = commons::util::now_millis() + 86_400_000;
     world.player_mut(3001).clan_join_expiry_time = expiry;
-    let page = page_of_command(&mut world, &mut rx, 100);
+    let page = page_after(&mut world, &mut rx, |w| user_cmd(w, 1, 100));
     assert!(page.contains("Unable to join a clan."), "{page}");
     assert!(
         page.contains(&commons::util::format_date(expiry)),
@@ -232,7 +227,7 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
         p.clan_leader = true;
     }
     world.siege_kill_counts.insert(10, (7, 4));
-    let page = page_of_command(&mut world, &mut rx, 99);
+    let page = page_after(&mut world, &mut rx, |w| user_cmd(w, 1, 99));
     assert!(page.contains("Siege Status Report"), "{page}");
     assert!(
         page.contains("Kills: 7<br1>") && page.contains("Deaths: 4<br>"),

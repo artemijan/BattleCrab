@@ -51,11 +51,6 @@ fn set_pools(world: &mut World, oid: i32, hp: f64, mp: f64) {
     (v.max_hp, v.cur_hp, v.max_mp, v.cur_mp) = (5000, hp, 5000, mp);
 }
 
-fn pools(world: &World, oid: i32) -> (f64, f64) {
-    let v = world.vitals(oid);
-    (v.cur_hp, v.cur_mp)
-}
-
 fn shielded_with_mp(mp: f64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, mut rx) = world();
     land(&mut world, PLAYER, PLAYER, ARCANE_SHIELD);
@@ -69,7 +64,8 @@ fn shielded_with_mp(mp: f64) -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn arcane_shield_pays_the_hit_from_mp() {
     let (mut world, mut rx) = shielded_with_mp(1000.0);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
-    assert_eq!(pools(&world, PLAYER), (5000.0, 960.0));
+    assert_eq!(hp(&world, PLAYER), 5000.0);
+    assert_eq!(mp_of(&world, PLAYER), 960.0);
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::ARCANE_SHIELD_DECREASED_YOUR_MP_BY_S1_INSTEAD_OF_HP
@@ -83,7 +79,8 @@ fn arcane_shield_breaks_when_mp_runs_out() {
     // Dropping the shield recomputes the max pools, so HP is read against the
     // recomputed max.
     let max_hp = f64::from(world.vitals(PLAYER).max_hp);
-    assert_eq!(pools(&world, PLAYER), (max_hp.min(5000.0) - 30.0, 0.0));
+    assert_eq!(hp(&world, PLAYER), max_hp.min(5000.0) - 30.0);
+    assert_eq!(mp_of(&world, PLAYER), 0.0);
     assert!(has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING
@@ -113,16 +110,16 @@ fn shield_of_faith_sends_its_share_to_the_caster() {
     set_pools(&mut world, PLAYER, 5000.0, 0.0);
     set_pools(&mut world, OTHER, 5000.0, 0.0);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
-    assert_eq!(pools(&world, PLAYER).0, 4980.0);
-    assert_eq!(pools(&world, OTHER).0, 4920.0);
+    assert_eq!(hp(&world, PLAYER), 4980.0);
+    assert_eq!(hp(&world, OTHER), 4920.0);
 
     effects::handle_buff_expire(&mut world, PLAYER, SHIELD_OF_FAITH);
     assert!(!world.objects.has_component::<TransferDamageTo>(&PLAYER));
     // The buff's end recomputes the max pools, so measure from here.
-    let (hp, other_hp) = (pools(&world, PLAYER).0, pools(&world, OTHER).0);
+    let (own_hp, other_hp) = (hp(&world, PLAYER), hp(&world, OTHER));
     combat::player_receive_damage(&mut world, PLAYER, MOB, 40.0);
-    assert_eq!(hp - pools(&world, PLAYER).0, 40.0);
-    assert_eq!(pools(&world, OTHER).0, other_hp);
+    assert_eq!(own_hp - hp(&world, PLAYER), 40.0);
+    assert_eq!(hp(&world, OTHER), other_hp);
 }
 
 #[test]
@@ -144,8 +141,8 @@ fn the_casters_cp_pays_first_and_only_once() {
     }
     combat::player_receive_damage(&mut world, PLAYER, RIVAL, 100.0);
     assert_eq!(world.comp::<PlayerVitals>(OTHER).cur_cp, 0.0);
-    assert_eq!(pools(&world, OTHER).0, 4970.0, "80 − 50 CP");
-    assert_eq!(pools(&world, PLAYER).0, 4980.0);
+    assert_eq!(hp(&world, OTHER), 4970.0, "80 − 50 CP");
+    assert_eq!(hp(&world, PLAYER), 4980.0);
 }
 
 #[test]
@@ -163,7 +160,7 @@ fn a_dot_tick_sends_no_damage_line() {
             ..Default::default()
         },
     );
-    assert_eq!(pools(&world, PLAYER).0, 4990.0, "the tick still landed");
+    assert_eq!(hp(&world, PLAYER), 4990.0, "the tick still landed");
     assert!(!has_sm(
         &drain(&mut rx),
         server_packets::sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2

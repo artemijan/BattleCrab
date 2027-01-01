@@ -193,10 +193,7 @@ fn stunned_monster_stops_acting() {
     let mut swings = |world: &mut World| {
         drain(&mut out);
         advance_world(world, 30);
-        drain(&mut out)
-            .iter()
-            .filter(|p| is_for(p, server_packets::opcodes::ATTACK, NPC_OID))
-            .count()
+        count_for(&drain(&mut out), server_packets::opcodes::ATTACK, NPC_OID)
     };
 
     hit(&mut world, CASTER, NPC_OID);

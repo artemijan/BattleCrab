@@ -40,12 +40,6 @@ fn orfen_world() -> World {
     world
 }
 
-fn wound_to(world: &mut World, oid: i32, share: f64) -> f64 {
-    let v = world.vitals_mut(oid);
-    v.cur_hp = f64::from(v.max_hp) * share;
-    v.cur_hp
-}
-
 #[test]
 fn one_mid_range_hit_in_ten_drags_the_attacker_onto_orfen() {
     for (from, roll, dragged) in [
@@ -74,11 +68,11 @@ fn orfen_relocates_once_when_she_drops_below_half_health() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world.position_mut(PLAYER).x = 5000;
 
-    wound_to(&mut world, ORFEN_OID, 0.6);
+    set_hp_fraction(&mut world, ORFEN_OID, 0.6);
     orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(pos(&world, ORFEN_OID), (0, 0), "above half: still home");
 
-    wound_to(&mut world, ORFEN_OID, 0.4);
+    set_hp_fraction(&mut world, ORFEN_OID, 0.4);
     orfen::on_orfen_attacked(&mut world, ORFEN_OID, PLAYER);
     assert_eq!(pos(&world, ORFEN_OID), (43728, 17220), "to its home point");
 
@@ -101,8 +95,9 @@ fn riba_iren_heals_orfen_on_its_own_wounds() {
         let mut world = orfen_world();
         let minion = ORFEN_OID + 1;
         add_test_npc(&mut world, minion, RIBA_IREN, "Monster", 50, 40, 0, 0);
-        wound_to(&mut world, minion, own_share);
-        let before = wound_to(&mut world, ORFEN_OID, 0.1);
+        set_hp_fraction(&mut world, minion, own_share);
+        set_hp_fraction(&mut world, ORFEN_OID, 0.1);
+        let before = hp(&world, ORFEN_OID);
         if casting {
             let in_hand = data::model::CastState {
                 launched: true,
@@ -152,7 +147,7 @@ fn riba_faction_call_heals_half_dead_orfen() {
     ai::on_faction_call_script(&mut world, riba, ORFEN_OID, PLAYER);
     assert!(!world.objects.has_component::<Casting>(&riba));
 
-    wound_to(&mut world, ORFEN_OID, 0.3);
+    set_hp_fraction(&mut world, ORFEN_OID, 0.3);
     world.force_roll(9);
     ai::on_faction_call_script(&mut world, riba, ORFEN_OID, PLAYER);
     assert!(

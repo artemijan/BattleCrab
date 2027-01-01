@@ -191,11 +191,6 @@ fn boat_said(packets: &[Vec<u8>], msg_id: i32) -> bool {
     })
 }
 
-fn boat_pos(world: &World, boat: i32) -> (i32, i32) {
-    let p = world.position(boat);
-    (p.x, p.y)
-}
-
 #[test]
 fn a_ferry_waits_off_a_harbor_another_ferry_is_anchored_at() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -213,22 +208,18 @@ fn a_ferry_waits_off_a_harbor_another_ferry_is_anchored_at() {
     drain(&mut rx);
 
     advance_ticks(&mut world, 150);
-    assert_eq!(
-        boat_pos(&world, second),
-        (3000, 1000),
-        "holds off the harbor"
-    );
+    assert_eq!(pos(&world, second), (3000, 1000), "holds off the harbor");
     let heard = drain(&mut rx);
     assert!(boat_said(&heard, 7777), "the delay line");
 
     // The harbor shouts on poll 0, then every 36th poll.
     advance_ticks(&mut world, 500);
-    assert_eq!(boat_pos(&world, second), (3000, 1000));
+    assert_eq!(pos(&world, second), (3000, 1000));
     assert!(!boat_said(&drain(&mut rx), 7777));
 
     world.comp_mut::<Boat>(first).moving = true;
     advance_ticks(&mut world, 60 + 110);
-    assert_eq!(boat_pos(&world, second), (1000, 1000), "anchored at last");
+    assert_eq!(pos(&world, second), (1000, 1000), "anchored at last");
     assert!(
         boat_said(&drain(&mut rx), 7001),
         "and it shouts its arrival"
@@ -256,7 +247,7 @@ fn a_ferry_plays_its_sound_on_arrival_and_departure() {
     };
 
     advance_ticks(&mut world, 105);
-    assert_eq!(boat_pos(&world, boat), (1000, 1000));
+    assert_eq!(pos(&world, boat), (1000, 1000));
     assert_eq!(sound(&drain(&mut rx)), 1, "on anchoring");
 
     advance_ticks(&mut world, 15);

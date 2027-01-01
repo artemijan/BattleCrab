@@ -61,7 +61,7 @@ fn only_a_strider_rider_is_hindered_and_only_once() {
     let (mut world, _db, _l) = baium_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     place_baium(&mut world, (20, 0, 0));
-    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
+    fill_mp_pool(&mut world, BAIUM_OID, 10_000);
 
     anti_strider(&mut world, BAIUM_OID, PLAYER);
     advance_ticks(&mut world, 60);
@@ -83,11 +83,6 @@ use crate::game_loop::npc::bosses::boss_threat::BossThreat;
 fn threat(world: &World, oid: i32) -> [(i32, i32); 3] {
     let threat = world.comp_opt::<BossThreat>(oid);
     threat.map_or_default(|t| t.slots)
-}
-
-fn wound_baium_to(world: &mut World, fraction: f64) {
-    let v = world.vitals_mut(BAIUM_OID);
-    v.cur_hp = f64::from(v.max_hp) * fraction;
 }
 
 /// Weighted through `on_boss_damage`, not `onAttack`: the hook goes on to pick
@@ -120,7 +115,7 @@ fn caster_threat_climbs_as_baium_weakens() {
     let weighted_at = |fraction: f64| {
         let (mut world, _db, _l) = baium_world();
         place_baium(&mut world, (20, 0, 0));
-        wound_baium_to(&mut world, fraction);
+        set_hp_fraction(&mut world, BAIUM_OID, fraction);
         world.force_roll(0);
         boss_threat::on_boss_damage(&mut world, BAIUM_OID, PLAYER, 300, false);
         threat(&world, BAIUM_OID)
@@ -266,7 +261,7 @@ fn the_skill_pool_widens_as_baium_weakens() {
         let (mut world, _db, _l) = baium_world();
         place_baium(&mut world, (0, 0, 0));
         seed_threat(&mut world, 201, 9_000);
-        wound_baium_to(&mut world, fraction);
+        set_hp_fraction(&mut world, BAIUM_OID, fraction);
         world.force_roll(99);
         world.force_rolls(std::iter::repeat_n(10, misses));
         world.force_roll(9);
@@ -318,7 +313,7 @@ fn a_hit_makes_baium_cast() {
     let (mut world, _db, _l) = baium_world();
     let mut rx = ingame_caster(&mut world, CID, PLAYER, 20, 0);
     place_baium(&mut world, (0, 0, 0));
-    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
+    fill_mp_pool(&mut world, BAIUM_OID, 10_000);
     stub_skill(&mut world, 4127, 1);
     add_hate(&mut world, BAIUM_OID, PLAYER, 1.0, 0.0);
     crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BAIUM_OID);
@@ -603,8 +598,8 @@ fn a_wounded_idle_baium_heals_itself() {
     stub_skill(&mut world, 4135, 1);
     insert_baium(&mut world, 2); // IN_FIGHT
     place_baium(&mut world, STONE_SPOT);
-    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
-    wound_baium_to(&mut world, 0.5);
+    fill_mp_pool(&mut world, BAIUM_OID, 10_000);
+    set_hp_fraction(&mut world, BAIUM_OID, 0.5);
     world.tick = 5_000;
     world.objects.add_components(
         &BAIUM_OID,
@@ -764,7 +759,7 @@ fn lair_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 #[test]
 fn baium_seats_whoever_he_sees_and_holds_clerics_harder() {
     let (mut world, _db, _l) = lair_world();
-    wound_baium_to(&mut world, 0.2);
+    set_hp_fraction(&mut world, BAIUM_OID, 0.2);
     let cleric = PLAYER;
     let fighter = PLAYER + 1;
     let _rx = ingame_player(&mut world, 1, cleric, 116_000, 17_400, 10_107);
@@ -840,7 +835,7 @@ fn after_a_spell_baium_chooses_again_and_is_put_back() {
 fn baium_chooses_no_skill_with_his_ai_off_or_out_of_combat() {
     let (mut world, _db, _l) = lair_world();
     let _rx = ingame_player(&mut world, 1, PLAYER, 116_000, 17_400, 10_107);
-    set_mp_pool(&mut world, BAIUM_OID, 10_000.0, 10_000);
+    fill_mp_pool(&mut world, BAIUM_OID, 10_000);
     stub_skill(&mut world, 4127, 1);
     world.force_roll(0);
     boss_threat::refresh_threat(&mut world, BAIUM_OID, PLAYER, 9_000, 9_000);
@@ -865,7 +860,7 @@ fn archangel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     add_test_npc(
         &mut world, 601, ARCHANGEL, "Monster", 75, 115_792, 16_608, 10_136,
     );
-    set_mp_pool(&mut world, 601, 10_000.0, 10_000);
+    fill_mp_pool(&mut world, 601, 10_000);
     for id in [4132, 4133] {
         stub_skill(&mut world, id, 1);
     }

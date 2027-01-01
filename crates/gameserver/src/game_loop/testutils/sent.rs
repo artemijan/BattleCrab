@@ -69,15 +69,18 @@ pub(crate) fn requests(rx: &std::sync::mpsc::Receiver<PathRequest>) -> Vec<PathR
     rx.try_iter().collect()
 }
 
+fn object_id_at(pkt: &[u8], opcode: u8, offset: usize) -> i32 {
+    assert_eq!(pkt[0], opcode);
+    i32::from_le_bytes(pkt[offset..offset + 4].try_into().unwrap())
+}
+
 /// Layout: opcode, GC byte, x, y, z, vehicle, then the object id.
 pub(crate) fn char_info_object_id(pkt: &[u8]) -> i32 {
-    assert_eq!(pkt[0], server_packets::opcodes::CHAR_INFO);
-    i32::from_le_bytes(pkt[18..22].try_into().unwrap())
+    object_id_at(pkt, server_packets::opcodes::CHAR_INFO, 18)
 }
 
 pub(crate) fn delete_object_id(pkt: &[u8]) -> i32 {
-    assert_eq!(pkt[0], server_packets::opcodes::DELETE_OBJECT);
-    i32::from_le_bytes(pkt[1..5].try_into().unwrap())
+    object_id_at(pkt, server_packets::opcodes::DELETE_OBJECT, 1)
 }
 
 pub(crate) fn drain_db(rx: &mut db::CmdRx) -> Vec<db::DbCommand> {
@@ -424,6 +427,10 @@ pub(crate) fn i32_at(p: &[u8], at: usize) -> i32 {
 
 pub(crate) fn html_among(pkts: &[Vec<u8>]) -> Option<String> {
     pkts.iter().find_map(|p| decode_npc_html(p))
+}
+
+pub(crate) fn count_for(pkts: &[Vec<u8>], opcode: u8, object_id: i32) -> usize {
+    pkts.iter().filter(|p| is_for(p, opcode, object_id)).count()
 }
 
 pub(crate) fn count_opcode(pkts: &[Vec<u8>], opcode: u8) -> usize {

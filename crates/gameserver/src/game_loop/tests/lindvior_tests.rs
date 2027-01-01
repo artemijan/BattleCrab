@@ -1,13 +1,14 @@
 use super::helios_tests::{assert_led_by_its_leader, assert_shut_while_busy};
 use super::*;
-use crate::game_loop::helpers::{in_zone, is_dead};
+use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR as LAIR};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::quests::{handle_creature_see_sweep, notify_attack};
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, appear, give_quest, open_chat, page_after, raid_before, strike,
+    PLAYER, RAID, SPOT, appear, give_quest, open_chat, page_after, raid_before, raid_in_zone,
+    strike,
 };
 use commons::number::ToNumber;
 use data::model::components::combat::CoreAiDisabled;
@@ -29,11 +30,6 @@ fn altar() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     raid_before(KATO, LINDVIOR, 99, |c| c.lindvior_min_players = 14)
 }
 
-fn within(world: &World) -> usize {
-    let zone = world.data.zone_data.by_id(LAIR).unwrap();
-    RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
-}
-
 fn lindvior_status(world: &World) -> i32 {
     grand_boss::status(world, LINDVIOR).unwrap()
 }
@@ -41,7 +37,10 @@ fn lindvior_status(world: &World) -> i32 {
 fn to_generators(world: &mut World, kato: i32) -> Vec<i32> {
     event(world, kato, "KatoSicanus", "teleport");
     appear(world);
-    assert_eq!((within(world), lindvior_status(world)), (RAID.len(), 1));
+    assert_eq!(
+        (raid_in_zone(world, LAIR), lindvior_status(world)),
+        (RAID.len(), 1)
+    );
     commons::assert_empty!(living(world, GENERATOR));
     pass(world, 4);
     let generators = living(world, GENERATOR);
@@ -145,10 +144,16 @@ fn a_generator_lost_is_the_fight_lost() {
     npc_do_die(&mut world, generators[2], 0);
     commons::assert_empty!(living(&world, GUARD));
     pass(&mut world, 18);
-    assert_eq!((lindvior_status(&world), within(&world)), (1, RAID.len()));
+    assert_eq!(
+        (lindvior_status(&world), raid_in_zone(&world, LAIR)),
+        (1, RAID.len())
+    );
     pass(&mut world, 3);
     appear(&mut world);
-    assert_eq!((lindvior_status(&world), within(&world)), (0, 0));
+    assert_eq!(
+        (lindvior_status(&world), raid_in_zone(&world, LAIR)),
+        (0, 0)
+    );
 }
 
 #[test]

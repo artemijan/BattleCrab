@@ -49,16 +49,6 @@ fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn spawn(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
-        .expect("spawned")
-}
-
-pub(super) fn event_beside(world: &mut World, npc: i32, script: &str, button: &str) {
-    stand_by(world, PLAYER, npc);
-    event(world, npc, script, button);
-}
-
 fn talk_beside(world: &mut World, npc: i32) {
     stand_by(world, PLAYER, npc);
     talk(world, npc, Q10338);
@@ -77,7 +67,9 @@ fn awakening_page(
     rx: &mut UnboundedReceiver<bytes::Bytes>,
     master: i32,
 ) -> String {
-    page_after(world, rx, |w| event_beside(w, master, MASTER, "awakening"))
+    page_after(world, rx, |w| {
+        press_beside(w, PLAYER, master, MASTER, "awakening");
+    })
 }
 
 pub(super) fn cond(world: &World) -> Option<i32> {
@@ -93,23 +85,23 @@ pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
 
 pub(super) fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = destiny_world();
-    let cellphine = spawn(&mut world, CELLPHINE);
+    let cellphine = npc_near(&mut world, SPOT, CELLPHINE);
     talk_beside(&mut world, cellphine);
-    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
+    press_beside(&mut world, PLAYER, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), Some(1));
     assert_eq!(
         quest_var_int(&world, PLAYER, Q10338, "STARTED_CLASS"),
         DUELIST
     );
-    let hadel = spawn(&mut world, HADEL);
-    event_beside(&mut world, hadel, Q10338, "33344-05.html");
+    let hadel = npc_near(&mut world, SPOT, HADEL);
+    press_beside(&mut world, PLAYER, hadel, Q10338, "33344-05.html");
     assert_eq!(cond(&world), Some(2));
     (world, rx)
 }
 
 pub(super) fn enter_harnak(world: &mut World) -> i32 {
-    let hadel = spawn(world, HADEL);
-    event_beside(world, hadel, HARNAK, "enter_instance");
+    let hadel = npc_near(world, SPOT, HADEL);
+    press_beside(world, PLAYER, hadel, HARNAK, "enter_instance");
     let id = world
         .instances
         .allowed_instance_of(PLAYER)
@@ -131,7 +123,7 @@ pub(super) fn at_the_wraith(world: &mut World, id: i32) -> i32 {
 #[test]
 fn cellphine_gates_on_race_level_and_class() {
     let (mut world, mut rx) = destiny_world();
-    let cellphine = spawn(&mut world, CELLPHINE);
+    let cellphine = npc_near(&mut world, SPOT, CELLPHINE);
     set_level_race_class(&mut world, PLAYER, 85, ERTHEIA, 182);
     drain(&mut rx);
     talk_beside(&mut world, cellphine);
@@ -154,13 +146,13 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
     const JUDICATOR: i32 = 136;
     const GLADIATOR: i32 = 2;
     let (mut world, mut rx) = destiny_world();
-    let cellphine = spawn(&mut world, CELLPHINE);
+    let cellphine = npc_near(&mut world, SPOT, CELLPHINE);
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, JUDICATOR);
     drain(&mut rx);
     talk_beside(&mut world, cellphine);
     assert_eq!(served_any_html(&mut rx), None, "a Judicator: no page");
-    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
+    press_beside(&mut world, PLAYER, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), None);
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
@@ -179,7 +171,7 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
         drain(&mut rx);
         talk_beside(&mut world, cellphine);
         assert_eq!(served_any_html(&mut rx), None, "dual {dual}: no page");
-        event_beside(&mut world, cellphine, Q10338, "33477-03.html");
+        press_beside(&mut world, PLAYER, cellphine, Q10338, "33477-03.html");
         assert_eq!(cond(&world), None, "dual {dual}");
     }
     let p = world.player_mut(PLAYER);
@@ -190,12 +182,12 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
     drain(&mut rx);
     talk_beside(&mut world, cellphine);
     assert_eq!(any_html(&mut rx), page("33477-07.html", cellphine));
-    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
+    press_beside(&mut world, PLAYER, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), None);
 
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
     talk_beside(&mut world, cellphine);
-    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
+    press_beside(&mut world, PLAYER, cellphine, Q10338, "33477-03.html");
     assert_eq!(cond(&world), Some(1));
 }
 
@@ -237,7 +229,7 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
     advance_ticks(&mut world, 251);
     let hermuncus = alive(&world, id, HERMUNCUS)[0];
 
-    event_beside(&mut world, hermuncus, Q10338, "33340-02.html");
+    press_beside(&mut world, PLAYER, hermuncus, Q10338, "33340-02.html");
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
     assert_eq!(item_count(&world, PLAYER, STEEL_DOOR_GUILD_COIN), 400);
     assert!(!quest_started(&world, PLAYER, Q10338));
@@ -293,8 +285,8 @@ fn the_seal_clock_running_out_fails_the_instance() {
 #[test]
 fn the_masters_answer_by_scroll_and_category() {
     let (mut world, mut rx) = destiny_world();
-    let tyrr = spawn(&mut world, TYRR_MASTER);
-    let sigel = spawn(&mut world, SIGEL_MASTER);
+    let tyrr = npc_near(&mut world, SPOT, TYRR_MASTER);
+    let sigel = npc_near(&mut world, SPOT, SIGEL_MASTER);
     drain(&mut rx);
     assert_eq!(
         awakening_page(&mut world, &mut rx, tyrr),
@@ -307,7 +299,7 @@ fn the_masters_answer_by_scroll_and_category() {
         master_page("33397-no_class.htm", sigel)
     );
 
-    event_beside(&mut world, tyrr, MASTER, "awakening");
+    press_beside(&mut world, PLAYER, tyrr, MASTER, "awakening");
     let dialog = find_ex_opcode(
         &mut rx,
         server_packets::opcodes::EX_CHANGE_TO_AWAKENED_CLASS,
@@ -403,14 +395,14 @@ fn an_earth_lord_awakens_as_feoh() {
     let book = world.comp_mut::<SkillBook>(PLAYER);
     book.0
         .extend([(EARTHQUAKE, 28), (EMPOWER, 3), (COUNTER_CRITICAL, 1)]);
-    let iss = spawn(&mut world, 33402);
-    let feoh = spawn(&mut world, 33401);
+    let iss = npc_near(&mut world, SPOT, 33402);
+    let feoh = npc_near(&mut world, SPOT, 33401);
     drain(&mut rx);
     assert_eq!(
         awakening_page(&mut world, &mut rx, iss),
         master_page("33402-no_class.htm", iss)
     );
-    event_beside(&mut world, feoh, MASTER, "awakening");
+    press_beside(&mut world, PLAYER, feoh, MASTER, "awakening");
     assert!(
         find_ex_opcode(
             &mut rx,
@@ -449,7 +441,7 @@ fn a_retired_support_does_not_awaken() {
     let (mut world, mut rx) = destiny_world();
     set_level_race_class(&mut world, PLAYER, 85, 0, HIEROPHANT);
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
-    let iss = spawn(&mut world, 33402);
+    let iss = npc_near(&mut world, SPOT, 33402);
     assert_turned_away(&mut world, &mut rx, iss, "retired_class.htm", HIEROPHANT);
 }
 
@@ -459,14 +451,14 @@ fn closed_awakening_leaves_a_fourth_class_as_it_is() {
     world.cfg.character.awakening_enabled = false;
 
     // The quest is started first: a held scroll would refuse it.
-    let cellphine = spawn(&mut world, CELLPHINE);
+    let cellphine = npc_near(&mut world, SPOT, CELLPHINE);
     drain(&mut rx);
     talk_beside(&mut world, cellphine);
     assert_eq!(any_html(&mut rx), page("33477-closed.html", cellphine));
-    event_beside(&mut world, cellphine, Q10338, "33477-03.html");
+    press_beside(&mut world, PLAYER, cellphine, Q10338, "33477-03.html");
     assert!(!quest_started(&world, PLAYER, Q10338));
 
     give_item(&mut world, PLAYER, 9_000_001, SCROLL_OF_AFTERLIFE, 1);
-    let tyrr = spawn(&mut world, TYRR_MASTER);
+    let tyrr = npc_near(&mut world, SPOT, TYRR_MASTER);
     assert_turned_away(&mut world, &mut rx, tyrr, "awakening_closed.htm", DUELIST);
 }

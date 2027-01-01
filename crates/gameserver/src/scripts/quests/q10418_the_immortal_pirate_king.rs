@@ -1,5 +1,7 @@
 use crate::game_loop::quests::tables::{
-    ALREADY_COMPLETED, ANY, TalkPage,
+    ALREADY_COMPLETED, ANY,
+    Cond::Levels,
+    StartRule, TalkPage,
     When::{At, Completed, Created, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -10,6 +12,8 @@ const JERONIN: i32 = 30121;
 const ZAKEN: i32 = 29181;
 const MIN_LEVEL: i32 = 83;
 const MAX_LEVEL: i32 = 90;
+
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "30121-00.htm")];
 
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30121-01.htm"),
@@ -40,9 +44,8 @@ impl QuestScript for Q10418TheImmortalPirateKing {
         &[ZAKEN]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let level = ctx.player_level();
-        (!(MIN_LEVEL..=MAX_LEVEL).contains(&level)).then(|| "30121-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

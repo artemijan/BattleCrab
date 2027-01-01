@@ -156,20 +156,15 @@ pub(super) fn fallen_in_the_cube() -> (World, i32) {
     (world, b)
 }
 
-pub(super) fn arrive(world: &mut World, player: i32) {
-    let client = crate::game_loop::helpers::client_for_player(world, player).unwrap();
-    crate::game_loop::death::handle_appearing(world, client);
-}
-
 /// The fallen rise nine seconds after death, not ten.
 #[test]
 fn the_cube_raises_the_fallen_with_its_last_count() {
     let (mut world, b) = fallen_in_the_cube();
     advance_ticks(&mut world, 85);
-    arrive(&mut world, b);
+    finish_teleport(&mut world, b);
     assert!(is_dead(&world, b), "still counting");
     advance_ticks(&mut world, 7);
-    arrive(&mut world, b);
+    finish_teleport(&mut world, b);
     assert!(!is_dead(&world, b), "up with the 1");
 }
 

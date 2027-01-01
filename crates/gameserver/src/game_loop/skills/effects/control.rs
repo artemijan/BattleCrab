@@ -340,7 +340,10 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
                 crate::game_loop::combat::pvp::update_pvp_flag(world, target_oid, 1);
             }
             SkillEffect::DisableTargeting => disable_targeting_start(world, target_oid),
-            SkillEffect::Untargetable if is_player => untargetable_start(world, target_oid),
+            SkillEffect::Untargetable if is_player => {
+                crate::game_loop::combat::target::release_target_holders(world, target_oid);
+                npc::ai::hate::release_npc_target_holders(world, target_oid);
+            }
             SkillEffect::AbnormalShield { times } => world.objects.add_components(
                 &target_oid,
                 data::model::components::combat::AbnormalShieldBlocks(*times),
@@ -397,11 +400,6 @@ fn disable_targeting_start(world: &mut World, target_oid: i32) {
         .remove_component::<data::model::components::combat::Intent>(&target_oid);
     crate::game_loop::combat::abort_attack(world, target_oid);
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, target_oid);
-}
-
-fn untargetable_start(world: &mut World, target_oid: i32) {
-    crate::game_loop::combat::target::release_target_holders(world, target_oid);
-    npc::ai::hate::release_npc_target_holders(world, target_oid);
 }
 
 /// A raid boss is never interrupted (a raid minion is). The abort must send

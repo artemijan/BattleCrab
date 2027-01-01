@@ -30,6 +30,7 @@ use crate::game_loop::helpers::{
     send_to_client,
 };
 use crate::game_loop::moderation::punishment;
+use crate::game_loop::quests::{self, ItemEvent};
 use data::elemental_attribute_data::{
     ARMOR_BONUS, ARMOR_VALUES, FIRST_WEAPON_BONUS, NEXT_WEAPON_BONUS, WEAPON_VALUES,
 };
@@ -341,11 +342,12 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     refresh(world, player);
     inventory::send_inventory_update(world, player, &changes);
     if successes > 0 {
-        crate::game_loop::quests::notify_item_improved(
+        quests::notify_item_event(
             world,
             client_id,
             player,
             target.item.item_id,
+            ItemEvent::Improved,
         );
     }
 }

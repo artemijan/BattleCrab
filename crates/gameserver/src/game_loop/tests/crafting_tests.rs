@@ -1,6 +1,7 @@
 use super::*;
 use commons::number::ToNumber;
 
+use crate::game_loop::character::player_info::user_info_packet;
 use crate::game_loop::commerce::crafting;
 use data::item_data::SLOT_R_HAND;
 use data::item_data::kinds::{ItemHandler, ItemKind};
@@ -489,19 +490,14 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
 fn user_info_advertises_crystallize() {
     const OID: i32 = 7401;
 
-    let build = |world: &World| {
-        let v = model::PlayerView::of(&world.objects, OID).expect("a live player");
-        network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
-    };
-
     for (skill_id, flips) in [(248, true), (172, false)] {
         let (mut world, ..) = cast_test_world();
         world.data.skill_data = data::dist::skills_owned();
         let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
-        let before = build(&world);
+        let before = user_info_packet(&world, OID).expect("a live player");
 
         world.comp_mut::<SkillBook>(OID).0.insert(skill_id, 1);
-        let after = build(&world);
+        let after = user_info_packet(&world, OID).expect("a live player");
 
         assert_eq!(before.len(), after.len(), "same packet shape");
         let diffs: Vec<usize> = (0..before.len())

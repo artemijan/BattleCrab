@@ -361,25 +361,20 @@ fn q454_the_soldier_runs_out_of_time() {
 fn q454_the_leader_leaves() {
     let (mut world, soldier, _rxs) = by_the_soldier(3);
     take_up(&mut world, PLAYER + 2, soldier);
-    despawn(&mut world, PLAYER + 2);
+    on_disconnect(&mut world, 3);
     take_up(&mut world, PLAYER, soldier);
     assert_eq!(memo(&world, PLAYER), 1, "F209: free again");
     make_party(&mut world, &[PLAYER, PLAYER + 1], LootRule::FindersKeepers);
     take_up(&mut world, PLAYER + 1, soldier);
     press(&mut world, PLAYER, soldier, "agree2");
     assert_eq!(memo(&world, PLAYER + 1), 2);
-    despawn(&mut world, PLAYER);
+    on_disconnect(&mut world, 1);
     seconds(&mut world, 3);
     commons::assert_empty!(npcs_of(&mut world, SOLDIER));
     let (x, y, z) = at(&world, PLAYER + 1);
     let ermian = game_loop::npc::spawn::spawn_npc_at(&mut world, ERMIAN, x + 30, y, z, 0).unwrap();
     press(&mut world, PLAYER + 1, ermian, "");
     assert!(quest_completed(&world, PLAYER + 1, Q454), "F209: not stuck");
-}
-
-fn despawn(world: &mut World, player: i32) {
-    let client = game_loop::helpers::client_for_player(world, player).unwrap();
-    game_loop::net::on_disconnect(world, client);
 }
 
 /// Only an auto-attack blow calms the soldier: a skill's hit does not raise

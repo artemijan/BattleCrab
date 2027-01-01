@@ -21,8 +21,9 @@ const CLASSES: [(i32, char, i32, i32, i32); 2] = [
     (191, 'b', 3001, 189, SAYHAS_BOX_SAYHAS_SEER),
 ];
 fn mine(ctx: &QuestCtx) -> Option<(i32, char, i32, i32, i32)> {
-    let class = ctx.player_class_id();
-    CLASSES.into_iter().find(|(of, ..)| *of == class)
+    CLASSES
+        .into_iter()
+        .find(|&(of, ..)| of == ctx.player_class_id())
 }
 fn page(ctx: &QuestCtx, number: &str) -> Option<String> {
     mine(ctx).map(|(_, letter, ..)| format!("stig_q10557_{number}{letter}.htm"))

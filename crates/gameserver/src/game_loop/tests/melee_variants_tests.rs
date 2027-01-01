@@ -203,15 +203,7 @@ fn npc_mid_swing_does_not_swing_again() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
     drain(&mut out);
 
-    let swings = |out: &mut _| {
-        drain(out)
-            .iter()
-            .filter(|p| {
-                p[0] == server_packets::opcodes::ATTACK
-                    && i32::from_le_bytes(p[1..5].try_into().unwrap()) == GUARD
-            })
-            .count()
-    };
+    let swings = |out: &mut _| count_for(&drain(out), server_packets::opcodes::ATTACK, GUARD);
     combat::do_auto_attack(&mut world, GUARD, NPC_OID);
     combat::do_auto_attack(&mut world, GUARD, NPC_OID);
     combat::do_auto_attack(&mut world, GUARD, NPC_OID);

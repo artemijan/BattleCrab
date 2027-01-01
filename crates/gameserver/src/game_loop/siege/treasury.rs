@@ -2,6 +2,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::castle::TaxType;
+use data::zone_data::ZoneKind;
 use db::DbCommand;
 
 pub(crate) fn tax_percent(world: &World, castle_id: i32, tax_type: TaxType) -> i32 {
@@ -24,7 +25,8 @@ pub(crate) fn npc_tax_castle(world: &World, npc_oid: i32) -> Option<i32> {
     world
         .data
         .zone_data
-        .tax_castle_at(pos.x, pos.y, pos.z)
+        .zone_at(ZoneKind::Tax, pos.x, pos.y, pos.z)
+        .map(|zn| zn.castle_id)
         .filter(|&id| id > 0)
 }
 

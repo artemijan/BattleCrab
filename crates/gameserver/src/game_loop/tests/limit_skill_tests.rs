@@ -52,15 +52,10 @@ fn held(world: &World, skill_id: i32) -> Option<(i32, u64)> {
         .map(|b| (b.skill_level, b.expires_at_tick - world.tick))
 }
 
-fn cast(world: &mut World, skill_id: i32) {
-    let skill = world.data.skill_data.get(skill_id, 1).unwrap().clone();
-    effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
-}
-
 #[test]
 fn celestial_protection_wears_down_to_nothing() {
     let (mut world, _rx) = world();
-    cast(&mut world, CELESTIAL_PROTECTION);
+    land(&mut world, PLAYER, PLAYER, CELESTIAL_PROTECTION);
     assert_eq!(held(&world, CELESTIAL_PROTECTION), Some((1, 120)));
     assert_eq!(held(&world, LIMIT_OF_AEORE), None);
 
@@ -68,7 +63,7 @@ fn celestial_protection_wears_down_to_nothing() {
     assert_eq!(held(&world, LIMIT_OF_AEORE).map(|h| h.0), Some(1));
 
     world.tick += 100;
-    cast(&mut world, CELESTIAL_PROTECTION);
+    land(&mut world, PLAYER, PLAYER, CELESTIAL_PROTECTION);
     assert_eq!(held(&world, CELESTIAL_PROTECTION), Some((1, 50)));
     assert_eq!(
         held(&world, LIMIT_OF_AEORE),
@@ -78,12 +73,12 @@ fn celestial_protection_wears_down_to_nothing() {
     effects::handle_buff_expire(&mut world, PLAYER, CELESTIAL_PROTECTION);
     assert_eq!(held(&world, LIMIT_OF_AEORE).map(|h| h.0), Some(2));
 
-    cast(&mut world, CELESTIAL_PROTECTION);
+    land(&mut world, PLAYER, PLAYER, CELESTIAL_PROTECTION);
     assert_eq!(held(&world, CELESTIAL_PROTECTION), Some((1, 50)));
     effects::handle_buff_expire(&mut world, PLAYER, CELESTIAL_PROTECTION);
     assert_eq!(held(&world, LIMIT_OF_AEORE).map(|h| h.0), Some(3));
 
-    cast(&mut world, CELESTIAL_PROTECTION);
+    land(&mut world, PLAYER, PLAYER, CELESTIAL_PROTECTION);
     assert_eq!(
         held(&world, CELESTIAL_PROTECTION),
         None,
@@ -97,34 +92,34 @@ fn celestial_protection_wears_down_to_nothing() {
 #[test]
 fn sigel_cuts_nine_aegis() {
     let (mut world, _rx) = world();
-    cast(&mut world, PROTECTION_OF_FAITH);
+    land(&mut world, PLAYER, PLAYER, PROTECTION_OF_FAITH);
     assert_eq!(held(&world, PROTECTION_OF_FAITH), Some((1, 200)));
     effects::handle_buff_expire(&mut world, PLAYER, PROTECTION_OF_FAITH);
     assert_eq!(held(&world, PROTECTION_OF_FAITH), None);
     assert_eq!(held(&world, LIMIT_OF_SIGEL), None);
 
-    cast(&mut world, NINE_AEGIS);
+    land(&mut world, PLAYER, PLAYER, NINE_AEGIS);
     effects::handle_buff_expire(&mut world, PLAYER, NINE_AEGIS);
     assert_eq!(held(&world, LIMIT_OF_SIGEL).map(|h| h.0), Some(1));
     assert_eq!(held(&world, LIMIT_OF_AEORE), None);
     assert_eq!(held(&world, LIMIT_OF_ISS), None);
 
-    cast(&mut world, NINE_AEGIS);
+    land(&mut world, PLAYER, PLAYER, NINE_AEGIS);
     assert_eq!(held(&world, NINE_AEGIS).map(|h| h.1), Some(200));
     effects::handle_buff_expire(&mut world, PLAYER, NINE_AEGIS);
-    cast(&mut world, NINE_AEGIS);
+    land(&mut world, PLAYER, PLAYER, NINE_AEGIS);
     assert_eq!(held(&world, NINE_AEGIS).map(|h| h.1), Some(60));
 }
 
 #[test]
 fn iss_cuts_a_longer_battle_rhapsody() {
     let (mut world, _rx) = world();
-    cast(&mut world, BATTLE_RHAPSODY);
+    land(&mut world, PLAYER, PLAYER, BATTLE_RHAPSODY);
     assert_eq!(held(&world, BATTLE_RHAPSODY), Some((1, 400)));
     effects::handle_buff_expire(&mut world, PLAYER, BATTLE_RHAPSODY);
     assert_eq!(held(&world, LIMIT_OF_ISS).map(|h| h.0), Some(1));
 
-    cast(&mut world, BATTLE_RHAPSODY);
+    land(&mut world, PLAYER, PLAYER, BATTLE_RHAPSODY);
     assert_eq!(held(&world, BATTLE_RHAPSODY), Some((1, 240)));
 }
 
@@ -143,7 +138,7 @@ fn the_limit_is_per_bearer() {
         .clone();
     effects::apply_skill_effects(&mut world, other, other, &rhapsody);
 
-    cast(&mut world, BATTLE_RHAPSODY);
+    land(&mut world, PLAYER, PLAYER, BATTLE_RHAPSODY);
     effects::handle_buff_expire(&mut world, PLAYER, BATTLE_RHAPSODY);
     assert_eq!(held(&world, LIMIT_OF_ISS).map(|h| h.0), Some(1));
 }

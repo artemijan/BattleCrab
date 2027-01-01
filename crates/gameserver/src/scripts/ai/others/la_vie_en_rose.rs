@@ -65,8 +65,7 @@ impl QuestScript for LaVieEnRose {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        let npc = ctx.npc;
-        ctx.add_repeating_timer("SPAM_TEXT", 5 * 60 * 1000, npc, 0);
+        ctx.add_repeating_timer("SPAM_TEXT", 5 * 60 * 1000, ctx.npc, 0);
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {

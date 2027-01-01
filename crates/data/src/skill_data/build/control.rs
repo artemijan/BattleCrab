@@ -1,4 +1,4 @@
-use super::super::{FEAR_TICKS, value_at};
+use super::super::{FEAR_TICKS, int_pair, value_at};
 use super::effect::Cx;
 use super::{id_list, semicolon_list};
 use crate::model::skill;
@@ -105,11 +105,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .unwrap_or("")
             .split(';')
             .filter(|s| !s.is_empty())
-            .map(|pair| {
-                let (id, lvl) = pair.split_once(',')?;
-                Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?))
-            })
-            .collect::<Option<Vec<(i32, i32)>>>()
+            .map(int_pair)
+            .collect::<Option<Vec<_>>>()
             .filter(|skills| !skills.is_empty())
             .map_or_default(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }]),
         "ReplaceSkillBySkill" => match (

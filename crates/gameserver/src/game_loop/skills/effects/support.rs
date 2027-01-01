@@ -1,5 +1,5 @@
 use super::caster_display_name;
-use super::charges::arm_charge_decay;
+use super::charges::set_charges;
 use super::creature_level;
 use super::creature_name;
 use super::player_or_npc_level;
@@ -12,9 +12,9 @@ use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
 use commons::number::ToNumber;
 use data::model::components::stats::CombatStats;
+use data::model::formulas;
 use data::model::skill::Skill;
 use data::model::skill::effects::{RestorationGroup, SkillEffect};
-use data::model::{Player, formulas};
 use network::server_packets;
 
 pub(crate) fn give_item(
@@ -413,11 +413,6 @@ fn max_momentum(world: &World, player_oid: i32) -> i32 {
     crate::game_loop::helpers::stat_value(world, player_oid, stat, 0.0).to_i32()
 }
 
-fn set_charges(world: &mut World, player_oid: i32, charges: i32) {
-    world.comp_edit(player_oid, |p: &mut Player| p.charges = charges);
-    arm_charge_decay(world, player_oid, true);
-}
-
 fn send_force_level(world: &World, player_oid: i32, new_charge: i32, max: i32) {
     use server_packets::{SmParam, sm_ids};
     let Some(client_id) = helpers::client_for_player(world, player_oid) else {
@@ -468,7 +463,7 @@ pub(crate) fn focus_momentum(
         return;
     }
     let new_charge = (current + amount).min(max);
-    set_charges(world, target_oid, new_charge);
+    set_charges(world, target_oid, new_charge, true);
     send_force_level(world, target_oid, new_charge, max);
 }
 
@@ -481,7 +476,7 @@ pub(crate) fn focus_max_momentum(world: &mut World, target_oid: i32) {
         return;
     }
     let count = max_momentum(world, target_oid);
-    set_charges(world, target_oid, count);
+    set_charges(world, target_oid, count, true);
     if let Some(client_id) = helpers::client_for_player(world, target_oid) {
         helpers::send_sm_to_client(
             world,
@@ -503,7 +498,7 @@ pub(crate) fn get_momentum(world: &mut World, target_oid: i32) {
     };
     let max = max_momentum(world, target_oid);
     let new_charge = (current + 1).min(max);
-    set_charges(world, target_oid, new_charge);
+    set_charges(world, target_oid, new_charge, true);
     send_force_level(world, target_oid, new_charge, max);
 }
 

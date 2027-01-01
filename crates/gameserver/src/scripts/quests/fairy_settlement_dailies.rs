@@ -112,8 +112,7 @@ impl QuestScript for FairyDaily {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let level = ctx.player_level();
-        (level < self.levels.0 || level > self.levels.1).then(|| self.refusal.to_string())
+        ctx.cond_level(self.levels.0, self.levels.1, self.refusal)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

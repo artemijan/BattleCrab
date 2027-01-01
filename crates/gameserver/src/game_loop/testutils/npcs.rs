@@ -180,6 +180,10 @@ pub(crate) fn add_test_npc(
     world.next_npc_object_id = world.next_npc_object_id.max(object_id + 1);
 }
 
+pub(crate) fn npc_near(world: &mut World, (x, y, z): (i32, i32, i32), npc_id: i32) -> i32 {
+    game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + 50, y, z, 0).expect("spawned")
+}
+
 pub(crate) const NPC_OID: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID;
 
 pub(crate) fn spawn_targeted_monster(

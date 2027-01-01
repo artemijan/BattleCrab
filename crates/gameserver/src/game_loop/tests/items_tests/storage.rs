@@ -1,5 +1,6 @@
 use super::*;
 use commons::number::ToNumber;
+use data::model::inventory::Freight;
 
 fn move_stored(world: &mut World, opcode: u8, item_oid: i32, count: i64) {
     let list = packet_body(&[&1, &item_oid, &count]);
@@ -111,7 +112,6 @@ fn crystallize_item_yields_crystals_when_skilled() {
 
 #[test]
 fn freight_withdraw_and_persist() {
-    use data::model::inventory::Freight;
     let (mut world, [_rx]) = players_with_items([(9600, 0)]);
 
     let fr_oid = world.alloc_object_id().unwrap();
@@ -310,7 +310,11 @@ fn freight_send_refuses_one_stack_named_twice() {
                 "direct send"
             );
         }
-        assert_eq!(live_freight(&world, 9912, 10649), 0, "nothing arrived");
+        // An offline recipient has no freight here at all.
+        let arrived = world
+            .comp_opt::<Freight>(9912)
+            .map_or(0, |f| f.0.count_of(10649));
+        assert_eq!(arrived, 0, "nothing arrived");
         assert_eq!(
             item_count(&world, 9911, 10649),
             10,
@@ -321,7 +325,7 @@ fn freight_send_refuses_one_stack_named_twice() {
         if online {
             world.tick += 1_000;
             send_package(&mut world, 9912, &[(feather, 4)]);
-            assert_eq!(live_freight(&world, 9912, 10649), 4);
+            assert_eq!(world.comp::<Freight>(9912).0.count_of(10649), 4);
         }
     }
 }
@@ -364,11 +368,6 @@ fn removing_more_than_the_stack_takes_nothing() {
     assert_eq!(held(&world), 0);
 }
 
-fn live_freight(world: &World, owner: i32, item_id: i32) -> i64 {
-    let freight = world.comp_opt::<data::model::inventory::Freight>(owner);
-    freight.map_or(0, |f| f.0.count_of(item_id))
-}
-
 #[test]
 fn freight_reaches_a_recipient_who_is_here_without_a_client() {
     let (mut world, _rx, mut db) = freight_sender(9918, &[(10649, 10)]);
@@ -379,7 +378,7 @@ fn freight_reaches_a_recipient_who_is_here_without_a_client() {
 
     send_package(&mut world, 9919, &[(feather, 4)]);
 
-    assert_eq!(live_freight(&world, 9919, 10649), 4);
+    assert_eq!(world.comp::<Freight>(9919).0.count_of(10649), 4);
     assert_eq!(item_count(&world, 9918, 10649), 6);
     assert!(
         freight_rows(drain_db(&mut db), 9919).is_empty(),
@@ -413,7 +412,7 @@ fn freight_reaches_a_recipient_who_is_entering() {
     });
     assert!(sender.is_some() && sender < stored, "the sender is first");
     handle_enter_world(&mut world, 2);
-    assert_eq!(live_freight(&world, 9922, 10649), 4);
+    assert_eq!(world.comp::<Freight>(9922).0.count_of(10649), 4);
 }
 
 #[test]
@@ -427,5 +426,5 @@ fn freight_without_object_ids_moves_nothing() {
 
     assert_eq!(item_count(&world, 9923, 10649), 10);
     assert_eq!(item_count(&world, 9923, 57), 5_000, "no fee either");
-    assert_eq!(live_freight(&world, 9924, 10649), 0);
+    assert_eq!(world.comp::<Freight>(9924).0.count_of(10649), 0);
 }

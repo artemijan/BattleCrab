@@ -36,15 +36,3 @@ impl RequestTutorialQuestionMark {
         r.read_i32().map(|number| Self { number })
     }
 }
-
-pub struct RequestQuestAbort {
-    pub quest_id: i32,
-}
-
-impl RequestQuestAbort {
-    #[must_use]
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let [quest_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
-        Some(Self { quest_id })
-    }
-}

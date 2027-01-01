@@ -5,7 +5,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 
 const FILAUR: i32 = 30535;
 const TEREDOR: i32 = 25785;
@@ -69,6 +69,6 @@ impl QuestScript for Q00459TheVillainOfTheUndergroundMineTeredor {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_within_reach(ctx, true);
+        kills::advance_party_near(ctx, true, Reach::Bodies);
     }
 }

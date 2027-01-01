@@ -41,16 +41,6 @@ fn world_at(
     (world, rx)
 }
 
-fn spawn_by(world: &mut World, npc_id: i32) -> i32 {
-    let p = *world.position(PLAYER);
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
-}
-
-fn click(world: &mut World, npc: i32, script: &str, what: &str) {
-    stand_by(world, PLAYER, npc);
-    event(world, npc, script, what);
-}
-
 fn chamber_page(file: &str, npc: i32) -> String {
     script_page("instances/ChamberOfProphecies", file, npc)
 }
@@ -59,7 +49,7 @@ fn at_gereth(level: i32, cond: i32) -> (World, UnboundedReceiver<bytes::Bytes>, 
     let (mut world, rx) = world_at(FAERON, level, ERTHEIA, STRATOMANCER);
     give_quest(&mut world, PLAYER, Q10753, &cond.to_string());
     give_item(&mut world, PLAYER, 9_000_001, PROPHECY_MACHINE, 1);
-    let gereth = spawn_by(&mut world, GERETH);
+    let gereth = npc_near(&mut world, FAERON, GERETH);
     (world, rx, gereth)
 }
 
@@ -71,7 +61,7 @@ fn assert_kains_page(
     file: &str,
 ) {
     drain(rx);
-    click(world, kain, CHAMBER, "status");
+    press_beside(world, PLAYER, kain, CHAMBER, "status");
     assert_eq!(served_html(rx), Some(chamber_page(file, kain)));
 }
 
@@ -80,7 +70,7 @@ fn assert_kains_page(
 #[test]
 fn kains_farewell_waits_for_the_wizard() {
     let (mut world, mut rx, gereth) = at_gereth(85, 14);
-    click(&mut world, gereth, CHAMBER, "enterInstance");
+    press_beside(&mut world, PLAYER, gereth, CHAMBER, "enterInstance");
     let id = world
         .instances
         .allowed_instance_of(PLAYER)
@@ -94,14 +84,14 @@ fn kains_farewell_waits_for_the_wizard() {
 
     world.instances.set_status(id, 5);
     assert_kains_page(&mut world, &mut rx, kain, "31639-01.html");
-    click(&mut world, kain, CHAMBER, "exit");
+    press_beside(&mut world, PLAYER, kain, CHAMBER, "exit");
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(16));
     advance_ticks(&mut world, 31);
     assert_eq!(game_loop::helpers::instance_of(&world, PLAYER), id);
 
     world.instances.set_status(id, 6);
     assert_kains_page(&mut world, &mut rx, kain, "31639-02.html");
-    click(&mut world, kain, CHAMBER, "exit");
+    press_beside(&mut world, PLAYER, kain, CHAMBER, "exit");
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(17));
 }
 
@@ -112,7 +102,7 @@ fn the_chamber_entry_sets_cond_16_only_when_it_lets_in() {
         ("refused by the template's level 85", 84, 14),
     ] {
         let (mut world, _rx, gereth) = at_gereth(level, cond);
-        click(&mut world, gereth, CHAMBER, "enterInstance");
+        press_beside(&mut world, PLAYER, gereth, CHAMBER, "enterInstance");
         let entered = world.instances.allowed_instance_of(PLAYER);
         assert!(entered.is_none(), "{label}");
         let step = quest_cond(&world, PLAYER, Q10753);
@@ -128,8 +118,15 @@ fn the_incubator_entry_refused_keeps_the_step() {
     give_quest(&mut world, PLAYER, Q10341, "4");
     let other = instances::enter_instance(&mut world, PLAYER, 0, HIDEOUT_OF_THE_DAWN)
         .expect("in the hideout");
-    let vanguard = spawn_by(&mut world, VANGUARD_MEMBER);
-    click(&mut world, vanguard, "EvilIncubator", "enterInstance");
+    let here = at(&world, PLAYER);
+    let vanguard = npc_near(&mut world, here, VANGUARD_MEMBER);
+    press_beside(
+        &mut world,
+        PLAYER,
+        vanguard,
+        "EvilIncubator",
+        "enterInstance",
+    );
     assert_eq!(world.instances.allowed_instance_of(PLAYER), Some(other));
     assert_eq!(quest_cond(&world, PLAYER, Q10341), Some(4));
 }
@@ -141,7 +138,7 @@ fn nemertess_falls_the_same_without_the_quest() {
     let officer = in_world(&world, id, OFFICER)[0];
     stand_by(&mut world, PLAYER, officer);
     world.instances.set_status(id, 7);
-    click(&mut world, officer, "LabyrinthOfBelis", "room4");
+    press_beside(&mut world, PLAYER, officer, "LabyrinthOfBelis", "room4");
     world.objects.remove_component::<InMovie>(&PLAYER);
     advance_ticks(&mut world, 500);
     let nemertess = in_world(&world, id, NEMERTESS)[0];

@@ -4,14 +4,15 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::items;
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::party::command_channel;
+use crate::game_loop::quests::{self, ItemEvent};
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
-use crate::game_loop::{items, quests};
 use commons::number::ToNumber;
 use data::item_data::kinds::ActionType;
 use data::model::components::commerce::GroundItem;
@@ -593,7 +594,7 @@ pub(crate) fn pickup_ground_item(
     });
     if herb {
         use_picked_up_herb(world, player_oid, item_oid, &src, g.count);
-        quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
+        quests::notify_item_event(world, client_id, player_oid, g.item_id, ItemEvent::PickedUp);
         return;
     }
     if gear && !combat_flag {
@@ -669,7 +670,7 @@ pub(crate) fn pickup_ground_item(
     if combat_flag {
         crate::game_loop::fort::flags::picked_up(world, player_oid, item_oid);
     }
-    quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
+    quests::notify_item_event(world, client_id, player_oid, g.item_id, ItemEvent::PickedUp);
 }
 
 pub(crate) fn party_looter(
@@ -843,7 +844,10 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         || (!world.cfg.general.allow_discard_item && !is_gm)
         || (!dropable && !gm_bound_exempt)
         || loaded_collar
-        || world.data.zone_data.no_item_drop_at(ppos.x, ppos.y, ppos.z)
+        || world
+            .data
+            .zone_data
+            .has_condition_at(ppos.x, ppos.y, ppos.z, |c| c.no_item_drop)
     {
         let id = if item.is_some_and(|it| it.is_augmented()) {
             server_packets::sm_ids::THE_AUGMENTED_ITEM_CANNOT_BE_DISCARDED

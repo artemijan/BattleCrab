@@ -565,9 +565,15 @@ fn helm_refusal(world: &World, player: i32, too_far: bool) -> Option<i16> {
     None
 }
 
-fn leave_helm(world: &mut World, ship_oid: i32) {
+/// `false` when `player` is not at a helm.
+fn leave_helm(world: &mut World, ship_oid: i32, player: i32) -> bool {
+    if captained_by(world, player).is_none() {
+        return false;
+    }
     world.comp_edit(ship_oid, |a: &mut AirShip| a.captain = 0);
     airships::broadcast_info(world, ship_oid);
+    crate::game_loop::character::player_info::broadcast_user_info(world, player);
+    true
 }
 
 pub(crate) fn captained_by(world: &World, player: i32) -> Option<i32> {
@@ -585,19 +591,13 @@ pub(crate) fn airship_action(world: &mut World, player: i32, option: i32) {
             }
         }
         2 => {
-            if captained_by(world, player).is_some() {
-                leave_helm(world, ship_oid);
-                crate::game_loop::character::player_info::broadcast_user_info(world, player);
-            }
+            leave_helm(world, ship_oid, player);
         }
         3 => send_teleport_list(world, player),
-        4 => {
-            if captained_by(world, player).is_some() {
-                leave_helm(world, ship_oid);
-                crate::game_loop::character::player_info::broadcast_user_info(world, player);
-            } else if ship(world, ship_oid).is_some_and(|a| a.dock_id > 0) {
-                airships::oust_player(world, ship_oid, player);
-            }
+        4 if !leave_helm(world, ship_oid, player)
+            && ship(world, ship_oid).is_some_and(|a| a.dock_id > 0) =>
+        {
+            airships::oust_player(world, ship_oid, player);
         }
         _ => {}
     }

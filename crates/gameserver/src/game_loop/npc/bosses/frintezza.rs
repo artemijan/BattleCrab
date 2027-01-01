@@ -2,9 +2,11 @@ use crate::game_loop::helpers;
 use crate::game_loop::space::position::maybe_position;
 use commons::number::ToNumber;
 
+use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
 use data::model::components::space::{Movement, Position};
+use data::model::ticks::ms_to_ticks;
 use network::server_packets;
 
 pub(crate) mod fight;
@@ -27,6 +29,22 @@ const SECOND_ROOM_DOORS: &[i32] = &[
 ];
 const FIRST_ROUTE_DOORS: &[i32] = &[17_130_042, 17_130_043];
 const SECOND_ROUTE_DOORS: &[i32] = &[17_130_045, 17_130_046];
+
+#[derive(Clone, Copy)]
+enum Act {
+    Intro,
+    Fight,
+    Finish,
+}
+
+fn schedule_act(world: &mut World, act: Act, instance_id: i32, step: u8, delay_ms: u64) {
+    let task = match act {
+        Act::Intro => ScheduledTask::FrintezzaIntro { instance_id, step },
+        Act::Fight => ScheduledTask::FrintezzaFight { instance_id, step },
+        Act::Finish => ScheduledTask::FrintezzaFinish { instance_id, step },
+    };
+    world.schedule_in(ms_to_ticks(delay_ms).max(1), task);
+}
 
 fn open_doors(world: &mut World, instance_id: i32, doors: &[i32]) {
     for &door_id in doors {

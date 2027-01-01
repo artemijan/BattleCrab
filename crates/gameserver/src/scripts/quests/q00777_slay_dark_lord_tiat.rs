@@ -9,7 +9,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::bosses::tiat::seed_of_destruction::{ALLENOS, TIAT};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 
 pub(crate) const LEVELS: std::ops::RangeInclusive<i32> = 93..=97;
 pub(crate) const TIATS_CHARM: i32 = 38575;
@@ -67,6 +67,6 @@ impl QuestScript for Q00777SlayDarkLordTiat {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, true);
+        kills::advance_party_near(ctx, true, Reach::Centres);
     }
 }

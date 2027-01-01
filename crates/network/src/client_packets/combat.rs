@@ -116,19 +116,6 @@ impl AttackRequest {
     }
 }
 
-/// 0 = to village.
-pub struct RequestRestartPoint {
-    pub point_type: i32,
-}
-
-impl RequestRestartPoint {
-    #[must_use]
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let [point_type] = PacketReader::new(body_after_opcode).read_i32_array()?;
-        Some(Self { point_type })
-    }
-}
-
 /// A nonzero flag asks for the target to be cleared.
 pub struct RequestTargetCanceld {
     pub target_lost: bool,

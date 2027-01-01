@@ -8,6 +8,7 @@ use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::clan_hall::{ClanHallBid, ClanHallType};
+use data::zone_data::ZoneKind;
 use db::DbCommand;
 
 pub(crate) const MIN_CLAN_LEVEL: i32 = 4;
@@ -81,7 +82,7 @@ pub(crate) fn hall_of_npc(world: &World, npc: i32, npc_id: i32) -> Option<i32> {
             .data
             .zone_data
             .zones_at(pos.x, pos.y, pos.z)
-            .filter(|zn| zn.kind == data::zone_data::ZoneKind::ClanHall)
+            .filter(|zn| zn.kind == ZoneKind::ClanHall)
             .map(|zn| zn.clan_hall_id)
             .find(|id| world.clan_halls.contains_key(id))
     {
@@ -115,7 +116,11 @@ pub(crate) fn banish_others(world: &mut World, hall_id: i32) {
         else {
             continue;
         };
-        if world.data.zone_data.clan_hall_at(pos.x, pos.y, pos.z) != Some(hall_id) {
+        let hall = world
+            .data
+            .zone_data
+            .zone_at(ZoneKind::ClanHall, pos.x, pos.y, pos.z);
+        if hall.map(|zn| zn.clan_hall_id) != Some(hall_id) {
             continue;
         }
         let clan_id = clan_of_or_zero(world, oid);

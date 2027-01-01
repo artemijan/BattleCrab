@@ -256,6 +256,7 @@ It checks what you staged. CI runs all of these:
 | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | Lints and function size |
 | `cargo-zigbuild clippy --workspace --all-targets --all-features --target x86_64-unknown-linux-gnu -- -D warnings` | The same for Linux-only code, which CI lints and a Mac does not see. Run it before a push. |
 | `cargo dupes check` | Duplicate code. There is no list of exceptions: a duplicate is merged. |
+| `cargo dupes --min-lines 4 --min-nodes 30 check` | The same for functions of four lines, which `dupes.toml` skips. |
 | `cargo nextest run -p copied_code` | Copied statements. The limits in `crates/copied_code/tests/limits.rs` only go down. |
 | `cargo shear` | Unused dependencies |
 | `cargo nextest run` | Tests |

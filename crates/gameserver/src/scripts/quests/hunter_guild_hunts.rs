@@ -1,6 +1,6 @@
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 use data::enums::Faction;
 
 const ARCTURUS: i32 = 34267;
@@ -157,6 +157,6 @@ impl QuestScript for HunterGuildHunt {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, false);
+        kills::advance_party_near(ctx, false, Reach::Centres);
     }
 }

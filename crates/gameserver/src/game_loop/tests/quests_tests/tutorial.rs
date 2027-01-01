@@ -5,10 +5,7 @@ const STEP_TICKS: u64 = 5;
 
 fn tutorial_show_id(pkts: &[Vec<u8>]) -> Vec<i32> {
     pkts.iter()
-        .filter(|p| {
-            p[0] == server_packets::opcodes::EX
-                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_TUTORIAL_SHOW_ID
-        })
+        .filter(|p| is_ex(p, server_packets::opcodes::EX_TUTORIAL_SHOW_ID))
         .map(|p| i32::from_le_bytes([p[3], p[4], p[5], p[6]]))
         .collect()
 }

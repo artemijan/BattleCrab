@@ -361,11 +361,6 @@ impl QuestCtx<'_> {
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }
 
-    pub fn instance_zone_state(&self, instance_id: i32, state: i32) {
-        let pkt = network::server_packets::ex_change_client_effect_info(0, 0, state);
-        instances::broadcast_to_instance(self.world, instance_id, &pkt);
-    }
-
     pub fn instance_event_trigger(&self, instance_id: i32, emitter_id: i32, enabled: bool) {
         let pkt = network::enter_world::event_trigger(emitter_id, enabled);
         instances::broadcast_to_instance(self.world, instance_id, &pkt);

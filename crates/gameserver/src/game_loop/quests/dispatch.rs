@@ -377,7 +377,8 @@ fn tell_of_npc(
     tell(world, scripts, (0, 0, npc), hook);
 }
 
-fn tell_everyone(
+/// `who` is the client, the player and the npc; 0 where there is none.
+pub(crate) fn tell_everyone(
     world: &mut World,
     who: (u32, i32, i32),
     hook: impl Fn(&dyn QuestScript, &mut QuestCtx),
@@ -415,11 +416,6 @@ pub(crate) fn process_quest_event(
         script.on_event(&mut ctx, event)
     };
     show_result(world, client_id, npc_oid, &script, res);
-}
-
-pub(crate) fn notify_player_bypass(world: &mut World, client_id: u32, player: i32, command: &str) {
-    let who = (client_id, player, 0);
-    tell_everyone(world, who, |s, ctx| s.on_player_bypass(ctx, command));
 }
 
 pub(crate) fn notify_first_talk(
@@ -638,18 +634,28 @@ pub(crate) fn notify_login(world: &mut World, client_id: u32, player: i32) {
 }
 
 pub(crate) fn notify_tutorial_mark(world: &mut World, client_id: u32, player: i32, mark_id: i32) {
-    let who = (client_id, player, 0);
-    tell_everyone(world, who, |s, ctx| s.on_tutorial_mark(ctx, mark_id));
+    tell_everyone(world, (client_id, player, 0), |s, ctx| {
+        s.on_tutorial_mark(ctx, mark_id);
+    });
 }
 
-pub(crate) fn notify_item_pickup(world: &mut World, client_id: u32, player: i32, item_id: i32) {
-    let who = (client_id, player, 0);
-    tell_everyone(world, who, |s, ctx| s.on_item_pickup(ctx, item_id));
+#[derive(Clone, Copy)]
+pub(crate) enum ItemEvent {
+    PickedUp,
+    Improved,
 }
 
-pub(crate) fn notify_item_improved(world: &mut World, client_id: u32, player: i32, item_id: i32) {
-    let who = (client_id, player, 0);
-    tell_everyone(world, who, |s, ctx| s.on_item_improved(ctx, item_id));
+pub(crate) fn notify_item_event(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    item_id: i32,
+    event: ItemEvent,
+) {
+    tell_everyone(world, (client_id, player, 0), |s, ctx| match event {
+        ItemEvent::PickedUp => s.on_item_pickup(ctx, item_id),
+        ItemEvent::Improved => s.on_item_improved(ctx, item_id),
+    });
 }
 
 pub(crate) fn notify_item_create(world: &mut World, client_id: u32, player: i32, item_id: i32) {
@@ -753,7 +759,9 @@ pub(crate) fn handle_tutorial_bypass(
         crate::game_loop::client::bypass::run_targetless_handler(world, client_id, player, bypass);
     }
     if fire_bypass_event {
-        notify_player_bypass(world, client_id, player, bypass);
+        tell_everyone(world, (client_id, player, 0), |script, ctx| {
+            script.on_player_bypass(ctx, bypass);
+        });
     }
 }
 
@@ -898,19 +906,25 @@ pub(crate) fn notify_trap_triggered(world: &mut World, trap_oid: i32) {
     tell_of_npc(world, scripts, trap_oid, |s, ctx| s.on_trap_triggered(ctx));
 }
 
-pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, template_id: i32) {
-    let scripts = world.quests.move_finished_quests(template_id);
-    tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_move_finished(ctx));
+/// What a walking NPC has come to the end of.
+#[derive(Clone, Copy)]
+pub(crate) enum Arrival {
+    Move,
+    RouteNode,
+    Route,
 }
 
-pub(crate) fn notify_node_arrived(world: &mut World, npc_oid: i32, template_id: i32) {
-    let scripts = world.quests.node_arrived_quests(template_id);
-    tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_node_arrived(ctx));
-}
-
-pub(crate) fn notify_route_finished(world: &mut World, npc_oid: i32, template_id: i32) {
-    let scripts = world.quests.route_finished_quests(template_id);
-    tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_route_finished(ctx));
+pub(crate) fn notify_arrival(world: &mut World, npc_oid: i32, template_id: i32, arrival: Arrival) {
+    let scripts = match arrival {
+        Arrival::Move => world.quests.move_finished_quests(template_id),
+        Arrival::RouteNode => world.quests.node_arrived_quests(template_id),
+        Arrival::Route => world.quests.route_finished_quests(template_id),
+    };
+    tell_of_npc(world, scripts, npc_oid, |s, ctx| match arrival {
+        Arrival::Move => s.on_move_finished(ctx),
+        Arrival::RouteNode => s.on_node_arrived(ctx),
+        Arrival::Route => s.on_route_finished(ctx),
+    });
 }
 
 pub(crate) fn notify_menu_select(
@@ -1169,32 +1183,35 @@ pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
 }
 
 pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = network::client_packets::quests::RequestQuestAbort::read(body) else {
+    let Some((player, [quest_id])) = helpers::player_and_ints(world, client_id, body) else {
         return;
     };
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    let Some(script) = registry.by_id(pkt.quest_id) else {
-        return;
-    };
-    let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-    if ctx.has_qs() {
+    on_quest_in_journal(world, (client_id, player), quest_id, |script, ctx| {
         ctx.exit_quest_type(super::QuestType::Repeatable, false);
         ctx.send_quest_list();
-        script.on_quest_aborted(&mut ctx);
-    }
+        script.on_quest_aborted(ctx);
+    });
 }
 
 pub(crate) fn send_npc_log_list(world: &mut World, client_id: u32, player: i32, quest_id: i32) {
+    on_quest_in_journal(world, (client_id, player), quest_id, |script, ctx| {
+        let log = script.npc_log_list(ctx);
+        ctx.send(server_packets::ex_quest_npc_log_list(script.id(), &log));
+    });
+}
+
+fn on_quest_in_journal(
+    world: &mut World,
+    (client_id, player): (u32, i32),
+    quest_id: i32,
+    action: impl FnOnce(&dyn QuestScript, &mut QuestCtx),
+) {
     let registry = world.quests.clone();
     let Some(script) = registry.by_id(quest_id) else {
         return;
     };
     let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
     if ctx.has_qs() {
-        let log = script.npc_log_list(&mut ctx);
-        ctx.send(server_packets::ex_quest_npc_log_list(script.id(), &log));
+        action(script.as_ref(), &mut ctx);
     }
 }

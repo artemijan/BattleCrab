@@ -12,6 +12,7 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::items::{finish_equip_change, unequip_if_worn};
 use crate::game_loop::moderation::punishment;
+use crate::game_loop::quests::{self, ItemEvent};
 fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> {
     inventory::item_copy(world, player, object_id).map(|it| (it.item_id, it.enchant_level))
 }
@@ -526,7 +527,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             cap,
         );
         announce_success(world, player, item_oid, &target_tpl);
-        crate::game_loop::quests::notify_item_improved(world, client_id, player, item_id);
+        quests::notify_item_event(world, client_id, player, item_id, ItemEvent::Improved);
     } else {
         apply_failure(
             world,

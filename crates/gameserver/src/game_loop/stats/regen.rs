@@ -9,6 +9,7 @@ use data::model::Player;
 use data::model::components::stats::{BaseStats, PlayerVitals, StatModifiers, Vitals};
 use data::model::stats::{BaseStat, MoveType, Stat};
 use data::player_template::PlayerTemplate;
+use data::zone_data::ZoneKind;
 use network::server_packets;
 
 pub(crate) const REGEN_TICK_PERIOD: u64 = 30;
@@ -279,7 +280,11 @@ pub(crate) fn clan_hall_regen_mult(world: &World, object_id: i32) -> (f64, f64) 
     if clan_id == 0 {
         return (1.0, 1.0);
     }
-    let Some(hall_id) = world.data.zone_data.clan_hall_at(pos.x, pos.y, pos.z) else {
+    let hall = world
+        .data
+        .zone_data
+        .zone_at(ZoneKind::ClanHall, pos.x, pos.y, pos.z);
+    let Some(hall_id) = hall.map(|zn| zn.clan_hall_id) else {
         return (1.0, 1.0);
     };
     if world.clan_halls.get(&hall_id).map(|h| h.owner_id) != Some(clan_id) {
@@ -318,8 +323,8 @@ pub(crate) fn residence_regen_mult(world: &World, object_id: i32) -> (f64, f64) 
         return (of(FUNC_RESTORE_HP), of(FUNC_RESTORE_MP));
     }
     let fort = zones
-        .fort_zone_at(p.x, p.y, p.z)
-        .and_then(|id| world.forts.get(&id))
+        .zone_at(ZoneKind::Fort, p.x, p.y, p.z)
+        .and_then(|zn| world.forts.get(&zn.castle_id))
         .filter(|f| f.owner_id == clan_id);
     if let Some(fort) = fort {
         use crate::game_loop::fort::console::{FUNC_RESTORE_HP, FUNC_RESTORE_MP};

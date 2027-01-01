@@ -414,16 +414,16 @@ fn build_npc_entity(
     let crest_clan_id = world
         .data
         .zone_data
-        .tax_castle_at(x, y, z)
-        .and_then(|castle_id| {
-            let castle = world.castle(castle_id)?;
+        .zone_at(data::zone_data::ZoneKind::Tax, x, y, z)
+        .and_then(|zn| {
+            let castle = world.castle(zn.castle_id)?;
             if !(world.cfg.npc.show_crest_without_quest || castle.show_npc_crest) {
                 return None;
             }
             world
                 .clans
                 .iter()
-                .find(|(_, c)| c.castle_id == castle_id)
+                .find(|(_, c)| c.castle_id == zn.castle_id)
                 .map(|(&id, _)| id)
         })
         .unwrap_or(0);

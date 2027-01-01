@@ -4,6 +4,7 @@ use super::*;
 use crate::game_loop::quests::dispatch;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{PLAYER, beside, complete, stand_at};
+use network::server_packets::opcodes::TUTORIAL_SHOW_QUESTION_MARK;
 
 const Q10755: &str = "Q10755_LettersFromTheQueenWindyHill";
 const Q10756: &str = "Q10756_AnInterdimensionalDraft";
@@ -23,10 +24,7 @@ const HUMAN_FIGHTER: i32 = 0;
 const HUMAN: i32 = 0;
 
 fn has_question_mark(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
-    has_opcode(
-        &drain(rx),
-        server_packets::opcodes::TUTORIAL_SHOW_QUESTION_MARK,
-    )
+    has_opcode(&drain(rx), TUTORIAL_SHOW_QUESTION_MARK)
 }
 
 #[test]

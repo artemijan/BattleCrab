@@ -37,11 +37,6 @@ fn fear_world(id: i32) -> World {
     world
 }
 
-fn dest(world: &World, oid: i32) -> Option<(i32, i32)> {
-    let moving = world.comp_opt::<Movement>(oid);
-    moving.map(|Movement(m)| (m.dest_x, m.dest_y))
-}
-
 /// A beat is `5 * 666 ms`, about 34 ticks, shorter than a 500-unit leg, so it
 /// usually re-aims mid-leg.
 const ONE_BEAT: u64 = 40;
@@ -51,12 +46,12 @@ fn fear_shoves_the_victim_directly_away_from_the_caster() {
     let mut world = fear_world(9600);
 
     assert!(
-        dest(&world, VICTIM).is_none(),
+        walking_to(&world, VICTIM).is_none(),
         "not moving before the fear lands"
     );
     land_skill_on_target(&mut world, 9600, VICTIM);
 
-    let (dx, dy) = dest(&world, VICTIM).expect("the fear started a move");
+    let (dx, dy) = walking_to(&world, VICTIM).expect("the fear started a move");
     assert!(
         (dx - 600).abs() <= 2,
         "flees 500 further from the caster (x 100 -> ~600), got {dx}"
@@ -147,7 +142,7 @@ fn a_fear_that_does_not_land_moves_nobody() {
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &resisted);
     world.clear_forced_rolls();
     assert!(!has_buff(&world, VICTIM, 9608), "the fear was resisted");
-    assert!(dest(&world, VICTIM).is_none(), "so nobody is shoved");
+    assert!(walking_to(&world, VICTIM).is_none(), "so nobody is shoved");
 
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &strong);
     assert!(has_buff(&world, VICTIM, 9609));
@@ -156,7 +151,7 @@ fn a_fear_that_does_not_land_moves_nobody() {
         !has_buff(&world, VICTIM, 9610),
         "the weaker fear is refused"
     );
-    assert!(dest(&world, VICTIM).is_none(), "and shoves nobody");
+    assert!(walking_to(&world, VICTIM).is_none(), "and shoves nobody");
 }
 
 #[test]
@@ -190,7 +185,7 @@ fn fear_moves_only_the_npcs_that_can_be_feared() {
         }
         land_skill_on_target(&mut world, 9603, oid);
         let who = format!("{type_name}, race {race:?}, servitor {servitor}");
-        assert_eq!(dest(&world, oid).is_some(), runs, "{who}");
+        assert_eq!(walking_to(&world, oid).is_some(), runs, "{who}");
         if !runs {
             assert_eq!(
                 intention(&world, oid),
@@ -214,7 +209,7 @@ fn feared_mob_stops_thinking_until_it_arrives() {
     add_hate(&mut world, NPC_OID, CASTER, 100.0, 0.0);
 
     land_skill_on_target(&mut world, 9606, NPC_OID);
-    let (run_x, _) = dest(&world, NPC_OID).expect("the fear starts it running");
+    let (run_x, _) = walking_to(&world, NPC_OID).expect("the fear starts it running");
     assert!(run_x > 100, "away from the caster, got {run_x}");
 
     let mut ticks = 0;

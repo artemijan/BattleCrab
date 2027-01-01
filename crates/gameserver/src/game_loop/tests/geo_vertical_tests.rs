@@ -24,13 +24,6 @@ fn force_attack(world: &mut World, npc: i32, target: i32) {
     ai_intention_test(world, npc, NpcIntention::Attack);
 }
 
-fn attack_packets(packets: &[Vec<u8>], attacker: i32) -> usize {
-    packets
-        .iter()
-        .filter(|p| is_for(p, server_packets::opcodes::ATTACK, attacker))
-        .count()
-}
-
 fn cell_world(g: &geo::GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
     (
         g.get_world_x(11 * geo::region::REGION_CELLS_X + cx),
@@ -114,7 +107,7 @@ fn assert_waits_for_a_route(world: &World, reqs: &[PathRequest]) {
 fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
     let (world, packets, reqs) = think_across(geo::wall_column);
     assert_eq!(
-        attack_packets(&packets, NPC_OID),
+        count_for(&packets, server_packets::opcodes::ATTACK, NPC_OID),
         0,
         "no swing through the wall"
     );
@@ -129,7 +122,11 @@ fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
 #[test]
 fn a_chase_with_sight_but_no_walkable_line_asks_for_a_route() {
     let (world, packets, reqs) = think_across(geo::fence_column);
-    assert_eq!(attack_packets(&packets, NPC_OID), 0, "out of reach");
+    assert_eq!(
+        count_for(&packets, server_packets::opcodes::ATTACK, NPC_OID),
+        0,
+        "out of reach"
+    );
     assert_eq!(
         count_opcode(&packets, server_packets::opcodes::MOVE_TO_PAWN),
         0,
@@ -247,7 +244,7 @@ fn an_archer_mob_shoots_from_bow_range_instead_of_closing() {
         advance_world(&mut world, 10);
 
         assert_eq!(
-            attack_packets(&drain(&mut rx), NPC_OID) > 0,
+            count_for(&drain(&mut rx), server_packets::opcodes::ATTACK, NPC_OID) > 0,
             shoots,
             "{label}: swings from where it stands"
         );

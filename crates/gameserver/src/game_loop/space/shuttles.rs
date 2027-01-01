@@ -73,8 +73,7 @@ pub(crate) fn spawn_all(world: &mut World) {
 }
 
 fn run_engine(world: &mut World, shuttle: i32, ms: u64) {
-    let task = ScheduledTask::ShuttleEngine { shuttle };
-    world.schedule_in(ms_to_ticks(ms), task);
+    world.schedule_in(ms_to_ticks(ms), ScheduledTask::ShuttleEngine { shuttle });
 }
 
 pub(crate) fn run_schedule(world: &mut World, shuttle: i32) {

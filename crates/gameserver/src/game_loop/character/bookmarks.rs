@@ -8,6 +8,7 @@ use crate::game_loop::helpers::{
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::{Player, TeleportBookmark};
+use data::zone_data::ZoneKind;
 use network::enter_world::ex_get_bookmark_info;
 use network::server_packets::{SmParam, sm_ids};
 
@@ -130,16 +131,16 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
     let (x, y, z) = (pos.x, pos.y, pos.z);
     if saving
         && (crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
-            || zones.clan_hall_at(x, y, z).is_some()
+            || zones.zone_at(ZoneKind::ClanHall, x, y, z).is_some()
             || zones.in_jail_zone(x, y, z)
             || zones.in_castle_zone(x, y, z)
-            || zones.fort_zone_at(x, y, z).is_some()
+            || zones.zone_at(ZoneKind::Fort, x, y, z).is_some()
             || zones.in_no_summon_friend_zone(x, y, z))
     {
         return refuse(sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA);
     }
     let aboard = crate::game_loop::space::shuttles::in_boat_or_air_ship(world, oid);
-    if zones.no_bookmark_at(x, y, z) || aboard {
+    if zones.has_condition_at(x, y, z, |c| c.no_bookmark) || aboard {
         return refuse(if saving {
             sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_TO_REACH_THIS_AREA
         } else {

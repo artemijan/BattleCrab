@@ -1,4 +1,5 @@
 use super::*;
+use crate::game_loop::character::player_info::user_info_packet;
 use data::enums::InventorySlot;
 use data::item_data::kinds::{CrystalType, ItemKind, WeaponType};
 use data::item_data::template::{ItemStats, ItemTemplate};
@@ -351,13 +352,9 @@ fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, 8300, 0, 0, 0);
 
-    let packet = |world: &World| -> Vec<u8> {
-        let view = model::PlayerView::of(&world.objects, 8300).unwrap();
-        network::user_info::user_info(&view, &world.data, &world.cfg.character, 0)
-    };
     let has = |pkt: &[u8], range: u8| pkt.windows(4).any(|w| w == [56, 0, range, 0]);
 
-    let unarmed = packet(&world);
+    let unarmed = user_info_packet(&world, 8300).unwrap();
     assert!(has(&unarmed, 40), "bare hands report the fists' 40");
     assert!(!has(&unarmed, 20), "never the 20 of a null weapon");
 
@@ -366,7 +363,7 @@ fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
         .objects
         .add_components(&8300, Inventory::from_rows(&[weapon]));
     assert!(
-        has(&packet(&world), 40),
+        has(&user_info_packet(&world, 8300).unwrap(), 40),
         "the armed attack range reaches the client"
     );
 }

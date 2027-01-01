@@ -142,15 +142,14 @@ mod tests {
     }
 
     #[test]
-    fn a_reset_token_that_carries_the_hash_is_refused() {
-        let old = encode(&key(), PURPOSE_RESET, "alice", HASH, HASH, RESET_TTL_SECS);
-        assert!(verify_reset(&key(), &old, HASH).is_none());
-    }
-
-    #[test]
-    fn an_expired_reset_token_is_refused() {
-        let expired = encode(&key(), PURPOSE_RESET, "alice", "", HASH, -1);
-        assert!(verify_reset(&key(), &expired, HASH).is_none());
+    fn a_correctly_signed_reset_token_can_still_be_refused() {
+        for (why, payload, ttl) in [
+            ("it carries the hash", HASH, RESET_TTL_SECS),
+            ("it has expired", "", -1),
+        ] {
+            let token = encode(&key(), PURPOSE_RESET, "alice", payload, HASH, ttl);
+            assert!(verify_reset(&key(), &token, HASH).is_none(), "{why}");
+        }
     }
 
     #[test]

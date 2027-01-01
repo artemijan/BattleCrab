@@ -365,11 +365,6 @@ fn skill_world(target_at: (i32, i32)) -> (World, db::CmdRx, UnboundedReceiver<Lo
     (world, db, l)
 }
 
-fn wound_to(world: &mut World, fraction: f64) {
-    let v = world.vitals_mut(ANTHARAS_OID);
-    v.cur_hp = f64::from(v.max_hp) * fraction;
-}
-
 fn choose(world: &mut World, rolls: &[i32]) -> Option<Choice> {
     for r in rolls {
         world.force_roll(*r);
@@ -412,7 +407,7 @@ fn the_curse_is_a_below_half_health_skill() {
     let angles = |w: &mut World| choose(w, &[99, 0]);
 
     let (mut world, _db, _l) = skill_world((-400, -100));
-    wound_to(&mut world, 0.4);
+    set_hp_fraction(&mut world, ANTHARAS_OID, 0.4);
     assert_eq!(
         angles(&mut world).unwrap().skill_id,
         ANTH_DEBUFF,
@@ -420,7 +415,7 @@ fn the_curse_is_a_below_half_health_skill() {
     );
 
     let (mut world, _db, _l) = skill_world((-400, -100));
-    wound_to(&mut world, 0.6);
+    set_hp_fraction(&mut world, ANTHARAS_OID, 0.6);
     assert_ne!(
         angles(&mut world).unwrap().skill_id,
         ANTH_DEBUFF,
@@ -432,7 +427,7 @@ fn the_curse_is_a_below_half_health_skill() {
 fn the_breath_attack_opens_the_final_band_at_level_two() {
     let choice_at = |fraction: f64, rolls: &[i32]| {
         let (mut world, _db, _l) = skill_world((5000, 5000));
-        wound_to(&mut world, fraction);
+        set_hp_fraction(&mut world, ANTHARAS_OID, fraction);
         let c = choose(&mut world, rolls).unwrap();
         (c.skill_id, c.level)
     };
@@ -445,7 +440,7 @@ fn the_breath_attack_opens_the_final_band_at_level_two() {
 fn every_band_falls_back_to_the_ordinary_attack() {
     for fraction in [1.0, 0.6, 0.4, 0.1] {
         let (mut world, _db, _l) = skill_world((5000, 5000));
-        wound_to(&mut world, fraction);
+        set_hp_fraction(&mut world, ANTHARAS_OID, fraction);
         let c = choose(&mut world, &[99; 12]).unwrap();
         assert_eq!(c.skill_id, ANTH_NORM_ATTACK, "at {fraction} health");
         assert!(!c.on_self, "the ordinary attack is aimed at the target");
@@ -458,11 +453,11 @@ fn the_area_skills_are_cast_on_antharas_himself() {
     assert!(choose(&mut world, &[0]).unwrap().on_self, "tail");
 
     let (mut world, _db, _l) = skill_world((-400, -100));
-    wound_to(&mut world, 0.4);
+    set_hp_fraction(&mut world, ANTHARAS_OID, 0.4);
     assert!(choose(&mut world, &[99, 0]).unwrap().on_self, "curse");
 
     let (mut world, _db, _l) = skill_world((900, 0));
-    wound_to(&mut world, 0.4);
+    set_hp_fraction(&mut world, ANTHARAS_OID, 0.4);
     let c = choose(&mut world, &[99, 99, 0]).unwrap();
     assert_eq!(c.skill_id, ANTH_JUMP);
     assert!(c.on_self, "stomp");
@@ -473,7 +468,7 @@ fn fight_with_a_tail(tail: Skill) -> (World, UnboundedReceiver<bytes::Bytes>) {
     insert_antharas(&mut world, 2);
     let rx = ingame_caster(&mut world, 1, ATTACKER, -800, 0);
     place_antharas(&mut world, (0, 0, 0));
-    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
+    fill_mp_pool(&mut world, ANTHARAS_OID, 100_000);
     world.data.skill_data.insert_for_test(tail);
     add_hate(&mut world, ANTHARAS_OID, ATTACKER, 1.0, 0.0);
     crate::game_loop::combat::npc_client_start_auto_attack(&mut world, ANTHARAS_OID);
@@ -814,8 +809,8 @@ fn antharas_heals_for_his_current_hp_band() {
         let (mut world, _db, _l) = antharas_world();
         insert_antharas(&mut world, 2);
         place_antharas(&mut world, (0, 0, 0));
-        set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
-        wound_to(&mut world, fraction);
+        fill_mp_pool(&mut world, ANTHARAS_OID, 100_000);
+        set_hp_fraction(&mut world, ANTHARAS_OID, fraction);
         for id in [4125, 4239, 4240, 4241] {
             stub_skill(&mut world, id, 1);
         }
@@ -859,7 +854,7 @@ fn the_regen_beat_runs_from_his_spawn_at_rest() {
             .contains(&ScheduledTask::AntharasSetRegen { antharas_oid: oid }),
         "armed by the spawn"
     );
-    set_mp_pool(&mut world, oid, 100_000.0, 100_000);
+    fill_mp_pool(&mut world, oid, 100_000);
     stub_skill(&mut world, 4125, 1);
     antharas::handle_set_regen(&mut world, oid);
     assert_eq!(
@@ -937,11 +932,6 @@ fn a_behemoth_killed_in_the_nest_frees_a_slot() {
     (p.x, p.y, p.z) = (179_011, 114_871, -7_704);
     antharas::on_behemoth_killed(&mut world, AP_PLAYER);
     assert_eq!(state(&world).count, 9);
-}
-
-fn walking_to(world: &World, oid: i32) -> Option<(i32, i32)> {
-    let Movement(m) = world.objects.get_component::<Movement>(&oid)?;
-    Some((m.dest_x, m.dest_y))
 }
 
 fn nest_world(
@@ -1055,7 +1045,7 @@ fn a_strider_rider_is_hindered_by_antharas() {
     let (mut world, _db, _l) = antharas_world();
     insert_antharas(&mut world, 2);
     place_antharas(&mut world, (0, 0, 0));
-    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
+    fill_mp_pool(&mut world, ANTHARAS_OID, 100_000);
     world.objects.add_components(
         &ANTHARAS_OID,
         BossCombat {
@@ -1270,14 +1260,14 @@ fn bomber_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>, i32
 
 #[test]
 fn a_bomber_blows_up_on_arrival_and_on_whoever_comes_near() {
-    use crate::game_loop::quests;
+    use crate::game_loop::quests::{self, dispatch::Arrival};
     for (label, player_x) in [("arrival", 300), ("a player near", 50)] {
         let (mut world, _db, _l, bomber) = bomber_world();
         let mut rx = ingame_caster(&mut world, 1, AP_PLAYER, player_x, 0);
         drain(&mut rx);
 
         if label == "arrival" {
-            quests::dispatch::notify_move_finished(&mut world, bomber, BOMBER);
+            quests::dispatch::notify_arrival(&mut world, bomber, BOMBER, Arrival::Move);
         } else {
             quests::notify_aggro_range_enter(&mut world, bomber, BOMBER, AP_PLAYER);
         }
@@ -1320,7 +1310,7 @@ fn the_cinematic_holds_his_ai_until_he_moves() {
 #[test]
 fn manage_skills_waits_for_his_ai_and_for_combat() {
     let (mut world, _db, _l) = skill_world((5000, 5000));
-    set_mp_pool(&mut world, ANTHARAS_OID, 100_000.0, 100_000);
+    fill_mp_pool(&mut world, ANTHARAS_OID, 100_000);
     stub_skill(&mut world, ANTH_NORM_ATTACK, 1);
     world.force_roll(0);
     boss_threat::refresh_threat(&mut world, ANTHARAS_OID, ATTACKER, 9_000, 9_000);

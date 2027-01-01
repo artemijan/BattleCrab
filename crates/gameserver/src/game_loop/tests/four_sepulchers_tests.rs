@@ -1,5 +1,5 @@
 use super::area_scripts_tests::{FS_HALL, fs_party, fs_world};
-use super::castle_gate_and_arena_tests::{arrive, fallen_in_the_cube};
+use super::castle_gate_and_arena_tests::fallen_in_the_cube;
 use super::*;
 use crate::game_loop::activities::four_sepulchers as fs;
 use crate::game_loop::helpers::is_dead;
@@ -106,10 +106,10 @@ fn a_hall_boss_pays_goblets_by_each_members_own_quest() {
 fn the_cube_raises_the_fallen_by_the_respawn_shares() {
     let (mut world, b) = fallen_in_the_cube();
     // Tick by tick, so that no regeneration comes between.
-    arrive(&mut world, b);
+    finish_teleport(&mut world, b);
     for _ in 0..200 {
         advance_ticks(&mut world, 1);
-        arrive(&mut world, b);
+        finish_teleport(&mut world, b);
         if !is_dead(&world, b) {
             break;
         }

@@ -5,12 +5,6 @@ pub const QUEST_NAME: &str = "Q10421_AssassinationOfTheVarkaSilenosCommander";
 
 const HANSEN: i32 = 33853;
 const COMMANDER_MOS: i32 = 27502;
-pub(in crate::scripts) const STONES: [i32; 6] = [9546, 9547, 9548, 9549, 9550, 9551];
-
-pub(in crate::scripts) fn reward_stone(event: &str) -> Option<i32> {
-    let id = event.strip_prefix("reward_")?.parse().ok()?;
-    STONES.contains(&id).then_some(id)
-}
 
 pub(in crate::scripts) const QUEST: CampAssassination = CampAssassination {
     id: 10421,

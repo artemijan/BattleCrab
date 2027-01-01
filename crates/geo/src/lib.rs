@@ -78,8 +78,19 @@ impl GeoEngine {
     /// The z a NSWE edit is keyed by: not always `get_nearest_z` on a
     /// multilayer cell.
     fn nswe_layer_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
-        self.region(geo_x, geo_y)
-            .map_or(world_z, |r| r.nearest_layer_z(geo_x, geo_y, world_z))
+        self.region_z(geo_x, geo_y, world_z, Region::nearest_layer_z)
+    }
+
+    /// `world_z` itself on unloaded geodata.
+    fn region_z(
+        &self,
+        geo_x: i32,
+        geo_y: i32,
+        world_z: i32,
+        layer: impl Fn(&Region, i32, i32, i32) -> i32,
+    ) -> i32 {
+        let region = self.region(geo_x, geo_y);
+        region.map_or(world_z, |r| layer(r, geo_x, geo_y, world_z))
     }
 
     /// `NSWE_ALL` on unloaded geodata.
@@ -247,18 +258,7 @@ impl GeoEngine {
     }
 
     pub fn get_nearest_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
-        self.region(geo_x, geo_y)
-            .map_or(world_z, |r| r.nearest_z(geo_x, geo_y, world_z))
-    }
-
-    pub fn get_next_lower_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
-        self.region(geo_x, geo_y)
-            .map_or(world_z, |r| r.next_lower_z(geo_x, geo_y, world_z))
-    }
-
-    pub fn get_next_higher_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
-        self.region(geo_x, geo_y)
-            .map_or(world_z, |r| r.next_higher_z(geo_x, geo_y, world_z))
+        self.region_z(geo_x, geo_y, world_z, Region::nearest_z)
     }
 
     /// Each neighbour is asked through its own region: a region's block index
@@ -312,7 +312,7 @@ impl GeoEngine {
         if !self.has_geo_pos(geo_x, geo_y) {
             return world_z;
         }
-        let next_lower_z = self.get_next_lower_z(geo_x, geo_y, world_z + 20);
+        let next_lower_z = self.region_z(geo_x, geo_y, world_z + 20, Region::next_lower_z);
         if (next_lower_z - world_z).abs() <= SPAWN_Z_DELTA_LIMIT {
             next_lower_z
         } else {
@@ -334,7 +334,7 @@ impl GeoEngine {
         if self.check_nearest_nswe_anti_corner_cut(prev_x, prev_y, prev_geo_z, nswe) {
             self.get_nearest_z(cur_x, cur_y, prev_geo_z)
         } else {
-            self.get_next_higher_z(cur_x, cur_y, prev_geo_z)
+            self.region_z(cur_x, cur_y, prev_geo_z, Region::next_higher_z)
         }
     }
 

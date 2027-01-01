@@ -132,11 +132,11 @@ fn exp_bonus_is_all_or_nothing() {
 
     set_vitality(&mut world, OID, 1);
     assert_eq!(vitality::vitality_exp_bonus(&world, OID), 2.0);
-    assert_eq!(vitality::exp_bonus_multiplier(&world, OID), 2.0);
+    assert_eq!(vitality::bonus_multipliers(&world, OID).0, 2.0);
 
     set_vitality(&mut world, OID, 0);
     assert_eq!(vitality::vitality_exp_bonus(&world, OID), 1.0);
-    assert_eq!(vitality::exp_bonus_multiplier(&world, OID), 1.0);
+    assert_eq!(vitality::bonus_multipliers(&world, OID).0, 1.0);
 }
 
 #[test]

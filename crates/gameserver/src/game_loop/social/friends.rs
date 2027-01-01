@@ -66,7 +66,8 @@ pub(crate) fn notify_online(world: &World, object_id: i32) {
     notify_friends(world, object_id, friend_status_mode::ONLINE, 0);
 }
 
-fn notify_friends(world: &World, object_id: i32, mode: i32, value: i32) {
+/// `mode` is one of [`friend_status_mode`], and `value` what that mode tells.
+pub(crate) fn notify_friends(world: &World, object_id: i32, mode: i32, value: i32) {
     let name = player_name_or_empty(world, object_id);
     let status = server_packets::friend_status(mode, &name, value);
     send_to_online_friends(world, object_id, &status);
@@ -86,11 +87,6 @@ fn send_to_online_friends(world: &World, object_id: i32, packet: &[u8]) {
 pub(crate) fn on_level_up(world: &World, object_id: i32) {
     let level = world.comp_or(object_id, 0, |p: &Player| p.level);
     notify_friends(world, object_id, friend_status_mode::LEVEL, level);
-}
-
-pub(crate) fn on_class_change(world: &World, object_id: i32) {
-    let class_id = world.comp_or(object_id, 0, |p: &Player| p.class_id);
-    notify_friends(world, object_id, friend_status_mode::CLASS, class_id);
 }
 
 /// Runs before the despawn: it needs the leaver's components.

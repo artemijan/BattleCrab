@@ -38,6 +38,15 @@ pub(crate) fn set_quest_var(world: &mut World, player: i32, quest: &str, var: &s
     qs.vars.insert(var.into(), value.into());
 }
 
+pub(crate) fn put_quest_in_state(world: &mut World, player: i32, quest: &str, state: u8) {
+    let quests = world.comp_mut::<model::components::social::Quests>(player);
+    quests.0.entry(quest.to_string()).or_default().state = state;
+}
+
+pub(crate) fn complete_quest(world: &mut World, player: i32, quest: &str) {
+    put_quest_in_state(world, player, quest, model::quest::state::COMPLETED);
+}
+
 pub(crate) fn quest_log(world: &mut World, player: i32, quest: &str) -> Vec<(i32, bool, i32)> {
     let script = world.quests.by_name(quest).expect("registered").clone();
     let mut ctx = game_loop::quests::QuestCtx::outside_event(world, 1, player, script.clone());
@@ -61,6 +70,11 @@ pub(crate) fn stand_by(world: &mut World, player: i32, npc: i32) {
     if let Some(me) = world.objects.get_component_mut::<Position>(&player) {
         (me.x, me.y, me.z) = (p.x + 50, p.y, p.z);
     }
+}
+
+pub(crate) fn press_beside(world: &mut World, player: i32, npc: i32, script: &str, button: &str) {
+    stand_by(world, player, npc);
+    event(world, npc, script, button);
 }
 
 pub(crate) fn menu(world: &mut World, player: i32, npc: i32, ask: i32, reply: i32) {

@@ -7,6 +7,7 @@ use crate::game_loop::helpers::{
     is_dead, player_and_fields, player_and_ints, player_of, send_sm_bare_to_client, send_to_client,
 };
 use crate::game_loop::items::{item_mana, unequip_recording};
+use crate::game_loop::quests::{self, ItemEvent};
 use crate::game_loop::skills::abnormal::{has_abnormal_type, is_blocked_from_actions};
 use crate::game_loop::world::World;
 use data::model::Player;
@@ -330,7 +331,8 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
     }
     let changes = inventory::modified_changes(world, player, &updated);
     inventory::send_inventory_update(world, player, &changes);
-    crate::game_loop::quests::notify_item_improved(world, client_id, player, target.item_id);
+    let item_id = target.item_id;
+    quests::notify_item_event(world, client_id, player, item_id, ItemEvent::Improved);
 }
 
 pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body: &[u8]) {

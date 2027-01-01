@@ -462,7 +462,9 @@ fn dispatch_panels_players(
         "admin_kick" => admin_kick(world, client_id, args),
         "admin_add_exp_sp" => admin_add_exp_sp(world, client_id, object_id, args),
         "admin_remove_exp_sp" => guard::run(world, client_id, object_id, args, admin_remove_exp_sp),
-        "admin_add_exp_sp_to_character" => admin_add_exp_sp_menu(world, client_id, object_id),
+        "admin_add_exp_sp_to_character" => {
+            guard::run(world, client_id, object_id, args, admin_add_exp_sp_menu);
+        }
         "admin_add_level" => admin_change_level(world, client_id, object_id, args, false),
         "admin_set_level" => admin_change_level(world, client_id, object_id, args, true),
         "admin_gmchat" => admin_gmchat(world, object_id, full, false),
@@ -640,11 +642,19 @@ fn dispatch_spawns_skills(
         "admin_add_skill" => admin_add_skill(world, client_id, object_id, args),
         "admin_remove_skill" => admin_remove_skill(world, client_id, object_id, args),
         "admin_setskill" => admin_setskill(world, client_id, object_id, args),
-        "admin_give_all_skills" => admin_give_all_skills(world, client_id, object_id, false),
-        "admin_give_all_skills_fs" => admin_give_all_skills(world, client_id, object_id, true),
-        "admin_give_clan_skills" => admin_give_clan_skills(world, client_id, object_id, false),
-        "admin_give_all_clan_skills" => admin_give_clan_skills(world, client_id, object_id, true),
-        "admin_remove_all_skills" => admin_remove_all_skills(world, client_id, object_id),
+        "admin_give_all_skills" | "admin_give_all_skills_fs" => {
+            let fs = command == "admin_give_all_skills_fs";
+            let result = admin_give_all_skills(world, client_id, object_id, fs);
+            guard::finish(world, client_id, result);
+        }
+        "admin_give_clan_skills" | "admin_give_all_clan_skills" => {
+            let include_squad = command == "admin_give_all_clan_skills";
+            let result = admin_give_clan_skills(world, client_id, object_id, include_squad);
+            guard::finish(world, client_id, result);
+        }
+        "admin_remove_all_skills" => {
+            guard::run(world, client_id, object_id, args, admin_remove_all_skills);
+        }
         "admin_reset_skills" => admin_reset_skills(world, client_id, object_id),
         "admin_get_skills" => admin_get_skills(world, client_id, object_id),
         "admin_cast" | "admin_castnow" => admin_cast(world, client_id, object_id, command, args),

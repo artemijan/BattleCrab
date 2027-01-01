@@ -113,8 +113,7 @@ impl QuestScript for Q10707FlamesOfSorrow {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let ready = ctx.has_qs() && ctx.is_cond(1);
-        Some(if ready { "19545.html" } else { "19545-no.html" }.to_string())
+        Some(ctx.cond_page(1, "19545.html", "19545-no.html"))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

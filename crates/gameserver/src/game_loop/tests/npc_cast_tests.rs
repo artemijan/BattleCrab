@@ -120,11 +120,6 @@ fn certain_skill_chance(world: &mut World) {
     });
 }
 
-fn set_hp_share(world: &mut World, oid: i32, share: f64) {
-    let v = world.vitals_mut(oid);
-    v.cur_hp = f64::from(v.max_hp) * share;
-}
-
 #[test]
 fn a_template_skill_is_filed_by_the_first_arm_that_fits() {
     use AiSkillScope as S;
@@ -399,7 +394,7 @@ fn heal_is_skipped_at_full_hp_and_taken_when_wounded() {
 
     // Below 33 % HP the heal chance `(100 - hp%) * 1.5` exceeds 100, so it is
     // certain.
-    set_hp_share(&mut world, NPC_OID, 0.1);
+    set_hp_fraction(&mut world, NPC_OID, 0.1);
     assert!(
         try_cast(&mut world, NPC_OID, PLAYER),
         "at 10 % HP the heal chance is 135 % — the mob must heal itself"
@@ -646,7 +641,7 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
     assert!(!try_suicide(&mut world, npc, PLAYER));
     assert!(!world.objects.has_component::<Casting>(&npc));
 
-    set_hp_share(&mut world, npc, 0.2);
+    set_hp_fraction(&mut world, npc, 0.2);
     assert!(try_suicide(&mut world, npc, PLAYER));
     assert!(
         world.objects.has_component::<Casting>(&npc),
@@ -717,12 +712,12 @@ fn a_slot_high_hp_gate_reads_the_caster() {
     put_nuke_in_slot_one(&mut world, &[("HighHP", "50"), ("HPTarget", "1")]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let npc = engage(&mut world);
-    set_hp_share(&mut world, npc, 0.5);
+    set_hp_fraction(&mut world, npc, 0.5);
     assert!(
         !try_cast(&mut world, npc, PLAYER),
         "at exactly 50 % it is not above HighHP"
     );
-    set_hp_share(&mut world, npc, 0.8);
+    set_hp_fraction(&mut world, npc, 0.8);
     assert!(try_cast(&mut world, npc, PLAYER));
 }
 
@@ -737,7 +732,7 @@ fn a_crowded_bomber_detonates_before_it_shuffles() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 60, 0);
     let npc = engage(&mut world);
     add_test_npc(&mut world, NPC_OID + 1, 40001, "Monster", 5, 100, 0, 0);
-    set_hp_share(&mut world, npc, 0.2);
+    set_hp_fraction(&mut world, npc, 0.2);
     world.force_roll(0);
 
     ai::npc_ai_tick(&mut world);

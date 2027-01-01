@@ -172,7 +172,7 @@ fn party_of_three() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
 }
 
 fn divide(world: &mut World, client: u32, adena_oid: i32, count: i64) {
-    let body = packet_body(&[&adena_oid, &count]);
+    let body = item_count_body(adena_oid, count);
     send_ex(world, client, exop::REQUEST_DIVIDE_ADENA, &body);
 }
 

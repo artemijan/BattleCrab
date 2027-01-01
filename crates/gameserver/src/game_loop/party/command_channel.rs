@@ -1,4 +1,4 @@
-use crate::game_loop::helpers::{get_others_in_matching_room, send_to_client};
+use crate::game_loop::helpers::{get_others_in_matching_room, player_and_ints, send_to_client};
 use crate::game_loop::helpers::{send_to_each, send_to_player};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
@@ -268,17 +268,14 @@ pub(crate) fn add_party_to_channel(world: &mut World, cc_id: u32, party_id: u32)
 pub(crate) fn handle_request_ex_accept_join_mpcc(world: &mut World, client_id: u32, body: &[u8]) {
     use crate::game_loop::character::requests;
 
-    let Some(pkt) = cp::party::RequestExAcceptJoinMpcc::read(body) else {
-        return;
-    };
-    let Some(answerer) = world.player_oid(client_id) else {
+    let Some((answerer, [response])) = player_and_ints(world, client_id, body) else {
         return;
     };
     let Some(requestor) = requests::requester_for(world, answerer, TransactionKind::CommandChannel)
     else {
         return;
     };
-    if pkt.response == 1 {
+    if response == 1 {
         join_channel(world, requestor, answerer);
     } else {
         crate::game_loop::helpers::send_text(
@@ -412,15 +409,12 @@ pub(crate) fn handle_request_ex_mpcc_show_party_members_info(
     client_id: u32,
     body: &[u8],
 ) {
-    let Some(pkt) = cp::party::RequestExMpccShowPartyMembersInfo::read(body) else {
-        return;
-    };
-    let Some(ClientSession::InGame(_)) = world.clients.get(&client_id) else {
+    let Some((_, [party_leader])) = player_and_ints(world, client_id, body) else {
         return;
     };
     // Answers any player about any party: there is deliberately no channel
     // check.
-    let Some(party_id) = party_id_of(world, pkt.party_leader_object_id) else {
+    let Some(party_id) = party_id_of(world, party_leader) else {
         return;
     };
     let members: Vec<PartyMemberInfoView> = world
@@ -800,10 +794,7 @@ pub(crate) fn handle_request_ex_manage_mpcc_room(world: &mut World, client_id: u
 }
 
 pub(crate) fn handle_request_ex_join_mpcc_room(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::party::RequestExJoinMpccRoom::read(body) else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, [room_id])) = player_and_ints(world, client_id, body) else {
         return;
     };
     if world.matching_rooms.room_id_of(player).is_some() {
@@ -811,10 +802,10 @@ pub(crate) fn handle_request_ex_join_mpcc_room(world: &mut World, client_id: u32
     }
     if world
         .matching_rooms
-        .get(pkt.room_id)
+        .get(room_id)
         .is_some_and(|r| r.kind == RoomKind::CommandChannel)
     {
-        cc_room_add_member(world, pkt.room_id, player);
+        cc_room_add_member(world, room_id, player);
     }
 }
 
@@ -823,10 +814,7 @@ pub(crate) fn handle_request_ex_oust_from_mpcc_room(
     client_id: u32,
     body: &[u8],
 ) {
-    let Some(pkt) = cp::party::RequestExOustFromMpccRoom::read(body) else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, [ousted])) = player_and_ints(world, client_id, body) else {
         return;
     };
     let Some(room_id) = cc_room_led_by(world, player) else {
@@ -837,9 +825,9 @@ pub(crate) fn handle_request_ex_oust_from_mpcc_room(
     if world
         .matching_rooms
         .get(room_id)
-        .is_some_and(|r| r.contains(pkt.object_id))
+        .is_some_and(|r| r.contains(ousted))
     {
-        cc_room_remove_member(world, room_id, pkt.object_id, true);
+        cc_room_remove_member(world, room_id, ousted, true);
     }
 }
 

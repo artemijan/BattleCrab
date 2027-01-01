@@ -1,6 +1,7 @@
 use crate::game_loop::helpers::{
     send_action_failed, send_message, send_sm_bare_to_client, send_to_client,
 };
+use crate::game_loop::space::distance::within_2d_xy;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::components::player::Observing;
@@ -187,13 +188,9 @@ pub(crate) fn tower_page(world: &World, npc_oid: i32, template_id: i32, value: i
         (-76973, 87136),
         (-75850, 111_968),
     ];
-    let oracle =
-        crate::game_loop::space::position::maybe_position(world, npc_oid).is_some_and(|p| {
-            ORACLE.iter().any(|&(x, y)| {
-                let (dx, dy) = (i64::from(p.x - x), i64::from(p.y - y));
-                dx * dx + dy * dy <= 50 * 50
-            })
-        });
+    let oracle = ORACLE
+        .iter()
+        .any(|&(x, y)| within_2d_xy(world, npc_oid, x, y, 50.0));
     match (oracle, value) {
         (true, 0) => format!("observation/{template_id}-Oracle.htm"),
         (true, v) => format!("observation/{template_id}-Oracle-{v}.htm"),

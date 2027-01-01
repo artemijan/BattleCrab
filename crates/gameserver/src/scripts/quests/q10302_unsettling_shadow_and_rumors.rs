@@ -6,6 +6,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Between, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::talk::chosen_stone;
 use crate::scripts::quests::q10301_shadow_of_terror_blackish_red_fog::QUEST_NAME as BLACKISH_RED_FOG;
 
 pub const QUEST_NAME: &str = "Q10302_UnsettlingShadowAndRumors";
@@ -18,13 +19,6 @@ const KITT: i32 = 32902;
 const OLD_ROLL_OF_PAPER: i32 = 34033;
 const MIN_LEVEL: i32 = 88;
 
-/// Only the six offered attribute stones are accepted: the client names the
-/// item in the event.
-pub(in crate::scripts) fn chosen_stone(event: &str) -> Option<i32> {
-    let stone = event.strip_prefix("giveReward_")?.parse().ok()?;
-    (9546..=9551).contains(&stone).then_some(stone)
-}
-
 /// Ends this quest and 10305 at `cond`: `adena`, fifteen of the chosen stone
 /// and the `rest`, then `page`. A player below the level is told so; `None` for
 /// another event or step.
@@ -35,7 +29,7 @@ pub(in crate::scripts) fn pay_in_stones(
     (adena, rest): (i64, &[Step]),
     page: &str,
 ) -> Option<String> {
-    let stone = chosen_stone(event)?;
+    let stone = chosen_stone(event, "giveReward_")?;
     if !ctx.is_cond(cond) {
         return None;
     }

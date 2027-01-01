@@ -293,6 +293,12 @@ impl SkillData {
     }
 }
 
+/// `a,b`
+pub(crate) fn int_pair(text: &str) -> Option<(i32, i32)> {
+    let (first, second) = text.split_once(',')?;
+    Some((first.trim().parse().ok()?, second.trim().parse().ok()?))
+}
+
 /// Level 0 holds a bare scalar, which applies to every level.
 pub(crate) type LeveledValues = FxHashMap<String, FxHashMap<i32, String>>;
 

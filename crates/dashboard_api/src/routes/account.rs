@@ -89,8 +89,8 @@ async fn verify_email(
 }
 
 async fn list_game_accounts(me: SignedIn) -> ApiResult<Json<Vec<String>>> {
-    let logins = accounts::game_accounts_for_master(&me.app.db, me.account.subject()).await?;
-    Ok(Json(logins))
+    let names = accounts::game_accounts_for_master(&me.app.db, me.account.subject()).await?;
+    Ok(Json(names))
 }
 
 #[derive(Deserialize)]
@@ -139,8 +139,8 @@ async fn create_game_account(
 }
 
 async fn list_characters(me: SignedIn) -> ApiResult<Json<Vec<characters::CharacterSummary>>> {
-    let chars = characters::list_for_master(&me.app.db, me.account.subject()).await?;
-    Ok(Json(chars))
+    let characters = characters::list_for_master(&me.app.db, me.account.subject()).await?;
+    Ok(Json(characters))
 }
 
 #[derive(serde::Serialize)]

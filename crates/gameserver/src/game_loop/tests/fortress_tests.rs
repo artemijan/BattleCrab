@@ -5,6 +5,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use data::model::castle::CastleFunc;
 use data::model::fort::{COMBAT_FLAG, Fort, FortGuard, FortRole};
 use data::model::siege::SiegeSpawn;
+use data::zone_data::ZoneKind;
 use db::DbCommand;
 use network::server_packets::sm_ids;
 
@@ -601,10 +602,9 @@ fn the_owner_rises_in_the_fortress() {
     own(&mut s.world, OWNERS);
     assert!(options(&s.world).to_fortress);
     let spot = crate::game_loop::death::fort_restart(&mut s.world, OWNER).unwrap();
-    assert_eq!(
-        s.world.data.zone_data.fort_zone_at(spot.0, spot.1, spot.2),
-        Some(SHANTY)
-    );
+    let zones = &s.world.data.zone_data;
+    let fort = zones.zone_at(ZoneKind::Fort, spot.0, spot.1, spot.2);
+    assert_eq!(fort.map(|zn| zn.castle_id), Some(SHANTY));
     assert_eq!(
         crate::game_loop::death::fort_restart(&mut s.world, LEADER),
         None

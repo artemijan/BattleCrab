@@ -64,9 +64,11 @@ pub fn monastery_of(ctx: &QuestCtx) -> Option<i32> {
     world_of(ctx, TEMPLATE_ID)
 }
 
-pub fn set_barrier(ctx: &mut QuestCtx, guardian: i32, on: bool) {
-    ctx.npc_set_abnormal_visual(guardian, INVINCIBILITY, on);
-    ctx.npc_set_invul(guardian, on);
+pub fn set_barrier(ctx: &mut QuestCtx, instance_id: i32, guardian_id: i32, on: bool) {
+    if let Some(guardian) = ctx.instance_npc(instance_id, guardian_id) {
+        ctx.npc_set_abnormal_visual(guardian, INVINCIBILITY, on);
+        ctx.npc_set_invul(guardian, on);
+    }
 }
 
 impl QuestScript for SsqMonasteryOfSilence {
@@ -160,9 +162,7 @@ impl QuestScript for SsqMonasteryOfSilence {
             return;
         }
         for relic in &q10295::RELICS {
-            if let Some(guardian) = ctx.instance_npc(instance_id, relic.guardian) {
-                set_barrier(ctx, guardian, true);
-            }
+            set_barrier(ctx, instance_id, relic.guardian, true);
         }
         ctx.with_other_quest(q10295::QUEST_NAME, q10295::enter_new_tomb);
     }

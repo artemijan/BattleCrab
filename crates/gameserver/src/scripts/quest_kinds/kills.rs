@@ -116,27 +116,27 @@ pub(in crate::scripts) fn advance_party(ctx: &mut QuestCtx) {
     }
 }
 
-/// In range here is `AltPartyRange` plus both collision radii, 2D, same
-/// instance.
-pub(in crate::scripts) fn advance_party_within_reach(ctx: &mut QuestCtx, command_channel: bool) {
-    let near = |ctx: &QuestCtx, member, range| ctx.check_if_in_range(member, range, false);
-    advance_those(ctx, command_channel, near);
+/// How `AltPartyRange` is measured from the monster to a party member.
+#[derive(Clone, Copy)]
+pub(in crate::scripts) enum Reach {
+    /// 2D, plus both collision radii, same instance.
+    Bodies,
+    /// 3D, centre to centre.
+    Centres,
 }
 
-/// In range here is `AltPartyRange`, 3D, centre to centre.
-pub(in crate::scripts) fn advance_party_near_npc(ctx: &mut QuestCtx, command_channel: bool) {
-    let near = |ctx: &QuestCtx, member, range| ctx.in_range_of_npc(member, range, true);
-    advance_those(ctx, command_channel, near);
-}
-
-fn advance_those(
+pub(in crate::scripts) fn advance_party_near(
     ctx: &mut QuestCtx,
     command_channel: bool,
-    near: impl Fn(&QuestCtx, i32, i32) -> bool,
+    reach: Reach,
 ) {
     let range = ctx.world.cfg.character.alt_party_range;
     for member in ctx.players_for_each(true, command_channel) {
-        if near(ctx, member, range) {
+        let near = match reach {
+            Reach::Bodies => ctx.check_if_in_range(member, range, false),
+            Reach::Centres => ctx.in_range_of_npc(member, range, true),
+        };
+        if near {
             ctx.retarget(member);
             advance(ctx, 1);
         }

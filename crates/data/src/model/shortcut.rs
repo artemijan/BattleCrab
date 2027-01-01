@@ -205,8 +205,7 @@ impl Macros {
     }
 
     pub fn delete(&mut self, id: i32) -> Option<Macro> {
-        let idx = self.entries.iter().position(|m| m.id == id)?;
-        Some(self.entries.remove(idx))
+        self.entries.extract_if(.., |m| m.id == id).next()
     }
 
     #[must_use]

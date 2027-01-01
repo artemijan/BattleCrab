@@ -8,7 +8,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Created, DoneToday},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 
 const FIOREN: i32 = 33044;
 const MIN_LEVEL: i32 = 97;
@@ -74,6 +74,6 @@ impl QuestScript for CrystalCavernsDaily {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_within_reach(ctx, false);
+        kills::advance_party_near(ctx, false, Reach::Bodies);
     }
 }

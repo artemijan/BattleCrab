@@ -19,7 +19,10 @@ use super::npc;
 use super::olympiad;
 use super::panic_guard;
 use super::party;
-use super::quests;
+use super::quests::{
+    self,
+    dispatch::{Arrival, notify_arrival},
+};
 use super::servitor;
 use super::servitor::tamed_beast;
 use super::siege;
@@ -638,7 +641,7 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
     match task {
         ScheduledTask::NpcMoveFinished { object_id } => {
             if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, object_id) {
-                crate::game_loop::quests::dispatch::notify_move_finished(world, object_id, npc_id);
+                notify_arrival(world, object_id, npc_id, Arrival::Move);
             }
         }
         ScheduledTask::MpReward {

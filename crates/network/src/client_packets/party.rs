@@ -96,19 +96,6 @@ pub(crate) fn read_named<T>(body: &[u8], ctor: impl FnOnce(String) -> T) -> Opti
     PacketReader::new(body).read_string().map(ctor)
 }
 
-/// 1 = accept.
-pub struct RequestExAcceptJoinMpcc {
-    pub response: i32,
-}
-
-impl RequestExAcceptJoinMpcc {
-    #[must_use]
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let [response] = PacketReader::new(body_after_opcode).read_i32_array()?;
-        Some(Self { response })
-    }
-}
-
 pub struct RequestExOustFromMpcc {
     pub name: String,
 }
@@ -117,20 +104,6 @@ impl RequestExOustFromMpcc {
     #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         read_named(body_after_opcode, |name| Self { name })
-    }
-}
-
-pub struct RequestExMpccShowPartyMembersInfo {
-    pub party_leader_object_id: i32,
-}
-
-impl RequestExMpccShowPartyMembersInfo {
-    #[must_use]
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let [party_leader_object_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
-        Some(Self {
-            party_leader_object_id,
-        })
     }
 }
 
@@ -154,30 +127,6 @@ impl RequestExManageMpccRoom {
             max_level,
             title: r.read_string()?,
         })
-    }
-}
-
-pub struct RequestExJoinMpccRoom {
-    pub room_id: i32,
-}
-
-impl RequestExJoinMpccRoom {
-    #[must_use]
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let [room_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
-        Some(Self { room_id })
-    }
-}
-
-pub struct RequestExOustFromMpccRoom {
-    pub object_id: i32,
-}
-
-impl RequestExOustFromMpccRoom {
-    #[must_use]
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let [object_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
-        Some(Self { object_id })
     }
 }
 

@@ -90,10 +90,7 @@ pub(crate) fn add_exp_and_sp(
         if use_bonuses && crate::game_loop::activities::fishing::is_fishing(world, player_oid) {
             crate::game_loop::activities::fishing::rod_exp_sp_multipliers(world, player_oid)
         } else if use_bonuses {
-            (
-                crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
-                crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),
-            )
+            crate::game_loop::character::vitality::bonus_multipliers(world, player_oid)
         } else {
             (1.0, 1.0)
         };

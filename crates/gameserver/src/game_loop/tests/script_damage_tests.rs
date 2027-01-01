@@ -166,7 +166,8 @@ fn a_script_hit_on_a_clone_tells_its_summoner() {
 fn a_script_hit_queues_an_on_attack_without_a_skill() {
     let (mut world, _rx) = super::ertheia_newbie_tests::ertheia_world(5, 183);
     let player = super::ertheia_newbie_tests::PLAYER;
-    let ratel = super::ertheia_newbie_tests::npc_here(&mut world, RATEL);
+    let here = at(&world, player);
+    let ratel = npc_near(&mut world, here, RATEL);
     let max = ctx(&mut world, player).npc_max_hp(ratel);
     world.quest_attack_skill = Some(1177);
     ctx(&mut world, player).npc_reduce_current_hp(ratel, max * 0.25, player);

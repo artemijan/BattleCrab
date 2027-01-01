@@ -75,8 +75,8 @@ const AWAKENINGS: [(i32, i32, i32); 27] = [
     (7, 2, 178),
 ];
 fn place(ctx: &QuestCtx) -> Option<usize> {
-    let class = ctx.player_class_id();
-    PLACES.iter().position(|(_, of)| *of == class)
+    let class_id = ctx.player_class_id();
+    PLACES.iter().position(|&(_, of)| of == class_id)
 }
 fn page(ctx: &QuestCtx, number: &str) -> Option<String> {
     let letter = char::from(b'a' + place(ctx)?.to_u8());

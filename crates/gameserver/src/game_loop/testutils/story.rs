@@ -10,8 +10,7 @@ pub(crate) const PLAYER: i32 = 7401;
 pub(crate) const SPOT: (i32, i32, i32) = (-114_500, 255_000, -1440);
 
 pub(crate) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
-        .expect("spawned")
+    npc_near(world, SPOT, npc_id)
 }
 
 pub(crate) fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -39,8 +38,7 @@ pub(crate) fn kill(world: &mut World, npc_id: i32) {
 }
 
 pub(crate) fn complete(world: &mut World, quest: &str) {
-    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
-    qs.0.entry(quest.to_string()).or_default().state = model::quest::state::COMPLETED;
+    complete_quest(world, PLAYER, quest);
 }
 
 pub(crate) fn give_quest(world: &mut World, player: i32, quest: &str, cond: &str) {
@@ -83,6 +81,13 @@ pub(crate) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     world.command_channels.insert(1, channel);
     let sizrak = npc_here(&mut world, SIZRAK);
     (world, rx, sizrak)
+}
+
+pub(crate) fn raid_in_zone(world: &World, zone: i32) -> usize {
+    let zone = world.data.zone_data.by_id(zone).unwrap();
+    RAID.iter()
+        .filter(|&&m| game_loop::helpers::in_zone(world, m, zone))
+        .count()
 }
 
 pub(crate) fn raid_before(
@@ -216,8 +221,7 @@ pub(crate) fn new_day(world: &mut World, quest: &str) {
 }
 
 pub(crate) fn created(world: &mut World, quest: &str) {
-    let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
-    qs.0.entry(quest.to_string()).or_default().state = model::quest::state::CREATED;
+    put_quest_in_state(world, PLAYER, quest, model::quest::state::CREATED);
 }
 
 pub(crate) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {

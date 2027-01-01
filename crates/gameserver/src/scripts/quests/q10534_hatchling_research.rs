@@ -1,6 +1,8 @@
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
+    Cond::Levels,
     Press::{Accept, Do, Show},
+    StartRule,
     Step::{ExpSp, Finish, NeedLevel},
     TalkPage,
     When::{At, Completed, Created},
@@ -16,6 +18,8 @@ const LEOPARD_DRAGON: i32 = 23435;
 const HATCHLING_FLASH: i32 = 46735;
 const MIN_LEVEL: i32 = 81;
 const MAX_LEVEL: i32 = 84;
+
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "34221-08.htm")];
 
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34221-01.htm"),
@@ -62,9 +66,8 @@ impl QuestScript for Q10534HatchlingResearch {
         &[HATCHLING_FLASH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let level = ctx.player_level();
-        (!(MIN_LEVEL..=MAX_LEVEL).contains(&level)).then(|| "34221-08.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn buttons(&self) -> &[Button] {

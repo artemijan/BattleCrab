@@ -1,6 +1,6 @@
 use super::awakening_tests::{
-    HARNAK, HARNAKS_WRAITH, HERMUNCUS, PLAYER, SEAL_CONTROL_DEVICE, cond, event_beside,
-    started_at_cond_2, wraith_at_half_hp,
+    HARNAK, HARNAKS_WRAITH, HERMUNCUS, PLAYER, SEAL_CONTROL_DEVICE, cond, started_at_cond_2,
+    wraith_at_half_hp,
 };
 use super::*;
 
@@ -26,7 +26,7 @@ fn releasing_both_seals_frees_hermuncus() {
         )
     );
     for &seal in &seals {
-        event_beside(&mut world, seal, HARNAK, "activate_seal");
+        press_beside(&mut world, PLAYER, seal, HARNAK, "activate_seal");
     }
     assert_eq!(cond(&world), Some(3));
     assert!(alive(&world, id, HARNAKS_WRAITH).is_empty(), "removeNpcs");

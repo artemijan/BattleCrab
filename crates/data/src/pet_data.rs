@@ -148,17 +148,173 @@ impl PetData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let mut by_npc: FxHashMap<i32, PetTemplate> = FxHashMap::default();
-        let mut by_item: FxHashMap<i32, i32> = FxHashMap::default();
-        {
-            for path in xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
-                if let Ok(content) = std::fs::read_to_string(&path) {
-                    parse_str(&content, &mut by_npc, &mut by_item);
-                }
+        let mut pets = Self::default();
+        for path in xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                pets.add_xml(&content);
             }
         }
-        info!("PetData: Loaded {} pet templates.", by_npc.len());
-        Self { by_npc, by_item }
+        info!("PetData: Loaded {} pet templates.", pets.len());
+        pets
+    }
+
+    fn add_xml(&mut self, content: &str) {
+        let mut cur: Option<PetTemplate> = None;
+        let mut cur_level: i32 = 0;
+        let mut in_stats = false;
+
+        for event in xml::events(content) {
+            match event {
+                Event::Start(e) | Event::Empty(e) => {
+                    let name = e.name().as_ref().to_owned();
+                    match name.as_str() {
+                        "pet" => {
+                            let mut t = PetTemplate {
+                                load: 20_000,
+                                hungry_limit: 1,
+                                ..PetTemplate::default()
+                            };
+                            for a in e.attributes().flatten() {
+                                let v = a.value.parse::<i32>().unwrap_or(0);
+                                match a.key.as_ref() {
+                                    "id" => t.npc_id = v,
+                                    "itemId" => t.item_id = v,
+                                    _ => {}
+                                }
+                            }
+                            cur = Some(t);
+                        }
+                        "stats" => in_stats = true,
+                        "skill" => {
+                            let mut row = PetSkillLearn::default();
+                            for a in e.attributes().flatten() {
+                                let v = a.value.parse::<i32>().unwrap_or(0);
+                                match a.key.as_ref() {
+                                    "skillId" => row.skill_id = v,
+                                    "skillLevel" => row.skill_level = v,
+                                    "minLevel" => row.min_level = v,
+                                    _ => {}
+                                }
+                            }
+                            if let Some(t) = cur.as_mut()
+                                && row.skill_id != 0
+                            {
+                                t.skills.push(row);
+                            }
+                        }
+                        "stat" => {
+                            cur_level = e
+                                .attributes()
+                                .flatten()
+                                .find(|a| a.key.as_ref() == "level")
+                                .and_then(|a| a.value.parse().ok())
+                                .unwrap_or(0);
+                            if let Some(t) = cur.as_mut() {
+                                t.levels.entry(cur_level).or_default();
+                            }
+                        }
+                        "set" => {
+                            let mut key = String::new();
+                            let mut val = String::new();
+                            let mut ride = [0.0f64; 4];
+                            for a in e.attributes().flatten() {
+                                match a.key.as_ref() {
+                                    "name" => key = a.value.into_owned(),
+                                    "val" => val = a.value.into_owned(),
+                                    k @ ("walk" | "run" | "slowSwim" | "fastSwim") => {
+                                        let idx = match k {
+                                            "walk" => 0,
+                                            "run" => 1,
+                                            "slowSwim" => 2,
+                                            _ => 3,
+                                        };
+                                        ride[idx] = a.value.parse().unwrap_or(0.0);
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            let Some(t) = cur.as_mut() else { continue };
+                            if !in_stats {
+                                match key.as_str() {
+                                    // Ordered by `id & 15`, then file order.
+                                    "food" => {
+                                        for id in parse_list::<i32, Vec<_>>(&val, ';') {
+                                            push_unique(&mut t.food, id);
+                                        }
+                                        t.food.sort_by_key(|&id| (id ^ (id >> 16)) & 15);
+                                    }
+                                    "hungry_limit" => t.hungry_limit = val.parse().unwrap_or(0),
+                                    "load" => t.load = val.parse().unwrap_or(0),
+                                    "sync_level" => t.sync_level = val.parse() == Ok(1),
+                                    _ => {}
+                                }
+                            } else if let Some(row) = t.levels.get_mut(&cur_level) {
+                                match key.as_str() {
+                                    "max_meal" => row.max_meal = val.parse().unwrap_or(0),
+                                    "get_exp_type" => {
+                                        row.owner_exp_taken = val.parse().unwrap_or(100);
+                                    }
+                                    "org_pattack" => row.p_atk = java_float(&val),
+                                    "org_mattack" => row.m_atk = java_float(&val),
+                                    "org_pdefend" => row.p_def = java_float(&val),
+                                    "org_mdefend" => row.m_def = java_float(&val),
+                                    "org_hp" => row.max_hp = java_float(&val),
+                                    "org_mp" => row.max_mp = java_float(&val),
+                                    "org_hp_regen" => row.regen_hp = java_float(&val),
+                                    "soulshot_count" => {
+                                        row.soulshot_count = val.parse().unwrap_or(0);
+                                    }
+                                    "spiritshot_count" => {
+                                        row.spiritshot_count = val.parse().unwrap_or(0);
+                                    }
+                                    "org_mp_regen" => row.regen_mp = java_float(&val),
+                                    "consume_meal_in_normal" => {
+                                        row.consume_meal_in_normal = val.parse().unwrap_or(0);
+                                    }
+                                    "consume_meal_in_battle" => {
+                                        row.consume_meal_in_battle = val.parse().unwrap_or(0);
+                                    }
+                                    // Top rows carry a fraction, which an integer
+                                    // parse would read as 0.
+                                    "exp" => {
+                                        row.exp = val
+                                            .parse::<f64>()
+                                            .map_or(0, commons::number::ToNumber::to_i64);
+                                    }
+                                    "speed_on_ride" => {
+                                        row.ride_walk_spd = ride[0];
+                                        row.ride_run_spd = ride[1];
+                                        row.ride_slow_swim_spd = ride[2];
+                                        row.ride_fast_swim_spd = ride[3];
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                Event::End(e) => match e.name().as_ref() {
+                    "stats" => in_stats = false,
+                    "pet" => {
+                        if let Some(t) = cur.take()
+                            && t.npc_id > 0
+                        {
+                            self.insert(t);
+                        }
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
+
+    fn insert(&mut self, t: PetTemplate) {
+        if t.item_id > 0 {
+            self.by_item.insert(t.item_id, t.npc_id);
+        }
+        self.by_npc.insert(t.npc_id, t);
     }
 
     #[must_use]
@@ -179,8 +335,7 @@ impl PetData {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn insert_for_test(&mut self, t: PetTemplate) {
-        self.by_item.insert(t.item_id, t.npc_id);
-        self.by_npc.insert(t.npc_id, t);
+        self.insert(t);
     }
 
     #[must_use]
@@ -199,168 +354,13 @@ fn java_float(val: &str) -> f64 {
     val.parse::<f32>().map_or(0.0, f64::from)
 }
 
-fn parse_str(
-    content: &str,
-    by_npc: &mut FxHashMap<i32, PetTemplate>,
-    by_item: &mut FxHashMap<i32, i32>,
-) {
-    let mut cur: Option<PetTemplate> = None;
-    let mut cur_level: i32 = 0;
-    let mut in_stats = false;
-
-    for event in xml::events(content) {
-        match event {
-            Event::Start(e) | Event::Empty(e) => {
-                let name = e.name().as_ref().to_owned();
-                match name.as_str() {
-                    "pet" => {
-                        let mut t = PetTemplate {
-                            load: 20_000,
-                            hungry_limit: 1,
-                            ..PetTemplate::default()
-                        };
-                        for a in e.attributes().flatten() {
-                            let v = a.value.parse::<i32>().unwrap_or(0);
-                            match a.key.as_ref() {
-                                "id" => t.npc_id = v,
-                                "itemId" => t.item_id = v,
-                                _ => {}
-                            }
-                        }
-                        cur = Some(t);
-                    }
-                    "stats" => in_stats = true,
-                    "skill" => {
-                        let mut row = PetSkillLearn::default();
-                        for a in e.attributes().flatten() {
-                            let v = a.value.parse::<i32>().unwrap_or(0);
-                            match a.key.as_ref() {
-                                "skillId" => row.skill_id = v,
-                                "skillLevel" => row.skill_level = v,
-                                "minLevel" => row.min_level = v,
-                                _ => {}
-                            }
-                        }
-                        if let Some(t) = cur.as_mut()
-                            && row.skill_id != 0
-                        {
-                            t.skills.push(row);
-                        }
-                    }
-                    "stat" => {
-                        cur_level = e
-                            .attributes()
-                            .flatten()
-                            .find(|a| a.key.as_ref() == "level")
-                            .and_then(|a| a.value.parse().ok())
-                            .unwrap_or(0);
-                        if let Some(t) = cur.as_mut() {
-                            t.levels.entry(cur_level).or_default();
-                        }
-                    }
-                    "set" => {
-                        let mut key = String::new();
-                        let mut val = String::new();
-                        let mut ride = [0.0f64; 4];
-                        for a in e.attributes().flatten() {
-                            match a.key.as_ref() {
-                                "name" => key = a.value.into_owned(),
-                                "val" => val = a.value.into_owned(),
-                                k @ ("walk" | "run" | "slowSwim" | "fastSwim") => {
-                                    let idx = match k {
-                                        "walk" => 0,
-                                        "run" => 1,
-                                        "slowSwim" => 2,
-                                        _ => 3,
-                                    };
-                                    ride[idx] = a.value.parse().unwrap_or(0.0);
-                                }
-                                _ => {}
-                            }
-                        }
-                        let Some(t) = cur.as_mut() else { continue };
-                        if !in_stats {
-                            match key.as_str() {
-                                // Ordered by `id & 15`, then file order.
-                                "food" => {
-                                    for id in parse_list::<i32, Vec<_>>(&val, ';') {
-                                        push_unique(&mut t.food, id);
-                                    }
-                                    t.food.sort_by_key(|&id| (id ^ (id >> 16)) & 15);
-                                }
-                                "hungry_limit" => t.hungry_limit = val.parse().unwrap_or(0),
-                                "load" => t.load = val.parse().unwrap_or(0),
-                                "sync_level" => t.sync_level = val.parse() == Ok(1),
-                                _ => {}
-                            }
-                        } else if let Some(row) = t.levels.get_mut(&cur_level) {
-                            match key.as_str() {
-                                "max_meal" => row.max_meal = val.parse().unwrap_or(0),
-                                "get_exp_type" => row.owner_exp_taken = val.parse().unwrap_or(100),
-                                "org_pattack" => row.p_atk = java_float(&val),
-                                "org_mattack" => row.m_atk = java_float(&val),
-                                "org_pdefend" => row.p_def = java_float(&val),
-                                "org_mdefend" => row.m_def = java_float(&val),
-                                "org_hp" => row.max_hp = java_float(&val),
-                                "org_mp" => row.max_mp = java_float(&val),
-                                "org_hp_regen" => row.regen_hp = java_float(&val),
-                                "soulshot_count" => row.soulshot_count = val.parse().unwrap_or(0),
-                                "spiritshot_count" => {
-                                    row.spiritshot_count = val.parse().unwrap_or(0);
-                                }
-                                "org_mp_regen" => row.regen_mp = java_float(&val),
-                                "consume_meal_in_normal" => {
-                                    row.consume_meal_in_normal = val.parse().unwrap_or(0);
-                                }
-                                "consume_meal_in_battle" => {
-                                    row.consume_meal_in_battle = val.parse().unwrap_or(0);
-                                }
-                                // Top rows carry a fraction, which an integer
-                                // parse would read as 0.
-                                "exp" => {
-                                    row.exp = val
-                                        .parse::<f64>()
-                                        .map_or(0, commons::number::ToNumber::to_i64);
-                                }
-                                "speed_on_ride" => {
-                                    row.ride_walk_spd = ride[0];
-                                    row.ride_run_spd = ride[1];
-                                    row.ride_slow_swim_spd = ride[2];
-                                    row.ride_fast_swim_spd = ride[3];
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Event::End(e) => match e.name().as_ref() {
-                "stats" => in_stats = false,
-                "pet" => {
-                    if let Some(t) = cur.take()
-                        && t.npc_id > 0
-                    {
-                        if t.item_id > 0 {
-                            by_item.insert(t.item_id, t.npc_id);
-                        }
-                        by_npc.insert(t.npc_id, t);
-                    }
-                }
-                _ => {}
-            },
-            _ => {}
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn pets(xml: &str) -> PetData {
         let mut data = PetData::default();
-        parse_str(xml, &mut data.by_npc, &mut data.by_item);
+        data.add_xml(xml);
         data
     }
 

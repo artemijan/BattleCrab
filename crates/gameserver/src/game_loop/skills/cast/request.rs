@@ -147,7 +147,7 @@ pub(crate) fn handle_request_magic_skill_use_ground(
 
 pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
     !world.cfg.character.alt_karma_player_can_teleport
-        && world.comp_is::<Player>(object_id, |p| p.reputation < 0)
+        && crate::game_loop::combat::pvp::is_pk(world, object_id)
 }
 
 pub(crate) fn attached_skill(

@@ -7,7 +7,7 @@ use crate::game_loop::quests::tables::{
     Step::{ExpSp, Finish, Give},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 use crate::scripts::quests::q10455_elikias_letter;
 
 const LEONA_BLACKBIRD: i32 = 31595;
@@ -85,6 +85,6 @@ impl QuestScript for Q10459ASickAmbition {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_within_reach(ctx, true);
+        kills::advance_party_near(ctx, true, Reach::Bodies);
     }
 }

@@ -9,11 +9,6 @@ const OTHER_CID: u32 = 2;
 const OTHER: i32 = 2002;
 const CASTLE: i32 = 3;
 
-fn put_in_clan(world: &mut World, oid: i32, clan_id: i32, leader: bool) {
-    let p = world.player_mut(oid);
-    (p.clan_id, p.clan_leader) = (clan_id, leader);
-}
-
 #[test]
 fn castle_owners_get_the_side_titles() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -21,8 +16,10 @@ fn castle_owners_get_the_side_titles() {
     let _a = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     let _b = ingame_player(&mut world, OTHER_CID, OTHER, 0, 0, 0);
     world.clans.insert(500, test_clan(500, PLAYER));
-    put_in_clan(&mut world, PLAYER, 500, true);
-    put_in_clan(&mut world, OTHER, 500, false);
+    for oid in [PLAYER, OTHER] {
+        world.player_mut(oid).clan_id = 500;
+    }
+    world.player_mut(PLAYER).clan_leader = true;
 
     for oid in [PLAYER, OTHER] {
         crate::game_loop::clans::give_residential_skills(&mut world, oid, CASTLE, 500);
@@ -169,7 +166,7 @@ fn only_a_registered_attacker_may_attack_a_control_tower() {
     let (mut world, _db, tower) = tower_world();
     let _a = ingame_player(&mut world, CID, PLAYER, 50, 0, 0);
     let _b = ingame_player(&mut world, OTHER_CID, OTHER, 60, 0, 0);
-    put_in_clan(&mut world, PLAYER, SIEGE_FIXTURE_ATTACKER, false);
+    world.player_mut(PLAYER).clan_id = SIEGE_FIXTURE_ATTACKER;
     assert!(
         crate::game_loop::combat::target::attackable::is_auto_attackable(&world, PLAYER, tower)
     );
@@ -183,7 +180,8 @@ fn only_a_registered_attacker_may_attack_a_control_tower() {
         .get_mut(&CASTLE)
         .unwrap()
         .add_clan(600, model::siege::SiegeClanType::Defender);
-    put_in_clan(&mut world, OTHER, 600, true);
+    world.player_mut(OTHER).clan_id = 600;
+    world.player_mut(OTHER).clan_leader = true;
     assert!(
         !crate::game_loop::combat::target::attackable::is_auto_attackable(&world, OTHER, tower),
         "a defender"

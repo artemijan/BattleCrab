@@ -20,6 +20,7 @@ use super::ParsedCondition;
 use super::ParsedEffect;
 use super::SkillGaps;
 use super::conditions::build_condition;
+use super::int_pair;
 use super::parsed_at;
 use super::record_unported_condition;
 use super::value_at;
@@ -281,10 +282,7 @@ pub(crate) fn build_skill(
             attach_skills: value_at(values, "attachSkillList", level)
                 .unwrap_or("")
                 .split(';')
-                .filter_map(|pair| {
-                    let (required, skill) = pair.split_once(',')?;
-                    Some((required.trim().parse().ok()?, skill.trim().parse().ok()?))
-                })
+                .filter_map(int_pair)
                 .collect(),
             fly,
             self_effects,

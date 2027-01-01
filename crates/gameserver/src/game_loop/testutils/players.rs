@@ -422,6 +422,11 @@ pub(crate) fn at(world: &World, oid: i32) -> (i32, i32, i32) {
     (p.x, p.y, p.z)
 }
 
+pub(crate) fn walking_to(world: &World, oid: i32) -> Option<(i32, i32)> {
+    let moving = world.comp_opt::<Movement>(oid);
+    moving.map(|Movement(m)| (m.dest_x, m.dest_y))
+}
+
 pub(crate) fn class_id(world: &World, player: i32) -> i32 {
     world.player(player).class_id
 }
@@ -469,9 +474,21 @@ pub(crate) fn set_hp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 
-pub(crate) fn set_mp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
+/// The client reports that it has loaded in after a teleport.
+pub(crate) fn finish_teleport(world: &mut World, player: i32) {
+    let client = crate::game_loop::helpers::client_for_player(world, player).unwrap();
+    crate::game_loop::death::handle_appearing(world, client);
+}
+
+pub(crate) fn set_hp_fraction(world: &mut World, oid: i32, fraction: f64) {
     let v = world.vitals_mut(oid);
-    (v.max_mp, v.cur_mp) = (max, cur);
+    v.cur_hp = f64::from(v.max_hp) * fraction;
+}
+
+pub(crate) fn fill_mp_pool(world: &mut World, oid: i32, max: i32) {
+    let v = world.vitals_mut(oid);
+    v.max_mp = max;
+    v.cur_mp = f64::from(max);
 }
 
 pub(crate) fn set_vitality(world: &mut World, oid: i32, points: i32) {

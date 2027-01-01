@@ -310,11 +310,6 @@ fn an_expired_servitor_buff_is_not_saved() {
 
 const EVOLVE_MIN_LEVEL: i32 = 55;
 
-fn set_pet_level(world: &mut World, pet: i32, level: i32, exp: i64) {
-    let p = world.comp_mut::<PetOf>(pet);
-    (p.level, p.exp) = (level, exp);
-}
-
 #[test]
 fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     let (mut world, mut db_rx, _l) = servitor_world();
@@ -324,7 +319,8 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).expect("summoned");
-    set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 1_250_000);
+    let wolf = world.comp_mut::<PetOf>(pet);
+    (wolf.level, wolf.exp) = (EVOLVE_MIN_LEVEL, 1_250_000);
     if let Some(pets) = world.objects.get_component_mut::<PlayerPets>(&OWNER) {
         pets.0.insert(
             collar,
@@ -406,7 +402,8 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
         world.data.pet_data.insert_for_test(t);
     }
     let pet = plain_wolf(&mut world);
-    set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 4_000);
+    let wolf = world.comp_mut::<PetOf>(pet);
+    (wolf.level, wolf.exp) = (EVOLVE_MIN_LEVEL, 4_000);
 
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
 
@@ -435,7 +432,8 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).unwrap();
 
-    set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL - 1, 900_000);
+    let wolf = world.comp_mut::<PetOf>(pet);
+    (wolf.level, wolf.exp) = (EVOLVE_MIN_LEVEL - 1, 900_000);
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "one level short is still short");
     assert!(pet_of(&world, OWNER).is_some(), "and the pet is still out");
@@ -452,7 +450,8 @@ fn the_evolve_gates_refuse_and_change_nothing() {
         let t = pet_template(npc_id, collar, [(55, level_55)]);
         world.data.pet_data.insert_for_test(t);
     }
-    set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 1_150_000);
+    let wolf = world.comp_mut::<PetOf>(pet);
+    (wolf.level, wolf.exp) = (EVOLVE_MIN_LEVEL, 1_150_000);
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 3");
     assert_eq!(held(&world), 0, "a wolf is not a buffalo");
     assert_eq!(

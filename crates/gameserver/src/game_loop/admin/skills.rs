@@ -1,4 +1,4 @@
-use super::guard::{self, Guard, OrReject};
+use super::guard::{Guard, OrReject};
 use crate::game_loop::clans::clan_name_or_empty;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
@@ -141,12 +141,12 @@ pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, 
     );
 }
 
-pub(super) fn admin_give_all_skills(world: &mut World, client_id: u32, object_id: i32, fs: bool) {
-    let result = give_all_skills(world, client_id, object_id, fs);
-    guard::finish(world, client_id, result);
-}
-
-fn give_all_skills(world: &mut World, client_id: u32, object_id: i32, fs: bool) -> Guard<()> {
+pub(super) fn admin_give_all_skills(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    fs: bool,
+) -> Guard<()> {
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
     let count = give_available_skills(world, target, fs, fs);
     let name = player_name_or_empty(world, target);
@@ -225,16 +225,6 @@ pub(super) fn admin_give_clan_skills(
     client_id: u32,
     object_id: i32,
     include_squad: bool,
-) {
-    let result = give_clan_skills(world, client_id, object_id, include_squad);
-    guard::finish(world, client_id, result);
-}
-
-fn give_clan_skills(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    include_squad: bool,
 ) -> Guard<()> {
     use network::server_packets::SmParam;
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
@@ -265,11 +255,6 @@ fn give_clan_skills(
     Ok(())
 }
 
-pub(super) fn admin_remove_all_skills(world: &mut World, client_id: u32, object_id: i32) {
-    let result = remove_all_skills(world, client_id, object_id);
-    guard::finish(world, client_id, result);
-}
-
 /// Clan skills live in the transient `ClanSkills`; the clan still owns them and
 /// they re-apply on relog.
 pub(super) fn strip_all_skills(world: &mut World, target: i32) {
@@ -281,7 +266,12 @@ pub(super) fn strip_all_skills(world: &mut World, target: i32) {
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, target);
 }
 
-fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
+pub(super) fn admin_remove_all_skills(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    _args: &[&str],
+) -> Guard<()> {
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
     strip_all_skills(world, target);
     let name = player_name_or_empty(world, target);

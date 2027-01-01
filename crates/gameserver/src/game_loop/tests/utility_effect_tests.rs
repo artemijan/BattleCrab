@@ -16,16 +16,11 @@ fn instant(effect: SkillEffect) -> Skill {
     }
 }
 
-fn scatter_on(world: &mut World) {
-    world.cfg.character.offset_on_teleport_enabled = true;
-    world.cfg.character.max_offset_on_teleport = 50;
-}
-
 #[test]
 fn a_teleport_scroll_lands_scattered_around_its_point() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    scatter_on(&mut world);
+    set_teleport_scatter(&mut world, 50);
     let scroll = instant(SkillEffect::Teleport {
         x: 3000,
         y: -4000,
@@ -48,7 +43,7 @@ fn a_clan_hall_escape_lands_scattered_around_the_restart_point() {
     world
         .clan_halls
         .insert(21, hall(21, 77, (-100, -200, -300)));
-    scatter_on(&mut world);
+    set_teleport_scatter(&mut world, 50);
     world.force_rolls([0, 100]);
     effects::apply_skill_effects(
         &mut world,

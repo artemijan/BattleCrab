@@ -13,16 +13,26 @@ const HESED: i32 = 33780;
 const VERNA: i32 = 33796;
 const SCROLL_OF_ESCAPE_ISLE_OF_SOULS_HARBOR: i32 = 36082;
 
-fn daily_talk(
-    script: &dyn QuestScript,
-    ctx: &mut QuestCtx,
-    [offer, under_way, ready]: [&str; 3],
-    done_today: Option<&str>,
-) -> String {
+struct DailyPages {
+    offer: &'static str,
+    under_way: &'static str,
+    ready: &'static str,
+    /// `None`: the common page for a daily quest already done.
+    done_today: Option<&'static str>,
+}
+
+const VERNA_PAGES: DailyPages = DailyPages {
+    offer: "33796-01.htm",
+    under_way: "33796-03.html",
+    ready: "33796-04.html",
+    done_today: Some("33796-00.htm"),
+};
+
+fn daily_talk(script: &dyn QuestScript, ctx: &mut QuestCtx, pages: &DailyPages) -> String {
     ctx.ensure_qs();
     if ctx.is_completed() {
         if !ctx.is_now_available() {
-            return match done_today {
+            return match pages.done_today {
                 Some(page) => page.to_string(),
                 None => ctx.already_completed_daily_html(),
             };
@@ -33,11 +43,11 @@ fn daily_talk(
         }
     }
     let page = if ctx.is_created() {
-        offer
+        pages.offer
     } else if ctx.is_cond(1) {
-        under_way
+        pages.under_way
     } else {
-        ready
+        pages.ready
     };
     page.to_string()
 }
@@ -81,6 +91,13 @@ const BUTTONS_587: &[Button] = &[
     ),
 ];
 
+const PAGES_587: DailyPages = DailyPages {
+    offer: "33780-01.htm",
+    under_way: "33780-05.html",
+    ready: "33780-06.html",
+    done_today: None,
+};
+
 pub struct Q00587MoreAggressiveOperation;
 
 impl QuestScript for Q00587MoreAggressiveOperation {
@@ -115,8 +132,7 @@ impl QuestScript for Q00587MoreAggressiveOperation {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let pages = ["33780-01.htm", "33780-05.html", "33780-06.html"];
-        Some(daily_talk(self, ctx, pages, None))
+        Some(daily_talk(self, ctx, &PAGES_587))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -211,8 +227,7 @@ impl QuestScript for Q00588HeadOnCrash {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let pages = ["33796-01.htm", "33796-03.html", "33796-04.html"];
-        Some(daily_talk(self, ctx, pages, Some("33796-00.htm")))
+        Some(daily_talk(self, ctx, &VERNA_PAGES))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -260,6 +275,13 @@ const BUTTONS_752: &[Button] = &[
     ),
 ];
 
+const PAGES_752: DailyPages = DailyPages {
+    offer: "33780-01.htm",
+    under_way: "33780-04a.html",
+    ready: "33780-05a.html",
+    done_today: Some("33780-0.htm"),
+};
+
 pub struct Q00752UncoverTheSecret;
 
 impl QuestScript for Q00752UncoverTheSecret {
@@ -294,8 +316,7 @@ impl QuestScript for Q00752UncoverTheSecret {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let pages = ["33780-01.htm", "33780-04a.html", "33780-05a.html"];
-        Some(daily_talk(self, ctx, pages, Some("33780-0.htm")))
+        Some(daily_talk(self, ctx, &PAGES_752))
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -396,8 +417,7 @@ impl QuestScript for Q00753ReactingToACrisis {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let pages = ["33796-01.htm", "33796-03.html", "33796-04.html"];
-        Some(daily_talk(self, ctx, pages, Some("33796-00.htm")))
+        Some(daily_talk(self, ctx, &VERNA_PAGES))
     }
 
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {

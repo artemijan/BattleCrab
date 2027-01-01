@@ -1,4 +1,5 @@
 use super::*;
+use data::model::components::skills::OptionSkills;
 use data::model::skill::NextAction;
 
 /// In held order, passive stat-pump markers included.
@@ -102,8 +103,7 @@ pub(crate) fn knows(world: &World, skill_id: i32, who: i32) -> bool {
 
 /// The level of a skill an item's options give `oid`.
 pub(crate) fn option_skill(world: &World, oid: i32, id: i32) -> Option<i32> {
-    let skills = world.comp_opt::<model::components::skills::OptionSkills>(oid)?;
-    skills.0.get(&id).copied()
+    world.comp_or(oid, None, |s: &OptionSkills| s.0.get(&id).copied())
 }
 
 pub(crate) fn cast_test_base_skill() -> data::model::skill::Skill {

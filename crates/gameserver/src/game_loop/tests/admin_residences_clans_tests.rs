@@ -1,4 +1,4 @@
-use super::admin_player_commands_tests::{gm_cmd_confirmed, no_teleport_scatter};
+use super::admin_player_commands_tests::gm_cmd_confirmed;
 use super::packet_gap_tests::found_clan;
 use super::*;
 
@@ -17,7 +17,7 @@ fn gm_and_players() -> (
 ) {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    no_teleport_scatter(&mut world);
+    set_teleport_scatter(&mut world, 0);
     let mut gm_rx = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     let mut other = ingame_player_access(&mut world, 3, OTHER, 0);

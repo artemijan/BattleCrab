@@ -12,11 +12,6 @@ use network::server_packets::sm_ids;
 pub(super) const GM: i32 = 7001;
 pub(super) const PL: i32 = 7002;
 
-pub(super) fn no_teleport_scatter(world: &mut World) {
-    world.cfg.character.offset_on_teleport_enabled = false;
-    world.cfg.character.max_offset_on_teleport = 0;
-}
-
 pub(super) fn gm_and_player() -> (
     World,
     db::CmdRx,
@@ -25,7 +20,7 @@ pub(super) fn gm_and_player() -> (
 ) {
     let (mut world, _db_tx, db_rx, _link) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    no_teleport_scatter(&mut world);
+    set_teleport_scatter(&mut world, 0);
     let mut gm = ingame_player_access(&mut world, 1, GM, 100);
     let mut pl = ingame_player_access(&mut world, 2, PL, 0);
     set_position(&mut world, GM, (1000, 1000, 0));

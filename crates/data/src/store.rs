@@ -5,7 +5,7 @@ use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::{Component, Mutable};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{IterQueryData, QueryState, ReleaseStateQueryData, SingleEntityQueryData};
-use bevy_ecs::world::{EntityRef, Mut, World as EcsWorld};
+use bevy_ecs::world::{EntityRef, EntityWorldMut, Mut, World as EcsWorld};
 
 #[derive(Clone, Copy)]
 pub struct ObjectRef<'w>(EntityRef<'w>);
@@ -58,6 +58,10 @@ impl EntityStore {
         self.index.contains_key(id)
     }
 
+    fn entity_mut(&mut self, id: i32) -> Option<EntityWorldMut<'_>> {
+        self.index.get(&id).map(|&e| self.ecs.entity_mut(e))
+    }
+
     pub fn object(&self, id: &i32) -> Option<ObjectRef<'_>> {
         let entity = *self.index.get(id)?;
         self.ecs.get_entity(entity).ok().map(ObjectRef)
@@ -86,24 +90,22 @@ impl EntityStore {
     where
         Q: ReleaseStateQueryData + SingleEntityQueryData,
     {
-        let entity = *self.index.get(id)?;
-        self.ecs.entity_mut(entity).into_components_mut::<Q>().ok()
+        self.entity_mut(*id)?.into_components_mut::<Q>().ok()
     }
 
     pub fn add_components(&mut self, id: &i32, bundle: impl Bundle) {
-        if let Some(&entity) = self.index.get(id) {
-            self.ecs.entity_mut(entity).insert(bundle);
+        if let Some(mut entity) = self.entity_mut(*id) {
+            entity.insert(bundle);
         }
     }
 
     pub fn remove_component<C: Component>(&mut self, id: &i32) -> Option<C> {
-        let entity = *self.index.get(id)?;
-        self.ecs.entity_mut(entity).take::<C>()
+        self.entity_mut(*id)?.take::<C>()
     }
 
     pub fn remove_components<B: Bundle>(&mut self, id: &i32) {
-        if let Some(&entity) = self.index.get(id) {
-            self.ecs.entity_mut(entity).remove::<B>();
+        if let Some(mut entity) = self.entity_mut(*id) {
+            entity.remove::<B>();
         }
     }
 

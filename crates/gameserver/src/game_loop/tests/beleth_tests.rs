@@ -1,5 +1,4 @@
 use super::*;
-use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBER};
 use crate::game_loop::npc::death::npc_do_die;
@@ -7,7 +6,8 @@ use crate::game_loop::quests::timers::ScriptTimers;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, appear, complete, give_quest, npc_here, page_after, raid, strike, talk_page,
+    PLAYER, RAID, SPOT, appear, complete, give_quest, npc_here, page_after, raid, raid_in_zone,
+    strike, talk_page,
 };
 use crate::scripts::ai::bosses::beleth::reset;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
@@ -43,11 +43,6 @@ fn beleth_status(world: &World) -> i32 {
     grand_boss::status(world, BELETH).unwrap()
 }
 
-fn within(world: &World) -> usize {
-    let zone = world.data.zone_data.by_id(CHAMBER).unwrap();
-    RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
-}
-
 fn held(world: &World, oid: i32) -> bool {
     let skills = world.objects.has_component::<SkillsDisabled>(&oid);
     let feet = world.objects.has_component::<Immobilized>(&oid);
@@ -62,7 +57,7 @@ fn invulnerable(world: &World, oid: i32) -> bool {
 fn enter(world: &mut World, wormhole: i32) {
     event(world, wormhole, "Wormhole", "teleport");
     appear(world);
-    assert_eq!(within(world), RAID.len());
+    assert_eq!(raid_in_zone(world, CHAMBER), RAID.len());
     assert_eq!(beleth_status(world), 1);
 }
 
@@ -152,7 +147,10 @@ fn a_fight_nobody_goes_on_with() {
         let one = living(&world, LIKENESS)[0];
         strike(&mut world, one, 0.99);
     }
-    assert_eq!((beleth_status(&world), within(&world)), (2, RAID.len() - 1));
+    assert_eq!(
+        (beleth_status(&world), raid_in_zone(&world, CHAMBER)),
+        (2, RAID.len() - 1)
+    );
     for member in RAID {
         game_loop::death::teleport_player(&mut world, member, SPOT.0, SPOT.1, SPOT.2);
     }

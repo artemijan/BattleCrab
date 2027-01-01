@@ -690,9 +690,8 @@ pub(super) fn instant_movement(
                 .has_component::<data::model::Player>(&target_oid)
                 && crate::game_loop::events::may_teleport_away(world, target_oid)
             {
-                crate::game_loop::space::instances::teleport_out_scattered(
-                    world, target_oid, *x, *y, *z,
-                );
+                crate::game_loop::space::instances::leave(world, target_oid);
+                crate::game_loop::death::teleport_player_scattered(world, target_oid, *x, *y, *z);
             }
         }
         SkillEffect::CallPc {

@@ -5,7 +5,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 use crate::scripts::quests::q10312_abandoned_gods_creature::choose_gift;
 use crate::scripts::quests::q10315_to_the_prison_of_darkness::QUEST_NAME as PRISON_OF_DARKNESS;
 
@@ -77,6 +77,6 @@ impl QuestScript for Q10316UndecayingMemoryOfThePast {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, false);
+        kills::advance_party_near(ctx, false, Reach::Centres);
     }
 }

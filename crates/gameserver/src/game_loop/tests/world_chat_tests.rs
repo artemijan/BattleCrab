@@ -34,8 +34,7 @@ fn speaker_and_listener(
 }
 
 fn used(world: &World, oid: i32) -> i32 {
-    let vars = world.comp_opt::<PlayerVariables>(oid);
-    vars.map_or(0, |v| v.get_int(WORLD_CHAT_USED, 0))
+    game_loop::helpers::player_var_int(world, oid, WORLD_CHAT_USED, 0)
 }
 
 fn quota_left(pkts: &[Vec<u8>]) -> Option<i32> {

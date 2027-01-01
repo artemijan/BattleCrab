@@ -1,4 +1,5 @@
 use crate::game_loop::character::inventory;
+use crate::game_loop::combat::pvp::is_pk;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_and_fields, player_of, send_sm_bare_to_client};
 use crate::game_loop::items::delivery::{self, Container};
@@ -241,8 +242,7 @@ fn warehouse_opening(
 }
 
 fn karma_refused(world: &World, player_oid: i32) -> bool {
-    !world.cfg.character.alt_karma_player_can_use_warehouse
-        && world.comp_is::<Player>(player_oid, |p| p.reputation < 0)
+    !world.cfg.character.alt_karma_player_can_use_warehouse && is_pk(world, player_oid)
 }
 
 fn is_depositable(world: &World, player_oid: i32, item: &ItemInstance, private: bool) -> bool {
@@ -733,12 +733,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     {
         return;
     }
-    if !world.cfg.character.alt_karma_player_can_use_warehouse
-        && world
-            .objects
-            .get_component::<Player>(&player_oid)
-            .is_some_and(|p| p.reputation < 0)
-    {
+    if karma_refused(world, player_oid) {
         return;
     }
 

@@ -394,11 +394,11 @@ use crate::game_loop::npc::bosses::boss_threat;
 use commons::number::ToNumber;
 pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
 pub(crate) use dispatch::{
-    drain_item_events, handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
-    handle_request_quest_list, handle_tutorial_bypass, notify_ability_points_changed,
-    notify_agathion, notify_aggro_range_enter, notify_attack, notify_castle_siege_finish,
-    notify_first_talk, notify_fishing, notify_item_create, notify_item_improved,
-    notify_item_pickup, notify_kill, notify_login, notify_monster_kill,
+    ItemEvent, drain_item_events, handle_creature_see_sweep, handle_quest_timer,
+    handle_request_quest_abort, handle_request_quest_list, handle_tutorial_bypass,
+    notify_ability_points_changed, notify_agathion, notify_aggro_range_enter, notify_attack,
+    notify_castle_siege_finish, notify_first_talk, notify_fishing, notify_item_create,
+    notify_item_event, notify_kill, notify_login, notify_monster_kill,
     notify_olympiad_match_result, notify_skill_see, notify_social_action, notify_spawn,
     notify_spell_finished, notify_tutorial_mark, notify_world_chat, process_page_event,
     process_script_event, quest_link, send_npc_log_list,

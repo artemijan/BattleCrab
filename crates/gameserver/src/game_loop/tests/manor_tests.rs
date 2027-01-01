@@ -1451,13 +1451,7 @@ fn the_manor_list_names_every_castle_even_with_the_manor_off() {
         &ex_packet(network::client_packets::ex_opcodes::REQUEST_MANOR_LIST, &[]),
     );
 
-    let out = drain(&mut rx);
-    let pkt = out
-        .iter()
-        .find(|p| {
-            p[0] == server_packets::opcodes::EX
-                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_SEND_MANOR_LIST
-        })
+    let pkt = find_ex_opcode(&mut rx, server_packets::opcodes::EX_SEND_MANOR_LIST)
         .expect("ExSendManorList");
     let mut r = commons::network::PacketReader::new(&pkt[3..]);
     assert_eq!(

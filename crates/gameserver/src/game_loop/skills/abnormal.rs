@@ -172,17 +172,20 @@ pub(crate) fn is_muted_for(
     }
 }
 
+fn is_invul_or_flagged(world: &World, object_id: i32, flag: u64) -> bool {
+    crate::game_loop::combat::damage_message::is_invul(world, object_id)
+        || flags_of(world, object_id) & flag != 0
+}
+
 /// An invulnerable creature is MP-blocked too: MP can be neither drained nor
 /// restored.
 pub(crate) fn is_mp_blocked(world: &World, object_id: i32) -> bool {
-    crate::game_loop::combat::damage_message::is_invul(world, object_id)
-        || flags_of(world, object_id) & effect_flag::MP_BLOCK != 0
+    is_invul_or_flagged(world, object_id, effect_flag::MP_BLOCK)
 }
 
 /// True for invulnerable creatures too.
 pub(crate) fn is_debuff_blocked(world: &World, object_id: i32) -> bool {
-    crate::game_loop::combat::damage_message::is_invul(world, object_id)
-        || flags_of(world, object_id) & effect_flag::DEBUFF_BLOCK != 0
+    is_invul_or_flagged(world, object_id, effect_flag::DEBUFF_BLOCK)
 }
 
 pub(crate) fn duelist_fury_shields(world: &World, effector: i32, effected: i32) -> bool {
@@ -207,8 +210,7 @@ pub(crate) fn is_control_blocked(world: &World, object_id: i32) -> bool {
 
 /// True for invulnerable creatures too.
 pub(crate) fn is_hp_blocked(world: &World, object_id: i32) -> bool {
-    flags_of(world, object_id) & effect_flag::HP_BLOCK != 0
-        || crate::game_loop::combat::damage_message::is_invul(world, object_id)
+    is_invul_or_flagged(world, object_id, effect_flag::HP_BLOCK)
 }
 
 /// Includes the GM paralysis flag of `//para`.

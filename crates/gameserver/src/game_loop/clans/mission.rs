@@ -22,8 +22,7 @@ fn is_dual_class_active(world: &World, oid: i32) -> bool {
 }
 
 pub(crate) fn entry(world: &World, oid: i32, id: i32) -> Option<MissionEntry> {
-    let entries = world.comp_opt::<DailyMissionEntries>(oid)?;
-    entries.0.get(&id).copied()
+    world.comp_or(oid, None, |m: &DailyMissionEntries| m.0.get(&id).copied())
 }
 
 fn one_time_claimed(world: &World, oid: i32) -> Vec<i32> {

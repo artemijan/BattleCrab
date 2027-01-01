@@ -1,7 +1,8 @@
 use std::io::{Error, ErrorKind, Result};
-use std::sync::Arc;
+use std::net::SocketAddr;
+use std::sync::{Arc, OnceLock};
 
-use commons::tls::{fingerprint, provider};
+use commons::tls::{ServerKey, fingerprint, provider};
 use tokio::net::{TcpStream, ToSocketAddrs};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -46,6 +47,23 @@ pub async fn shake_hands(stream: TcpStream, server_key: &str) -> Result<Stream> 
         .connect(ServerName::from(address), stream)
         .await
         .map_err(|e| Error::new(ErrorKind::ConnectionRefused, format!("TLS: {e}")))
+}
+
+/// The key of the servers a test starts, one for the whole process.
+#[must_use]
+pub fn test_key() -> &'static ServerKey {
+    static KEY: OnceLock<ServerKey> = OnceLock::new();
+    KEY.get_or_init(ServerKey::generate)
+}
+
+/// Connects to a server that holds the [`test_key`].
+///
+/// # Panics
+///
+/// When the handshake fails.
+pub async fn connect_to_test_server(server: SocketAddr) -> Stream {
+    let connected = connect(server, &test_key().fingerprint()).await;
+    connected.expect("the handshake succeeds")
 }
 
 #[derive(Debug)]

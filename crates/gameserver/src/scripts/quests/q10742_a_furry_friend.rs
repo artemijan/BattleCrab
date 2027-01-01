@@ -193,15 +193,7 @@ impl QuestScript for Q10742AFurryFriend {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let searching = ctx.has_qs() && ctx.is_cond(1);
-        Some(
-            if searching {
-                "33995-01.html"
-            } else {
-                "33995.html"
-            }
-            .to_string(),
-        )
+        Some(ctx.cond_page(1, "33995-01.html", "33995.html"))
     }
 
     fn on_route_finished(&self, ctx: &mut QuestCtx) {

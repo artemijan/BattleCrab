@@ -20,17 +20,7 @@ fn timed(id: i32, abnormal: &str, effects: Vec<SkillEffect>) -> Skill {
     }
 }
 
-fn register_and_land(world: &mut World, caster: i32, target: i32, skill: &Skill) {
-    world.data.skill_data.insert_for_test(skill.clone());
-    effects::apply_skill_effects(world, caster, target, skill);
-}
-
-fn set_hp(world: &mut World, oid: i32, max: i32, cur: f64) {
-    let v = world.vitals_mut(oid);
-    (v.max_hp, v.cur_hp) = (max, cur);
-}
-
-fn percent_dot_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>, Skill) {
+fn percent_dot_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = with_caster(combat_test_world().0, PLAYER);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
     let percent = SkillEffect::DamOverTimePercent {
@@ -38,15 +28,17 @@ fn percent_dot_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>, Skill) {
         ticks: 5,
         can_kill: false,
     };
-    (world, rx, timed(9810, "TEST_DOT_PERCENT", vec![percent]))
+    let curse = timed(9810, "TEST_DOT_PERCENT", vec![percent]);
+    world.data.skill_data.insert_for_test(curse);
+    (world, rx)
 }
 
 #[test]
 fn dam_over_time_percent_scales_with_current_hp() {
-    let (mut world, _rx, curse) = percent_dot_and_mob();
-    register_and_land(&mut world, PLAYER, NPC_OID, &curse);
+    let (mut world, _rx) = percent_dot_and_mob();
+    land(&mut world, PLAYER, NPC_OID, 9810);
     let tick = |world: &mut World, start: f64| {
-        set_hp(world, NPC_OID, 100_000, start);
+        set_hp_pool(world, NPC_OID, start, 100_000);
         let chain = effects::damage::tick_chain(&*world, NPC_OID, 9810);
         effects::handle_dam_over_time_tick(world, PLAYER, NPC_OID, 9810, 1, chain);
         start - hp(world, NPC_OID)
@@ -72,9 +64,10 @@ fn a_dot_toggle_cancels_for_lack_of_hp() {
     );
     toggle.operate_type = OperateType::Toggle;
     toggle.abnormal_time = 0;
-    register_and_land(&mut world, PLAYER, PLAYER, &toggle);
+    world.data.skill_data.insert_for_test(toggle);
+    land(&mut world, PLAYER, PLAYER, 9811);
     assert!(has_buff(&world, PLAYER, 9811));
-    set_hp(&mut world, PLAYER, 1000, 10.0);
+    set_hp_pool(&mut world, PLAYER, 10.0, 1000);
     drain(&mut rx);
     let chain = effects::damage::tick_chain(&world, PLAYER, 9811);
     effects::handle_dam_over_time_tick(&mut world, PLAYER, PLAYER, 9811, 1, chain);
@@ -97,11 +90,13 @@ fn resist_skill_ignores_the_listed_skill() {
             skills: vec![(9813, 0)],
         }],
     );
-    register_and_land(&mut world, PLAYER, PLAYER, &core);
-    let resisted = timed(9813, "TEST_RESISTED", vec![SkillEffect::Faceoff]);
-    let other = timed(9814, "TEST_OTHER", vec![SkillEffect::Faceoff]);
-    register_and_land(&mut world, PLAYER, PLAYER, &resisted);
-    register_and_land(&mut world, PLAYER, PLAYER, &other);
+    world.data.skill_data.insert_for_test(core);
+    land(&mut world, PLAYER, PLAYER, 9812);
+    for (id, abnormal) in [(9813, "TEST_RESISTED"), (9814, "TEST_OTHER")] {
+        let faceoff = timed(id, abnormal, vec![SkillEffect::Faceoff]);
+        world.data.skill_data.insert_for_test(faceoff);
+        land(&mut world, PLAYER, PLAYER, id);
+    }
     assert!(!has_buff(&world, PLAYER, 9813));
     assert!(has_buff(&world, PLAYER, 9814));
 }
@@ -121,10 +116,11 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
             percent_to: 30,
         }],
     );
-    register_and_land(&mut world, PLAYER, PLAYER, &carrier);
+    world.data.skill_data.insert_for_test(carrier);
+    land(&mut world, PLAYER, PLAYER, 9816);
     let has = |w: &World| has_buff(w, PLAYER, 9815);
     let change = |world: &mut World, cur: f64| {
-        set_hp(world, PLAYER, 1000, cur);
+        set_hp_pool(world, PLAYER, cur, 1000);
         crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, PLAYER);
     };
     change(&mut world, 800.0);
@@ -138,15 +134,15 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
 #[test]
 fn a_relanded_dot_runs_one_tick_chain() {
     let period_damage = |landings: u32| {
-        let (mut world, _rx, curse) = percent_dot_and_mob();
+        let (mut world, _rx) = percent_dot_and_mob();
         let interval = effects::dot_interval_ticks(5, world.cfg.character.effect_tick_ratio_ms);
         for i in 0..landings {
             if i > 0 {
                 advance_ticks(&mut world, 1);
             }
-            register_and_land(&mut world, PLAYER, NPC_OID, &curse);
+            land(&mut world, PLAYER, NPC_OID, 9810);
         }
-        set_hp(&mut world, NPC_OID, 100_000, 100_000.0);
+        set_hp_pool(&mut world, NPC_OID, 100_000.0, 100_000);
         advance_ticks(&mut world, interval);
         100_000.0 - hp(&world, NPC_OID)
     };

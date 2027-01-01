@@ -20,7 +20,8 @@ fn empty_mp(world: &mut World, oid: i32) {
 /// The level-5 fixture's ~50 MP would clamp both sides of the penalty
 /// comparison at max and make them look equal.
 fn roomy_mp(world: &mut World, oid: i32) {
-    set_mp_pool(world, oid, 0.0, 1000);
+    world.vitals_mut(oid).max_mp = 1000;
+    empty_mp(world, oid);
 }
 
 /// No penalty up to a 5-level gap, then 10 % less per level, and nothing from

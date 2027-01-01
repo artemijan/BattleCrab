@@ -2,7 +2,6 @@ use super::anakim_and_lilith_tests::gather;
 use super::helios_tests::{assert_led_by_its_leader, assert_shut_while_busy};
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
-use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{TRASKEN, TRASKEN_LAIR as LAIR};
 use crate::game_loop::npc::death::npc_do_die;
@@ -10,7 +9,8 @@ use crate::game_loop::quests::handle_creature_see_sweep;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, SPOT, appear, give_quest, new_day, npc_here, page_after, raid, strike, talk_page,
+    PLAYER, RAID, SPOT, appear, give_quest, new_day, npc_here, page_after, raid, raid_in_zone,
+    strike, talk_page,
 };
 use crate::scripts::ai::bosses::trasken::{admin_abort, admin_respawn};
 
@@ -44,11 +44,6 @@ fn cave() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, daichir)
 }
 
-fn within(world: &World, zone: i32) -> usize {
-    let zone = world.data.zone_data.by_id(zone).unwrap();
-    RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
-}
-
 fn trasken_status(world: &World) -> i32 {
     grand_boss::status(world, TRASKEN).unwrap()
 }
@@ -56,7 +51,7 @@ fn trasken_status(world: &World) -> i32 {
 fn to_trasken(world: &mut World, daichir: i32) -> i32 {
     event(world, daichir, "Daichir", "enterEarthWyrnCave");
     appear(world);
-    assert_eq!(within(world, LAIR), RAID.len());
+    assert_eq!(raid_in_zone(world, LAIR), RAID.len());
     assert_eq!(trasken_status(world), 2);
     assert_eq!(living(world, TIE).len(), 22, "once, not for everyone");
     let ties = [living(world, TIE), living(world, BIG_TIE)].concat();
@@ -86,7 +81,7 @@ fn faint(world: &mut World, trasken: i32, by: &[i32], at: (i32, i32, i32)) {
         }
         strike(world, trasken, 0.39);
         pass(world, 1);
-        if within(world, HEART_HALL) > 0 {
+        if raid_in_zone(world, HEART_HALL) > 0 {
             return;
         }
     }
@@ -109,11 +104,11 @@ fn daichir_refuses_until_the_raid_is_right() {
 
     event(&mut world, daichir, "Daichir", "enterEarthWyrnCave");
     appear(&mut world);
-    assert_eq!(within(&world, LAIR), RAID.len());
+    assert_eq!(raid_in_zone(&world, LAIR), RAID.len());
     let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182_112, -9880, 0);
     event(&mut world, device.unwrap(), SCRIPT, "exitEarthWyrnCave");
     appear(&mut world);
-    assert_eq!(within(&world, LAIR), RAID.len() - 1);
+    assert_eq!(raid_in_zone(&world, LAIR), RAID.len() - 1);
     set_position(&mut world, PLAYER, SPOT);
     assert!(page_after(&mut world, &mut rx, ask).contains("active siege"));
 
@@ -145,7 +140,7 @@ fn a_cave_left_alone_or_aborted_opens_again() {
     to_trasken(&mut world, daichir);
     assert!(admin_abort(&mut world).contains("aborted"));
     appear(&mut world);
-    assert_eq!((trasken_status(&world), within(&world, LAIR)), (0, 0));
+    assert_eq!((trasken_status(&world), raid_in_zone(&world, LAIR)), (0, 0));
     commons::assert_empty!(living(&world, TRASKEN));
     assert!(admin_abort(&mut world).contains("can't"));
 }
@@ -161,16 +156,16 @@ fn the_heart_kills_trasken() {
     let beside = (CENTER.0 + 500, CENTER.1, CENTER.2);
     gather(&mut world, far);
     faint(&mut world, trasken, &[PLAYER], beside);
-    assert_eq!(within(&world, HEART_HALL), 1);
+    assert_eq!(raid_in_zone(&world, HEART_HALL), 1);
     gather(&mut world, beside);
     let hall = (88110, -173_795, -15980);
     set_position(&mut world, PLAYER, hall);
     pass(&mut world, 2);
     appear(&mut world);
-    assert_eq!(within(&world, HEART_HALL), 7);
-    assert_eq!(within(&world, LAIR), 7);
+    assert_eq!(raid_in_zone(&world, HEART_HALL), 7);
+    assert_eq!(raid_in_zone(&world, LAIR), 7);
     pass(&mut world, 5);
-    assert_eq!(within(&world, HEART_HALL), 7);
+    assert_eq!(raid_in_zone(&world, HEART_HALL), 7);
 
     let heart = living(&world, HEART)[0];
     npc_do_die(&mut world, heart, PLAYER);
@@ -179,12 +174,12 @@ fn the_heart_kills_trasken() {
     appear(&mut world);
     commons::assert_empty!(living(&world, TRASKEN));
     assert_eq!(trasken_status(&world), 3);
-    assert_eq!(within(&world, LAIR), RAID.len());
+    assert_eq!(raid_in_zone(&world, LAIR), RAID.len());
     commons::assert_empty!(living(&world, LARVA));
     pass(&mut world, 600);
     commons::assert_empty!(living(&world, TEREDOR));
     assert_eq!(
-        (trasken_status(&world), within(&world, LAIR)),
+        (trasken_status(&world), raid_in_zone(&world, LAIR)),
         (3, RAID.len())
     );
     for member in [PLAYER, RAID[13]] {
@@ -278,12 +273,15 @@ fn a_raid_too_slow_by_the_heart() {
         (CENTER.0 + 500, CENTER.1, CENTER.2),
     );
     appear(&mut world);
-    assert_eq!(within(&world, HEART_HALL), 7);
+    assert_eq!(raid_in_zone(&world, HEART_HALL), 7);
     pass(&mut world, 500);
     assert_eq!(trasken_status(&world), 2);
     pass(&mut world, 50);
     appear(&mut world);
     assert_eq!(trasken_status(&world), 0);
-    assert_eq!((within(&world, HEART_HALL), within(&world, LAIR)), (0, 0));
+    assert_eq!(
+        (raid_in_zone(&world, HEART_HALL), raid_in_zone(&world, LAIR)),
+        (0, 0)
+    );
     commons::assert_empty!(living(&world, TRASKEN));
 }

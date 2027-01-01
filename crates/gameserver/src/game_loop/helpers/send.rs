@@ -68,14 +68,16 @@ pub(crate) fn send_sm_bare_to_player(world: &World, player_object_id: i32, messa
     send_sm_to_player(world, player_object_id, message_id, &[]);
 }
 
+fn text_message(text: &str) -> Vec<u8> {
+    system_message_with(sm_ids::S1_2, &[SmParam::Text(text.to_string())])
+}
+
 pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
-    let text = SmParam::Text(text.to_string());
-    send_sm_to_client(world, client_id, sm_ids::S1_2, &[text]);
+    send_to_client(world, client_id, text_message(text));
 }
 
 pub(crate) fn send_text(world: &World, player_object_id: i32, text: &str) {
-    let text = SmParam::Text(text.to_string());
-    send_sm_to_player(world, player_object_id, sm_ids::S1_2, &[text]);
+    send_to_player(world, player_object_id, text_message(text));
 }
 
 pub(crate) fn announce_to_all_online(world: &World, text: &str) {

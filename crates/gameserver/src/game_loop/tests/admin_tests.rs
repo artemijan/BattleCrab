@@ -11,7 +11,7 @@ mod teleport;
 mod transforms;
 mod world;
 
-use super::admin_player_commands_tests::{gm_answer, gm_cmd_confirmed, no_teleport_scatter};
+use super::admin_player_commands_tests::{gm_answer, gm_cmd_confirmed};
 use super::npc_tests::assert_shows;
 use super::packet_gap_tests::found_clan;
 use super::shift_click_tests::target_of;

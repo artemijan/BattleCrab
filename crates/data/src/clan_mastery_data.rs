@@ -25,10 +25,8 @@ pub struct ClanMasteryData {
 impl ClanMasteryData {
     #[must_use]
     pub fn load_from(file_path: &str, skills: &SkillData) -> Self {
-        Self::parse_str(
-            &xml::read_required("ClanMasteryData", file_path, CLAN_MASTERY_FILE),
-            skills,
-        )
+        let content = xml::read_required("ClanMasteryData", file_path, CLAN_MASTERY_FILE);
+        Self::parse_str(&content, skills)
     }
 
     fn parse_str(content: &str, skills: &SkillData) -> Self {

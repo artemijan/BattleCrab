@@ -6,9 +6,8 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
-use crate::scripts::quests::q10302_unsettling_shadow_and_rumors::{
-    QUEST_NAME as SHADOW_AND_RUMORS, chosen_stone,
-};
+use crate::scripts::quest_kinds::talk::chosen_stone;
+use crate::scripts::quests::q10302_unsettling_shadow_and_rumors::QUEST_NAME as SHADOW_AND_RUMORS;
 
 pub const QUEST_NAME: &str = "Q10310_TwistedCreationTree";
 
@@ -71,7 +70,7 @@ impl QuestScript for Q10310TwistedCreationTree {
             }
             "33031-03.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             _ => {
-                let stone = chosen_stone(event)?;
+                let stone = chosen_stone(event, "giveReward_")?;
                 if !ctx.is_cond(3) {
                     return None;
                 }

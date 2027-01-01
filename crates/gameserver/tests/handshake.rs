@@ -1,4 +1,4 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
@@ -10,16 +10,6 @@ use network::connection::{NetworkConfig, accept_loop};
 use tokio::net::TcpStream;
 
 const PROTOCOL: i32 = 110;
-
-fn tls_key() -> &'static ServerKey {
-    static KEY: OnceLock<ServerKey> = OnceLock::new();
-    KEY.get_or_init(ServerKey::generate)
-}
-
-async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
-    let connected = tls::connect(addr, &tls_key().fingerprint()).await;
-    connected.expect("the handshake succeeds")
-}
 
 async fn start_server(
     cfg: NetworkConfig,
@@ -38,7 +28,7 @@ async fn start_server(
 
 fn cfg() -> NetworkConfig {
     NetworkConfig {
-        tls: tls_key().acceptor(),
+        tls: tls::test_key().acceptor(),
         protocol_list: vec![PROTOCOL],
         server_id: 1,
         is_classic: true,
@@ -55,7 +45,7 @@ fn protocol_version_body(version: i32) -> Vec<u8> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn accepts_protocol_and_sends_keypacket() {
     let (addr, net_rx) = start_server(cfg()).await;
-    let mut stream = connect(addr).await;
+    let mut stream = tls::connect_to_test_server(addr).await;
 
     write_frame(&mut stream, &protocol_version_body(PROTOCOL))
         .await
@@ -97,7 +87,7 @@ async fn accepts_protocol_and_sends_keypacket() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rejects_wrong_protocol_and_closes() {
     let (addr, _net_rx) = start_server(cfg()).await;
-    let mut stream = connect(addr).await;
+    let mut stream = tls::connect_to_test_server(addr).await;
 
     write_frame(&mut stream, &protocol_version_body(999))
         .await
@@ -120,7 +110,7 @@ async fn rejects_wrong_protocol_and_closes() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn auth_login_before_protocol_version_closes() {
     let (addr, net_rx) = start_server(cfg()).await;
-    let mut stream = connect(addr).await;
+    let mut stream = tls::connect_to_test_server(addr).await;
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 
@@ -166,7 +156,7 @@ async fn a_banned_address_is_refused_on_accept() {
         Some(ban_db.clone()),
     ));
 
-    let _ok = connect(addr).await;
+    let _ok = tls::connect_to_test_server(addr).await;
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 
@@ -211,7 +201,7 @@ async fn only_tls_with_the_right_key_reaches_the_game_thread() {
     assert!(tls::connect(addr, &other_key).await.is_err());
 
     assert!(net_rx.try_recv().is_err(), "nobody was announced");
-    let _client = connect(addr).await;
+    let _client = tls::connect_to_test_server(addr).await;
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 }
@@ -237,7 +227,10 @@ async fn a_stalled_handshake_is_cut_and_frees_its_place() {
 
     // The place is given back just after the socket closes.
     for _ in 0..100 {
-        if tls::connect(addr, &tls_key().fingerprint()).await.is_ok() {
+        if tls::connect(addr, &tls::test_key().fingerprint())
+            .await
+            .is_ok()
+        {
             return;
         }
         tokio::time::sleep(Duration::from_millis(20)).await;

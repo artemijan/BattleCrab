@@ -54,8 +54,8 @@ const BACKUPS_NEEDED: i32 = 100;
 
 /// The backups keep coming after the count is full.
 pub(in crate::scripts) struct DarkSecret {
-    pub backup_shooter: i32,
-    pub backup_wizard: i32,
+    /// The shooter and the wizard.
+    pub backups: [i32; 2],
     pub soldiers: &'static [i32],
     pub casters: &'static [i32],
 }
@@ -70,7 +70,8 @@ impl DarkSecret {
             return;
         }
         let npc_id = ctx.npc_id;
-        if npc_id == self.backup_shooter || npc_id == self.backup_wizard {
+        let [shooter, wizard] = self.backups;
+        if self.backups.contains(&npc_id) {
             let key = killed(npc_id);
             let count = ctx.get_int(&key);
             if count < BACKUPS_NEEDED {
@@ -79,9 +80,9 @@ impl DarkSecret {
             }
         } else {
             let embryo = if self.soldiers.contains(&npc_id) {
-                self.backup_shooter
+                shooter
             } else if self.casters.contains(&npc_id) {
-                self.backup_wizard
+                wizard
             } else {
                 return;
             };
@@ -93,15 +94,14 @@ impl DarkSecret {
                 }
             }
         }
-        if ctx.get_int(&killed(self.backup_shooter)) >= BACKUPS_NEEDED
-            && ctx.get_int(&killed(self.backup_wizard)) >= BACKUPS_NEEDED
+        if ctx.get_int(&killed(shooter)) >= BACKUPS_NEEDED
+            && ctx.get_int(&killed(wizard)) >= BACKUPS_NEEDED
         {
             ctx.set_cond(2, true);
         }
     }
 
     pub(in crate::scripts) fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let monsters = [self.backup_shooter, self.backup_wizard];
-        kills::log_counted(ctx, 1, "killed_", &monsters)
+        kills::log_counted(ctx, 1, "killed_", &self.backups)
     }
 }

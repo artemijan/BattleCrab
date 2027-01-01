@@ -1,4 +1,4 @@
-use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::helpers::{send_to_player, stat_value};
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::social::PartyRef;
@@ -29,19 +29,18 @@ pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
     }
 }
 
-pub(crate) fn exp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
-    let max = world.cfg.character.max_bonus_exp;
-    bonus_multiplier(world, object_id, Stat::BonusExp, max)
-}
-
-pub(crate) fn sp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
-    let max = world.cfg.character.max_bonus_sp;
-    bonus_multiplier(world, object_id, Stat::BonusSp, max)
+/// For exp and for sp.
+pub(crate) fn bonus_multipliers(world: &World, object_id: i32) -> (f64, f64) {
+    let config = &world.cfg.character;
+    (
+        bonus_multiplier(world, object_id, Stat::BonusExp, config.max_bonus_exp),
+        bonus_multiplier(world, object_id, Stat::BonusSp, config.max_bonus_sp),
+    )
 }
 
 fn bonus_multiplier(world: &World, object_id: i32, stat: Stat, max: f64) -> f64 {
     let vitality = vitality_exp_bonus(world, object_id);
-    let skills = 1.0 + crate::game_loop::helpers::stat_value(world, object_id, stat, 0.0) / 100.0;
+    let skills = 1.0 + stat_value(world, object_id, stat, 0.0) / 100.0;
     let mut bonus = 1.0;
     if vitality > 1.0 {
         bonus += vitality - 1.0;
@@ -121,7 +120,7 @@ pub(crate) fn update_vitality_points(
             return false;
         }
         if points < 0.0 {
-            let rate = consume_rate(world, object_id);
+            let rate = stat_value(world, object_id, Stat::VitalityConsumeRate, 1.0);
             if rate <= 0.0 {
                 return false;
             }
@@ -216,9 +215,4 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
     }
 
     let _ = world.db.send(db::DbCommand::ResetVitality { weekly });
-}
-
-fn consume_rate(world: &World, object_id: i32) -> f64 {
-    let stat = Stat::VitalityConsumeRate;
-    crate::game_loop::helpers::stat_value(world, object_id, stat, 1.0)
 }

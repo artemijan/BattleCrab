@@ -161,6 +161,10 @@ jobs:
       - name: Duplicate code
         run: cargo dupes check
 
+      # Four-line functions, which dupes.toml skips.
+      - name: Small duplicate functions
+        run: cargo dupes --min-lines 4 --min-nodes 30 check
+
       - name: Unused dependencies
         run: cargo shear
 

@@ -8,7 +8,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 
 const KRENAHT: i32 = 34237;
 const MIMIR: i32 = 26137;
@@ -81,6 +81,6 @@ impl QuestScript for Q10540ThwartingMimirsPlan {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_within_reach(ctx, false);
+        kills::advance_party_near(ctx, false, Reach::Bodies);
     }
 }

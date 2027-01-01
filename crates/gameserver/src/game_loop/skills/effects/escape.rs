@@ -21,7 +21,8 @@ pub(super) fn escape_to(
         EscapeDest::Castle => crate::game_loop::death::castle_restart(world, player_oid),
         EscapeDest::Fortress => crate::game_loop::death::fort_restart(world, player_oid),
     } {
-        crate::game_loop::space::instances::teleport_out_scattered(world, player_oid, x, y, z);
+        crate::game_loop::space::instances::leave(world, player_oid);
+        crate::game_loop::death::teleport_player_scattered(world, player_oid, x, y, z);
         return;
     }
 

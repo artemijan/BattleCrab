@@ -55,7 +55,9 @@ pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
             save_clan_variable(db, clan_id, var, val).await
         }
         DbCommand::DeleteClanVariable { clan_id, var } => {
-            delete::<clan_variables::Entity>(db, clan_variable(clan_id, &var)).await
+            use clan_variables::Column;
+            let row = [Column::ClanId.eq(clan_id), Column::Var.eq(var)];
+            delete::<clan_variables::Entity>(db, row).await
         }
         DbCommand::SaveClanNotice {
             clan_id,
@@ -412,7 +414,9 @@ async fn save_clan_variable(
     var: String,
     val: String,
 ) -> Result<(), DbErr> {
-    warn_err(delete::<clan_variables::Entity>(db, clan_variable(clan_id, &var)).await);
+    use clan_variables::Column;
+    let old = [Column::ClanId.eq(clan_id), Column::Var.eq(var.as_str())];
+    warn_err(delete::<clan_variables::Entity>(db, old).await);
     let row = clan_variables::ActiveModel {
         clan_id: Set(clan_id),
         var: Set(var),
@@ -420,11 +424,6 @@ async fn save_clan_variable(
     };
     let insert = clan_variables::Entity::insert(row);
     insert.exec_without_returning(db).await.map(drop)
-}
-
-fn clan_variable(clan_id: i32, var: &str) -> [Expr; 2] {
-    use clan_variables::Column;
-    [Column::ClanId.eq(clan_id), Column::Var.eq(var)]
 }
 
 async fn destroy_clan(db: &DatabaseConnection, clan_id: i32, leader_id: i32, leader_expiry: i64) {

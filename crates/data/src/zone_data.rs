@@ -347,8 +347,13 @@ impl ZoneData {
         self.zones_at(x, y, z).filter(move |zn| zn.kind == kind)
     }
 
+    #[must_use]
+    pub fn zone_at(&self, kind: ZoneKind, x: i32, y: i32, z: i32) -> Option<&Zone> {
+        self.of_kind_at(kind, x, y, z).next()
+    }
+
     fn in_kind(&self, kind: ZoneKind, x: i32, y: i32, z: i32) -> bool {
-        self.of_kind_at(kind, x, y, z).next().is_some()
+        self.zone_at(kind, x, y, z).is_some()
     }
 
     fn residences_at(&self, kind: ZoneKind, x: i32, y: i32, z: i32) -> impl Iterator<Item = i32> {
@@ -369,12 +374,6 @@ impl ZoneData {
 
     pub fn siege_residences_at(&self, x: i32, y: i32, z: i32) -> impl Iterator<Item = i32> {
         self.residences_at(ZoneKind::Siege, x, y, z)
-    }
-
-    #[must_use]
-    pub fn fort_zone_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        let fort = self.of_kind_at(ZoneKind::Fort, x, y, z).next()?;
-        Some(fort.castle_id)
     }
 
     #[must_use]
@@ -427,12 +426,6 @@ impl ZoneData {
             .map_or(&[][..], |v| v.as_slice())
     }
 
-    #[must_use]
-    pub fn clan_hall_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        let hall = self.of_kind_at(ZoneKind::ClanHall, x, y, z).next()?;
-        Some(hall.clan_hall_id)
-    }
-
     /// A castle moat keeps geodata and pathfinding on: the water movement
     /// branch applies only to `WATER && !CASTLE`.
     #[must_use]
@@ -467,12 +460,6 @@ impl ZoneData {
             .unwrap_or(0)
     }
 
-    #[must_use]
-    pub fn tax_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        let tax = self.of_kind_at(ZoneKind::Tax, x, y, z).next()?;
-        Some(tax.castle_id)
-    }
-
     /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)` from the zones that always
     /// set it: a `NoSummonFriendZone` and a `ResidenceTeleportZone` (its
     /// "FIXME: Custom ?" flag). An active `SiegeZone` adds it too, which needs
@@ -504,15 +491,15 @@ impl ZoneData {
     }
 
     #[must_use]
-    pub fn no_bookmark_at(&self, x: i32, y: i32, z: i32) -> bool {
+    pub fn has_condition_at(
+        &self,
+        x: i32,
+        y: i32,
+        z: i32,
+        wanted: fn(ConditionZoneParams) -> bool,
+    ) -> bool {
         self.zones_at(x, y, z)
-            .any(|zn| zn.condition.is_some_and(|c| c.no_bookmark))
-    }
-
-    #[must_use]
-    pub fn no_item_drop_at(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z)
-            .any(|zn| zn.condition.is_some_and(|c| c.no_item_drop))
+            .any(|zn| zn.condition.is_some_and(wanted))
     }
 }
 
@@ -1235,12 +1222,14 @@ mod tests {
         assert_eq!(data.siege_fort_at(1050, 50, 0), Some(101));
         assert_eq!(data.castle_zone_at(50, 50, 0), Some(3));
         assert!(data.in_castle_zone(50, 50, 0) && !data.in_castle_zone(1050, 50, 0));
-        assert_eq!(data.fort_zone_at(1050, 50, 0), Some(101));
-        assert_eq!(data.fort_zone_at(50, 50, 0), None);
-        assert_eq!(data.tax_castle_at(50, 50, 0), Some(4));
-        assert_eq!(data.tax_castle_at(1050, 50, 0), None);
-        assert_eq!(data.clan_hall_at(2050, 50, 0), Some(36));
-        assert_eq!(data.clan_hall_at(50, 50, 0), None);
+        let castle_of = |kind, x| data.zone_at(kind, x, 50, 0).map(|zn| zn.castle_id);
+        assert_eq!(castle_of(ZoneKind::Fort, 1050), Some(101));
+        assert_eq!(castle_of(ZoneKind::Fort, 50), None);
+        assert_eq!(castle_of(ZoneKind::Tax, 50), Some(4));
+        assert_eq!(castle_of(ZoneKind::Tax, 1050), None);
+        let hall_at = |x| data.zone_at(ZoneKind::ClanHall, x, 50, 0);
+        assert_eq!(hall_at(2050).map(|zn| zn.clan_hall_id), Some(36));
+        assert!(hall_at(50).is_none());
 
         assert_eq!(data.by_id(7).map(|z| z.castle_id), Some(3));
         assert_eq!(

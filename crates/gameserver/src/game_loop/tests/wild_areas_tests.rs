@@ -3,7 +3,7 @@ use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{
     self,
-    dispatch::{notify_attack, notify_kill},
+    dispatch::{Arrival, notify_attack, notify_kill},
 };
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position::pos_of;
@@ -104,7 +104,7 @@ fn dinner_is_served_at_the_campfire() {
     stand(&mut world, PLAYER, (SPOT.0 + 1100, SPOT.1, SPOT.2));
     drain(&mut rx);
     for _ in 0..3 {
-        quests::dispatch::notify_node_arrived(&mut world, cook, 18908);
+        quests::dispatch::notify_arrival(&mut world, cook, 18908, Arrival::RouteNode);
     }
     let cauldrons = living(&world, 18933);
     assert_eq!(cauldrons.len(), 1, "one cauldron");

@@ -11,6 +11,7 @@ use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::items::ground_items;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::doors;
+use crate::game_loop::quests::dispatch::{Arrival, notify_arrival};
 use crate::game_loop::space::position::region_cell_of;
 
 fn describe_state(
@@ -909,7 +910,7 @@ pub(crate) fn movement_tick(world: &mut World) {
             if crate::game_loop::npc::ai::on_npc_action_arrived(world, *id)
                 && let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, *id)
             {
-                crate::game_loop::quests::dispatch::notify_move_finished(world, *id, npc_id);
+                notify_arrival(world, *id, npc_id, Arrival::Move);
             }
             continue;
         }

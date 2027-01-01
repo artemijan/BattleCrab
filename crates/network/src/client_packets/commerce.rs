@@ -338,8 +338,7 @@ pub fn read_recipe_shop_make_item(body: &[u8]) -> Option<RecipeShopMakeItem> {
 
 #[must_use]
 pub fn read_recipe_shop_make_info(body: &[u8]) -> Option<(i32, i32)> {
-    let mut r = PacketReader::new(body);
-    Some((r.read_i32()?, r.read_i32()?))
+    PacketReader::new(body).read()
 }
 
 #[must_use]

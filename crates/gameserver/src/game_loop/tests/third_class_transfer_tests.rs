@@ -34,14 +34,8 @@ fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-fn event_beside(world: &mut World, npc: i32, script: &str, event: &str) {
-    stand_by(world, PLAYER, npc);
-    bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
-}
-
-fn talk_beside(world: &mut World, npc: i32, script: &str) {
-    stand_by(world, PLAYER, npc);
-    bypass(world, 1, &format!("npc_{npc}_Script {script}"));
+fn event_beside(world: &mut World, npc: i32, script: &str, name: &str) {
+    press_beside(world, PLAYER, npc, script, name);
 }
 
 fn page(file: &str, npc: i32) -> String {
@@ -71,7 +65,8 @@ fn wave(world: &World, id: i32) -> i64 {
 fn ready_for_the_incubator() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = destiny_world();
     let orven = npc_here(&mut world, ORVEN);
-    talk_beside(&mut world, orven, Q10341);
+    stand_by(&mut world, PLAYER, orven);
+    talk(&mut world, orven, Q10341);
     event_beside(&mut world, orven, Q10341, "30857-05.htm");
     let qm = npc_here(&mut world, QUARTERMASTER);
     event_beside(&mut world, qm, Q10341, "33407-02.html");
@@ -93,19 +88,20 @@ fn orven_gates_on_level_race_and_class_group() {
     let orven = npc_here(&mut world, ORVEN);
     set_level_class(&mut world, PLAYER, 76, WARRIOR);
     drain(&mut rx);
-    talk_beside(&mut world, orven, Q10341);
+    stand_by(&mut world, PLAYER, orven);
+    talk(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-12.html", orven));
 
     set_level_class(&mut world, PLAYER, 75, GLADIATOR);
-    talk_beside(&mut world, orven, Q10341);
+    talk(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-11.html", orven));
 
     set_level_race_class(&mut world, PLAYER, 76, ELF, TEMPLE_KNIGHT);
-    talk_beside(&mut world, orven, Q10341);
+    talk(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-11.html", orven));
 
     set_level_race_class(&mut world, PLAYER, 76, HUMAN, GLADIATOR);
-    talk_beside(&mut world, orven, Q10341);
+    talk(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-01.htm", orven));
 }
 
@@ -113,7 +109,8 @@ fn orven_gates_on_level_race_and_class_group() {
 fn the_four_vanguard_tags() {
     let (mut world, mut rx) = destiny_world();
     let orven = npc_here(&mut world, ORVEN);
-    talk_beside(&mut world, orven, Q10341);
+    stand_by(&mut world, PLAYER, orven);
+    talk(&mut world, orven, Q10341);
     event_beside(&mut world, orven, Q10341, "30857-05.htm");
     assert_eq!(cond(&world), Some(1));
     assert_eq!(
@@ -228,14 +225,16 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     game_loop::npc::death::npc_do_die(&mut world, boss[0], PLAYER);
     assert_eq!(cond(&world), Some(12));
 
-    talk_beside(&mut world, adolph, "EvilIncubator");
+    stand_by(&mut world, PLAYER, adolph);
+    talk(&mut world, adolph, "EvilIncubator");
     assert_eq!(cond(&world), Some(13));
     assert_eq!(item_count(&world, PLAYER, SOE), 1);
 
     game_loop::space::instances::exit(&mut world, PLAYER);
     let orven = npc_here(&mut world, ORVEN);
     drain(&mut rx);
-    talk_beside(&mut world, orven, Q10341);
+    stand_by(&mut world, PLAYER, orven);
+    talk(&mut world, orven, Q10341);
     assert_eq!(any_html(&mut rx), page("30857-07.html", orven));
     event_beside(&mut world, orven, Q10341, "nextClassInfo");
     assert_eq!(any_html(&mut rx), page("class_preview_duelist.html", orven));

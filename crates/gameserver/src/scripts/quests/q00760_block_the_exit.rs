@@ -9,7 +9,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Created, DoneToday, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 
 const KURTIZ: i32 = 30870;
 const DARK_RIDER: i32 = 26102;
@@ -75,6 +75,6 @@ impl QuestScript for Q00760BlockTheExit {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, false);
+        kills::advance_party_near(ctx, false, Reach::Centres);
     }
 }

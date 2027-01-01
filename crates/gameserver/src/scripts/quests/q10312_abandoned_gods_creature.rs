@@ -5,7 +5,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 use crate::scripts::quests::q10310_twisted_creation_tree::QUEST_NAME as CREATION_TREE;
 
 pub const QUEST_NAME: &str = "Q10312_AbandonedGodsCreature";
@@ -100,6 +100,6 @@ impl QuestScript for Q10312AbandonedGodsCreature {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, false);
+        kills::advance_party_near(ctx, false, Reach::Centres);
     }
 }

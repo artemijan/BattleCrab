@@ -4,11 +4,10 @@
 
 use commons::number::ToNumber;
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use commons::crypt::NewCrypt;
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
-use commons::tls::ServerKey;
 use entities::entity::{account_data, accounts, ip_bans};
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::Expr;
@@ -25,19 +24,6 @@ use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
 pub const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
-
-pub fn tls_key() -> &'static ServerKey {
-    static KEY: OnceLock<ServerKey> = OnceLock::new();
-    KEY.get_or_init(ServerKey::generate)
-}
-
-/// # Panics
-///
-/// When the handshake fails.
-pub async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
-    let connected = tls::connect(addr, &tls_key().fingerprint()).await;
-    connected.expect("the handshake succeeds")
-}
 
 #[must_use]
 pub fn test_config() -> LoginConfig {
@@ -121,7 +107,12 @@ pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestS
         db.clone(),
         gs_table,
     );
-    let mut ctx = LoginContext::new(config, db.clone(), controller.clone(), tls_key().acceptor());
+    let mut ctx = LoginContext::new(
+        config,
+        db.clone(),
+        controller.clone(),
+        tls::test_key().acceptor(),
+    );
     ctx.timeouts = timeouts;
     let ctx = Arc::new(ctx);
 
@@ -387,7 +378,7 @@ pub struct Client {
 
 impl Client {
     pub async fn connect(addr: std::net::SocketAddr) -> Self {
-        let (read, write) = tokio::io::split(connect(addr).await);
+        let (read, write) = tokio::io::split(tls::connect_to_test_server(addr).await);
         Self { read, write }
     }
 

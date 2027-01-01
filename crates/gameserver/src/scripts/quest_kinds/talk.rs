@@ -141,3 +141,10 @@ pub(in crate::scripts) fn press_story(
     }
     Some(event.to_string())
 }
+
+/// The stone named after `prefix`. Only the six offered attribute stones are
+/// accepted: the client names the item in the event.
+pub(in crate::scripts) fn chosen_stone(event: &str, prefix: &str) -> Option<i32> {
+    let stone = event.strip_prefix(prefix)?.parse().ok()?;
+    (9546..=9551).contains(&stone).then_some(stone)
+}

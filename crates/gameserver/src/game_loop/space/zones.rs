@@ -951,7 +951,9 @@ pub(crate) fn banish_foreigners(world: &mut World, residence_id: i32, owner_clan
                 && maybe_position(world, oid).is_some_and(|p| {
                     let zones = &world.data.zone_data;
                     let at = if fort {
-                        zones.fort_zone_at(p.x, p.y, p.z)
+                        zones
+                            .zone_at(ZoneKind::Fort, p.x, p.y, p.z)
+                            .map(|zn| zn.castle_id)
                     } else {
                         zones.castle_zone_at(p.x, p.y, p.z)
                     };

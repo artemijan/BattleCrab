@@ -1,12 +1,11 @@
 use super::*;
-use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE as CASTLE};
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::npc::minions::is_raid_minion;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
-    PLAYER, RAID, appear, casts, give_quest, npc_here, open_chat, raid, strike,
+    PLAYER, RAID, appear, casts, give_quest, npc_here, open_chat, raid, raid_in_zone, strike,
 };
 
 const DEVICE: i32 = 34052;
@@ -31,15 +30,13 @@ fn kelbim_status(world: &World) -> i32 {
     grand_boss::status(world, KELBIM).unwrap()
 }
 
-fn within(world: &World) -> usize {
-    let zone = world.data.zone_data.by_id(CASTLE).unwrap();
-    RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
-}
-
 fn to_kelbim(world: &mut World, device: i32) -> i32 {
     talk(world, device, "Kelbim");
     appear(world);
-    assert_eq!((within(world), kelbim_status(world)), (RAID.len(), 1));
+    assert_eq!(
+        (raid_in_zone(world, CASTLE), kelbim_status(world)),
+        (RAID.len(), 1)
+    );
     pass(world, 301);
     assert_eq!(kelbim_status(world), 2);
     commons::assert_empty!(living(world, KELBIM));
@@ -84,7 +81,10 @@ fn the_device_lets_a_raid_in() {
     assert_eq!(kelbim_status(&world), 2);
     pass(&mut world, 31);
     appear(&mut world);
-    assert_eq!((within(&world), kelbim_status(&world)), (0, 0));
+    assert_eq!(
+        (raid_in_zone(&world, CASTLE), kelbim_status(&world)),
+        (0, 0)
+    );
     assert!(world.kelbim.is_none() && living(&world, GUARD).is_empty());
 }
 
@@ -129,7 +129,10 @@ fn kelbim_calls_his_guards_and_falls() {
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -55_730);
     pass(&mut world, 1801);
     appear(&mut world);
-    assert_eq!((within(&world), living(&world, GUARD).len()), (0, 0));
+    assert_eq!(
+        (raid_in_zone(&world, CASTLE), living(&world, GUARD).len()),
+        (0, 0)
+    );
     commons::assert_empty!(living(&world, EXIT));
     assert_eq!(kelbim_status(&world), 3);
 

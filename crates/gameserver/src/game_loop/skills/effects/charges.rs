@@ -2,7 +2,8 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
 use data::model::Player;
 
-pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32, restart: bool) {
+/// Cancels the running decay; `restart` starts it over.
+pub(crate) fn set_charges(world: &mut World, player_oid: i32, charges: i32, restart: bool) {
     const CHARGE_DECAY_TICKS: u64 = 6_000;
 
     let seq = world.next_decay_task_seq();
@@ -12,6 +13,7 @@ pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32, restart: bool
     else {
         return;
     };
+    p.charges = charges;
     p.charges_seq = seq;
     // The bump alone cancels the pending task.
     if !restart {
@@ -24,18 +26,14 @@ pub(crate) fn arm_charge_decay(world: &mut World, player_oid: i32, restart: bool
 }
 
 pub(crate) fn decrease_charges(world: &mut World, player_oid: i32, count: i32) -> bool {
-    let Some(p) = world
-        .objects
-        .get_component_mut::<data::model::Player>(&player_oid)
-    else {
+    let Some(held) = world.comp_opt::<Player>(player_oid).map(|p| p.charges) else {
         return false;
     };
-    if p.charges < count {
+    if held < count {
         return false;
     }
-    p.charges -= count;
-    let restart = p.charges != 0;
-    arm_charge_decay(world, player_oid, restart);
+    let left = held - count;
+    set_charges(world, player_oid, left, left != 0);
     crate::game_loop::helpers::send_etc_status_update(world, player_oid);
     true
 }

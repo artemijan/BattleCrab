@@ -529,11 +529,6 @@ pub(crate) fn teleport_out(world: &mut World, player: i32, x: i32, y: i32, z: i3
     crate::game_loop::death::teleport_player(world, player, x, y, z);
 }
 
-pub(crate) fn teleport_out_scattered(world: &mut World, player: i32, x: i32, y: i32, z: i32) {
-    leave(world, player);
-    crate::game_loop::death::teleport_player_scattered(world, player, x, y, z);
-}
-
 pub(crate) fn exit(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {

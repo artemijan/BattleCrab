@@ -9,8 +9,12 @@ const SWORD: i32 = 7822;
 const HERO_SWORD: i32 = 6611;
 
 fn destroy(world: &mut World, client_id: u32, oid: i32, count: i64) {
-    let body = packet_body(&[&oid, &count]);
-    send(world, client_id, cop::REQUEST_DESTROY_ITEM, body);
+    send(
+        world,
+        client_id,
+        cop::REQUEST_DESTROY_ITEM,
+        item_count_body(oid, count),
+    );
 }
 
 fn setup() -> (World, UnboundedReceiver<bytes::Bytes>) {

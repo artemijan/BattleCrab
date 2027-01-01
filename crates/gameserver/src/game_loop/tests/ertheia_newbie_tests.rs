@@ -1,4 +1,5 @@
 use super::*;
+use crate::game_loop::quests::dispatch::{Arrival, notify_arrival};
 use crate::game_loop::testutils::story::{self, beside, complete};
 
 pub(super) const PLAYER: i32 = story::PLAYER;
@@ -50,11 +51,6 @@ pub(super) fn ertheia_world(level: i32, class_id: i32) -> (World, UnboundedRecei
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     set_level_race_class(&mut world, PLAYER, level, ERTHEIA, class_id);
     (world, rx)
-}
-
-pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
-    let p = *world.position(PLAYER);
-    game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
 /// A real teleport, so the region cell follows.
@@ -398,7 +394,7 @@ fn q10742_brings_ricky_home() {
             .has_component::<game_loop::walkers::WalkState>(&walkers[0]),
         "on the ricky_quest route"
     );
-    crate::game_loop::quests::dispatch::notify_route_finished(&mut world, walkers[0], RICKY);
+    notify_arrival(&mut world, walkers[0], RICKY, Arrival::Route);
     advance_world(&mut world, 15);
     assert!(living(&world, RICKY).is_empty(), "gone at the route's end");
 

@@ -1,39 +1,54 @@
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::manor_data::Seed;
+use data::model::manor::{CropProcure, SeedProduction};
 use network::server_packets::{self, CropSetting, ManorSettingEntry, SeedSetting};
 
-pub(super) trait Setup: Sized {
+/// What a castle's owner sets up for one seed or one crop.
+pub(super) trait Setup {
+    type Setting;
+    /// The item and its limit.
     fn item(seed: &Seed) -> (i32, i32);
-    fn set_by_owner(world: &World, castle_id: i32, id: i32, next: bool) -> Option<Self>;
+    fn of_castle(world: &World, castle_id: i32, id: i32, next: bool) -> Option<&Self>;
+    fn setting(&self) -> Self::Setting;
 }
 
-impl Setup for SeedSetting {
+impl Setup for SeedProduction {
+    type Setting = SeedSetting;
+
     fn item(seed: &Seed) -> (i32, i32) {
         (seed.seed_id, seed.limit_seeds)
     }
 
-    fn set_by_owner(world: &World, castle_id: i32, id: i32, next: bool) -> Option<Self> {
-        let set = world.manor.seed_product(castle_id, id, next)?;
-        Some((set.start_amount, set.price))
+    fn of_castle(world: &World, castle_id: i32, id: i32, next: bool) -> Option<&Self> {
+        world.manor.seed_product(castle_id, id, next)
+    }
+
+    fn setting(&self) -> SeedSetting {
+        (self.start_amount, self.price)
     }
 }
 
-impl Setup for CropSetting {
+impl Setup for CropProcure {
+    type Setting = CropSetting;
+
     fn item(seed: &Seed) -> (i32, i32) {
         (seed.crop_id, seed.limit_crops)
     }
 
-    fn set_by_owner(world: &World, castle_id: i32, id: i32, next: bool) -> Option<Self> {
-        let set = world.manor.crop_procure_for(castle_id, id, next)?;
-        Some((set.start_amount, set.price, set.reward_type.to_u8()))
+    fn of_castle(world: &World, castle_id: i32, id: i32, next: bool) -> Option<&Self> {
+        world.manor.crop_procure_for(castle_id, id, next)
+    }
+
+    fn setting(&self) -> CropSetting {
+        (self.start_amount, self.price, self.reward_type.to_u8())
     }
 }
 
 pub(super) fn setting_entries<T: Setup>(
     world: &World,
     castle_id: i32,
-) -> Vec<ManorSettingEntry<T>> {
+) -> Vec<ManorSettingEntry<T::Setting>> {
     let rate = world.cfg.rates.rate_drop_manor;
     world
         .data
@@ -52,8 +67,8 @@ pub(super) fn setting_entries<T: Setup>(
                 reference_price: price,
                 min_price: (f64::from(price) * 0.6).to_i32(),
                 max_price: price.saturating_mul(10),
-                current: T::set_by_owner(world, castle_id, item_id, false),
-                next: T::set_by_owner(world, castle_id, item_id, true),
+                current: T::of_castle(world, castle_id, item_id, false).map(T::setting),
+                next: T::of_castle(world, castle_id, item_id, true).map(T::setting),
             }
         })
         .collect()

@@ -51,21 +51,11 @@ fn press(world: &mut World, client_id: u32, player: i32, npc: i32, command: &str
     bypass(world, client_id, &format!("npc_{npc}_{command}"));
 }
 
-fn land_client(world: &mut World, player: i32) {
-    let client = game_loop::helpers::client_for_player(world, player).unwrap();
-    game_loop::death::handle_appearing(world, client);
-}
-
 fn level_up(world: &mut World, player: i32, level: i32) {
     let exp = world.data.experience.exp_for_level(level);
     let p = world.player_mut(player);
     p.level = level;
     p.exp = exp;
-}
-
-fn flags(world: &World, player: i32) -> (bool, bool) {
-    let p = world.player(player);
-    (p.registered_on_event, p.on_event)
 }
 
 const CUBE: (i32, i32, i32) = (-70_596, -71_064, -1416);
@@ -109,12 +99,12 @@ fn the_cube_takes_its_own_levels_and_lets_go_of_who_cancels() {
     let (mut world, manager, who, mut rx) = cube(2);
     let me = who[0];
     assert_eq!(world.events.krateis.arenas[0].queue, who);
-    assert!(flags(&world, me).0);
+    assert!(world.player(me).registered_on_event);
 
     press(&mut world, 1, me, manager, "Register 1");
     assert_eq!(world.events.krateis.arenas[0].queue.len(), 2);
     press(&mut world, 1, me, manager, "Cancel");
-    assert!(!flags(&world, me).0);
+    assert!(!world.player(me).registered_on_event);
     press(&mut world, 1, me, manager, "Register 2");
     commons::assert_empty!(world.events.krateis.arenas[1].queue);
 
@@ -140,7 +130,7 @@ fn a_cube_match_from_the_manager_and_back() {
     game_loop::space::position::set_position(&mut world, far, (0, 0, 0));
     clock(&mut world, KrateisClock::Close);
     clock(&mut world, KrateisClock::Prepare);
-    assert!(!flags(&world, far).0);
+    assert!(!world.player(far).registered_on_event);
     assert_eq!(world.events.krateis.arenas[0].players, [(a, 0), (b, 0)]);
     assert!(pos_of(&world, a).unwrap().2 < -8000);
 
@@ -161,7 +151,7 @@ fn a_cube_match_from_the_manager_and_back() {
     assert_eq!(world.events.krateis.arenas[0].players[0], (a, 4));
     assert!(is_dead(&world, b));
     advance_ticks(&mut world, 102);
-    land_client(&mut world, b);
+    finish_teleport(&mut world, b);
     assert!(!is_dead(&world, b), "up in the waiting room after 10 s");
     advance_ticks(&mut world, 150);
     assert!(first && !is_open(&world), "the doors turn");
@@ -180,7 +170,7 @@ fn a_cube_match_from_the_manager_and_back() {
     assert_eq!(coins(&world, b), 0);
     assert_eq!(world.player(b).exp, exp);
     for who in [a, b] {
-        assert!(!flags(&world, who).0 && !is_dead(&world, who));
+        assert!(!world.player(who).registered_on_event && !is_dead(&world, who));
         let at = pos_of(&world, who).unwrap();
         assert!((at.0 + 70_381).abs() < 200 && (at.1 + 70_937).abs() < 200);
     }
@@ -203,7 +193,7 @@ fn an_escape_leaves_the_cube_and_registering_again_is_free() {
     assert_eq!(world.events.krateis.arenas[0].queue, [who[0]]);
     advance_ticks(&mut world, 12_000 - 1800);
     assert!(
-        flags(&world, who[0]).0,
+        world.player(who[0]).registered_on_event,
         "the end of a match leaves the list of the next alone"
     );
     krateis_cube::on_logout(&mut world, who[0]);
@@ -305,7 +295,7 @@ fn the_fallen_get_up_while_their_tower_stands() {
     assert_eq!(room(&world, who[1]), Some(1));
     assert!(!die_options(&world, who[2]).to_village);
     advance_ticks(&mut world, 101);
-    land_client(&mut world, who[2]);
+    finish_teleport(&mut world, who[2]);
     assert!(!is_dead(&world, who[2]));
 }
 
@@ -338,7 +328,7 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     assert_eq!(fame(&world, who[0]) - before, 20);
     assert_eq!(fame(&world, who[2]), 0);
     for &oid in &who {
-        land_client(&mut world, oid);
+        finish_teleport(&mut world, oid);
     }
     for &oid in &who {
         assert!(!underground_coliseum::is_fighting(&world, oid), "{oid}");
@@ -537,11 +527,11 @@ fn the_ceremony_names_its_conditions() {
     );
     bypass(&mut world, 1, "pledgegame?command=apply");
     assert_eq!(world.events.ceremony.registered, [who[0]]);
-    assert!(flags(&world, who[0]).0);
+    assert!(world.player(who[0]).registered_on_event);
     ceremony_of_chaos::handle_join(&mut world, 1);
     assert_eq!(world.events.ceremony.registered.len(), 1);
     ceremony_of_chaos::on_step(&mut world, CeremonyStep::Close);
-    assert!(!flags(&world, who[0]).0);
+    assert!(!world.player(who[0]).registered_on_event);
     assert!(!world.events.ceremony.registering);
     ceremony_of_chaos::handle_join(&mut world, 1);
     commons::assert_empty!(world.events.ceremony.registered);
@@ -557,7 +547,8 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     assert_eq!(m.challengers.len(), 3);
     let shown = |world: &World, who: i32| world.player(who).shown_name().to_string();
     assert_eq!(shown(&world, who[1]), "Challenger2");
-    assert_eq!(flags(&world, who[0]), (false, true));
+    let fighter = world.player(who[0]);
+    assert!(!fighter.registered_on_event && fighter.on_event);
     assert_eq!(game_loop::helpers::instance_of(&world, who[0]), m.instance);
     assert_eq!(item_count(&world, who[0], 35991), 1);
     let out = drain(&mut rx[0]);
@@ -615,7 +606,8 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     assert!(world.events.ceremony.matches.is_empty());
     for &oid in [&who[0], &who[2]] {
         assert!(!is_dead(&world, oid) && !hidden(&world, oid));
-        assert_eq!(flags(&world, oid), (false, false));
+        let freed = world.player(oid);
+        assert!(!freed.registered_on_event && !freed.on_event);
         assert_eq!(game_loop::helpers::instance_of(&world, oid), 0);
         assert!((pos_of(&world, oid).unwrap().0 - ADEN.0).abs() < 100);
     }

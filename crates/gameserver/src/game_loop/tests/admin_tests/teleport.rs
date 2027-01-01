@@ -21,7 +21,7 @@ fn admin_teleport_moves_gm_to_coords() {
 #[test]
 fn admin_recall_brings_player_to_gm() {
     let (mut world, _gm_rx, _other_rx) = with_gm_and_other(7105, 7106);
-    no_teleport_scatter(&mut world);
+    set_teleport_scatter(&mut world, 0);
 
     set_position(&mut world, 7105, (500, 600, 700));
     gm(&mut world, 1, "recall P7106");
@@ -35,7 +35,7 @@ fn admin_recall_brings_player_to_gm() {
 #[test]
 fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     let (mut world, _gm_rx, _other_rx) = with_gm_and_other(7305, 7306);
-    no_teleport_scatter(&mut world);
+    set_teleport_scatter(&mut world, 0);
 
     set_position(&mut world, 7306, (1500, 1600, 1700));
     assert!(
@@ -214,7 +214,7 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
 #[test]
 fn admin_teleportto_moves_the_gm_to_a_named_player() {
     let (mut world, ..) = admin_world();
-    no_teleport_scatter(&mut world);
+    set_teleport_scatter(&mut world, 0);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7120, 100);
     let _target_rx = ingame_player(&mut world, 2, 7121, 50_000, 60_000, -3000);
     {

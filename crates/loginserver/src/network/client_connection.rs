@@ -112,7 +112,7 @@ async fn serve(
 
     // The ban answers the client's first packet: closing with that packet
     // unread could take the answer down with it.
-    if ctx.controller.is_banned(&session.ip).await {
+    if ctx.controller.is_banned(session.ip.clone()).await {
         let first = frames.next(&mut read, MAX_PAYLOAD);
         let _ = tokio::time::timeout_at(login_deadline, first).await;
         let _ = send(

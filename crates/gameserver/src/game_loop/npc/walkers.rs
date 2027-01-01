@@ -1,4 +1,5 @@
 use crate::game_loop::helpers::is_dead;
+use crate::game_loop::quests::dispatch::{Arrival, notify_arrival};
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::space::Movement;
@@ -209,7 +210,7 @@ pub(crate) fn walker_tick(world: &mut World) {
             }
             let npc_id = super::npc_id_of(world, oid);
             if let Some(npc_id) = npc_id {
-                crate::game_loop::quests::dispatch::notify_node_arrived(world, oid, npc_id);
+                notify_arrival(world, oid, npc_id, Arrival::RouteNode);
             }
             let at_node = world
                 .data
@@ -270,7 +271,7 @@ pub(crate) fn walker_tick(world: &mut World) {
                 super::say::npc_say_text(world, oid, &chat);
             }
             if wraps && let Some(npc_id) = npc_id {
-                crate::game_loop::quests::dispatch::notify_route_finished(world, oid, npc_id);
+                notify_arrival(world, oid, npc_id, Arrival::Route);
             }
             continue;
         }

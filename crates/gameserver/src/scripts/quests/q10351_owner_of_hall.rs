@@ -5,7 +5,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::kills::{self, Reach};
 use crate::scripts::quests::q10318_decaying_darkness;
 
 pub const QUEST_NAME: &str = "Q10351_OwnerOfHall";
@@ -82,6 +82,6 @@ impl QuestScript for Q10351OwnerOfHall {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_near_npc(ctx, true);
+        kills::advance_party_near(ctx, true, Reach::Centres);
     }
 }

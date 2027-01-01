@@ -40,8 +40,7 @@ fn add_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) 
         (2, Some(_), Some(_)) => {}
         _ => helpers::send_message(world, client_id, "Usage: //add_exp_sp exp sp"),
     }
-    admin_add_exp_sp_menu(world, client_id, object_id);
-    Ok(())
+    admin_add_exp_sp_menu(world, client_id, object_id, args)
 }
 
 pub(super) fn admin_remove_exp_sp(
@@ -75,16 +74,15 @@ pub(super) fn admin_remove_exp_sp(
         (2, Some(_), Some(_)) => {}
         _ => helpers::send_message(world, client_id, "Usage: //remove_exp_sp exp sp"),
     }
-    admin_add_exp_sp_menu(world, client_id, object_id);
-    Ok(())
+    admin_add_exp_sp_menu(world, client_id, object_id, args)
 }
 
-pub(super) fn admin_add_exp_sp_menu(world: &mut World, client_id: u32, object_id: i32) {
-    let result = add_exp_sp_menu(world, client_id, object_id);
-    guard::finish(world, client_id, result);
-}
-
-fn add_exp_sp_menu(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
+pub(super) fn admin_add_exp_sp_menu(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    _args: &[&str],
+) -> Guard<()> {
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
     let Some(p) = world.objects.get_component::<Player>(&target) else {
         return Ok(());

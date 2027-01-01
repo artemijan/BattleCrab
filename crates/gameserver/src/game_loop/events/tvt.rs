@@ -341,7 +341,11 @@ pub(crate) fn end_fight(world: &mut World) {
     } else {
         broadcast_screen(world, instance_id, "The event ended with a tie!", 7, true);
         for player in world.events.tvt.player_list.clone() {
-            broadcast_social(world, player, SOCIAL_TIE);
+            broadcast::broadcast_including_self(
+                world,
+                player,
+                &sp::social_action(player, SOCIAL_TIE),
+            );
         }
     }
 
@@ -409,7 +413,7 @@ fn reward_team(world: &mut World, team: u8) {
             continue;
         }
         firework(world, player);
-        broadcast_social(world, player, SOCIAL_WIN);
+        broadcast::broadcast_including_self(world, player, &sp::social_action(player, SOCIAL_WIN));
         if let Some(cid) = helpers::client_for_player(world, player) {
             inventory::give_item_with_earned_message(
                 world,
@@ -986,11 +990,6 @@ fn firework(world: &World, player: i32) {
         reuse_delay,
         crate::game_loop::skills::cast::skill_world_position(world, player),
     );
-    broadcast::broadcast_including_self(world, player, &pkt);
-}
-
-fn broadcast_social(world: &World, player: i32, action: i32) {
-    let pkt = sp::social_action(player, action);
     broadcast::broadcast_including_self(world, player, &pkt);
 }
 

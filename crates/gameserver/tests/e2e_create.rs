@@ -1,24 +1,13 @@
 use data::config::geoengine::PathConfig;
 use entities::sea_orm;
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use commons::network::{PacketWriter, read_frame, write_frame};
 use commons::number::ToNumber;
-use commons::tls::ServerKey;
 use fake_client::{auth_login, tls};
 use tokio::io::{ReadHalf, WriteHalf};
-
-fn tls_key() -> &'static ServerKey {
-    static KEY: OnceLock<ServerKey> = OnceLock::new();
-    KEY.get_or_init(ServerKey::generate)
-}
-
-async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
-    let connected = tls::connect(addr, &tls_key().fingerprint()).await;
-    connected.expect("the handshake succeeds")
-}
 
 async fn register_gameserver(db: &sea_orm::DatabaseConnection) {
     entities::repo::gameservers::register(db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
@@ -81,7 +70,7 @@ async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
         config,
         db,
         controller,
-        tls_key().acceptor(),
+        tls::test_key().acceptor(),
     ));
 
     let (listener, addr) = listen().await;
@@ -141,7 +130,7 @@ async fn try_login(
     user: &str,
     password: &str,
 ) -> Option<(i32, i32, i32, i32)> {
-    let (read, write) = tokio::io::split(connect(addr).await);
+    let (read, write) = tokio::io::split(tls::connect_to_test_server(addr).await);
     let mut c = LoginClient { read, write };
 
     c.send(&auth_login(user, password)).await;
@@ -260,7 +249,7 @@ async fn start_game(
 
     let (listener, addr) = listen().await;
     let net_cfg = Arc::new(NetworkConfig {
-        tls: tls_key().acceptor(),
+        tls: tls::test_key().acceptor(),
         protocol_list: vec![110],
         server_id: 1,
         is_classic: true,
@@ -278,7 +267,7 @@ struct GameClient {
 
 impl GameClient {
     async fn connect(addr: std::net::SocketAddr) -> Self {
-        let mut stream = connect(addr).await;
+        let mut stream = tls::connect_to_test_server(addr).await;
         let mut w = PacketWriter::new();
         w.write_u8(0x0E);
         w.write_i32(110);

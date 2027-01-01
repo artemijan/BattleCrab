@@ -345,8 +345,7 @@ impl QuestScript for FourSepulchersBosses {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let (npc, player) = (ctx.npc, ctx.player);
-        fs::on_boss_killed(ctx.world, npc, player);
+        fs::on_boss_killed(ctx.world, ctx.npc, ctx.player);
     }
 }
 

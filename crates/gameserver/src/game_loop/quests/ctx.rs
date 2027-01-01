@@ -189,6 +189,12 @@ impl<'w> QuestCtx<'w> {
         self.cond() == cond
     }
 
+    /// The page `there` while the quest is at `cond`, otherwise `elsewhere`.
+    pub fn cond_page(&self, cond: i32, there: &str, elsewhere: &str) -> String {
+        let page = if self.is_cond(cond) { there } else { elsewhere };
+        page.to_string()
+    }
+
     pub fn get_var(&self, var: &str) -> Option<String> {
         self.qs()?.vars.get(var).cloned()
     }

@@ -9,7 +9,6 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
-use network::client_packets as cp;
 use network::server_packets;
 
 const JAIL_RESTART_LOC: (i32, i32, i32) = (-114_356, -249_645, -2984);
@@ -17,10 +16,7 @@ const JAIL_RESTART_LOC: (i32, i32, i32) = (-114_356, -249_645, -2984);
 /// A restart type the player has no right to does nothing; only the default
 /// case is the town. The teleport leaves any instance.
 pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(pkt) = cp::combat::RequestRestartPoint::read(body) else {
-        return;
-    };
-    let Some(object_id) = world.player_oid(client_id) else {
+    let Some((object_id, [point_type])) = helpers::player_and_ints(world, client_id, body) else {
         return;
     };
     let dead = world
@@ -40,7 +36,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
             crate::game_loop::scheduler::ScheduledTask::AttackerRespawn {
                 client_id,
                 player_oid: object_id,
-                point_type: pkt.point_type,
+                point_type,
             },
         );
         helpers::send_text(
@@ -50,7 +46,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
         );
         return;
     }
-    port_player(world, client_id, object_id, pkt.point_type);
+    port_player(world, client_id, object_id, point_type);
 }
 
 /// Does not check again that the player is still dead.

@@ -147,7 +147,7 @@ async fn temp_ban_writes_account_data_and_bans_ip() {
     gs.send(ban).await;
     // The last thing the packet does is to ban the address.
     common::wait_until("the address is banned", async || {
-        server.controller.is_banned("127.0.0.1").await
+        server.controller.is_banned("127.0.0.1".into()).await
     })
     .await;
 
@@ -184,7 +184,7 @@ async fn bans_from_a_game_server_are_recorded() {
         .await;
     // The last thing the packets do is to ban the address.
     common::wait_until("the address is banned", async || {
-        server.controller.is_banned("10.0.0.9").await
+        server.controller.is_banned("10.0.0.9".into()).await
     })
     .await;
 

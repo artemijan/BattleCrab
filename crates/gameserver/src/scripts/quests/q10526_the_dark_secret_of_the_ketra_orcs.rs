@@ -41,8 +41,7 @@ const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 80;
 const ERTHEIA: i32 = 6;
 const SECRET: DarkSecret = DarkSecret {
-    backup_shooter: BACKUP_SHOOTER,
-    backup_wizard: BACKUP_WIZARD,
+    backups: [BACKUP_SHOOTER, BACKUP_WIZARD],
     soldiers: &SOLDIERS,
     casters: &CASTERS,
 };

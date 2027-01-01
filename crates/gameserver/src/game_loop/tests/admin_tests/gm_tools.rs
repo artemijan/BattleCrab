@@ -9,10 +9,7 @@ fn gm_in_game(world: &mut World, client_id: u32, oid: i32) -> UnboundedReceiver<
 
 fn primitives(pkts: &[Vec<u8>]) -> Vec<(String, i32)> {
     pkts.iter()
-        .filter(|p| {
-            p[0] == server_packets::opcodes::EX
-                && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_SERVER_PRIMITIVE
-        })
+        .filter(|p| is_ex(p, server_packets::opcodes::EX_SERVER_PRIMITIVE))
         .filter_map(|p| {
             let mut r = commons::network::PacketReader::new(&p[3..]);
             let name = r.read_string()?;

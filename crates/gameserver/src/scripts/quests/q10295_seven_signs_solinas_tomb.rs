@@ -268,9 +268,7 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
                 && ctx.quest_items_count(relic.item) > 0
             {
                 ctx.take_items(relic.item, -1);
-                if let Some(guardian) = ctx.instance_npc(world, relic.guardian) {
-                    set_barrier(ctx, guardian, false);
-                }
+                set_barrier(ctx, world, relic.guardian, false);
             }
         }
         None

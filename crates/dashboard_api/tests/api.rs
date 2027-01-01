@@ -223,14 +223,22 @@ async fn post(app: &axum::Router, path: &str, cookie: &str, body: serde_json::Va
     call(app, "POST", path, cookie, Some(body)).await
 }
 
+fn credentials(email: &str, password: &str) -> serde_json::Value {
+    serde_json::json!({ "email": email, "password": password })
+}
+
 async fn login(app: &axum::Router, email: &str, password: &str) -> Reply {
-    let body = serde_json::json!({ "email": email, "password": password });
-    post(app, "/api/v1/auth/login", "", body).await
+    post(app, "/api/v1/auth/login", "", credentials(email, password)).await
 }
 
 async fn try_register(app: &axum::Router, email: &str, password: &str) -> Reply {
-    let body = serde_json::json!({ "email": email, "password": password });
-    post(app, "/api/v1/auth/register", "", body).await
+    post(
+        app,
+        "/api/v1/auth/register",
+        "",
+        credentials(email, password),
+    )
+    .await
 }
 
 async fn create_game_account(
