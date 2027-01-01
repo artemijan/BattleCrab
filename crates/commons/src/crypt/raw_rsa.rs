@@ -2,7 +2,7 @@
 //! when the top bit is set.
 
 use num_bigint_dig::BigUint;
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use rsa::traits::{PrivateKeyParts, PublicKeyParts};
 
 pub struct RawRsaKeyPair {
@@ -11,17 +11,16 @@ pub struct RawRsaKeyPair {
     block_size: usize,
 }
 
-use crate::util::rnd;
-
 impl RawRsaKeyPair {
     /// # Panics
     ///
     /// When no key of `bits` bits can be made.
+    #[must_use]
     pub fn generate(bits: usize) -> Self {
-        let key = RsaPrivateKey::new(&mut rnd::InternalRng, bits).expect("RSA keygen failed");
+        let key = PrivateKey::new_unchecked(&mut rand::rng(), bits).expect("RSA keygen failed");
         Self {
-            n: key.n().clone(),
-            d: key.d().clone(),
+            n: BigUint::from_bytes_be(&key.n().to_be_bytes()),
+            d: BigUint::from_bytes_be(&key.d().to_be_bytes()),
             block_size: bits / 8,
         }
     }

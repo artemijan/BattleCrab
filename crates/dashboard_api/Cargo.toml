@@ -16,11 +16,11 @@ base64.workspace = true
 regex.workspace = true
 
 axum = { version = "0.8", features = ["macros"] }
-tower-http = { version = "0.6", features = ["compression-gzip", "trace", "cors"] }
+tower-http = { version = "0.7", features = ["compression-gzip", "trace", "cors"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-hmac = "0.12"
-sha2 = "0.10"
+hmac = "0.13"
+sha2 = "0.11"
 subtle = "2"
 rust-embed = { version = "8", features = ["mime-guess"] }
 # rustls, not native-tls: OpenSSL would need a cross-built C toolchain.
@@ -34,11 +34,15 @@ lettre = { version = "0.11", default-features = false, features = [
     "webpki-roots",
 ] }
 mime_guess = "2"
-# ring, not aws-lc-rs, so both TLS stacks share one crypto provider.
-reqwest = { version = "0.12", default-features = false, features = [
+# No provider: the default one is aws-lc-rs, and `http_client` gives it ring.
+reqwest = { version = "0.13", default-features = false, features = [
+    "form",
     "json",
-    "rustls-tls-webpki-roots",
+    "query",
+    "rustls-no-provider",
 ] }
+tokio-rustls.workspace = true
+webpki-roots.workspace = true
 
 [dev-dependencies]
 migration = { path = "../migration" }

@@ -1,3 +1,4 @@
+use crate::http_client::http_client;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -179,10 +180,7 @@ impl Webhook {
                 return None;
             }
         };
-        let client = reqwest::Client::builder()
-            .timeout(SEND_TIMEOUT)
-            .build()
-            .expect("reqwest client with static config must build");
+        let client = http_client(SEND_TIMEOUT);
         let (tx, mut rx) = mpsc::channel::<String>(QUEUE);
         tokio::spawn(async move {
             while let Some(text) = rx.recv().await {
@@ -300,7 +298,7 @@ mod tests {
 
     #[test]
     fn each_service_gets_its_own_message_shape() {
-        let client = reqwest::Client::new();
+        let client = http_client(SEND_TIMEOUT);
         let build = |url: &str| {
             let url = reqwest::Url::parse(url).unwrap();
             let r = request(&client, &url, "a & b").build().unwrap();

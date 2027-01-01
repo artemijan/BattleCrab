@@ -17,6 +17,7 @@ pub fn cpu_micros() -> u64 {
 }
 
 #[cfg(windows)]
+#[must_use]
 pub fn cpu_micros() -> u64 {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
@@ -31,10 +32,10 @@ pub fn cpu_micros() -> u64 {
     let ok = unsafe {
         GetProcessTimes(
             GetCurrentProcess(),
-            &mut creation,
-            &mut exit,
-            &mut kernel,
-            &mut user,
+            &raw mut creation,
+            &raw mut exit,
+            &raw mut kernel,
+            &raw mut user,
         )
     };
     if ok == 0 {

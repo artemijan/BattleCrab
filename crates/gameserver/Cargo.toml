@@ -30,7 +30,7 @@ migration = { path = "../migration" }
 entities = { path = "../entities" }
 data = { path = "../data", features = ["test-support"] }
 network = { path = "../network", features = ["test-support"] }
-criterion = "0.5"
+criterion = "0.8"
 
 [features]
 bench-api = ["data/bench-api"]

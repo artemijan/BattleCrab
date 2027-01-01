@@ -123,24 +123,6 @@ pub mod rnd {
         slice.shuffle(&mut rand::rng());
     }
 
-    pub struct InternalRng;
-    impl rsa::rand_core::RngCore for InternalRng {
-        fn next_u32(&mut self) -> u32 {
-            rand::Rng::next_u32(&mut rand::rng())
-        }
-        fn next_u64(&mut self) -> u64 {
-            rand::Rng::next_u64(&mut rand::rng())
-        }
-        fn fill_bytes(&mut self, dest: &mut [u8]) {
-            rand::Rng::fill_bytes(&mut rand::rng(), dest);
-        }
-        fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rsa::rand_core::Error> {
-            self.fill_bytes(dest);
-            Ok(())
-        }
-    }
-    impl rsa::rand_core::CryptoRng for InternalRng {}
-
     #[must_use]
     pub fn get_f64() -> f64 {
         rand::rng().random_range(0.0..1.0)

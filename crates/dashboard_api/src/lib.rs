@@ -6,6 +6,7 @@ pub mod csrf;
 pub mod db;
 pub mod error;
 pub mod headers;
+mod http_client;
 pub mod items;
 pub mod logsearch;
 pub mod mail;

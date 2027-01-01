@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use crate::config::DashboardConfig;
+use crate::http_client::http_client;
 
 pub const SITEVERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -47,10 +48,7 @@ impl TurnstileVerifier {
     }
 
     fn new(secret: &str, url: &str) -> Self {
-        let client = reqwest::Client::builder()
-            .timeout(VERIFY_TIMEOUT)
-            .build()
-            .expect("reqwest client with static config must build");
+        let client = http_client(VERIFY_TIMEOUT);
         Self {
             inner: Some(Inner {
                 secret: secret.to_string(),

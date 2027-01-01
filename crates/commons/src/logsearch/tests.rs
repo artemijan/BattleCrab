@@ -94,7 +94,7 @@ fn two_days(root: &Root) {
         ]
         .concat(),
     );
-    let today = root.write(
+    root.write(
         "log/game_server.2026-08-14.json",
         &[
             diag("2026-08-14T00:00:01Z", "INFO", "d2 first"),
@@ -104,7 +104,11 @@ fn two_days(root: &Root) {
         .concat(),
     );
     #[cfg(unix)]
-    std::os::unix::fs::symlink(&today, root.0.join("log/game_server.json")).unwrap();
+    std::os::unix::fs::symlink(
+        root.0.join("log/game_server.2026-08-14.json"),
+        root.0.join("log/game_server.json"),
+    )
+    .unwrap();
     root.write("log/game_server_error.2026-08-14.log", "x\n");
     root.write(
         "log/login_server.2026-08-14.json",
