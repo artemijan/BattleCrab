@@ -62,7 +62,7 @@ impl QuestScript for Q10561AcrossTheDeathLine {
             ("34362-07.html", 1) => ctx.set_cond(2, true),
             ("34413-02.html", 2) => ctx.set_cond(3, true),
             ("34413-04.html", 3) => {
-                if ctx.faction_level(Faction::AdventureGuild) < 2 {
+                if !ctx.faction_trusts(Faction::AdventureGuild, 2) {
                     return Some("noAmity.html".to_string());
                 }
                 ctx.set_cond(4, true);
@@ -97,7 +97,7 @@ impl QuestScript for Q10561AcrossTheDeathLine {
                     set_player_var_int(ctx.world, player, POINTS_GIVEN, 1);
                     ctx.add_faction_points(Faction::AdventureGuild, 200);
                 }
-                if ctx.faction_level(Faction::AdventureGuild) >= 2 {
+                if ctx.faction_trusts(Faction::AdventureGuild, 2) {
                     "34413-03.html"
                 } else {
                     "noAmity.html"

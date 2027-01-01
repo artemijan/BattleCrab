@@ -109,13 +109,13 @@ impl QuestScript for Q10560WayOfWanderingKnight {
             ("34362-12.html", 4) => ctx.set_cond(5, true),
             ("34413-02.html", 5) => ctx.set_cond(6, true),
             ("34413-04.html", 6) => {
-                if ctx.faction_level(Faction::AdventureGuild) < 1 {
+                if !ctx.faction_trusts(Faction::AdventureGuild, 1) {
                     return Some(ctx.get_htm("noAmity.html").replace("%name%", "Penny"));
                 }
                 ctx.set_cond(7, true);
             }
             ("34362-14.html", 6 | 7) => {
-                if ctx.faction_level(Faction::AdventureGuild) < 1 {
+                if !ctx.faction_trusts(Faction::AdventureGuild, 1) {
                     return Some(ctx.get_htm("noAmity.html").replace("%name%", "Herphah"));
                 }
                 ctx.give_items(SOULSHOT_R, 1500);

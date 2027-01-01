@@ -89,7 +89,7 @@ impl HerphahsLesson {
     }
 
     fn amity_reached(&self, ctx: &QuestCtx) -> bool {
-        ctx.faction_level(Faction::AdventureGuild) >= self.amity
+        ctx.faction_trusts(Faction::AdventureGuild, self.amity)
     }
 }
 

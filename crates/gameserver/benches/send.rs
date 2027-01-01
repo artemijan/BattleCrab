@@ -70,6 +70,7 @@ fn run(case: Case) -> Cost {
         protocol_list: vec![PROTOCOL],
         server_id: 1,
         is_classic: false,
+        features: vec![],
         security: data::config::SecurityConfig {
             enable_connection_flood_protection: false,
             ..Default::default()

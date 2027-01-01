@@ -10,8 +10,23 @@ use data::model::inventory::PaperdollSlot;
 /// `result`: 1 protocol ok, 0 wrong protocol. No cipher key is sent: the
 /// connection is under TLS.
 #[must_use]
-pub fn key_packet(result: u8, server_id: i32, is_classic: bool) -> Vec<u8> {
-    opcodes::VERSION_CHECK.packet(&[U8(result), I32(server_id), U8(u8::from(is_classic))])
+pub fn key_packet(
+    result: u8,
+    server_id: i32,
+    is_classic: bool,
+    features: &[(&str, bool)],
+) -> Vec<u8> {
+    let mut w = opcodes::VERSION_CHECK.writer();
+    w.write_u8(result);
+    w.write_i32(server_id);
+    w.write_u8(u8::from(is_classic));
+    // Not in the original packet, whose readers stop here.
+    w.write_i32(features.len().to_i32());
+    for (name, on) in features {
+        w.write_string(name);
+        w.write_u8(u8::from(*on));
+    }
+    w.into_bytes()
 }
 
 #[must_use]
@@ -268,6 +283,7 @@ fn exp_percent(exp: &data::ExperienceData, current_exp: i64, level: i32) -> f64 
     }
 }
 
+/// `open_classes`: the classes the client shows on the class path.
 #[must_use]
 pub fn new_character_success(
     templates: &[(
@@ -275,6 +291,7 @@ pub fn new_character_success(
         data::enums::Race,
         &data::player_template::PlayerTemplate,
     )],
+    open_classes: &[i32],
 ) -> Vec<u8> {
     let mut w = opcodes::NEW_CHARACTER_SUCCESS.writer();
     w.write_i32(templates.len().to_i32());
@@ -299,6 +316,11 @@ pub fn new_character_success(
         w.write_i32(99);
         w.write_i32(t.base_men);
         w.write_i32(1);
+    }
+    // Not in the original packet, whose readers stop at the templates.
+    w.write_i32(open_classes.len().to_i32());
+    for class_id in open_classes {
+        w.write_i32(*class_id);
     }
     w.into_bytes()
 }

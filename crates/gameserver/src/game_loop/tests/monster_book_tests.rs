@@ -10,6 +10,8 @@ const MONSTER: i32 = 23812;
 
 fn hunters() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
     let (mut world, ..) = quest_test_world();
+    world.cfg.character.monster_book_enabled = true;
+    world.cfg.character.factions_enabled = true;
     world.data = dist::game_data_owned();
     let mut rxs = Vec::new();
     for (i, (oid, x)) in [(KILLER, 0), (FRIEND, 2000), (FAR, 3000)]
@@ -102,4 +104,21 @@ fn the_book_lists_what_was_begun_and_pays_from_99() {
     monster_book::on_kill(&mut world, KILLER, MONSTER);
     let kills = game_loop::helpers::player_var_int(&world, KILLER, "MONSTER_BOOK_KILLS_1", 0);
     assert_eq!(kills, 1, "not below 99");
+}
+
+#[test]
+fn a_book_that_is_off_counts_and_pays_nothing() {
+    let (mut world, mut rxs) = hunters();
+    let kills = "MONSTER_BOOK_KILLS_1";
+    let first = world.data.monster_book.by_id(1).unwrap().rewards[0].kills;
+    game_loop::helpers::set_player_var_int(&mut world, KILLER, kills, first);
+    world.cfg.character.monster_book_enabled = false;
+    drain(&mut rxs[0]);
+    monster_book::on_kill(&mut world, KILLER, MONSTER);
+    monster_book::handle_open(&world, 1);
+    reward(&mut world, 1);
+    assert_eq!(drain(&mut rxs[0]), Vec::<Vec<u8>>::new());
+    let var = |name| game_loop::helpers::player_var_int(&world, KILLER, name, 0);
+    assert_eq!(var(kills), first, "kept");
+    assert_eq!(var("MONSTER_BOOK_LEVEL_1"), 0);
 }

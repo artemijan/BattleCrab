@@ -55,7 +55,7 @@ impl QuestScript for Celestiel {
             "north" => NORTH,
             _ => return None,
         };
-        if ctx.faction_level(Faction::MotherTreeGuardians) < 2 {
+        if !ctx.faction_trusts(Faction::MotherTreeGuardians, 2) {
             return Some("34234-5.html".into());
         }
         ctx.teleport_to(x, y, z);

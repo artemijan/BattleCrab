@@ -76,7 +76,7 @@ impl QuestScript for Q10562TakeUpArms {
             (HERPHAH, 1 | 2) => "noAmity.html",
             (HERPHAH, 3) => "34362-05.html",
             (PENNY, 1) => "34413-01.html",
-            (PENNY, 2) if ctx.faction_level(Faction::AdventureGuild) >= 3 => {
+            (PENNY, 2) if ctx.faction_trusts(Faction::AdventureGuild, 3) => {
                 ctx.set_cond(3, true);
                 "34413-03.html"
             }

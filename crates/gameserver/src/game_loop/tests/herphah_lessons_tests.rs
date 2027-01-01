@@ -48,6 +48,10 @@ fn q10560_way_of_the_wandering_knight() {
     set_guild_points(&mut world, 201);
     event(&mut world, penny, Q10560, "34413-04.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10560), Some(7));
+    set_guild_points(&mut world, 0);
+    event(&mut world, herphah, Q10560, "34362-14.html");
+    assert!(!quest_completed(&world, PLAYER, Q10560), "asked again");
+    world.cfg.character.factions_enabled = false;
     event(&mut world, herphah, Q10560, "34362-14.html");
     assert!(quest_completed(&world, PLAYER, Q10560));
     assert_eq!(item_count(&world, PLAYER, SOULSHOT), 1500);

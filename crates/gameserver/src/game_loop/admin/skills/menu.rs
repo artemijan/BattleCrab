@@ -90,9 +90,7 @@ pub(in crate::game_loop::admin) fn admin_skill_menu(
 
 fn skill_list_page(world: &World, client_id: u32) {
     let mut races: Vec<i32> = Vec::new();
-    for class_id in data::model::class_names::all_class_ids()
-        .filter(|&c| crate::game_loop::admin::menu::lists_class(world, c))
-    {
+    for class_id in data::model::class_names::all_class_ids().filter(|&c| world.cfg.class_open(c)) {
         if let Some(race) = data::model::class_names::class_race(class_id)
             && race >= 0
             && !races.contains(&race)
@@ -122,7 +120,7 @@ fn skill_list_page(world: &World, client_id: u32) {
 fn skill_race_page(world: &World, client_id: u32, race: i32) {
     let mut sb = String::new();
     for class_id in data::model::class_names::all_class_ids() {
-        if !crate::game_loop::admin::menu::lists_class(world, class_id)
+        if !world.cfg.class_open(class_id)
             || data::model::class_names::class_race(class_id) != Some(race)
             || world.data.skill_trees.complete_entries(class_id).is_empty()
         {

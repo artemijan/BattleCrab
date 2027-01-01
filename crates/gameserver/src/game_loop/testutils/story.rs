@@ -15,6 +15,7 @@ pub(crate) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
 
 pub(crate) fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = dist_player(PLAYER, SPOT);
+    world.cfg.character.factions_enabled = true;
     set_level(&mut world, PLAYER, level);
     (world, rx)
 }

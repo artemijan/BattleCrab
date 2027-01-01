@@ -27,6 +27,9 @@ fn may_reward(world: &World, player: i32, card: &Card) -> bool {
 }
 
 pub(crate) fn on_kill(world: &mut World, killer: i32, npc_id: i32) {
+    if !world.cfg.character.monster_book_enabled {
+        return;
+    }
     let Some(card) = world.data.monster_book.by_monster(npc_id).cloned() else {
         return;
     };
@@ -79,6 +82,9 @@ fn send_book(world: &World, player: i32) {
 }
 
 pub(crate) fn handle_open(world: &World, client_id: u32) {
+    if !world.cfg.character.monster_book_enabled {
+        return;
+    }
     if let Some(player) = world.player_oid(client_id) {
         send_to_player(
             world,
@@ -96,6 +102,9 @@ pub(crate) fn handle_close(world: &World, client_id: u32) {
 }
 
 pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
+    if !world.cfg.character.monster_book_enabled {
+        return;
+    }
     let Some((player, card_id)) = player_and_fields::<i16>(world, client_id, body) else {
         return;
     };

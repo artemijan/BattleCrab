@@ -36,39 +36,15 @@ pub fn race_of_base_class(base_class_id: i32, current: i32) -> i32 {
         .unwrap_or(current)
 }
 
-/// A character who still has one plays on and may change it once at Raina.
+/// The support lines that `SupportClassesEnabled` opens and closes.
 #[must_use]
-pub fn is_retired_support(class_id: i32) -> bool {
-    RETIRED_SUPPORT_CLASS_IDS.contains(&class_id)
-}
-
-/// Nobody may newly take these: a retired support class, or a Kamael or Ertheia
-/// one.
-#[must_use]
-pub fn is_retired(class_id: i32) -> bool {
-    use crate::enums::Race;
-    is_retired_support(class_id)
-        || class_race(class_id)
-            .is_some_and(|r| r == Race::Kamael as i32 || r == Race::Ertheia as i32)
+pub fn is_support(class_id: i32) -> bool {
+    SUPPORT_CLASS_IDS.contains(&class_id)
 }
 
 #[must_use]
 pub fn is_earth_mage(class_id: i32) -> bool {
     matches!(class_id, 49 | 50 | 51 | 115 | 174)
-}
-
-#[must_use]
-pub fn free_change_classes(class_id: i32) -> Vec<i32> {
-    if !is_retired_support(class_id) {
-        return Vec::new();
-    }
-    all_class_ids()
-        .filter(|&c| {
-            !is_retired(c)
-                && root_class(c) == root_class(class_id)
-                && class_level(c) == class_level(class_id)
-        })
-        .collect()
 }
 
 #[must_use]
@@ -275,7 +251,7 @@ const CLASS_TREE: &[(i32, i32, i32)] = &[
     (191, 6, -1),
 ];
 
-const RETIRED_SUPPORT_CLASS_IDS: &[i32] = &[
+const SUPPORT_CLASS_IDS: &[i32] = &[
     15, 16, 17, 97, 98, 171, 179, 29, 30, 105, 180, 42, 43, 112, 181, 21, 100, 172, 34, 107, 173,
     52, 116, 175,
 ];
@@ -459,32 +435,9 @@ mod tests {
     }
 
     #[test]
-    fn every_retired_support_class_has_somewhere_to_go() {
-        for &c in RETIRED_SUPPORT_CLASS_IDS {
-            assert!(!free_change_classes(c).is_empty(), "class {c}");
-        }
-        assert_eq!(free_change_classes(15), [11], "Cleric: Wizard");
-        assert_eq!(free_change_classes(21), [20, 23, 24], "Swordsinger");
-        assert_eq!(free_change_classes(52), [51], "Warcryer: Earth Bender");
-        assert_eq!(free_change_classes(171), [166, 167, 176], "Hierophant");
-        assert!(free_change_classes(12).is_empty(), "Sorcerer is taught");
-    }
-
-    #[test]
     fn race_follows_the_base_class() {
         assert_eq!(race_of_base_class(115, 0), 3, "Earth Lord saved as Human");
         assert_eq!(race_of_base_class(103, 1), 1, "Mystic Muse");
         assert_eq!(race_of_base_class(140, 4), 4, "no race of its own");
-    }
-
-    #[test]
-    fn retired_lines_are_whole() {
-        for c in all_class_ids().filter(|&c| !is_retired(c)) {
-            let mut up = class_parent(c);
-            while let Some(p) = up {
-                assert!(!is_retired(p), "{c} descends from retired {p}");
-                up = class_parent(p);
-            }
-        }
     }
 }

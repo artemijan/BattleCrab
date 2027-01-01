@@ -68,10 +68,13 @@ pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
                 .map(|t| (*class_id, *race, t))
         })
         .collect();
+    let open_classes: Vec<i32> = data::model::class_names::all_class_ids()
+        .filter(|&c| world.cfg.class_open(c))
+        .collect();
     send_to_client(
         world,
         client_id,
-        server_packets::new_character_success(&templates),
+        server_packets::new_character_success(&templates, &open_classes),
     );
 }
 

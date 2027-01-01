@@ -100,7 +100,7 @@ impl QuestScript for IsleOfSoulsMission {
         let level = ctx.player_level();
         let page = if level < self.levels.0 || level > self.levels.1 {
             "nolevel.html"
-        } else if ctx.faction_level(Faction::AdventureGuild) < 5 {
+        } else if !ctx.faction_trusts(Faction::AdventureGuild, 5) {
             "34413-00.htm"
         } else {
             return None;

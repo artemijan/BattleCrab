@@ -16,7 +16,7 @@ pub(in crate::scripts) fn guild_refusal(
 ) -> Option<String> {
     let page = if !(levels.0..=levels.1).contains(&ctx.player_level()) {
         "nolevel.html"
-    } else if ctx.faction_level(Faction::AdventureGuild) < amity {
+    } else if !ctx.faction_trusts(Faction::AdventureGuild, amity) {
         stranger
     } else {
         return None;

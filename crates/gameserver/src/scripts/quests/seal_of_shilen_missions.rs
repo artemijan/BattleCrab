@@ -131,7 +131,7 @@ impl QuestScript for Q00569BasicMissionSealOfShilen {
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
         let page = if !(94..=96).contains(&ctx.player_level()) {
             "nolevel.html"
-        } else if ctx.faction_level(Faction::AdventureGuild) < 5 {
+        } else if !ctx.faction_trusts(Faction::AdventureGuild, 5) {
             "34413-00.htm"
         } else {
             return None;

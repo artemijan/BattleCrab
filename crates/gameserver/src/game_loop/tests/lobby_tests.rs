@@ -693,7 +693,7 @@ fn the_creation_screen_is_offered_the_allowed_races_only() {
         let int = |at: usize| i32::from_le_bytes(packet[at..at + 4].try_into().unwrap());
         // Per template: race, class, then six stats of three numbers and a 99.
         let count = usize::try_from(int(1)).unwrap();
-        let entry = (packet.len() - 5) / count;
+        let entry = 80;
         (0..count)
             .map(|i| (int(5 + i * entry), int(9 + i * entry)))
             .collect()
@@ -707,6 +707,32 @@ fn the_creation_screen_is_offered_the_allowed_races_only() {
         without.contains(&(3, 49)),
         "the orc mystic is still offered"
     );
+}
+
+#[test]
+fn the_creation_screen_gets_the_open_classes() {
+    const OVERLORD: i32 = 51;
+    const WARCRYER: i32 = 52;
+    const FEOH_ARCHMAGE: i32 = 166;
+    let listed = |support: bool, awakening: bool| -> Vec<i32> {
+        let (mut world, ..) = test_world();
+        world.data.player_templates =
+            data::player_template::PlayerTemplateData::from_vec(vec![]).into();
+        world.cfg.character.support_classes_enabled = support;
+        world.cfg.character.awakening_enabled = awakening;
+        let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+        let session = lobby_session(1, out_tx, "bob", vec![]);
+        world.clients.insert(1, ClientSession::InLobby(session));
+        handle_new_character(&mut world, 1);
+        let ints = i32s(&out_rx.try_recv().unwrap()[1..]);
+        assert_eq!(ints[0], 0, "no templates");
+        assert_eq!(usize::try_from(ints[1]).unwrap(), ints.len() - 2);
+        ints[2..].to_vec()
+    };
+    let has = |list: &[i32]| [OVERLORD, WARCRYER, FEOH_ARCHMAGE].map(|c| list.contains(&c));
+    assert_eq!(has(&listed(false, false)), [true, false, false]);
+    assert_eq!(has(&listed(true, false)), [true, true, false]);
+    assert_eq!(has(&listed(false, true)), [true, false, true]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

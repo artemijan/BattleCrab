@@ -37,6 +37,7 @@ pub struct NetworkConfig {
     pub protocol_list: Vec<i32>,
     pub server_id: i32,
     pub is_classic: bool,
+    pub features: Vec<(&'static str, bool)>,
     pub security: SecurityConfig,
     pub drop_packets: bool,
     pub drop_packet_threshold: usize,
@@ -416,7 +417,7 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                     }),
                 );
                 client.protocol_ok = false;
-                let refusal = key_packet(0, cfg.server_id, cfg.is_classic);
+                let refusal = key_packet(0, cfg.server_id, cfg.is_classic, &cfg.features);
                 send(write, stats, &refusal).await?;
                 return Ok(false);
             }
@@ -430,7 +431,7 @@ async fn on_packet<W: AsyncWrite + Unpin>(
             {
                 return Ok(false);
             }
-            let accepted = key_packet(1, cfg.server_id, cfg.is_classic);
+            let accepted = key_packet(1, cfg.server_id, cfg.is_classic, &cfg.features);
             send(write, stats, &accepted).await?;
             info!(
                 "Client {} accepted protocol {}.",
@@ -582,6 +583,7 @@ mod tests {
             protocol_list: vec![],
             server_id: 1,
             is_classic: false,
+            features: vec![],
             security: cfg(),
             drop_packets: true,
             drop_packet_threshold: 2500,

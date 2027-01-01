@@ -476,7 +476,9 @@ fn free_changes(ctx: &QuestCtx) -> Vec<i32> {
                 .chain([p.base_class_id])
                 .collect()
         });
-    class_names::free_change_classes(ctx.player_class_id())
+    ctx.world
+        .cfg
+        .free_change_classes(ctx.player_class_id())
         .into_iter()
         .filter(|&c| {
             !held.iter().any(|&h| {
@@ -719,7 +721,7 @@ fn subclasses_for(ctx: &QuestCtx, class_id: i32) -> Vec<i32> {
         .unwrap_or(&[]);
     class_names::all_class_ids()
         .filter(|&c| cats.contains("THIRD_CLASS_GROUP", c) && !NEVER_SUBCLASSED.contains(&c))
-        .filter(|&c| c != class_id && !class_names::is_retired(c))
+        .filter(|&c| c != class_id && !ctx.world.cfg.is_retired(c))
         .filter(|&c| {
             let r = class_names::class_race(c).unwrap_or(-1);
             r != ERTHEIA && !(r == KAMAEL && race != KAMAEL)

@@ -17,7 +17,7 @@ const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34267-00.htm")];
 pub struct Q00665BasicTraining;
 
 fn may_take_second(ctx: &QuestCtx) -> bool {
-    ctx.faction_level(Faction::HuntersGuild) >= SECOND_MISSION_LEVEL
+    ctx.faction_trusts(Faction::HuntersGuild, SECOND_MISSION_LEVEL)
 }
 
 fn missions(ctx: &QuestCtx) -> String {

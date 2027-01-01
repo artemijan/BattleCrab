@@ -173,7 +173,7 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         first: Some(own_page),
         talk: nothing,
         event: |ctx, event| {
-            if ctx.faction_level(Faction::KingdomRoyalGuards) < 3 {
+            if !ctx.faction_trusts(Faction::KingdomRoyalGuards, 3) {
                 return Some(page("34242-01.html"));
             }
             let to = match event {
@@ -655,7 +655,7 @@ fn eubina_refusal(ctx: &QuestCtx) -> String {
 }
 
 fn to_the_blackbird_campsite(ctx: &mut QuestCtx, refusal: &str) -> Option<String> {
-    if ctx.faction_level(Faction::UnworldlyVisitors) < 4 {
+    if !ctx.faction_trusts(Faction::UnworldlyVisitors, 4) {
         return Some(page(refusal));
     }
     go(ctx, (-48_354, 69_435, -3081))

@@ -119,7 +119,7 @@ impl QuestScript for HunterGuildHunt {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.faction_level(Faction::HuntersGuild) < self.amity)
+        (ctx.player_level() < MIN_LEVEL || !ctx.faction_trusts(Faction::HuntersGuild, self.amity))
             .then(|| "34267-00.htm".to_string())
     }
 

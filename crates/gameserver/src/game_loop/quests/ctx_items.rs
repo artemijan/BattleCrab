@@ -271,6 +271,12 @@ impl QuestCtx<'_> {
         crate::game_loop::character::faction::level(self.world, self.player, faction)
     }
 
+    /// For a check that closes something: met while the factions are off, as
+    /// nobody could raise the level.
+    pub fn faction_trusts(&self, faction: Faction, level: i32) -> bool {
+        !self.world.cfg.character.factions_enabled || self.faction_level(faction) >= level
+    }
+
     pub fn add_faction_points(&mut self, faction: Faction, points: i32) {
         self.act(|ctx| {
             let points = (f64::from(points) * ctx.world.cfg.rates.rate_quest_reward_fp).to_i32();

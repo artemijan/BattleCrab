@@ -1,5 +1,4 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
-use data::model::class_names;
 use network::server_packets::sm_ids;
 
 const SIGEL_MASTER: i32 = 33397;
@@ -120,7 +119,7 @@ impl QuestScript for AwakeningMaster {
             return Some("awakening_closed.htm".to_string());
         }
         // A retired class must be changed at Raina first.
-        if class_names::is_retired_support(ctx.player_class_id()) {
+        if ctx.world.cfg.is_retired_support(ctx.player_class_id()) {
             return Some("retired_class.htm".to_string());
         }
         if ctx.quest_items_count(SCROLL_OF_AFTERLIFE) == 0
@@ -170,7 +169,7 @@ impl QuestScript for AwakeningMaster {
         }
         if ctx.player_level() < 85
             || !ctx.is_in_category("FOURTH_CLASS_GROUP")
-            || class_names::is_retired_support(ctx.player_class_id())
+            || ctx.world.cfg.is_retired_support(ctx.player_class_id())
         {
             return;
         }

@@ -79,6 +79,31 @@ fn factions_window() {
     assert_eq!(row[3..7], 0.5f32.to_le_bytes());
 }
 
+#[test]
+fn factions_that_are_off_give_no_points_and_close_nothing() {
+    let (mut world, mut rx) = ti_world(85);
+    world.cfg.character.factions_enabled = false;
+    set_points(&mut world, 50);
+    drain(&mut rx);
+    faction::add_points(&mut world, PLAYER, Faction::HuntersGuild, 1000);
+    let mut body = PLAYER.to_le_bytes().to_vec();
+    body.push(1);
+    send_ex(&mut world, 1, exop::REQUEST_USER_FACTION_INFO, &body);
+    assert_eq!(points(&world, PLAYER), 50, "kept");
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .all(|p| !is_ex(p, server_packets::opcodes::EX_FACTION_INFO))
+    );
+
+    // The second mission asks for level 4.
+    let arcturus = npc_here(&mut world, ARCTURUS);
+    talk(&mut world, arcturus, Q665);
+    event(&mut world, arcturus, Q665, "select_mission");
+    event(&mut world, arcturus, Q665, "34267-07a.html");
+    assert_eq!(quest_cond(&world, PLAYER, Q665), Some(3));
+}
+
 const Q665: &str = "Q00665_BasicTrainingForHunterGuildMember";
 
 #[test]

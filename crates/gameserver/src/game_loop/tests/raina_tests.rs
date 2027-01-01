@@ -61,9 +61,11 @@ fn raina_greets_and_turns_away_a_player_without_the_quest() {
 
 #[test]
 fn raina_lists_only_the_subclasses_open_to_the_player() {
-    use data::model::class_names::{all_class_ids, is_retired};
+    use data::model::class_names::all_class_ids;
     let (mut world, mut rx, raina) = raina_world(85, HUMAN, PHOENIX_KNIGHT);
-    let retired: Vec<i32> = all_class_ids().filter(|&c| is_retired(c)).collect();
+    let retired: Vec<i32> = all_class_ids()
+        .filter(|&c| world.cfg.is_retired(c))
+        .collect();
     let group = [
         &[WARLORD, PALADIN, DARK_AVENGER, GLADIATOR, 51, 128],
         &retired[..],

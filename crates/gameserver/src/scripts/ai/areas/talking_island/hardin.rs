@@ -107,7 +107,7 @@ fn offered_classes(ctx: &QuestCtx, s: &State) -> Vec<i32> {
             let level = class_names::class_level(c);
             let skip = (race != ERTHEIA && level != 4)
                 || (race == ERTHEIA && (level != 3 || !cfg.hardin_enable_ertheias))
-                || class_names::is_retired(c)
+                || ctx.world.cfg.is_retired(c)
                 || c == s.class_id
                 || c == s.base_template_class;
             if skip {

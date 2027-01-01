@@ -47,7 +47,7 @@ impl QuestScript for Q00667HowToCoverShilensEyes {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.faction_level(Faction::HuntersGuild) < 1)
+        (ctx.player_level() < MIN_LEVEL || !ctx.faction_trusts(Faction::HuntersGuild, 1))
             .then(|| page(ctx, 2))
     }
 

@@ -252,6 +252,7 @@ async fn start_game(
         protocol_list: vec![110],
         server_id: 1,
         is_classic: true,
+        features: vec![],
         security,
         drop_packets: true,
         drop_packet_threshold: 2500,

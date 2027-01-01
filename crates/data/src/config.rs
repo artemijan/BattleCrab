@@ -10,6 +10,7 @@ pub mod captcha;
 pub mod champion;
 pub mod character;
 pub mod chat_filter;
+pub mod classes;
 pub mod community_board;
 pub mod custom_misc;
 pub mod custom_pvp;

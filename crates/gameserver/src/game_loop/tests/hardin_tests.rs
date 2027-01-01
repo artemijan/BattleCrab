@@ -188,9 +188,7 @@ fn hardin_offers_no_retired_class() {
         drain(&mut rx);
         event(&mut world, hardin, "Hardin", "list");
         let html = served_html(&mut rx).expect("the list");
-        for c in data::model::class_names::all_class_ids()
-            .filter(|&c| data::model::class_names::is_retired(c))
-        {
+        for c in data::model::class_names::all_class_ids().filter(|&c| world.cfg.is_retired(c)) {
             assert!(!offers(&html, c), "{class} to {c}");
         }
     }

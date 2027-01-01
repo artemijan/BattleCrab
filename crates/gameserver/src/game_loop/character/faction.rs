@@ -22,6 +22,9 @@ fn progress(world: &World, player: i32, faction: Faction) -> f32 {
 }
 
 pub(crate) fn add_points(world: &mut World, player: i32, faction: Faction, count: i32) {
+    if !world.cfg.character.factions_enabled {
+        return;
+    }
     let old_level = level(world, player, faction);
     let points = points(world, player, faction) + count;
     let most = faction.points()[faction.points().len() - 1];
@@ -46,6 +49,9 @@ pub(crate) fn add_points(world: &mut World, player: i32, faction: Faction, count
 }
 
 pub(crate) fn handle_request_info(world: &mut World, client_id: u32, body: &[u8]) {
+    if !world.cfg.character.factions_enabled {
+        return;
+    }
     let Some((player, (_, open))) = player_and_fields::<(i32, u8)>(world, client_id, body) else {
         return;
     };

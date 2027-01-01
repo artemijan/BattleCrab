@@ -61,14 +61,6 @@ pub(crate) fn show_admin_html_replace(
     );
 }
 
-const AWAKENED_CLASS_LEVEL: i32 = 4;
-
-pub(crate) fn lists_class(world: &World, class_id: i32) -> bool {
-    use data::model::class_names::{class_level, is_retired};
-    !is_retired(class_id)
-        && (world.cfg.character.awakening_enabled || class_level(class_id) < AWAKENED_CLASS_LEVEL)
-}
-
 fn without_hidden_classes(world: &World, page: &str) -> String {
     const OFFER: &str = "admin_setclass ";
     page.split_inclusive("</table>")
@@ -80,7 +72,7 @@ fn without_hidden_classes(world: &World, page: &str) -> String {
                     id.split('"').next()?.parse().ok()
                 })
                 .peekable();
-            offers.peek().is_none() || offers.any(|class_id| lists_class(world, class_id))
+            offers.peek().is_none() || offers.any(|class_id| world.cfg.class_open(class_id))
         })
         .collect()
 }

@@ -654,7 +654,7 @@ fn find_character_with_an_empty_quick_box_uses_the_target() {
 
 #[test]
 fn the_class_menus_offer_the_classes_that_are_left() {
-    use data::model::class_names::{class_level, is_retired};
+    use data::model::class_names::class_level;
     const RACES: [&str; 9] = [
         "human_fighter",
         "human_mage",
@@ -669,6 +669,9 @@ fn the_class_menus_offer_the_classes_that_are_left() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     world.data.skill_trees = data::SkillTreeData::load_from(data::DIST_GAME).into();
+    world.cfg.allowed_races = data::config::AllowedRacesConfig::with_allowed_for_test([
+        true, true, true, true, true, false, false,
+    ]);
     let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
     let mut page = |world: &mut World, command: &str| -> String {
         drain(&mut rx);
@@ -692,7 +695,9 @@ fn the_class_menus_offer_the_classes_that_are_left() {
         }
         offered.sort_unstable();
         let mut left: Vec<i32> = data::model::class_names::all_class_ids()
-            .filter(|&c| !is_retired(c) && data::model::class_names::class_race(c) != Some(-1))
+            .filter(|&c| {
+                !world.cfg.is_retired(c) && data::model::class_names::class_race(c) != Some(-1)
+            })
             .filter(|&c| awakening || class_level(c) < 4)
             .collect();
         left.sort_unstable();

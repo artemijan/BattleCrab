@@ -97,6 +97,10 @@ pub struct CharacterConfig {
     /// Closed, a 4th class cannot awaken and may enchant its skills; those
     /// already awakened are not touched.
     pub awakening_enabled: bool,
+    pub support_classes_enabled: bool,
+    /// While one of these is off, what the player has of it stays as it is.
+    pub monster_book_enabled: bool,
+    pub factions_enabled: bool,
     pub hardin_enable_all_races: bool,
     pub hardin_enable_all_specs: bool,
     pub hardin_same_awaken_group: bool,
@@ -326,6 +330,9 @@ impl Default for CharacterConfig {
             fee_delete_subclass_skills: 10_000_000,
             fee_delete_dualclass_skills: 20_000_000,
             awakening_enabled: true,
+            support_classes_enabled: false,
+            monster_book_enabled: false,
+            factions_enabled: false,
             hardin_enable_all_races: true,
             hardin_enable_all_specs: false,
             hardin_same_awaken_group: true,
@@ -471,6 +478,16 @@ fn parse_id_list(raw: &str) -> Vec<i32> {
 }
 
 impl CharacterConfig {
+    /// What the client is told at the handshake. It hides a feature that is off,
+    /// shows one that is not in the list, and skips a name it does not know.
+    #[must_use]
+    pub fn client_features(&self) -> Vec<(&'static str, bool)> {
+        vec![
+            ("monster_book", self.monster_book_enabled),
+            ("factions", self.factions_enabled),
+        ]
+    }
+
     #[must_use]
     pub fn max_item_in_packet(&self) -> i32 {
         self.inventory_max_no_dwarf
@@ -629,6 +646,9 @@ impl CharacterConfig {
             fee_delete_dualclass_skills: p
                 .get_long("FeeDeleteDualClassSkills", d.fee_delete_dualclass_skills),
             awakening_enabled: p.get_bool("AwakeningEnabled", d.awakening_enabled),
+            support_classes_enabled: p.get_bool("SupportClassesEnabled", d.support_classes_enabled),
+            monster_book_enabled: p.get_bool("MonsterBookEnabled", d.monster_book_enabled),
+            factions_enabled: p.get_bool("FactionsEnabled", d.factions_enabled),
             hardin_enable_all_races: p.get_bool("HardinEnableAllRaces", d.hardin_enable_all_races),
             hardin_enable_all_specs: p.get_bool("HardinEnableAllSpecs", d.hardin_enable_all_specs),
             hardin_same_awaken_group: p

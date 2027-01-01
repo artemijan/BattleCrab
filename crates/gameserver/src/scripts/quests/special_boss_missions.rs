@@ -147,8 +147,8 @@ impl QuestScript for BossMission {
         let level = ctx.player_level();
         (level < self.levels.0
             || level > self.levels.1
-            || ctx.faction_level(Faction::AdventureGuild) < self.amity)
-            .then(|| "34413-00.htm".to_string())
+            || !ctx.faction_trusts(Faction::AdventureGuild, self.amity))
+        .then(|| "34413-00.htm".to_string())
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

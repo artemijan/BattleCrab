@@ -54,7 +54,7 @@ impl Cond {
             Self::Begun(quest) => ctx.other_quest_cond(quest) != 0,
             Self::NotTaken(quest) => !ctx.has_other_quest_state(quest),
             Self::Holds(item, count) => ctx.quest_items_count(*item) >= *count,
-            Self::FactionLevel(faction, level) => ctx.faction_level(*faction) >= *level,
+            Self::FactionLevel(faction, level) => ctx.faction_trusts(*faction, *level),
         }
     }
 }

@@ -32,6 +32,7 @@ fn cfg() -> NetworkConfig {
         protocol_list: vec![PROTOCOL],
         server_id: 1,
         is_classic: true,
+        features: vec![("a", true), ("b", false)],
         security: data::config::SecurityConfig::default(),
         drop_packets: false,
         drop_packet_threshold: 0,
@@ -55,8 +56,10 @@ async fn accepts_protocol_and_sends_keypacket() {
         .unwrap()
         .expect("KeyPacket");
 
-    // Opcode, protocol ok, the server's id, classic.
-    assert_eq!(reply, [0x2E, 1, 1, 0, 0, 0, 1]);
+    // Opcode, protocol ok, the server's id, classic; two features.
+    assert_eq!(reply[..7], [0x2E, 1, 1, 0, 0, 0, 1]);
+    assert_eq!(reply[7..11], [2, 0, 0, 0]);
+    assert_eq!(reply[11..], [b'a', 0, 0, 0, 1, b'b', 0, 0, 0, 0]);
 
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));

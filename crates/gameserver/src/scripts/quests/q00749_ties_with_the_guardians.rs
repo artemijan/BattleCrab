@@ -32,7 +32,7 @@ pub(in crate::scripts) fn issue_solved(ctx: &mut QuestCtx) {
 }
 
 fn trusted(ctx: &QuestCtx) -> bool {
-    ctx.faction_level(Faction::MotherTreeGuardians) >= 1
+    ctx.faction_trusts(Faction::MotherTreeGuardians, 1)
 }
 
 fn missions(ctx: &QuestCtx) -> &'static str {
