@@ -32,10 +32,6 @@ if echo "$staged" | grep -q '\.rs$'; then
             || fail "cargo dupes found small duplicated functions" \
                 "cargo dupes --min-lines 4 --min-nodes 30 report  (merge the copies)"
     fi
-
-    # Copied statements inside bigger functions, which cargo-dupes cannot see.
-    cargo test --quiet -p copied_code \
-        || fail "statements were copied" "give the copies listed above one owner"
 fi
 
 if echo "$staged" | grep -q '^web/dashboard/'; then

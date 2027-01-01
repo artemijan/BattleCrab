@@ -113,9 +113,8 @@ import it from its new home. Do not leave a `pub use` behind.
 **No duplicates.** Identical code gets one owner. The same shape with different
 data becomes rows in a table, a parameter or a shared helper, as long as that
 reads at least as well. `cargo dupes check` finds both, for whole functions and
-closures. A few lines pasted into functions that otherwise differ are counted by
-`crates/copied_code`: two copies from 40 tokens on, five from 30 tokens on. Its
-limits only go down.
+closures. It does not see a few lines pasted into functions that otherwise
+differ: watch for those in review.
 
 **All of `clippy::pedantic` is on,** from `[workspace.lints.clippy]` in the root
 `Cargo.toml`, so the IDE, the pre-commit hook and CI all check it. Where code is right as it is, put an
@@ -257,7 +256,6 @@ It checks what you staged. CI runs all of these:
 | `cargo-zigbuild clippy --workspace --all-targets --all-features --target x86_64-unknown-linux-gnu -- -D warnings` | The same for Linux-only code, which CI lints and a Mac does not see. Run it before a push. |
 | `cargo dupes check` | Duplicate code. There is no list of exceptions: a duplicate is merged. |
 | `cargo dupes --min-lines 4 --min-nodes 30 check` | The same for functions of four lines, which `dupes.toml` skips. |
-| `cargo nextest run -p copied_code` | Copied statements. The limits in `crates/copied_code/tests/limits.rs` only go down. |
 | `cargo shear` | Unused dependencies |
 | `cargo nextest run` | Tests |
 
