@@ -40,9 +40,6 @@ pub struct FeatureConfig {
     pub clan_contribution_reward_for_enemy: i32,
     pub clan_contribution_required: i32,
     pub clan_contribution_fame_reward: i32,
-    pub create_royal_guard_cost: i32,
-    pub create_knight_unit_cost: i32,
-    pub reinforce_knight_unit_cost: i32,
     pub fortress_blood_oath_count: i32,
     pub fortress_fees: [FortFee; 5],
     pub fortress_update_minutes: i32,
@@ -123,9 +120,6 @@ impl Default for FeatureConfig {
             clan_contribution_reward_for_enemy: 1,
             clan_contribution_required: 100,
             clan_contribution_fame_reward: 300,
-            create_royal_guard_cost: 5000,
-            create_knight_unit_cost: 10_000,
-            reinforce_knight_unit_cost: 5000,
             fortress_blood_oath_count: 1,
             fortress_fees: [
                 FortFee::new(604_800_000, 1000, 10_000),
@@ -258,10 +252,6 @@ impl IniSection for FeatureConfig {
                 "ClanContributionFameReward",
                 d.clan_contribution_fame_reward,
             ),
-            create_royal_guard_cost: p.get_int("CreateRoyalGuardCost", d.create_royal_guard_cost),
-            create_knight_unit_cost: p.get_int("CreateKnightUnitCost", d.create_knight_unit_cost),
-            reinforce_knight_unit_cost: p
-                .get_int("ReinforceKnightUnitCost", d.reinforce_knight_unit_cost),
             fortress_blood_oath_count: p
                 .get_int("FortressBloodOathCount", d.fortress_blood_oath_count),
             fortress_fees: [

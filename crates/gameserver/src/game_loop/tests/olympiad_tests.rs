@@ -1062,6 +1062,7 @@ fn hero_clan(world: &mut World, member: i32, level: i32) -> i32 {
 fn the_round_end_snapshots_the_class_leaderboard() {
     let (mut world, _tx, mut db_rx, _l) = test_world();
     sixth_class(&mut world, 88);
+    world.cfg.olympiad.show_monthly_winners = true;
 
     insert_noble(&mut world, 100, 88, 90, 12, 8);
     insert_noble(&mut world, 101, 88, 120, 11, 9);
@@ -1070,6 +1071,13 @@ fn the_round_end_snapshots_the_class_leaderboard() {
     world.olympiad.period = 0;
 
     commons::assert_empty!(olympiad::class_leader_board(&world, 88));
+    world.cfg.olympiad.show_monthly_winners = false;
+    assert_eq!(
+        olympiad::class_leader_board(&world, 88),
+        ["N101", "N100"],
+        "the round under way"
+    );
+    world.cfg.olympiad.show_monthly_winners = true;
 
     olympiad::handle_olympiad_end(&mut world);
 

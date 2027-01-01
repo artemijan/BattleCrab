@@ -30,6 +30,37 @@ const GENERAL_CONFIG_FILE: &str = "config/General.ini";
 pub(super) fn general_ini(root: &str) -> PropertiesParser {
     PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE)
 }
+
+/// How many Proofs of Battle the quests "For Glory" and "For Honor" need.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExaltedProofs {
+    pub glory: i64,
+    pub honor: i64,
+}
+
+impl Default for ExaltedProofs {
+    fn default() -> Self {
+        Self {
+            glory: 80,
+            honor: 100,
+        }
+    }
+}
+
+impl ExaltedProofs {
+    fn from_parser(p: &PropertiesParser, d: Self) -> Self {
+        // `item id,count`; the quests have their item fixed.
+        let count = |key: &str, item_id: i32, default: i64| {
+            let pairs: Vec<(i32, i64)> = p.get_pairs(key, &format!("{item_id},{default}"));
+            pairs.first().map_or(default, |&(_, count)| count)
+        };
+        Self {
+            glory: count("ExaltedForGloryItemMax", 45872, d.glory),
+            honor: count("ExaltedForHonorItemMax", 45873, d.honor),
+        }
+    }
+}
+
 pub const DEVELOPMENT_CONFIG_FILE: &str = "config/Development.ini";
 pub const ID_MANAGER_CONFIG_FILE: &str = "config/IdManager.ini";
 
@@ -75,9 +106,6 @@ pub struct GeneralConfig {
     pub debug_client_packets: bool,
     pub debug_ex_client_packets: bool,
     pub debug_server_packets: bool,
-    /// The unhandled-opcode `error!` is deliberately not gated on this: it is
-    /// the only sign that a client sends something the server cannot serve.
-    pub debug_unknown_packets: bool,
     pub excluded_packets: Vec<String>,
     pub grids_always_on: bool,
     pub grid_neighbor_turn_on_secs: i32,
@@ -122,12 +150,12 @@ pub struct GeneralConfig {
     pub alt_birthday_mail_subject: String,
     pub alt_birthday_mail_text: String,
     pub correct_prices: bool,
+    pub exalted_proofs: ExaltedProofs,
     pub multisell_amount_limit: i64,
     /// With the cache on, it is also the existence oracle: a file added after
     /// boot is invisible until `//reload html`.
     pub htm_cache: bool,
     pub check_html_encoding: bool,
-    pub html_action_cache_debug: bool,
 
     pub save_dropped_item: bool,
     /// Minutes.
@@ -151,8 +179,6 @@ pub struct GeneralConfig {
     pub database_clean_up: bool,
     pub first_object_id: i32,
     pub last_object_id: i32,
-    pub lazy_items_update: bool,
-    pub clan_variables_store_interval_minutes: i32,
 
     /// True restricts: a GM is still bound by skill conditions.
     pub gm_skill_restriction: bool,
@@ -232,7 +258,6 @@ impl GeneralConfig {
     }
 
     fn apply_development(&mut self, p: &PropertiesParser) {
-        self.html_action_cache_debug = p.get_bool("HtmlActionCacheDebug", false);
         self.no_quests = p.get_bool("NoQuests", false);
         self.no_spawns = p.get_bool("NoSpawns", false);
         self.show_quest_load_in_logs = p.get_bool("ShowQuestLoadInLogs", false);
@@ -240,7 +265,6 @@ impl GeneralConfig {
         self.debug_client_packets = p.get_bool("DebugClientPackets", false);
         self.debug_ex_client_packets = p.get_bool("DebugExClientPackets", false);
         self.debug_server_packets = p.get_bool("DebugServerPackets", false);
-        self.debug_unknown_packets = p.get_bool("DebugUnknownPackets", true);
         self.excluded_packets = p
             .get_string("ExcludedPacketList", "")
             .split(',')
@@ -284,7 +308,6 @@ impl GeneralConfig {
             debug_client_packets: false,
             debug_ex_client_packets: false,
             debug_server_packets: false,
-            debug_unknown_packets: true,
             excluded_packets: Vec::new(),
             grids_always_on: p.get_bool("GridsAlwaysOn", false),
             grid_neighbor_turn_on_secs: p.get_int("GridNeighborTurnOnTime", 1),
@@ -322,10 +345,10 @@ impl GeneralConfig {
                 "Hello Adventurer!! Seeing as you're one year older now, I thought I would send you some birthday cheer :) Please find your birthday pack attached. May these gifts bring you joy and happiness on this very special day.\n\nSincerely, Alegria",
             ),
             correct_prices: p.get_bool("CorrectPrices", true),
+            exalted_proofs: ExaltedProofs::from_parser(p, d.exalted_proofs),
             multisell_amount_limit: p.get_long("MultisellAmountLimit", 10000),
             htm_cache: p.get_bool("HtmCache", true),
             check_html_encoding: p.get_bool("CheckHtmlEncoding", true),
-            html_action_cache_debug: false,
             save_dropped_item: p.get_bool("SaveDroppedItem", false),
             save_dropped_item_interval_minutes: p.get_int("SaveDroppedItemInterval", 60),
             empty_dropped_item_table_after_load: p
@@ -342,8 +365,6 @@ impl GeneralConfig {
             database_clean_up: true,
             first_object_id: 268_435_456,
             last_object_id: i32::MAX,
-            lazy_items_update: p.get_bool("LazyItemsUpdate", false),
-            clan_variables_store_interval_minutes: p.get_int("ClanVariablesStoreInterval", 15),
             gm_skill_restriction: p.get_bool("GMSkillRestriction", false),
             gm_item_restriction: p.get_bool("GMItemRestriction", false),
             gm_trade_restricted_items: p.get_bool("GMTradeRestrictedItems", false),
@@ -425,7 +446,9 @@ mod tests {
              AutoDestroyDroppedItemAfter = -5\n\
              BlockCheckerMinTeamMembers = 9\n\
              ListOfProtectedItems = 57, x,5575\n\
-             DefaultPunishParam = 60\n",
+             DefaultPunishParam = 60\n\
+             ExaltedForGloryItemMax = 45872,3\n\
+             ExaltedForHonorItemMax = 45873, 4\n",
         );
         assert_eq!(
             g.world_chat_interval_secs, 120,
@@ -439,6 +462,7 @@ mod tests {
         assert_eq!(g.min_block_checker_team_members, 6, "at most six a side");
         assert_eq!(g.protected_items, vec![57, 5575], "junk skipped");
         assert_eq!(g.default_punish_param, 60, "taken as written");
+        assert_eq!(g.exalted_proofs, ExaltedProofs { glory: 3, honor: 4 });
         assert_eq!(
             general("DefaultPunishParam = 0\n").default_punish_param,
             3_155_695_200,

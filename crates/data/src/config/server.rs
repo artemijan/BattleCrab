@@ -5,7 +5,6 @@ use commons::config::PropertiesParser;
 /// the login server shares the database.
 pub const SERVER_CONFIG_FILE: &str = "config/Server.ini";
 pub const DATABASE_CONFIG_FILE: &str = "config/Database.ini";
-pub const THREADS_CONFIG_FILE: &str = "config/Threads.ini";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameTemplate(pub String);
@@ -42,19 +41,12 @@ pub struct ServerConfig {
     pub tls_key_file: String,
     pub request_id: i32,
     pub accept_alternate_id: bool,
-    pub enable_hardware_info: bool,
 
     pub database_url: String,
-    pub database_login: String,
-    pub database_password: String,
     pub database_max_connections: u32,
-    pub database_test_connections: bool,
     pub backup_database: bool,
     pub backup_path: String,
     pub backup_days: i32,
-
-    pub datapack_root: String,
-    pub script_root: String,
 
     pub pet_name_template: NameTemplate,
     pub clan_name_template: NameTemplate,
@@ -68,23 +60,11 @@ pub struct ServerConfig {
     pub server_list_age: i32,
     pub server_list_bracket: bool,
 
-    pub scheduled_thread_pool_size: i32,
-    pub instant_thread_pool_size: i32,
-    pub threads_for_loading: bool,
-
-    pub deadlock_detector: bool,
-    pub deadlock_check_interval: i32,
-    pub restart_on_deadlock: bool,
-
     pub server_restart_schedule_enabled: bool,
     pub server_restart_schedule_message: bool,
     pub server_restart_schedule_countdown: i32,
     pub server_restart_schedule: Vec<String>,
     pub server_restart_days: Vec<i32>,
-
-    pub precautionary_restart_enabled: bool,
-    pub precautionary_restart_percentage: i32,
-    pub precautionary_restart_delay: i32,
 }
 
 impl ServerConfig {
@@ -97,7 +77,6 @@ impl ServerConfig {
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, SERVER_CONFIG_FILE);
         let db = PropertiesParser::load_rel(root, DATABASE_CONFIG_FILE);
-        let threads = PropertiesParser::load_rel(root, THREADS_CONFIG_FILE);
 
         let protocol_list = p.get_list("AllowedProtocolRevisions", "603;606;607", ';');
         let server_restart_schedule = p
@@ -115,21 +94,14 @@ impl ServerConfig {
             tls_key_file: super::datapack_path(root, &p.get_string("TlsKeyFile", "../tls.key")),
             request_id: p.get_int("RequestServerID", 0),
             accept_alternate_id: p.get_bool("AcceptAlternateID", true),
-            enable_hardware_info: p.get_bool("EnableHardwareInfo", false),
 
             database_url: db.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
-            database_login: db.get_string("Login", "root"),
-            database_password: db.get_string("Password", ""),
             database_max_connections: db
                 .get_number::<u32>("MaximumDatabaseConnections", 10)
                 .max(1),
-            database_test_connections: db.get_bool("TestDatabaseConnections", false),
             backup_database: db.get_bool("BackupDatabase", false),
             backup_path: super::datapack_path(root, &db.get_string("BackupPath", "../backup/")),
             backup_days: db.get_int("BackupDays", 30),
-
-            datapack_root: super::datapack_path(root, &p.get_string("DatapackRoot", ".")),
-            script_root: super::datapack_path(root, &p.get_string("ScriptRoot", "./data/scripts")),
 
             pet_name_template: NameTemplate(p.get_string("PetNameTemplate", ".*")),
             clan_name_template: NameTemplate(p.get_string("ClanNameTemplate", ".*")),
@@ -142,23 +114,11 @@ impl ServerConfig {
             server_list_age: p.get_int("ServerListAge", 0),
             server_list_bracket: p.get_bool("ServerListBrackets", false),
 
-            scheduled_thread_pool_size: threads.get_int("ScheduledThreadPoolSize", -1),
-            instant_thread_pool_size: threads.get_int("InstantThreadPoolSize", -1),
-            threads_for_loading: threads.get_bool("ThreadsForLoading", false),
-
-            deadlock_detector: p.get_bool("DeadlockWatcher", true),
-            deadlock_check_interval: p.get_int("DeadlockCheckInterval", 20),
-            restart_on_deadlock: p.get_bool("RestartOnDeadlock", false),
-
             server_restart_schedule_enabled: p.get_bool("ServerRestartScheduleEnabled", false),
             server_restart_schedule_message: p.get_bool("ServerRestartScheduleMessage", false),
             server_restart_schedule_countdown: p.get_int("ServerRestartScheduleCountdown", 600),
             server_restart_schedule,
             server_restart_days,
-
-            precautionary_restart_enabled: p.get_bool("PrecautionaryRestartEnabled", false),
-            precautionary_restart_percentage: p.get_int("PrecautionaryRestartPercentage", 95),
-            precautionary_restart_delay: p.get_int_times("PrecautionaryRestartDelay", 60, 1000),
         }
     }
 }

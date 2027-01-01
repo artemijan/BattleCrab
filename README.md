@@ -29,7 +29,9 @@ behaviour of [L2J Mobius](https://l2jmobius.org) Salvation and works with an
 existing Mobius setup:
 
 - **Same config files:** the `.ini` files under `dist/game/config` and
-  `dist/login/config`, with the same keys and defaults.
+  `dist/login/config`, with the same keys and defaults. Keys that only the Java
+  server needs (thread pools, buffers, MySQL tools) are gone; left in an old copy,
+  they are ignored.
 - **Same datapack:** the XML and HTML under `dist/game/data`.
 - **Same database schema:** an existing SQLite database is adopted, not
   converted. PostgreSQL works too.

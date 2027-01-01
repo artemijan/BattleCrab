@@ -116,6 +116,15 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
     if crate::game_loop::combat::spawn_protection::is_protected(world, target_oid) {
         return false;
     }
+    // A summon is spared with its owner.
+    let player = crate::game_loop::servitor::owner_of(world, target_oid).unwrap_or(target_oid);
+    if world
+        .objects
+        .get_component::<data::model::Player>(&player)
+        .is_some_and(|p| !p.access_level_def(&world.data).take_aggro)
+    {
+        return false;
+    }
     let flags = abnormal::flags_of(world, target_oid);
     if flags & effect_flag::FAKE_DEATH != 0 {
         return false;

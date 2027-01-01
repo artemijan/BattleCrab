@@ -38,7 +38,6 @@ fn login_config() -> loginserver::config::LoginConfig {
         show_licence: true,
         show_pi_agreement: false,
         auto_create_accounts: true,
-        datapack_root: ".".into(),
         login_server_schedule_restart: false,
         login_server_schedule_restart_time: 24,
         backup_database: false,

@@ -193,6 +193,21 @@ fn q553_olympiad_undefeated() {
 }
 
 #[test]
+fn the_exalted_quests_need_the_configured_proofs() {
+    const PROOF: i32 = 45872;
+    for (quest, glory, honor) in [("Q10813_ForGlory", 2, 9), ("Q10819_ForHonor", 9, 2)] {
+        let (mut world, _rx) = ti_world(99);
+        world.cfg.general.exalted_proofs = data::config::general::ExaltedProofs { glory, honor };
+        crate::game_loop::testutils::story::give_quest(&mut world, PLAYER, quest, "1");
+        for (cond, proofs) in [(1, 1), (2, 2), (2, 2)] {
+            match_result(&mut world, true);
+            assert_eq!(quest_cond(&world, PLAYER, quest), Some(cond), "{quest}");
+            assert_eq!(item_count(&world, PLAYER, PROOF), proofs, "{quest}");
+        }
+    }
+}
+
+#[test]
 fn q553_counts_a_won_olympiad_match() {
     use data::model::olympiad::{DEFAULT_POINTS, MatchState, NobleStats};
     const RIVAL: i32 = 7402;

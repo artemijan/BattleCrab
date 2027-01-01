@@ -287,8 +287,8 @@ fn load_hero_fights(world: &mut World) {
     });
 }
 
-fn snapshot_eom(world: &mut World) {
-    world.olympiad.eom_nobles = world
+fn current_rows(world: &World) -> Vec<OlympiadEomRow> {
+    world
         .olympiad
         .nobles
         .values()
@@ -299,14 +299,23 @@ fn snapshot_eom(world: &mut World) {
             comp_done: n.comp_done,
             comp_won: n.comp_won,
         })
-        .collect();
+        .collect()
+}
+
+fn snapshot_eom(world: &mut World) {
+    world.olympiad.eom_nobles = current_rows(world);
     let _ = world.db.send(DbCommand::SnapshotOlympiadEom);
 }
 
 pub(crate) fn class_leader_board(world: &World, class_id: i32) -> Vec<String> {
-    let mut rows: Vec<&OlympiadEomRow> = world
-        .olympiad
-        .eom_nobles
+    let current;
+    let nobles = if world.cfg.olympiad.show_monthly_winners {
+        &world.olympiad.eom_nobles
+    } else {
+        current = current_rows(world);
+        &current
+    };
+    let mut rows: Vec<&OlympiadEomRow> = nobles
         .iter()
         .filter(|n| {
             n.class_id == class_id && n.comp_done >= world.cfg.olympiad.min_matches_for_points

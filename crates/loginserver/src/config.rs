@@ -29,7 +29,6 @@ pub struct LoginConfig {
     pub show_licence: bool,
     pub show_pi_agreement: bool,
     pub auto_create_accounts: bool,
-    pub datapack_root: String,
 
     pub login_server_schedule_restart: bool,
     pub login_server_schedule_restart_time: i64,
@@ -90,7 +89,6 @@ impl LoginConfig {
             show_licence: p.get_bool("ShowLicence", true),
             show_pi_agreement: p.get_bool("ShowPIAgreement", false),
             auto_create_accounts: p.get_bool("AutoCreateAccounts", true),
-            datapack_root: p.get_string("DatapackRoot", "."),
 
             login_server_schedule_restart: p.get_bool("LoginRestartSchedule", false),
             // An `i32` of hours, so that its seconds fit.

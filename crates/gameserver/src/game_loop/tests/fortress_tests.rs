@@ -478,15 +478,16 @@ fn a_contract_pays_the_castle_and_fills_the_supplies() {
         .0
         .add_item(&s.world.data.item_data, 0x2000_0002, ADENA, fee);
     let period = u64::try_from(s.world.cfg.feature.fortress_update_minutes).unwrap() * 600;
+    s.world.cfg.feature.fortress_blood_oath_count = 3;
     advance_ticks(&mut s.world, period);
     let shanty = &s.world.forts[&SHANTY];
     assert_eq!((shanty.supply_level, shanty.state), (1, 2));
-    assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 1);
+    assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 3);
     assert_eq!(s.world.castles[0].treasury, fee);
     advance_ticks(&mut s.world, period);
     let shanty = &s.world.forts[&SHANTY];
     assert_eq!((shanty.supply_level, shanty.state), (1, 1));
-    assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 2);
+    assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 6);
 }
 
 #[test]

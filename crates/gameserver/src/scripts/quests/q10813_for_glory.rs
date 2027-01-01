@@ -15,7 +15,6 @@ const MYSTERIOUS_BUTLER_CERTIFICATE: i32 = 45624;
 const BATTLE_QUIKCK_HEALING_POTION: i32 = 45945;
 const MIN_LEVEL: i32 = 99;
 
-const NEEDED: i64 = 80;
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
 
 const START: &[StartRule] = &[
@@ -95,7 +94,8 @@ impl QuestScript for Q10813ForGlory {
 
     /// Winner and loser each get a proof; a tie gives none.
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
-        exalted::olympiad_proof(ctx, won, NEEDED);
+        let needed = ctx.world.cfg.general.exalted_proofs.glory;
+        exalted::olympiad_proof(ctx, won, needed);
     }
 
     fn handles_ceremony_results(&self) -> bool {

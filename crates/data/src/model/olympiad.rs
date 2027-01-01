@@ -162,8 +162,7 @@ pub struct OlympiadState {
     pub to_announce: std::collections::VecDeque<usize>,
     pub delayed_sweeps: u32,
     pub in_mode: FxHashSet<i32>,
-    /// The previous cycle's snapshot: the class leaderboard shows the last
-    /// completed cycle, not the live one.
+    /// The previous cycle's snapshot, for the class leaderboard.
     pub eom_nobles: Vec<crate::model::rows::OlympiadEomRow>,
     pub heroes: Vec<(i32, i32)>,
     /// A crown alone does not make a hero: the status must also be claimed at

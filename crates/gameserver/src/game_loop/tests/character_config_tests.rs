@@ -6,7 +6,6 @@ fn the_keys_java_reshapes_are_reshaped_on_the_read() {
     use data::model::punishment::IllegalActionPunishment;
 
     let player = "MaximumPlayerLevel = 50\n\
-        AltClanMembersTimeForBonus = 45mins\n\
         NpcTalkBlockingTime = 3\n\
         MentorPenaltyForMenteeComplete = 30\n\
         MaxSubclass = 9\n\
@@ -32,7 +31,6 @@ fn the_keys_java_reshapes_are_reshaped_on_the_read() {
         CharacterConfig::load_from,
     );
     assert_eq!(c.maximum_player_level, 51, "`PLAYER_MAXIMUM_LEVEL++`");
-    assert_eq!(c.alt_clan_members_time_for_bonus_ms, 45 * 60 * 1000);
     assert_eq!(c.player_movement_block_time_ms, 3000);
     assert_eq!(c.mentor_penalty_for_mentee_complete, 30 * 86_400_000);
     assert_eq!(c.max_subclass, 3, "at most three");

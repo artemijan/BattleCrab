@@ -64,7 +64,14 @@ const FOE: i32 = NPC_OID + 10;
 
 const DIST: &str = data::DIST_GAME;
 
-fn register_summon(world: &mut World, npc_id: i32, type_name: &str, level: i32, hp: f64, mp: f64) {
+pub(super) fn register_summon(
+    world: &mut World,
+    npc_id: i32,
+    type_name: &str,
+    level: i32,
+    hp: f64,
+    mp: f64,
+) {
     register_npc_vitals(world, npc_id, type_name, level, hp, mp);
     edit_npc(world, npc_id, |t| {
         t.name = format!("{type_name} {npc_id}");

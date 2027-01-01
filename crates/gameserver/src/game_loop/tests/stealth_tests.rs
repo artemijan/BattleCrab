@@ -62,6 +62,47 @@ fn the_aggro_scan_and_the_two_ways_to_hide_from_it() {
 }
 
 #[test]
+fn an_access_level_without_aggro_spares_the_player_and_the_summon() {
+    const SUMMON_ID: i32 = 45003;
+    // The summon takes the first free NPC id.
+    const MOB: i32 = NPC_OID + 50;
+    for take_aggro in [true, false] {
+        let (mut world, _db, _l) = stealth_world();
+        let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+        super::servitor_tests::register_summon(&mut world, SUMMON_ID, "Servitor", 20, 400.0, 200.0);
+        let summon = crate::game_loop::servitor::summon_servitor(
+            &mut world, PLAYER, SUMMON_ID, 1, 1200, 0, 0,
+        )
+        .unwrap();
+        world.player_mut(PLAYER).access_level = 30;
+        let access = data::admin_data::AccessLevel {
+            level: 30,
+            take_aggro,
+            ..Default::default()
+        };
+        world.data.admin.insert_level_for_test(access);
+        add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 300, 0, 0);
+
+        for target in [PLAYER, summon] {
+            assert_eq!(
+                ai::notices_target(&world, MOB, target),
+                take_aggro,
+                "{target}"
+            );
+        }
+        advance_world(&mut world, AGGRO_WARMUP);
+        let hate = hate_on(&world, MOB, PLAYER) + hate_on(&world, MOB, summon);
+        assert_eq!(hate > 0.0, take_aggro, "hate {hate}");
+
+        combat::npc_receive_damage(&mut world, MOB, PLAYER, 1.0, combat::DamageHit::default());
+        assert!(
+            hate_on(&world, MOB, PLAYER) > 0.0,
+            "an attacker is hated all the same"
+        );
+    }
+}
+
+#[test]
 fn feigning_death_stops_a_grudge_already_held() {
     let (mut world, _db, _l) = stealth_world();
     // Seeded: the mob's idle rolls (random walk, return home) could drop the

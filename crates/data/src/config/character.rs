@@ -192,7 +192,6 @@ pub struct CharacterConfig {
     /// leader may.
     pub alt_members_can_withdraw_from_clan_wh: bool,
     pub alt_clan_leader_instant_activation: bool,
-    pub alt_clan_members_time_for_bonus_ms: i64,
     pub alt_command_channel_friends: bool,
     pub life_crystal_needed: bool,
 
@@ -402,7 +401,6 @@ impl Default for CharacterConfig {
             alt_create_ally_days_when_dissolved: 1,
             alt_members_can_withdraw_from_clan_wh: false,
             alt_clan_leader_instant_activation: false,
-            alt_clan_members_time_for_bonus_ms: 30 * 60 * 1000,
             alt_command_channel_friends: true,
             life_crystal_needed: true,
             alt_game_cancel_cast: true,
@@ -781,9 +779,6 @@ impl CharacterConfig {
                 "AltClanLeaderInstantActivation",
                 d.alt_clan_leader_instant_activation,
             ),
-            alt_clan_members_time_for_bonus_ms: p
-                .get_duration_secs("AltClanMembersTimeForBonus", 30 * 60)
-                * 1000,
             alt_command_channel_friends: p
                 .get_bool("AltCommandChannelFriends", d.alt_command_channel_friends),
             life_crystal_needed: p.get_bool("LifeCrystalNeeded", d.life_crystal_needed),

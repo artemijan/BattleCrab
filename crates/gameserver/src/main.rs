@@ -213,12 +213,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         db_event_tx,
     );
 
-    print_section("ThreadPool");
-    info!(
-        "ThreadPool: game thread + DB thread + tokio runtime (config sizes scheduled={}, instant={} kept for parity).",
-        config.server.scheduled_thread_pool_size, config.server.instant_thread_pool_size
-    );
-
     let shutdown = Shutdown::new();
     let heartbeat = watchdog::Heartbeat::default();
     let game_thread = game_loop::spawn(

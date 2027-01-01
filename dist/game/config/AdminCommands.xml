@@ -65,17 +65,6 @@
 	<!-- ADMIN CHANGE ACCESS LEVEL -->
 	<admin command="changelvl" description="Change access level to the target player." accessLevel="100" />
 
-	<!-- ADMIN CH SIEGE -->
-	<admin command="chsiege_siegablehall" description="View information about a siegable clan hall." accessLevel="100" />
-	<admin command="chsiege_startSiege" description="Start the clan hall siege." accessLevel="100" />
-	<admin command="chsiege_endsSiege" description="End clan hall siege." accessLevel="100" />
-	<admin command="chsiege_setSiegeDate" description="Set the date for clan hall siege." accessLevel="100" />
-	<admin command="chsiege_addAttacker" description="Add attackers to the list." accessLevel="100" />
-	<admin command="chsiege_removeAttacker" description="Remove attackers." accessLevel="100" />
-	<admin command="chsiege_clearAttackers" description="Clear attackers form the list." accessLevel="100" />
-	<admin command="chsiege_listAttackers" description="List attackers." accessLevel="100" />
-	<admin command="chsiege_forwardSiege" description="Force the clan hall siege to progress to the next stage." accessLevel="100" />
-
 	<!-- ADMIN CLAN -->
 	<admin command="clan_info" description="Open clan information panel." accessLevel="100" />
 	<admin command="clan_changeleader" description="Change clan leader." accessLevel="100" confirmDlg="true" />
@@ -328,10 +317,6 @@
 	<admin command="commands" description="Open help dialog for admin commands." accessLevel="30" />
 	<admin command="instancezones" description="Open help dialog for instances." accessLevel="30" />
 
-	<!-- ADMIN HELLBOUND -->
-	<admin command="hellbound_setlevel" description="Set Hellbound island level." accessLevel="100" />
-	<admin command="hellbound" description="Show Hellbound status and trust level information." accessLevel="100" />
-
 	<!-- ADMIN HTML -->
 	<admin command="html" description="Display an HTML file from data/html/admin/ directory." accessLevel="100" />
 	<admin command="loadhtml" description="Load and display an HTML file directly from the filesystem (bypasses cache)." accessLevel="100" />
@@ -377,10 +362,6 @@
 	<admin command="server_list_type" description="Set the type of the server." accessLevel="30" />
 	<admin command="server_list_age" description="Set the age of the server." accessLevel="30" />
 	<admin command="server_login" description="Opens server login menagment menu." accessLevel="30" />
-
-	<!-- ADMIN MAMMON -->
-	<admin command="mammon_find" description="Find mammon." accessLevel="30" />
-	<admin command="mammon_respawn" description="Respawn mammon." accessLevel="100" />
 
 	<!-- ADMIN MANOR -->
 	<admin command="manor" description="Opens the Manor status interface." accessLevel="100" />
@@ -446,9 +427,7 @@
 
 	<!-- ADMIN QUEST -->
 	<admin command="quest_reload" description="Reloads the specified quest script" accessLevel="100" />
-	<admin command="script_load" description="Load specified script (Path/to/script.java)." accessLevel="100" />
 	<admin command="script_unload" description="Unload specified script (Path/to/script.java)." accessLevel="100" />
-	<admin command="script_dir" description="Show server script directory." accessLevel="100" />
 	<admin command="show_quests" description="Displays all quests assigned to the target NPC." accessLevel="100" />
 	<admin command="quest_info" description="Displays detailed information about a specific quest." accessLevel="100" />
 
@@ -580,19 +559,11 @@
 	<admin command="instant_move" description="Activates instant click-to-move mode." accessLevel="30" />
 	<admin command="sendhome" description="Send player to home village." accessLevel="100" confirmDlg="true" />
 
-	<!-- ADMIN TERRITORY WAR -->
-	<admin command="territory_war" description="Show Territory War management main interface." accessLevel="100" />
-	<admin command="territory_war_time" description="Adjust Territory War schedule." accessLevel="100" />
-	<admin command="territory_war_start" description="Immediately start Territory War." accessLevel="100" />
-	<admin command="territory_war_end" description="Immediately end Territory War." accessLevel="100" />
-	<admin command="territory_wards_list" description="List all active Territory War wards with teleport options." accessLevel="100" />
-
 	<!-- ADMIN TEST -->
 	<admin command="skill_test" description="Test a skill by ID." accessLevel="100" />
 
 	<!-- ADMIN VITALITY -->
 	<admin command="set_vitality" description="Opens vitality panel." accessLevel="100" />
-	<admin command="set_vitality_level" description="Set vitality level." accessLevel="100" />
 	<admin command="full_vitality" description="Give full vitality." accessLevel="100" />
 	<admin command="empty_vitality" description="Remove vitality." accessLevel="100" />
 	<admin command="get_vitality" description="See vitality level." accessLevel="100" />

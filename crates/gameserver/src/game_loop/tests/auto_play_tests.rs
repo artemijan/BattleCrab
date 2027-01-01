@@ -123,7 +123,9 @@ fn respectful_hunting_skips_a_busy_mob() {
 #[test]
 fn short_range_limits_the_scan() {
     let (mut world, _rx) = auto_play_player(PLAYER);
-    add_mob(&mut world, 4001, 20001, 900, 0);
+    world.cfg.auto_play.short_range = 300;
+    world.cfg.auto_play.long_range = 500;
+    add_mob(&mut world, 4001, 20001, 400, 0);
     set(&mut world, |s| {
         s.active = true;
         s.short_range = true;
@@ -132,15 +134,22 @@ fn short_range_limits_the_scan() {
     play::tick(&mut world);
     assert!(
         combat::target::current(&world, PLAYER).is_none(),
-        "900 > the 600-unit short range"
+        "out of the short range"
     );
 
     set(&mut world, |s| s.short_range = false);
+    world.cfg.auto_play.long_range = 399;
+    play::tick(&mut world);
+    assert!(
+        combat::target::current(&world, PLAYER).is_none(),
+        "out of the long range too"
+    );
+    world.cfg.auto_play.long_range = 500;
     play::tick(&mut world);
     assert_eq!(
         combat::target::current(&world, PLAYER),
         Some(4001),
-        "and inside the 1400-unit long range"
+        "inside the long range"
     );
 }
 

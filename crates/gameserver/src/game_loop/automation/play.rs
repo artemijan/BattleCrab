@@ -25,8 +25,6 @@ pub(crate) fn tick_period() -> u64 {
 const IDLE_LIMIT: u32 = 10;
 const PICKUP_RANGE: f64 = 200.0;
 const PICKUP_REACH: f64 = 70.0;
-const SHORT_RANGE: f64 = 600.0;
-const LONG_RANGE: f64 = 1400.0;
 const MAX_Z_DIFF: i32 = 800;
 
 pub(crate) fn handle_voiced(
@@ -609,11 +607,12 @@ fn find_target(world: &mut World, player_oid: i32, s: &AutoPlaySettings) -> Opti
     let pos = maybe_position(world, player_oid)?;
     let region = region_cell_of(world, player_oid)?;
     // Characters mode ignores the short-range setting.
-    let range = if s.short_range && s.next_target_mode != 2 {
-        SHORT_RANGE
+    let cfg = &world.cfg.auto_play;
+    let range = f64::from(if s.short_range && s.next_target_mode != 2 {
+        cfg.short_range
     } else {
-        LONG_RANGE
-    };
+        cfg.long_range
+    });
     let geo = world.geo_of(player_oid);
     let mut best: Option<(i32, f64)> = None;
     let candidates = world.npcs_visible_from(region).into_iter().chain(

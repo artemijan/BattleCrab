@@ -185,16 +185,17 @@ pub(super) fn resume_updater(world: &mut World, fort_id: i32) {
 pub(super) fn periodic_update(world: &mut World, fort_id: i32, seq: u64) {
     let frequency = update_ms(world);
     let next = world.tick + data::model::ticks::ms_to_ticks(frequency);
-    let (fee, max_supply) = (
+    let (fee, max_supply, oaths) = (
         world.cfg.feature.fortress_fee_for_castle,
         world.cfg.feature.fortress_max_supply_level,
+        world.cfg.feature.fortress_blood_oath_count,
     );
     let Some(fort) = world.forts.get_mut(&fort_id) else {
         return;
     };
     fort.next_update_tick = next;
     let (owner, state, castle) = (fort.owner_id, fort.state, fort.castle_id);
-    set_blood_oaths(world, owner, |n| n + 1);
+    set_blood_oaths(world, owner, |n| n + oaths);
     if state == STATE_CONTRACTED {
         if take_from_warehouse(world, owner, fee) {
             crate::game_loop::siege::treasury::add_to_treasury_no_tax(world, castle, fee);
